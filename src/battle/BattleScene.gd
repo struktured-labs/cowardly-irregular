@@ -221,19 +221,18 @@ var forced_enemies: Array = []  # When set, spawn these specific enemies (e.g., 
 var encounter_enemies: Array = []  # When set, spawn these encounter enemies from exploration (e.g., ["clockwork_sentinel", "steam_rat"])
 var autogrind_enemy_data: Array = []  # When set, spawn pre-configured enemies from autogrind system
 
-## Battle speed settings. Labels are engine*4, so engine 0.25 reads "1x".
-## struktured 2026-10-30 (overriding his 2026-07-11 ruling that 1x is the default): "2x I find a bit
-## hard to see animations but 1x feels too slow" — so a 1.5x rung exists and IS the default.
-## struktured 2026-11-15: "add the rung for now" -- 2.5x between 2x and 4x, the doubling he plays across (speed_scale_v5).
-const BATTLE_SPEEDS: Array[float] = [0.25, 0.375, 0.5, 0.625, 1.0, 2.0, 4.0, 8.0, 16.0]
-const BATTLE_SPEED_LABELS: Array[String] = ["1x", "1.5x", "2x", "2.5x", "4x", "8x", "16x", "32x", "64x"]
-const DEFAULT_BATTLE_SPEED_INDEX: int = 1
-const DEFAULT_BATTLE_SPEED: float = 0.375
-## The ladder before the 1.5x rung, for reading a battle_speed_index saved before speed_scale_v4.
-const LEGACY_V3_BATTLE_SPEEDS: Array[float] = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0]
-## The ladder before the 2.5x rung, for reading a battle_speed_index saved before speed_scale_v5.
-const LEGACY_V4_BATTLE_SPEEDS: Array[float] = [0.25, 0.375, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0]
-static var _battle_speed_index: int = DEFAULT_BATTLE_SPEED_INDEX  # persists across battles
+## The speed ladder lives in BattleSpeed, so Settings, saves and the title can read it without loading this scene.
+const BATTLE_SPEEDS: Array[float] = BattleSpeed.BATTLE_SPEEDS
+const BATTLE_SPEED_LABELS: Array[String] = BattleSpeed.BATTLE_SPEED_LABELS
+const DEFAULT_BATTLE_SPEED_INDEX: int = BattleSpeed.DEFAULT_BATTLE_SPEED_INDEX
+const DEFAULT_BATTLE_SPEED: float = BattleSpeed.DEFAULT_BATTLE_SPEED
+const LEGACY_V3_BATTLE_SPEEDS: Array[float] = BattleSpeed.LEGACY_V3_BATTLE_SPEEDS
+const LEGACY_V4_BATTLE_SPEEDS: Array[float] = BattleSpeed.LEGACY_V4_BATTLE_SPEEDS
+static var _battle_speed_index: int:
+	get:
+		return BattleSpeed.index
+	set(value):
+		BattleSpeed.index = value
 ## Tap the speed button = one rung UP (wrapping, as always); hold it this long = one rung DOWN, clamped at
 ## the slowest (struktured 2026-11-01). Wall clock, like Win98Menu's Auto hold: battle time is scaled.
 const SPEED_HOLD_MS: int = 400
@@ -294,7 +293,7 @@ var _party_rank_x: Array[float] = []  # each member's body-centre x, laid out fr
 
 ## Party formation system
 enum PartyFormation { V_FORMATION, FRONT_LINE, BACK_ROW, DIAMOND, SPREAD }
-const FORMATION_NAMES = ["V-Formation", "Front Line", "Back Row", "Diamond", "Spread"]
+const FORMATION_NAMES = BattleFormation.NAMES
 const FORMATION_DESCRIPTIONS = [
 	"Balanced positioning",
 	"+10% ATK, -10% DEF",
@@ -302,7 +301,12 @@ const FORMATION_DESCRIPTIONS = [
 	"Tank absorbs hits",
 	"Resist AoE attacks",
 ]
-static var current_formation: int = PartyFormation.V_FORMATION  # Persists across battles; start_battle reapplies the row's stats after the buff wipe
+## Persists across battles in BattleFormation; start_battle reapplies the row's stats after the buff wipe.
+static var current_formation: int:
+	get:
+		return BattleFormation.current
+	set(value):
+		BattleFormation.current = value
 
 ## Dialogue system
 var _battle_dialogue: BattleDialogueClass = null
@@ -1119,8 +1123,6 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_speed_hold_start_ms = -1
 		_speed_hold_fired = false
-	elif what == NOTIFICATION_OS_MEMORY_WARNING:
-		HybridSpriteLoaderClass.on_memory_low()
 
 
 ## The ONE writer of the persisted speed: the tap, the hold and any later caller all land here.
@@ -5808,8 +5810,11 @@ func _on_selection_turn_started(combatant: Combatant) -> void:
 	"""Handle selection turn start - show menu for player"""
 	_command_menu.invalidate_alive_cache()
 	log_message("[color=aqua]%s selecting...[/color]" % combatant.combatant_name)
-	_update_turn_info()
-	_update_ui()
+	if BattleManager.opening_auto_turn or not (combatant in BattleManager.player_party):
+		_repaint_soon()
+	else:
+		_update_turn_info()
+		_update_ui()
 
 	# Show Win98 menu for player selection (use BattleManager.player_party for correct object identity)
 	var is_player = combatant in BattleManager.player_party
@@ -5832,6 +5837,26 @@ func _on_selection_turn_ended(combatant: Combatant) -> void:
 	# Return the active PC to formation (no-op for enemies).
 	_step_active_pc(combatant, false)
 	_tell_enemy_advance(combatant)
+	_repaint_soon()
+
+
+var _repaint_asked := false
+
+
+## Turn order and side panels, once, at the end of this frame. A round's automatic turns are all chosen inside one frame, and each one
+## rebuilt the whole strip twice over for a picture nobody saw: ~600 nodes, one slow frame a round in a grind (closing probe, .930).
+func _repaint_soon() -> void:
+	if _repaint_asked:
+		return
+	_repaint_asked = true
+	_repaint_now.call_deferred()
+
+
+func _repaint_now() -> void:
+	_repaint_asked = false
+	if not is_inside_tree():
+		return
+	_update_turn_info()
 	_update_ui()
 
 
@@ -5840,8 +5865,7 @@ func _on_execution_phase_started() -> void:
 	log_message("\n[color=yellow]>>> Execution Phase[/color]")
 	# Brief low pulse to signal the action window opening
 	SoundManager.play_ui("phase_execute")
-	_update_turn_info()
-	_update_ui()
+	_repaint_soon()
 
 
 ## A turn lost to a status had NO audio at all. BattleManager's six skip paths (stun,
@@ -5906,7 +5930,7 @@ func _on_action_executing(combatant: Combatant, action: Dictionary) -> void:
 	if combatant in BattleManager.enemy_party and str(action.get("type", "")) in ["attack", "ability"] \
 			and randf() < float(BossBarks.data().get("windup_chance", 0.5)):
 		_boss_bark(combatant, "windup")
-	_update_turn_info()
+	_repaint_soon()
 	_track_advance_run_begin(combatant, action)
 
 	# Placed above the animator lookup deliberately — that guard returns early for any
@@ -7410,7 +7434,7 @@ func _on_action_executed(combatant: Combatant, action: Dictionary, targets: Arra
 	"""Handle action execution — play buff/debuff/status sounds based on ability effect"""
 	_track_advance_run_step(combatant, action, targets)
 	_spend_enemy_tell(combatant, action)
-	_update_ui()
+	_repaint_soon()
 	_check_masterite_phase2_music_swap()
 	# msg 2749 cycle 12: clear the acting-combatant cache once the action fully resolves. Damage_dealt emits from status ticks / reactive counters that fire OUTSIDE an action window now attribute to null, matching the "no acting combatant" fact rather than the last completed action.
 	_last_acting_combatant = null

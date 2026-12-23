@@ -20,7 +20,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 BB="${BOX_HOLD_BUSY:-$HERE/box_busy.sh}"
 
 if [ "${1:-}" = "--selftest" ]; then
-  mkdir -p "$HERE/../tmp"; T="$(mktemp -d "$HERE/../tmp/box_hold_selftest.XXXXXX")"; T="$(cd "$T" && pwd)"; trap 'rm -rf "$T"' EXIT
+  mkdir -p "$HERE/../tmp"; T="$(mktemp -d "$HERE/../tmp/box_hold_selftest.XXXXXX")"; T="$(cd "$T" && pwd)"; trap 'kill $(jobs -p) 2>/dev/null; rm -rf "$T"' EXIT
+  STAY=900  # a stand-in is killed by its arm; its lifetime must never decide a verdict (box_busy arm 18a, .930 chain)
   fails=0; arms=0; EXPECT_ARMS=10; A() { arms=$((arms + 1)); }
   export BOX_GUT_LOCK="$T/gut.lock"  # a SCRATCH GUT flock: never the real one a seat or a flock run holds
   ## every arm runs against SCRATCH markers and a fold tree that does not exist: nothing here can see or touch a real hold
@@ -56,7 +57,7 @@ if [ "${1:-}" = "--selftest" ]; then
   out="$(env "${E[@]}" "$0" cowir-zz -- sh -c 'exit 0' 2>&1)"; e=$?
   case "$e/$out" in 0/*"stale"*"cowir-dead"*) ;; *) echo "FAIL arm5: a stale marker was not replaced and named (ec=$e): $out"; fails=1 ;; esac
   A  # arm 6  a live GATE marker refuses the hold too (the fold's marker, a different file)
-  sleep 20 & gp=$!; printf 'pid=%s\nwhat=chain\n' "$gp" > "$T/gate.m"
+  sleep "$STAY" & gp=$!; printf 'pid=%s\nwhat=chain\n' "$gp" > "$T/gate.m"
   out="$(env "${E[@]}" BOX_MARKER="$T/gate.m" "$0" cowir-zz -- sh -c "touch \"$T/gate.ran\"" 2>&1)"; e=$?
   kill "$gp" 2>/dev/null; wait "$gp" 2>/dev/null
   { [ "$e" = 3 ] && [ ! -e "$T/gate.ran" ]; } || { echo "FAIL arm6: a hold started beside a live gate marker (ec=$e): $out"; fails=1; }
@@ -74,8 +75,8 @@ if [ "${1:-}" = "--selftest" ]; then
   [ ! -e "$T/slot" ] || { echo "FAIL arm8c: the marker outlived the raced hold"; fails=1; }
   A  # arm 10  an OUTSIDE holder of the GUT flock refuses the hold, runs nothing, names it; and when box_busy misses it
   ## (a stub that answers FREE), flock -n itself still refuses: the check and the take cannot be raced apart
-  flock -o "$T/gut.lock" sleep 30 & fp=$!
-  n=0; until awk '$2 == "FLOCK"' /proc/locks | command grep -a -q " $fp "; do [ "$n" -lt 100 ] || break; sleep 0.1; n=$((n + 1)); done
+  flock -o "$T/gut.lock" sleep "$STAY" & fp=$!
+  n=0; until awk '$2 == "FLOCK"' /proc/locks | command grep -a -q " $fp "; do [ "$n" -lt 600 ] || break; sleep 0.1; n=$((n + 1)); done
   out="$(env "${E[@]}" "$0" cowir-zz -- sh -c "touch \"$T/gl.ran\"" 2>&1)"; e=$?
   { [ "$e" = 3 ] && [ ! -e "$T/gl.ran" ]; } || { echo "FAIL arm10a: a hold ran beside an outside GUT flock (ec=$e): $out"; fails=1; }
   case "$out" in *"GUT lock"*"$fp"*) ;; *) echo "FAIL arm10b: the refusal did not name the GUT lock holder: $out"; fails=1 ;; esac

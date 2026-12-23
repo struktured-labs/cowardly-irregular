@@ -58,6 +58,13 @@ static func llm_possible() -> bool:
 	return llm_possible_for(OS.has_feature("android"))
 
 
+## Whether the rule editors should offer Compose; reads the composer's own field, so the offer and its refusal cannot disagree.
+static func compose_offered() -> bool:
+	var tree := Engine.get_main_loop() as SceneTree
+	var rc: Node = tree.root.get_node_or_null("RuleComposer") if tree != null and tree.root != null else null
+	return rc == null or not ("can_reach_servers" in rc) or bool(rc.get("can_reach_servers"))
+
+
 ## Dynamic Dialogue's default: off where no server can be reached.
 static func dynamic_dialogue_default_for(is_web: bool, is_android: bool) -> bool:
 	return can_reach_a_server_for(is_web, is_android)

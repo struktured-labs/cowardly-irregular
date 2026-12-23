@@ -135,6 +135,7 @@ func _build_ui() -> void:
 	var _ok: String = InputProfileManager.hint_for_action("ui_accept")
 	var _no: String = InputProfileManager.hint_for_action("ui_cancel")
 	var footer_text = ("↑↓/D-pad: Select Slot  %s/Click: Change  %s/RClick: Back" % [_ok, _no] + ("  %s/%s: Member" % [InputProfileManager.hint_for_action("battle_defer"), InputProfileManager.hint_for_action("battle_advance")] if party.size() > 1 else "")) if mode == Mode.SLOT_SELECT else ("↑↓/D-pad: Select  %s/Click: Assign  %s/RClick: Cancel" % [_ok, _no])
+	footer_text = KeyLabel.on_tv(footer_text)
 	var footer = Label.new()
 	footer.text = footer_text
 	## A literal 32 off the bottom drew 722 in a 720px viewport at 200%. Floored at 32 so a 100%

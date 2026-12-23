@@ -119,6 +119,15 @@ func _setup_npcs() -> void:
 		"People ask why we staff it. We staff it BECAUSE the book is nearly empty. An empty office is a prediction. A staffed one is a refusal.",
 		"The old-timers say the sky changed when something warm moved into the mountain. The ledger doesn't record rumors. But I keep the page after the last entry very, very clean.",
 	]
+	## Once Pyrroth is beaten, the people who watched for that dragon stop watching.
+	var _gs := get_node_or_null("/root/GameState")
+	if _gs != null and _gs.is_story_flag_set("fire_dragon_defeated"):
+		amara.dialogue_lines = [
+			"Welcome to the Rain Ledger. Office of record for all precipitation in Sandrift. We've had a busy month. One entry.",
+			"I heard it on the roof and thought someone was throwing gravel. Then I knocked over the inkwell. Four hundred years of procedure, and I knocked over the inkwell.",
+			"Everyone came outside. I had to write that line twice. The first one ran.",
+			"People ask why we staff it. I don't explain any more. I show them the page.",
+		]
 	npcs.add_child(amara)
 
 	# The Ledger itself — one entry. The room's whole weight.
@@ -133,6 +142,13 @@ func _setup_npcs() -> void:
 		"The entry is dated the day before the Ember Wyrm nested in the mountain.",
 		"The next page is blank, and someone dusts it daily.",
 	]
+	if _gs != null and _gs.is_story_flag_set("fire_dragon_defeated"):
+		ledger.dialogue_lines = [
+			"A civic record book, four hundred years of pages, bound in cracked blue leather.",
+			"It contains two entries. The second is in a different hand, and the ink has run.",
+			"'Rain. From the west. Lasted most of the morning. Everyone came outside.'",
+			"The page after it is blank. Nobody has got around to dusting it.",
+		]
 	npcs.add_child(ledger)
 
 

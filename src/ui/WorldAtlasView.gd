@@ -319,8 +319,8 @@ func _place_name(lbl: Label, dot_px: float, bounds: Rect2, taken: Array[Rect2]) 
 
 
 func footer_text() -> String:
-	return "↑↓←→ Pan   %s / %s / Wheel: Zoom   %s / RClick: Close" % [InputProfileManager.hint_for_action("battle_defer"),
-		InputProfileManager.hint_for_action("battle_advance"), InputProfileManager.hint_for_action("ui_cancel")]
+	return KeyLabel.on_tv("↑↓←→ Pan   %s / %s / Wheel: Zoom   %s / RClick: Close" % [InputProfileManager.hint_for_action("battle_defer"),
+		InputProfileManager.hint_for_action("battle_advance"), InputProfileManager.hint_for_action("ui_cancel")])
 
 
 ## Re-derives the footer when the pad changes and keeps the map above it; the view itself is not rebuilt.

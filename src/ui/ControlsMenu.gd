@@ -904,7 +904,7 @@ func _needs_a_pad(message: String) -> bool:
 
 
 func _test_close_hint(device_name: String = "") -> String:
-	return "%s / Escape to close" % InputProfileManager.hint_for_action("ui_cancel", device_name)
+	return KeyLabel.on_tv("%s / Escape to close" % InputProfileManager.hint_for_action("ui_cancel", device_name))
 
 
 func _refresh_test_close_hint() -> void:

@@ -160,6 +160,16 @@ func _setup_npcs() -> void:
 		"And don't carry fire down there. She HATES fire.",
 		"Survive that lesson and we'll talk again, warm-folk.",
 	]
+	## Once Glacius is beaten, the people who watched for that dragon stop watching.
+	var _gs := get_node_or_null("/root/GameState")
+	if _gs != null and _gs.is_story_flag_set("ice_dragon_defeated"):
+		trygg.dialogue_lines = [
+			"Warm-folk. You came back up. I'd already written you down.",
+			"The deep ice went quiet. Not listening-quiet. Just quiet. I'd forgotten there were two kinds.",
+			"I shivered this morning, on purpose. Nothing came.",
+			"The old maps name her. I've left the name on. Somebody should know what was down there.",
+			"I said we'd talk again. So. Sit. What was it like, being warm in that place?",
+		]
 	npcs.add_child(trygg)
 
 

@@ -198,6 +198,7 @@ func _build_ui() -> void:
 	var footer := Label.new()
 	## Frozen Nintendo letter — see BestiaryMenu; same footer shape, same defect (2026-09-16).
 	footer.text = "↑↓←→ / Wheel: Select   %s / Click: Open Map   %s / RClick: Close" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
+	footer.text = KeyLabel.on_tv(footer.text)
 	footer.position = Vector2(24, vp.y - 32.0 * k)
 	footer.add_theme_font_size_override("font_size", px(13, k))
 	footer.size = Vector2(vp.x - 48, 20.0 * k)

@@ -60,8 +60,8 @@ static func pad_token(action: String, device_name: String = "") -> String:
 static func hint_text(can_cancel: bool, device_name: String = "") -> String:
 	var confirm := "[%sEnter/Click] Confirm" % pad_token("ui_accept", device_name)
 	if not can_cancel:
-		return "%s    (↑↓/D-pad)" % confirm
-	return "%s    [%sEsc/RClick] Cancel    (↑↓/D-pad)" % [confirm, pad_token("ui_cancel", device_name)]
+		return KeyLabel.on_tv("%s    (↑↓/D-pad)" % confirm)
+	return KeyLabel.on_tv("%s    [%sEsc/RClick] Cancel    (↑↓/D-pad)" % [confirm, pad_token("ui_cancel", device_name)])
 
 
 # ── Layout constants ──────────────────────────────────────────────────────────

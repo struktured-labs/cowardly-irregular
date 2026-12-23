@@ -1524,11 +1524,11 @@ func _open_cutscene_gallery() -> void:
 ## opens as a child of this screen, so every one of them could go stale while the player watched.
 func _footer_text() -> String:
 	## ←→ is named only when there is a second column for it to reach.
-	return ("↑↓: Select" if _menu_cols <= 1 else "↑↓←→: Select") + "  %s/Click: Confirm  %s/RClick: Close  %s/%s: Character" % [
+	return KeyLabel.on_tv(("↑↓: Select" if _menu_cols <= 1 else "↑↓←→: Select") + "  %s/Click: Confirm  %s/RClick: Close  %s/%s: Character" % [
 		InputProfileManager.hint_for_action("ui_accept"),
 		InputProfileManager.hint_for_action("ui_cancel"),
 		InputProfileManager.hint_for_action("battle_defer"),
-		InputProfileManager.hint_for_action("battle_advance")]
+		InputProfileManager.hint_for_action("battle_advance")])
 
 
 func _refresh_footer() -> void:

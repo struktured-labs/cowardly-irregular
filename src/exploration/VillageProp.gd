@@ -89,7 +89,7 @@ static func _prop_art_section() -> Dictionary:
 	if prop_art_override is Dictionary:
 		return prop_art_override
 	if _prop_art_cache == null:
-		var m: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/sprite_manifest.json"))
+		var m: Variant = SpriteList.at("res://data/sprite_manifest.json")
 		var sec: Variant = (m as Dictionary).get("prop_art", {}) if m is Dictionary else {}
 		_prop_art_cache = sec if sec is Dictionary else {}
 	return _prop_art_cache

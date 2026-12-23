@@ -528,21 +528,11 @@ func _ensure_save_directory() -> void:
 
 
 func _read_party_formation() -> int:
-	var script = load("res://src/battle/BattleScene.gd")
-	if script == null:
-		return 0
-	return int(script.current_formation)
+	return BattleFormation.current
 
 
 func _write_party_formation(index: int) -> void:
-	var script = load("res://src/battle/BattleScene.gd")
-	if script == null:
-		return
-	var names: Variant = script.FORMATION_NAMES
-	var last := 0
-	if names is Array and (names as Array).size() > 0:
-		last = (names as Array).size() - 1
-	script.current_formation = clampi(int(index), 0, last)
+	BattleFormation.current = clampi(index, 0, BattleFormation.NAMES.size() - 1)
 
 
 func _create_save_data() -> Dictionary:
