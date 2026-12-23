@@ -10674,7 +10674,8 @@ func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	var cameo := _stage_muse(muse, targets)
 	if cameo != null:
 		cameo.landed.connect(_play_muse_cue.bind(muse_id))  # on the beat she lands on
-		cameo.tune_over.connect(SoundManager.stop_muse_solo)
+		cameo.tune_over.connect(SoundManager.stop_muse_solo.bind(muse_id))
+		SoundManager.prepare_muse_solo(muse_id)
 	else:
 		_play_muse_cue(0, 0.0, muse_id)
 

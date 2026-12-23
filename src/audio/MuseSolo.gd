@@ -15,11 +15,16 @@ const MINOR := [0, 3, 5, 7, 10]
 const UNSURE := [0, 7, 7, 12, 12]
 const SURE := 0.6
 const VOICES := 6
+const RING_OUT_S := 0.3
 
 static var _solos: Dictionary = {}
 
 var _players: Array[AudioStreamPlayer] = []
 var _streams: Dictionary = {}
+## Whose notes are in _streams, and who is playing.
+var _ready_for: String = ""
+var _muse: String = ""
+var _fade: Tween = null
 var _queue: Array = []
 var _start_beat: float = 0.0
 var _beats: int = 0
@@ -64,8 +69,11 @@ static func root_near(home: int, key: Dictionary) -> int:
 	return wrapi(int(key.get("root", 0)) - home, -6, 6)
 
 
-## Load her notes before she lands, so the first one does not wait on storage.
+## Load her notes when she is staged, so the landing frame does not wait on storage.
 func prepare(muse_id: String) -> void:
+	if _ready_for == muse_id or _playing:
+		return
+	_ready_for = muse_id
 	for i in range(_players.size(), VOICES):
 		var p := AudioStreamPlayer.new()
 		p.bus = SoundManager.SFX_BUS
@@ -80,7 +88,7 @@ func prepare(muse_id: String) -> void:
 
 ## Plays `beats` beats of her solo, counted from the beat the song is on now. False when there is no song to follow.
 func play(muse_id: String, beats: int) -> bool:
-	stop()
+	_silence()
 	if beats <= 0 or not can_play(muse_id):
 		return false
 	prepare(muse_id)
@@ -89,6 +97,7 @@ func play(muse_id: String, beats: int) -> bool:
 	for note in solo["score"]:
 		if float(note[0]) < beats:
 			_queue.append(_voice_for(solo, note, key))
+	_muse = muse_id
 	_row = solo
 	_beats = beats
 	_start_beat = roundf(MusicRhythm.beats_now().x)
@@ -98,15 +107,35 @@ func play(muse_id: String, beats: int) -> bool:
 	return true
 
 
-func stop() -> void:
+## Her time is up, or she is called off: what still rings fades out. Another Muse's solo is left alone when `muse_id` is not the one playing.
+func stop(muse_id: String = "") -> void:
+	if muse_id != "" and muse_id != _muse:
+		return
+	_end()
+	if _players.is_empty() or not is_inside_tree():
+		_silence()
+		return
+	_fade = create_tween().set_parallel(true)
+	for p in _players:
+		_fade.tween_property(p, "volume_db", -60.0, RING_OUT_S)
+	_fade.chain().tween_callback(_silence)
+
+
+func _silence() -> void:
+	_end()
+	if _fade != null and _fade.is_valid():
+		_fade.kill()
+	for p in _players:
+		p.stop()
+
+
+func _end() -> void:
 	if _playing:
 		_playing = false
 		SoundManager.duck_music_for_dialogue(false, self)
 	_queue.clear()
 	_endings.clear()
 	_last = null
-	for p in _players:
-		p.stop()
 
 
 func is_playing() -> bool:
@@ -180,4 +209,4 @@ func _sound(n: Dictionary, pitch: float, skip_s: float, wait_s: float) -> void:
 
 
 func _exit_tree() -> void:
-	stop()
+	_silence()

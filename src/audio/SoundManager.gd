@@ -1475,15 +1475,21 @@ var _muse_solo: MuseSolo = null
 
 ## A Muse plays along with the song on (#502): her instrument, its key, its beat. False when there is nothing to follow; the caller keeps the chime.
 func play_muse_solo(muse_id: String, beats: int) -> bool:
-	if _muse_solo == null:
-		_muse_solo = MuseSolo.new()
-		add_child(_muse_solo)
+	prepare_muse_solo(muse_id)
 	return _muse_solo.play(muse_id, beats)
 
 
-func stop_muse_solo() -> void:
+## Call when she is staged: loading a family of notes must not cost her the beat she lands on.
+func prepare_muse_solo(muse_id: String) -> void:
+	if _muse_solo == null:
+		_muse_solo = MuseSolo.new()
+		add_child(_muse_solo)
+	_muse_solo.prepare(muse_id)
+
+
+func stop_muse_solo(muse_id: String) -> void:
 	if _muse_solo != null:
-		_muse_solo.stop()
+		_muse_solo.stop(muse_id)
 
 
 func play_flourish(sound_key: String) -> void:

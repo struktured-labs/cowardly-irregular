@@ -111,7 +111,27 @@ func test_a_shorter_stay_plays_fewer_beats_and_stop_ends_it_and_the_dip() -> voi
 	assert_true(SoundManager.is_music_ducked_for_dialogue(), "the song steps back under her")
 	_solo.stop()
 	assert_false(SoundManager.is_music_ducked_for_dialogue(), "and returns when she is called off")
+	await get_tree().create_timer(MuseSolo.RING_OUT_S + 0.15, true, false, true).timeout
 	assert_true(_solo._players.all(func(p): return not p.playing), "no note rings on over the victory music")
+
+
+func test_one_muse_leaving_does_not_silence_the_next() -> void:
+	_t = 8.0
+	_solo.play("brava", 8)
+	_solo.play("basso", 8)
+	_solo.stop("brava")
+	assert_true(_solo.is_playing(), "Brava's goodbye must not stop Basso, who landed on the same beat")
+	_solo.stop("basso")
+	assert_false(_solo.is_playing())
+
+
+func test_her_notes_are_loaded_before_she_lands() -> void:
+	_solo.prepare("brava")
+	var loaded: Dictionary = _solo._streams
+	assert_gt(loaded.size(), 3, "PREMISE: a family of notes")
+	_t = 8.0
+	_solo.play("brava", 8)
+	assert_true(is_same(loaded, _solo._streams), "the landing frame loaded them again")
 
 
 func test_no_song_or_no_key_leaves_the_chime() -> void:
