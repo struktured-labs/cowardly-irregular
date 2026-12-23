@@ -417,6 +417,27 @@ func set_terrain(terrain: String) -> void:
 	BattleManager.set_terrain(terrain)
 
 
+## The most real time one frame may move the battle: 3 physics steps, 50 ms. Every tween, pose and wait steps by the frame's delta, so
+## the TV's 90-140 ms frames threw a lunge from its start to its contact in one jump. Capped, a late frame slows the fight evenly.
+const FRAME_STEPS_MAX := 3
+static var _frame_cap_holders: int = 0
+static var _frame_steps_before: int = 8
+
+
+func _enter_tree() -> void:
+	if _frame_cap_holders == 0:
+		_frame_steps_before = Engine.max_physics_steps_per_frame
+	_frame_cap_holders += 1
+	tree_exited.connect(_release_frame_cap, CONNECT_ONE_SHOT)
+	Engine.max_physics_steps_per_frame = FRAME_STEPS_MAX
+
+
+func _release_frame_cap() -> void:
+	_frame_cap_holders = maxi(0, _frame_cap_holders - 1)
+	if _frame_cap_holders == 0:
+		Engine.max_physics_steps_per_frame = _frame_steps_before
+
+
 func _ready() -> void:
 	_shift_area(get_node_or_null("BattleField/EnemyArea"), ENEMY_EDGE_SHIFT)
 	var party_panel_for_column := get_node_or_null("UI/PartyStatusPanel") as Control
@@ -3231,7 +3252,7 @@ func _full_render_element_style(ability: Dictionary) -> Dictionary:
 ## Full Render gate: manual party turns at Full Render speed only — autobattle IS the fast mode.
 ## Takes the ACTING combatant from the action_executing signal — BattleManager.current_combatant is stale/null during the execution phase (v1 read it and Full Render never fired; struktured 2026-07-17).
 func _full_render_active(caster: Combatant) -> bool:
-	if turbo_mode or autogrind_console_mode or Engine.time_scale > 0.55:  # spotlight speeds = 1x AND 2x (struktured 2026-07-17); 0.55 splits 2x (0.5) from 4x (1.0)
+	if turbo_mode or autogrind_console_mode or _chosen_scale() > 0.55:  # spotlight speeds = 1x AND 2x (struktured 2026-07-17); 0.55 splits 2x (0.5) from 4x (1.0)
 		return false
 	if caster == null or not (caster in BattleManager.player_party):
 		return false
@@ -5920,7 +5941,9 @@ func _on_action_executing(combatant: Combatant, action: Dictionary) -> void:
 	var action_type = action.get("type", "")
 	# Cinematic pacing (struktured 2026-07-17: "everyone swarms the monsters in 2-3 seconds"): at Full Render speed each action HOLDS the stage until its performance finishes — the queue serializes into one-actor-at-a-time spotlights. 2x+/turbo/console keep the fast pacing.
 	var full_render_this: bool = action_type == "ability" and _full_render_active(combatant)
-	if not turbo_mode and not autogrind_console_mode and Engine.time_scale <= 0.55:
+	if _brisk_pace() and action_type in ["attack", "ability", "item"]:
+		BattleManager.presentation_hold = BRISK_ACTION_HOLD
+	if _spotlight_pace():
 		match action_type:
 			"attack":
 				BattleManager.presentation_hold = 0.62
@@ -5942,10 +5965,12 @@ func _on_action_executing(combatant: Combatant, action: Dictionary) -> void:
 			# Move attacker toward target, attack, then return
 			if attacker_sprite and target_sprite:
 				_animate_melee_attack(attacker_sprite, target_sprite, animator, target_animator, 0.0, "", true)
-				## The stage is held for the whole lunge, so the next actor doesn't start under a long swing.
-				## Only raised where a hold was set above: turbo, console and 4x+ keep .790's per-action wait.
-				if BattleManager.presentation_hold > 0.0:
+				## The stage is held for the whole lunge at spotlight pace, so the next actor doesn't start under a long swing;
+				## at 4x only until this one has landed. Turbo, console and 8x+ keep .790's per-action wait.
+				if _spotlight_pace():
 					BattleManager.presentation_hold = maxf(BattleManager.presentation_hold, _last_lunge_length + 0.05)
+				elif _brisk_pace():
+					BattleManager.presentation_hold = brisk_hold(_last_contact_in)
 			else:
 				# Fallback if no sprites
 				animator.play_attack(func():
@@ -5987,8 +6012,10 @@ func _on_action_executing(combatant: Combatant, action: Dictionary) -> void:
 				var target_animator = _get_combatant_animator(targets[0])
 				if attacker_sprite and target_sprite:
 					_animate_melee_attack(attacker_sprite, target_sprite, animator, target_animator, 0.0, _ability_sheet_anim(ability, animator))
-					if BattleManager.presentation_hold > 0.0:
+					if _spotlight_pace():
 						BattleManager.presentation_hold = maxf(BattleManager.presentation_hold, _last_lunge_length + 0.05)
+					elif _brisk_pace():
+						BattleManager.presentation_hold = brisk_hold(_last_contact_in)
 					_melee_contact_timer = get_tree().create_timer(_last_contact_in)
 					_play_melee_overlay(combatant, attacker_sprite, ability, targets)
 				else:
@@ -6789,6 +6816,15 @@ static func counter_windup(authored_impact: float) -> float:
 	return minf(authored_impact, COUNTER_WINDUP_MAX) if authored_impact > 0.0 else COUNTER_WINDUP
 
 
+## Battle seconds a counter holds the stage. It was 1.33 for every counter at every speed: a stance with no hit stopped a 4x fight
+## for 1.4 s between actions 70 ms apart (struktured on the TV). Only a counter that strikes holds for a killing freeze.
+static func counter_hold(lead: float, strikes: bool, brisk: bool) -> float:
+	var windup: float = COUNTER_WINDUP if brisk else COUNTER_WINDUP_MAX
+	if not strikes:
+		return lead + windup + 0.1
+	return lead + windup + HIT_KILL_HITSTOP + (0.1 if brisk else COUNTER_SETTLE)
+
+
 ## The counter's impact: its numbers' own weight, floored by the ability's authored `impact_weight`.
 static func counter_impact(ability: Dictionary, entries: Array, target: Combatant) -> Dictionary:
 	var w: float = 0.0
@@ -6817,7 +6853,8 @@ func _on_monster_counter_finished(monster: Combatant, target: Combatant, ability
 		return
 	var entries: Array = _lift_counter_entries()
 	var lead: float = counter_lead(_melee_hold_live, _last_contact_in)
-	BattleManager.presentation_hold = maxf(BattleManager.presentation_hold, lead + COUNTER_WINDUP_MAX + HIT_KILL_HITSTOP + COUNTER_SETTLE)
+	var brisk: bool = not _spotlight_pace()
+	BattleManager.presentation_hold = maxf(BattleManager.presentation_hold, counter_hold(lead, not entries.is_empty(), brisk))
 	_play_counter_beat(monster, target, ability_id, entries, lead)
 
 
@@ -6844,6 +6881,8 @@ func _play_counter_beat(monster: Combatant, target: Combatant, ability_id: Strin
 		if named != "":
 			m_anim.play_named_animation(named)
 			windup = counter_windup(m_anim.impact_time(named))
+			if not _spotlight_pace():
+				windup = minf(windup, COUNTER_WINDUP)
 		else:
 			m_anim.play_attack()
 	if m_sprite != null and is_instance_valid(m_sprite):
@@ -6896,7 +6935,27 @@ var _hitstop_seconds: float = 0.07
 
 ## Spotlight speeds (1x-2x, not turbo, not the console): the same gate the per-action stage hold uses.
 func _spotlight_pace() -> bool:
-	return not turbo_mode and not autogrind_console_mode and Engine.time_scale <= 0.55
+	return not turbo_mode and not autogrind_console_mode and _chosen_scale() <= 0.55
+
+
+## 4x: too quick for a spotlight, still watched. Faster rungs, turbo and the console keep the short base wait.
+func _brisk_pace() -> bool:
+	return not turbo_mode and not autogrind_console_mode and _chosen_scale() > 0.55 and _chosen_scale() <= 1.0
+
+
+## The speed the player picked. Engine.time_scale reads 0.1 for the 80 ms after any crit, which made 4x look like a spotlight speed.
+func _chosen_scale() -> float:
+	return _hitlag_base_scale if _hitlag_depth > 0 else Engine.time_scale
+
+
+## Battle seconds one 4x action owns: long enough for a lunge to land (~0.17) and its number to show before the next one starts.
+## It was 0.075: each lunge killed the last one mid-approach, so an Advance read as four hits at once (struktured on the TV, 2026-12-22).
+const BRISK_ACTION_HOLD := 0.3
+const BRISK_AFTER_CONTACT := 0.14
+
+
+static func brisk_hold(contact_in: float) -> float:
+	return maxf(BRISK_ACTION_HOLD, contact_in + BRISK_AFTER_CONTACT)
 
 
 func swing_budget() -> float:
@@ -8414,8 +8473,7 @@ func _on_status_tick_heal(amount: int, _source: String, target: Combatant) -> vo
 
 ## Tier from the player's CHOSEN speed. Engine.time_scale has TWO writers with different meanings — the speed ladder (intent) and hitlag (an 80ms presentation effect writing 0.1) — so a live read during a crit reports FULL at every ladder speed. _hitlag_base_scale is the pre-hitlag value, which is the one a "how much presentation does the player want" question actually means.
 func _intent_tier() -> BattleJuice.Tier:
-	var scale: float = _hitlag_base_scale if _hitlag_depth > 0 else Engine.time_scale
-	return BattleJuice.presentation_tier(scale, turbo_mode, autogrind_console_mode)
+	return BattleJuice.presentation_tier(_chosen_scale(), turbo_mode, autogrind_console_mode)
 
 
 ## Depth arithmetic only — split from _begin_hitlag so the nesting can be tested without a live tree.
