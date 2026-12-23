@@ -66,3 +66,25 @@ func test_entering_an_area_draws_none_of_them() -> void:
 	var code: String = GdSource.code_of("res://src/GameLoop.gd")
 	assert_true(code.contains("func _start_exploration("), "CONTROL: GameLoop was read")
 	assert_false(code.contains("_prewarm_area_sprites"), "the area entry draws stand-ins again")
+
+
+func test_every_drawn_fallback_names_a_function_that_is_there() -> void:
+	## load(path).create_x() is not checked when the script is parsed: a wrong name would show only when somebody needed it.
+	## test_monster_sprite_generation_coverage draws every monster one; the party's three are drawn here.
+	var paths := {"DRAWN_PARTY": Animator.DRAWN_PARTY, "DRAWN_MONSTERS": Animator.DRAWN_MONSTERS, "DRAWN_MONSTERS_EXTRA": Animator.DRAWN_MONSTERS_EXTRA}
+	var has := {}
+	for key in paths:
+		has[key] = (load(paths[key]) as Script).get_script_method_list().map(func(m): return m["name"])
+	var calls := RegEx.create_from_string("load\\((?:BattleAnimatorClass\\.)?(DRAWN_\\w+)\\)\\.(\\w+)\\(")
+	var seen := 0
+	var wrong: Array[String] = []
+	for path in [Animator.resource_path, Scene.resource_path]:
+		for hit in calls.search_all(GdSource.code_of(path)):
+			seen += 1
+			if hit.get_string(2) not in has[hit.get_string(1)]:
+				wrong.append("%s: %s has no %s()" % [path.get_file(), hit.get_string(1), hit.get_string(2)])
+	assert_gte(seen, 80, "CONTROL: the calls were found")
+	assert_eq(wrong, [] as Array[String])
+	assert_not_null(Animator.create_hero_sprite_frames())
+	assert_not_null(Animator.create_mage_sprite_frames())
+	assert_not_null(Animator.create_thief_sprite_frames())
