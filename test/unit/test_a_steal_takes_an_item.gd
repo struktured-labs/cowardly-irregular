@@ -14,6 +14,7 @@ var _guard = null
 var _gold: int
 var _log: Array = []
 var _pool: Dictionary = {}
+var _was_grinding: bool
 
 
 func before_each() -> void:
@@ -21,6 +22,7 @@ func before_each() -> void:
 	_guard.snapshot()
 	_gold = GameState.party_gold
 	_log = []
+	_was_grinding = AutogrindSystem.is_grinding
 	var gl := get_node_or_null("/root/GameLoop")
 	_pool = gl.equipment_pool.duplicate(true) if gl != null else {}
 	BattleManager.battle_log_message.connect(_on_log)
@@ -29,6 +31,7 @@ func before_each() -> void:
 func after_each() -> void:
 	BattleManager.battle_log_message.disconnect(_on_log)
 	GameState.party_gold = _gold
+	AutogrindSystem.is_grinding = _was_grinding
 	var gl := get_node_or_null("/root/GameLoop")
 	if gl != null:
 		gl.equipment_pool = _pool
@@ -154,6 +157,7 @@ func test_a_grind_takes_at_most_one_item_an_enemy() -> void:
 	var rogue := _unit("Rogue")
 	var types := ["slime", "bat", "goblin"]
 	var foes := types.map(func(t): return _unit(t, t))
+	AutogrindSystem.is_grinding = true
 	for tries in [1, 6]:
 		var got := {"common": 0, "rare": 0, "worth": 0}
 		var drops := {"n": 0, "worth": 0}
@@ -177,5 +181,30 @@ func test_a_grind_takes_at_most_one_item_an_enemy() -> void:
 			for item in fell:
 				drops["n"] += int(fell[item])
 				drops["worth"] += int(fell[item]) * _worth(item)
-		gut.p("STEAL YIELD per 100 fights (slime+bat+goblin), %d tries at 1 in 2: %d common, %d rare, worth %d g in shops | ordinary drops: %d items, %d g" % [
+		gut.p("STEAL YIELD per 100 fights (slime+bat+goblin), %d tries at 1 in 4: %d common, %d rare, worth %d g in shops | ordinary drops: %d items, %d g" % [
 			tries, got["common"], got["rare"], got["worth"], drops["n"], drops["worth"]])
+
+
+## cowir-main, 2026-12-23: playing by hand gets the better loot, so an autogrind lands half its steals. Ordinary autobattle is by hand.
+func test_an_autogrind_lands_half_its_steals() -> void:
+	var share: float = float(JobSystem.get_ability("steal").get("grind_success_share", 0.0))
+	assert_eq(share, 0.5, "the one number")
+	var rogue := _unit("Rogue")
+	var landed := {}
+	for grinding in [false, true]:
+		AutogrindSystem.is_grinding = grinding
+		assert_almost_eq(BattleManager._steal_success_rate(rogue, 0.5), 0.5 * (share if grinding else 1.0), 0.001, "a watched battle, grinding=%s" % grinding)
+		assert_almost_eq(BattleManager._steal_success_rate(rogue, 0.0, 1.0), 0.0, 0.001, "the glove's rare bonus is not halved")
+		var r = Resolver.new()
+		var foe := _unit("Slime", "slime")
+		r._player_party = [rogue]
+		r._enemy_party = [foe]
+		for i in 400:
+			foe.remove_meta("_robbed")
+			r._roll_steal(rogue, {}, [foe], 1.0)
+		var n := 0
+		for q in r._stolen_items.values():
+			n += int(q)
+		landed[grinding] = n
+	assert_eq(landed[false], 400, "CONTROL: a sure steal always lands outside a grind")
+	assert_between(landed[true], 130, 270, "about half of 400 in one")

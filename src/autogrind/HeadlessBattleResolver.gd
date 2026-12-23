@@ -2509,7 +2509,7 @@ const _SECONDARY_STAT_DEBUFF_MAP: Dictionary = {
 ## RETIREMENT CONDITION: when the passives ruling lands, this composes all three and the note goes.
 func _roll_steal(caster, ability: Dictionary, targets: Array, base_rate: float) -> void:
 	var party_side: bool = _player_party.has(caster)
-	var rate: float = clampf(base_rate + _sum_equipment_special_effect(caster, "steal_bonus"), 0.0, 1.0)
+	var rate: float = clampf(base_rate + _sum_equipment_special_effect(caster, "steal_bonus"), 0.0, 1.0) * StealRules.grind_share()
 	for target in targets:
 		if target == null or not is_instance_valid(target) or not target.is_alive:
 			continue

@@ -32,5 +32,15 @@ static func rare_chance(steal_bonus: float) -> float:
 	return clampf(RARE_CHANCE * (1.0 + 2.0 * maxf(steal_bonus, 0.0)), 0.0, 1.0)
 
 
+## What an autogrind keeps of any steal's success chance: abilities.json steal `grind_success_share`, 1.0 everywhere else (cowir-main 2026-12-23: playing by hand gets the better loot).
+static func grind_share() -> float:
+	var root: Node = (Engine.get_main_loop() as SceneTree).root
+	var grind: Node = root.get_node_or_null("AutogrindSystem")
+	var jobs: Node = root.get_node_or_null("JobSystem")
+	if grind == null or jobs == null or not grind.is_grinding:
+		return 1.0
+	return clampf(float(jobs.get_ability("steal").get("grind_success_share", 1.0)), 0.0, 1.0)
+
+
 static func _loose_drops(row: Dictionary) -> Array:
 	return (row.get("drop_table", []) as Array).filter(func(d): return d is Dictionary and str(d.get("item", "")) != "" and float(d.get("chance", 0.0)) > 0.0 and float(d["chance"]) < 1.0)

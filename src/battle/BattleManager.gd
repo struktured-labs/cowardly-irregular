@@ -8179,7 +8179,7 @@ func _award_steal(caster: Combatant, target: Combatant, verb: String = "stole") 
 	var row: Dictionary = {}
 	if caster != null and caster in player_party and target != null and is_instance_valid(target) and EncounterSystem:
 		row = EncounterSystem.monster_database.get(str(target.get_meta("monster_type", "")), {})
-	var item_id: String = "" if row.is_empty() else StealRules.pick(row, _steal_success_rate(caster, 0.0), randf(), randf())
+	var item_id: String = "" if row.is_empty() else StealRules.pick(row, _steal_success_rate(caster, 0.0, 1.0), randf(), randf())
 	if item_id == "":
 		_award_stolen_gold(caster, target, verb)
 		return
@@ -8218,13 +8218,13 @@ func _award_stolen_gold(caster: Combatant, target: Combatant, verb: String = "st
 
 
 ## The ONE place a steal rate is composed. Two paths roll for a steal — the pure Steal handler and Mug's physical branch — and each grew its own inline clamp, so tick 462 wired thiefs_glove into one and the steal_boost passive reached one. A Rogue equipping a passive promising "+30% steal success" got it on Steal and not on Mug, which reads as randomness rather than as a bug.
-func _steal_success_rate(caster: Combatant, base_rate: float) -> float:
+func _steal_success_rate(caster: Combatant, base_rate: float, share: float = StealRules.grind_share()) -> float:
 	var equip_bonus: float = _sum_equipment_special_effect(caster, "steal_bonus")
 	var passive_bonus: float = 0.0
 	var ps: Node = get_node_or_null("/root/PassiveSystem")
 	if ps and ps.has_method("get_passive_mods"):
 		passive_bonus = float(ps.get_passive_mods(caster).get("steal_chance", 0.0))
-	return clampf(base_rate + equip_bonus + passive_bonus, 0.0, 1.0)
+	return clampf(base_rate + equip_bonus + passive_bonus, 0.0, 1.0) * share
 
 
 ## 2026-07-15 playtest: Lockward is a knife-edge — a first-turn Steal miss lets Counter Stance one-shot the solo Rogue and no recovery is possible. When a target's monsters.json entry sets `first_steal_guaranteed: true`, the FIRST steal/mug this fight always lands (rate-roll bypassed). Subsequent steals fall back to the normal rate. One-shot only, so grinding doesn't turn Rogue into an infinite-steal turret.
