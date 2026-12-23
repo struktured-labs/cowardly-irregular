@@ -33,9 +33,10 @@ func _manifest() -> Dictionary:
 func test_every_borrowed_recording_is_credited_in_the_roll_and_in_a_shipped_file() -> void:
 	var used := {}
 	for e in _manifest().values():
-		var origin := str(e.get("voice", "")) + " " + str(e.get("source", ""))
+		# The whole row, any case: some cues name their soundfont only in the prompt (cowir-deploy 38242).
+		var origin := str(e)
 		for mark in OWED:
-			used[mark] = int(used.get(mark, 0)) + int(origin.contains(mark))
+			used[mark] = int(used.get(mark, 0)) + int(origin.containsn(mark))
 	var works := _works()
 	for world in [0, 1, 6]:
 		var roll := _roll(world)
