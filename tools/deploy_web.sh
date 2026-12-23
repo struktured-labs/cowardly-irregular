@@ -978,7 +978,8 @@ while [ "$_waited" -lt "$CONFIRM_BUDGET" ]; do
     #
     # The same hazard, one line apart in kind, already cost this file a documented fix.
     _st="$("${BUTLER_BIN}" status "${ITCH_TARGET}" 2>/dev/null)"
-    if printf '%s' "$_st" | grep -q "${VERSION}"; then
+    # A here-string: with a pipe the miss starts well under 64 KiB (an 18 KB list missed 7-100%, 2026-12-23).
+    if grep -q "${VERSION}" <<<"$_st"; then
         CONFIRMED=1; break
     fi
     sleep 8; _waited=$((_waited+8))

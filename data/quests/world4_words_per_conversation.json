@@ -56,7 +56,7 @@
     },
     {
       "step": 3,
-      "description": "Submit it through Form 99-Theta: Employee Expression Request.",
+      "description": "File the petition as Form 99-Theta at the window in Rivet Row's east yard.",
       "type": "custom",
       "required_flag": "quest_world4_words_per_conversation_petition_submitted",
       "flag_on_complete": "quest_world4_words_per_conversation_petition_submitted"

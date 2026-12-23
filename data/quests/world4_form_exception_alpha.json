@@ -50,7 +50,7 @@
     },
     {
       "step": 2,
-      "description": "Get a counter-signature from outside the chain of command.",
+      "description": "Get a counter-signature from outside the chain: Madame Orrery, or the union rep.",
       "type": "custom",
       "required_flag": "quest_world4_form_exception_alpha_countersigned",
       "flag_on_complete": "quest_world4_form_exception_alpha_countersigned",
@@ -68,7 +68,7 @@
     },
     {
       "step": 3,
-      "description": "Submit the report through a channel older than the Director.",
+      "description": "Submit it through a channel older than the Director. Try the maintenance tunnels.",
       "type": "custom",
       "required_flag": "quest_world4_form_exception_alpha_submitted",
       "flag_on_complete": "quest_world4_form_exception_alpha_submitted"

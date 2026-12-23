@@ -869,7 +869,7 @@ CONFIRM_BUDGET="${CONFIRM_BUDGET:-900}"   # seconds; itch's processing queue is 
 CONFIRMED=0
 _waited=0
 while [ "$_waited" -lt "$CONFIRM_BUDGET" ]; do
-    if "${BUTLER_BIN}" status "$ITCH_TARGET" 2>/dev/null | grep -q "$VERSION"; then
+    if grep -q "$VERSION" <<<"$("${BUTLER_BIN}" status "$ITCH_TARGET" 2>/dev/null)"; then
         CONFIRMED=1; break
     fi
     sleep 8; _waited=$((_waited+8))
