@@ -30,18 +30,23 @@ A Muse shows up in one of two ways:
   (`instrument_muse` in `data/music_mechanics.json`).
 
 Any appearance, petition or cameo, uses up the battle's cameo (`cameo_max_per_battle`). A petition answer therefore never
-gets a second, stacked cameo. Petitions themselves are not capped: casting them is the Bard's choice.
+gets a second, stacked cameo, and once a Muse has come no petition is answered either: one a battle.
 
-| Muse | Brought by family | Petition | Effect (`status`, PROVISIONAL) | Line |
-|---|---|---|---|---|
-| Dolce | bells | Lullaby | party regen, 2 turns | cowir-story |
-| Brava | brass | Battle Hymn | party attack buff ×1.15, 2 turns | cowir-story |
-| Glissy | synth, guitar | Riff | blind all foes, 2 turns | placeholder |
-| Basso | bass | Discord | foes defense ×0.85, 2 turns | placeholder |
-| Stacc | drums | none | foes speed ×0.85, 2 turns | placeholder |
-| Rubato | piano, strings | none | party heal 10% max HP | placeholder |
-| Tutti | choir | none | party magic buff ×1.15, 2 turns | placeholder |
-| Caesura | winds | none | silence all foes, 2 turns | placeholder |
+**The song decides who answers (struktured, 2026-12-23).** Lullaby, Battle Hymn, Riff and Discord can each call a Muse (25% a cast);
+the one who comes is the Muse of the track playing, with her own effect. "Of the track" means the lead cowir-music MEASURED in it
+(`lead: {instrument, confidence}` in `assets/audio/music_rhythm.json`, at least `lead_min_confidence`), never the `battle_moods` label.
+No measured lead, or one no Muse holds (synth, guitar, strings, organ), brings nobody.
+
+| Muse | Brought by family | Effect (`status`, PROVISIONAL) | Line |
+|---|---|---|---|
+| Dolce | bells | party regen, 2 turns | cowir-story |
+| Brava | brass | party attack buff ×1.15, 2 turns | cowir-story |
+| Glissy | winds (a slide whistle is a small pipe) | blind all foes, 2 turns | placeholder |
+| Basso | bass | foes defense ×0.85, 2 turns | placeholder |
+| Stacc | drums | foes speed ×0.85, 2 turns | placeholder |
+| Rubato | piano | party heal 10% max HP | placeholder |
+| Tutti | choir | party magic buff ×1.15, 2 turns | placeholder |
+| Caesura | nothing yet (she waits for a song that falls silent) | silence all foes, 2 turns | placeholder |
 
 A status Muse aimed at a boss lowers its defense instead. `attack_up` / `magic_up` / `defense_down` / `speed_down` are
 real buffs and debuffs, not inert status labels.

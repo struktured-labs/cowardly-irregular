@@ -63,11 +63,10 @@ func test_every_battle_track_in_the_manifest_has_a_mood_row() -> void:
 	assert_eq(missing, [], "run tools/gen_music_mechanics_moods.py after adding battle music")
 
 
-func test_every_row_is_in_range_and_every_instrument_has_a_muse() -> void:
+func test_every_row_is_in_range() -> void:
 	for stem in MusicMechanics.moods():
 		var row: Dictionary = MusicMechanics.moods()[stem]
 		assert_between(float(row["intensity"]), -1.0, 1.0, stem)
-		assert_false(MusicMechanics.muse_for_instrument(str(row["instrument"])).is_empty(), "%s's %s has a muse" % [stem, row["instrument"]])
 
 
 func test_very_few_battle_tracks_are_mellow() -> void:
@@ -211,6 +210,7 @@ func test_live_ai_lean_reaches_battle_manager() -> void:
 
 func test_cameo_respects_min_round_chance_cap_and_bard() -> void:
 	_latch(INTENSE)
+	MusicMechanics.forced_lead = "brass"
 	var chance: float = float(MusicMechanics.balance("cameo_chance_per_round", 0.12))
 	var min_round: int = int(MusicMechanics.balance("cameo_min_round", 2))
 	assert_true(MusicMechanics.roll_cameo(min_round - 1, false, 0.0).is_empty(), "not before cameo_min_round")
@@ -226,6 +226,7 @@ func test_cameo_respects_min_round_chance_cap_and_bard() -> void:
 
 func test_forced_cameo_ignores_the_roll() -> void:
 	_latch(MELLOW)
+	MusicMechanics.forced_lead = "bells"
 	MusicMechanics.force_cameo_override = 1
 	assert_eq(MusicMechanics.roll_cameo(99, false, 0.999).get("id"), "dolce")
 
@@ -245,16 +246,17 @@ func test_cameo_effects_land_through_the_one_muse_path() -> void:
 	assert_true(hero.active_buffs.any(func(b): return str(b.get("stat")) == "attack"), "Brava: a real attack buff, not an inert status")
 	BattleManager.apply_music_cameo(MusicMechanics.muse_for_instrument("piano"))
 	assert_gt(hero.current_hp, 100, "Rubato heals")
-	BattleManager.apply_music_cameo(MusicMechanics.muse_for_instrument("synth"))
+	BattleManager.apply_music_cameo(MusicMechanics.muse_for_instrument("winds"))
 	assert_true(foe.has_status("blind"), "Glissy blinds the foes")
 	BattleManager.enemy_party = [boss]
-	BattleManager.apply_music_cameo(MusicMechanics.muse_for_instrument("winds"))
+	BattleManager.apply_music_cameo(MuseSystem.muse("caesura"))
 	assert_false(boss.has_status("silence"), "a boss is not silenced")
 	assert_true(boss.active_debuffs.any(func(b): return str(b.get("stat")) == "defense"), "its guard drops instead")
 
 
 func test_a_muse_appearance_uses_up_the_cameo() -> void:
 	_latch(INTENSE)
+	MusicMechanics.forced_lead = "brass"
 	MusicMechanics.force_cameo_override = 1
 	var hero := _body("Hero")
 	BattleManager.player_party = [hero]

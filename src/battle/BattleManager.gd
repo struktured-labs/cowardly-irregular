@@ -6993,7 +6993,7 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 	_ability_exec_depth -= 1
 
 
-## #502 Muses: a player Bard's petition (Lullaby, Battle Hymn, Discord, Riff) may be answered by its Muse.
+## #502 Muses: a player Bard's petition (Lullaby, Battle Hymn, Discord, Riff) may be answered by the Muse of the song playing.
 func _muse_answer(caster: Combatant, ability: Dictionary) -> void:
 	if not (caster in player_party):
 		return
@@ -8077,8 +8077,9 @@ func _music_mechanics_round_start() -> void:
 	if MusicMechanics.latch_round():
 		var i: float = MusicMechanics.intensity(is_autobattle_enabled)
 		var crit_pts: int = int(round(MusicMechanics.crit_shift(is_autobattle_enabled) * 100.0))
+		var heard: String = MusicMechanics.lead_of_the_song()
 		var what: String = "foes press the attack" if i > 0.0 else ("foes hang back" if i < 0.0 else "no sway")
-		battle_log_message.emit("[color=#d7b8ff]Music: %s (%s) - %s, crit %+d%%.[/color]" % [MusicMechanics.mood_label(i), MusicMechanics.latched_instrument(), what, crit_pts])
+		battle_log_message.emit("[color=#d7b8ff]Music: %s%s - %s, crit %+d%%.[/color]" % [MusicMechanics.mood_label(i), " (%s)" % heard if heard != "" else "", what, crit_pts])
 		print("[MUSIC-MECH] round %d mood stem=%s intensity=%.2f instrument=%s crit_shift=%.3f" % [current_round, MusicMechanics.latched_stem(), i, MusicMechanics.latched_instrument(), MusicMechanics.crit_shift(is_autobattle_enabled)])
 	var muse: Dictionary = MusicMechanics.roll_cameo(current_round, _party_has_bard(), randf(), is_autobattle_enabled)
 	if not muse.is_empty():
