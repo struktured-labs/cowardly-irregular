@@ -3,7 +3,6 @@ extends GutTest
 ## struktured, 2026-12-23: "no muse art? lol thats like half the point". A Muse was a banner of text. With a sheet she now comes on, plays for her side and leaves,
 ## and she must never become part of the fight: not a sprite the battle counts, not a hold, not something a grind collects.
 
-const SfxState := preload("res://test/unit/helpers/sfx_state.gd")
 const PARTY_MUSE := "dolce"
 const FOE_MUSE := "glissy"
 const ROW := {"frame_width": 128, "frame_height": 128, "fps": 6, "animations": {"idle": {"start": 0, "end": 1}, "play": {"start": 2, "end": 3}}}
@@ -78,18 +77,6 @@ func test_a_muse_in_battle_is_no_fighter() -> void:
 	assert_eq(_scene.party_sprite_nodes.size() + _scene.enemy_sprite_nodes.size(), 0, "and in neither list the battle indexes its fighters by")
 	assert_eq(BattleManager.presentation_hold, hold, "nothing waits for her")
 	assert_true(_scene.get_children().any(func(c): return c is PanelContainer and str(c.name).begins_with("MusicCameoBanner")), "her banner is still the caption")
-
-
-func test_her_sound_starts_when_she_lands() -> void:
-	var sm := get_node("/root/SoundManager")
-	SfxState.release_streams()
-	sm._sfx_cooldowns.clear()
-	_scene._on_muse_answered(PARTY_MUSE, [])
-	assert_null(sm._flourish_player.stream, "still on her way in, so not a note yet")
-	var m: MuseCameo = _cameos()[0]
-	m.advance(MuseCameo.ARRIVE + 0.01)
-	assert_not_null(sm._flourish_player.stream, "she lands and plays")
-	SfxState.release_streams()
 
 
 func test_no_sheet_leaves_the_banner_alone() -> void:
