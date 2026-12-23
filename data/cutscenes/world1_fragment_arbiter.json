@@ -4,8 +4,8 @@
   "world": 1,
   "trigger": "arbiter_medieval_defeated",
   "background": "prologue_forest",
-  "location": "corrupted_forest_clearing",
-  "description": "Found in the forest clearing where the Arbiter fell. A piece of steel holds the shape of a blade that no longer exists. Brief, precise — the way she spoke.",
+  "location": "grimhollow_mine_gate",
+  "description": "Found at Grimhollow's mine gate, where the Arbiter fell. A piece of steel holds the shape of a blade that no longer exists. Brief, precise — the way she spoke.",
   "steps": [
     {
       "type": "letterbox_in",
@@ -22,8 +22,8 @@
     {
       "type": "narration",
       "lines": [
-        "The clearing was still. The corruption at its edges had retreated slightly — not gone, but pulled back, as if uncertain what to do with a space that had recently been used for something honest.",
-        "Where the Arbiter had knelt, the grass was pressed flat in a precise shape: two points of contact, exactly even, the impression of something that had gone down with intention.",
+        "The mine gate was still. The fog had drawn back from it a little — not gone, but at a distance, as if uncertain what to do with a place that had recently been used for something honest.",
+        "Where the Arbiter had knelt, the ground was pressed flat in a precise shape: two points of contact, exactly even, the impression of something that had gone down with intention.",
         "In the center of the impression, a piece of steel. Not a weapon. The shape of one — the suggestion of an edge, the memory of weight — but flattened into something that could be held without cutting."
       ]
     },
