@@ -1470,6 +1470,22 @@ func play_sequence_beat(sound_key: String) -> void:
 	_try_play_sfx_from_manifest(p, sound_key, SFX_BATTLE_BASE_DB)
 
 
+var _muse_solo: MuseSolo = null
+
+
+## A Muse plays along with the song on (#502): her instrument, its key, its beat. False when there is nothing to follow; the caller keeps the chime.
+func play_muse_solo(muse_id: String, beats: int) -> bool:
+	if _muse_solo == null:
+		_muse_solo = MuseSolo.new()
+		add_child(_muse_solo)
+	return _muse_solo.play(muse_id, beats)
+
+
+func stop_muse_solo() -> void:
+	if _muse_solo != null:
+		_muse_solo.stop()
+
+
 func play_flourish(sound_key: String) -> void:
 	if _flourish_player == null:
 		play_battle(sound_key)

@@ -10674,13 +10674,15 @@ func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	var cameo := _stage_muse(muse, targets)
 	if cameo != null:
 		cameo.landed.connect(_play_muse_cue.bind(muse_id))  # on the beat she lands on
+		cameo.tune_over.connect(SoundManager.stop_muse_solo)
 	else:
 		_play_muse_cue(0, 0.0, muse_id)
 
 
 ## Her sound, on its own voice so a petition never cuts the Bard's song cue. `beats` of `beat_sec` is her tune on this song; 0 when there is none to follow.
-func _play_muse_cue(_beats: int, _beat_sec: float, _muse_id: String) -> void:
-	SoundManager.play_flourish("muse_cameo")
+func _play_muse_cue(beats: int, _beat_sec: float, muse_id: String) -> void:
+	if not SoundManager.play_muse_solo(muse_id, beats):
+		SoundManager.play_flourish("muse_cameo")
 
 
 ## The Muse in her side's front corner. A second call has whoever is on finish on the next beat first. No sheet, turbo, the grind console or a boss mid-speech leaves the banner alone. Nothing here waits or holds the fight.

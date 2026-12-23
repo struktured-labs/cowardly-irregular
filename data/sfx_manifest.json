@@ -45629,6 +45629,261 @@
       "seed": 42,
       "whisper_heard": "11 minutes. I still have 11 minutes.",
       "gain_db": 4.1
+    },
+    "muse_celesta_60": {
+      "file": "assets/audio/sfx/muse_celesta_60.ogg",
+      "description": "A Muse's celesta, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_celesta_64": {
+      "file": "assets/audio/sfx/muse_celesta_64.ogg",
+      "description": "A Muse's celesta, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_celesta_68": {
+      "file": "assets/audio/sfx/muse_celesta_68.ogg",
+      "description": "A Muse's celesta, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_celesta_72": {
+      "file": "assets/audio/sfx/muse_celesta_72.ogg",
+      "description": "A Muse's celesta, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_celesta_76": {
+      "file": "assets/audio/sfx/muse_celesta_76.ogg",
+      "description": "A Muse's celesta, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_celesta_80": {
+      "file": "assets/audio/sfx/muse_celesta_80.ogg",
+      "description": "A Muse's celesta, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_celesta_84": {
+      "file": "assets/audio/sfx/muse_celesta_84.ogg",
+      "description": "A Muse's celesta, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_celesta_88": {
+      "file": "assets/audio/sfx/muse_celesta_88.ogg",
+      "description": "A Muse's celesta, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_choir_52": {
+      "file": "assets/audio/sfx/muse_choir_52.ogg",
+      "description": "A Muse's choir, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_choir_56": {
+      "file": "assets/audio/sfx/muse_choir_56.ogg",
+      "description": "A Muse's choir, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_choir_60": {
+      "file": "assets/audio/sfx/muse_choir_60.ogg",
+      "description": "A Muse's choir, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_choir_64": {
+      "file": "assets/audio/sfx/muse_choir_64.ogg",
+      "description": "A Muse's choir, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_choir_68": {
+      "file": "assets/audio/sfx/muse_choir_68.ogg",
+      "description": "A Muse's choir, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_choir_72": {
+      "file": "assets/audio/sfx/muse_choir_72.ogg",
+      "description": "A Muse's choir, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_choir_76": {
+      "file": "assets/audio/sfx/muse_choir_76.ogg",
+      "description": "A Muse's choir, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_piano_52": {
+      "file": "assets/audio/sfx/muse_piano_52.ogg",
+      "description": "A Muse's piano, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_piano_56": {
+      "file": "assets/audio/sfx/muse_piano_56.ogg",
+      "description": "A Muse's piano, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_piano_60": {
+      "file": "assets/audio/sfx/muse_piano_60.ogg",
+      "description": "A Muse's piano, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_piano_64": {
+      "file": "assets/audio/sfx/muse_piano_64.ogg",
+      "description": "A Muse's piano, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_piano_68": {
+      "file": "assets/audio/sfx/muse_piano_68.ogg",
+      "description": "A Muse's piano, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_piano_72": {
+      "file": "assets/audio/sfx/muse_piano_72.ogg",
+      "description": "A Muse's piano, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_piano_76": {
+      "file": "assets/audio/sfx/muse_piano_76.ogg",
+      "description": "A Muse's piano, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_piano_80": {
+      "file": "assets/audio/sfx/muse_piano_80.ogg",
+      "description": "A Muse's piano, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_piano_84": {
+      "file": "assets/audio/sfx/muse_piano_84.ogg",
+      "description": "A Muse's piano, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_snare": {
+      "file": "assets/audio/sfx/muse_snare.ogg",
+      "description": "A Muse's snare, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_triangle": {
+      "file": "assets/audio/sfx/muse_triangle.ogg",
+      "description": "A Muse's triangle, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_trumpet_56": {
+      "file": "assets/audio/sfx/muse_trumpet_56.ogg",
+      "description": "A Muse's trumpet, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_trumpet_60": {
+      "file": "assets/audio/sfx/muse_trumpet_60.ogg",
+      "description": "A Muse's trumpet, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_trumpet_64": {
+      "file": "assets/audio/sfx/muse_trumpet_64.ogg",
+      "description": "A Muse's trumpet, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_trumpet_68": {
+      "file": "assets/audio/sfx/muse_trumpet_68.ogg",
+      "description": "A Muse's trumpet, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_trumpet_72": {
+      "file": "assets/audio/sfx/muse_trumpet_72.ogg",
+      "description": "A Muse's trumpet, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_trumpet_76": {
+      "file": "assets/audio/sfx/muse_trumpet_76.ogg",
+      "description": "A Muse's trumpet, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_trumpet_80": {
+      "file": "assets/audio/sfx/muse_trumpet_80.ogg",
+      "description": "A Muse's trumpet, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_trumpet_84": {
+      "file": "assets/audio/sfx/muse_trumpet_84.ogg",
+      "description": "A Muse's trumpet, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_tuba_28": {
+      "file": "assets/audio/sfx/muse_tuba_28.ogg",
+      "description": "A Muse's tuba, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_tuba_32": {
+      "file": "assets/audio/sfx/muse_tuba_32.ogg",
+      "description": "A Muse's tuba, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_tuba_36": {
+      "file": "assets/audio/sfx/muse_tuba_36.ogg",
+      "description": "A Muse's tuba, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_tuba_40": {
+      "file": "assets/audio/sfx/muse_tuba_40.ogg",
+      "description": "A Muse's tuba, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_tuba_44": {
+      "file": "assets/audio/sfx/muse_tuba_44.ogg",
+      "description": "A Muse's tuba, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_tuba_48": {
+      "file": "assets/audio/sfx/muse_tuba_48.ogg",
+      "description": "A Muse's tuba, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_tuba_52": {
+      "file": "assets/audio/sfx/muse_tuba_52.ogg",
+      "description": "A Muse's tuba, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "FluidR3 GM soundfont (MIT), tools/gen_muse_notes.py"
+    },
+    "muse_whistle_64": {
+      "file": "assets/audio/sfx/muse_whistle_64.ogg",
+      "description": "A Muse's whistle, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "synthesised, tools/gen_muse_notes.py"
+    },
+    "muse_whistle_68": {
+      "file": "assets/audio/sfx/muse_whistle_68.ogg",
+      "description": "A Muse's whistle, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "synthesised, tools/gen_muse_notes.py"
+    },
+    "muse_whistle_72": {
+      "file": "assets/audio/sfx/muse_whistle_72.ogg",
+      "description": "A Muse's whistle, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "synthesised, tools/gen_muse_notes.py"
+    },
+    "muse_whistle_76": {
+      "file": "assets/audio/sfx/muse_whistle_76.ogg",
+      "description": "A Muse's whistle, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "synthesised, tools/gen_muse_notes.py"
+    },
+    "muse_whistle_80": {
+      "file": "assets/audio/sfx/muse_whistle_80.ogg",
+      "description": "A Muse's whistle, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "synthesised, tools/gen_muse_notes.py"
+    },
+    "muse_whistle_84": {
+      "file": "assets/audio/sfx/muse_whistle_84.ogg",
+      "description": "A Muse's whistle, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "synthesised, tools/gen_muse_notes.py"
+    },
+    "muse_whistle_88": {
+      "file": "assets/audio/sfx/muse_whistle_88.ogg",
+      "description": "A Muse's whistle, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "synthesised, tools/gen_muse_notes.py"
+    },
+    "muse_whistle_92": {
+      "file": "assets/audio/sfx/muse_whistle_92.ogg",
+      "description": "A Muse's whistle, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "synthesised, tools/gen_muse_notes.py"
+    },
+    "muse_whistle_up": {
+      "file": "assets/audio/sfx/muse_whistle_up.ogg",
+      "description": "A Muse's whistle, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "synthesised, tools/gen_muse_notes.py"
+    },
+    "muse_whistle_down": {
+      "file": "assets/audio/sfx/muse_whistle_down.ogg",
+      "description": "A Muse's whistle, one note of her live solo (data/muse_phrases.json); opens with 0.12 s of silence",
+      "source": "synthesised, tools/gen_muse_notes.py"
     }
   }
 }
