@@ -47,7 +47,7 @@ func _refresh_skip_hint() -> void:
 ## with zero pads attached every ending printed "Ⓐ / Esc: Skip" to a keyboard-only player. Esc
 ## already names the whole control; same guard as `CutsceneDirector._cancel_pad_segment`.
 static func skip_hint_text(device_name: String = "") -> String:
-	if device_name == "" and Input.get_connected_joypads().is_empty():
+	if device_name == "" and RealPads.none():
 		return "%s: Skip" % KeyLabel.escape_name()
 	var cap := "B"
 	if InputProfileManager:
