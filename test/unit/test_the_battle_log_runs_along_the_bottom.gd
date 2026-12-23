@@ -248,3 +248,26 @@ func test_the_short_form_keeps_who_whom_the_number_and_the_crit() -> void:
 	_scene.log_message(hit.replace("Rogue", "Masterite Curator of the Flame").replace("Slime", "The Prismatic Construct"))
 	_state(false)
 	assert_true(_strip().shown_lines().back().ends_with("38 CRIT"), "a line far too long is shortened, not cut: %s" % _strip().shown_lines().back())
+
+
+## struktured: "concerned the bard might lose real estate".
+func test_every_formation_stands_above_the_strip_with_its_shape_kept() -> void:
+	var aura := load("res://src/battle/AdvanceAura.gd")
+	assert_eq(_scene.party_sprite_nodes.size(), 5, "CONTROL: a party of five stands on the field")
+	var closed_up := 0
+	for f in _scene.PartyFormation.size():
+		_scene.current_formation = f
+		_scene._place_party(false)
+		var top: float = _strip().rect_for(false).position.y
+		var slots: Array = range(5).map(func(i): return _scene._party_slot(i).y)
+		var homes: Array = range(5).map(func(i): return _scene._party_home(i).y)
+		for i in 5:
+			var feet: float = homes[i] + aura.figure_rect_in_sprite(_scene.party_sprite_nodes[i], &"idle").end.y
+			assert_lte(feet, top, "formation %d: member %d stands above the strip (%.0f, strip %.0f)" % [f, i, feet, top])
+			assert_eq(_scene._party_base_positions[i].y, homes[i], "formation %d: member %d returns to that same spot" % [f, i])
+			for j in 5:
+				if slots[i] < slots[j]:
+					assert_lt(homes[i], homes[j], "formation %d keeps its order" % f)
+		assert_almost_eq(homes.min(), slots.min(), 0.01, "formation %d: the top member does not move" % f)
+		closed_up += 1 if homes != slots else 0
+	assert_gt(closed_up, 0, "CONTROL: at least one formation had to close up")

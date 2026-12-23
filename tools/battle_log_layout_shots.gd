@@ -89,6 +89,13 @@ func _init() -> void:
 		await process_frame
 	_report(scene, label + "_attack")
 	await _save("%s/%s_attack.png" % [OUT, label])
+	# One per formation, three lines up.
+	for f in scene.PartyFormation.size():
+		scene.current_formation = f
+		scene._place_party(false)
+		for i in 4:
+			await process_frame
+		await _save("%s/%s_form%d.png" % [OUT, label, f])
 	# Everyone on Auto: the hint bar must stay.
 	strip._hands_off = true
 	for i in 6:

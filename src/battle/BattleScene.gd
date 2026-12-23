@@ -1185,6 +1185,7 @@ func _repeat_cue(accepted: bool) -> void:
 ## Two ranks spaced by the members' measured widths, so a wide sheet pushes its neighbours apart ("rogue/bard stacked", 2026-11-01).
 func _layout_party_ranks() -> void:
 	_party_rank_x.clear()
+	_party_lift.clear()
 	var n := party_sprite_nodes.size()
 	var panel := get_node_or_null("UI/PartyStatusPanel") as Control
 	if n == 0 or panel == null or not panel.is_visible_in_tree():
@@ -1212,10 +1213,47 @@ func _layout_party_ranks() -> void:
 	var shift := panel.get_global_rect().position.x - PARTY_PANEL_GAP - max_dx - reach
 	for i in n:
 		_party_rank_x.append(centre[i] + shift)
+	_seat_above_the_log(n)
 
 
-## Where member i rests: its rank's x (body-centred), the marker's y, the formation's offset, feet on the slot line.
+## struktured 2026-12-23, on the log strip: "concerned the bard might lose real estate". When the lowest feet would stand behind it the whole
+## formation closes up a little, evenly from its top member down, so its shape and order stay; one that clears the strip is left as it is.
+const LOG_STRIP_FEET_GAP := 4.0
+const FORMATION_MIN_SQUEEZE := 0.8
+var _party_lift: Array[float] = []
+
+func _seat_above_the_log(n: int) -> void:
+	_party_lift.clear()
+	if _log_strip == null or not is_instance_valid(_log_strip) or not _log_strip_is_wanted():
+		return
+	var ys: Array[float] = []
+	var top := INF
+	var low := -INF
+	var feet := -INF
+	for i in n:
+		var sprite = party_sprite_nodes[i]
+		var y: float = _party_slot(i).y if is_instance_valid(sprite) else 0.0
+		ys.append(y)
+		if not is_instance_valid(sprite):
+			continue
+		top = minf(top, y)
+		low = maxf(low, y)
+		feet = maxf(feet, y + AdvanceAuraClass.figure_rect_in_sprite(sprite, &"idle").end.y)
+	var over: float = feet - (_log_strip.rect_for(false).position.y - LOG_STRIP_FEET_GAP)
+	if over <= 0.0 or low - top <= 0.0:
+		return
+	var keep: float = maxf(FORMATION_MIN_SQUEEZE, 1.0 - over / (low - top))
+	for y in ys:
+		_party_lift.append((y - top) * (1.0 - keep))
+
+
+## Where member i rests: its slot, raised when the log strip needs the ground.
 func _party_home(i: int) -> Vector2:
+	return _party_slot(i) - Vector2(0.0, _party_lift[i] if i < _party_lift.size() else 0.0)
+
+
+## Its rank's x (body-centred), the marker's y, the formation's offset, feet on the slot line.
+func _party_slot(i: int) -> Vector2:
 	var sprite = party_sprite_nodes[i]
 	var base: Vector2 = party_positions[i].global_position if i < party_positions.size() else Vector2(600, 100 + i * 100)
 	if i < _party_rank_x.size():
