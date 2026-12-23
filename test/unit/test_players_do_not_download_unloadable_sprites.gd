@@ -159,3 +159,50 @@ func test_the_registered_experiment_sheets_are_not_job_ids() -> void:
 		"every sheets entry is now a job id — the experiment registrations are gone, so the export filters for them may be stale")
 	assert_gt(sheets.size() - non_job, 4,
 		"only %d sheets entries are real job ids — the roster cannot have shrunk that far, so this arm is measuring the wrong thing" % (sheets.size() - non_job))
+
+
+## Loose art in ui/ and backgrounds/ is loaded by its full path. A picture no script or data file names cannot be shown:
+## title_key_art.png was the biggest image in the web download (689 KB) and nothing has ever loaded it.
+const LOOSE_ART_DIRS := ["assets/sprites/ui", "assets/sprites/backgrounds"]
+
+
+func _everything_that_can_name_art() -> String:
+	var parts: PackedStringArray = [FileAccess.get_file_as_string("res://project.godot")]
+	var todo: Array[String] = ["res://src", "res://data"]
+	while not todo.is_empty():
+		var dir: String = todo.pop_back()
+		for d in DirAccess.get_directories_at(dir):
+			todo.append(dir.path_join(d))
+		for f in DirAccess.get_files_at(dir):
+			## The ledger pins every picture's bytes, shown or not.
+			if f.get_extension() in ["gd", "json", "tscn", "tres"] and f != "artist_sprite_ledger.json":
+				parts.append(FileAccess.get_file_as_string(dir.path_join(f)))
+	return "\n".join(parts)
+
+
+func test_loose_art_ships_exactly_when_something_names_it() -> void:
+	var named := _everything_that_can_name_art()
+	var filters := _exclude_filters()
+	assert_gt(filters.size(), 0, "ANTI-VACUITY: no exclude_filter was parsed")
+	var wasted: Array = []
+	var lost: Array = []
+	var live := 0
+	var dead := 0
+	for dir in LOOSE_ART_DIRS:
+		for f in DirAccess.get_files_at("res://" + dir):
+			if f.get_extension() != "png":
+				continue
+			var path: String = "%s/%s" % [dir, f]
+			var used: bool = named.contains("res://" + path)
+			live += int(used)
+			dead += int(not used)
+			for e in filters:
+				var out: bool = _excluded_by(e["patterns"], path)
+				if used and out:
+					lost.append("%s is loaded, and the %s export leaves it out" % [path, e["preset"]])
+				elif not used and not out:
+					wasted.append("%s is in the %s download, and nothing loads it" % [path, e["preset"]])
+	assert_gt(live, 9, "ANTI-VACUITY: the art that is used was seen")
+	assert_gt(dead, 0, "ANTI-VACUITY: no unused picture is left, so the filters for them may be stale")
+	assert_eq(lost, [], "a build would show a missing picture: %s" % [lost])
+	assert_eq(wasted, [], "exclude it by exact path in every preset, or load it: %s" % [wasted])

@@ -36,7 +36,7 @@ func test_start_handler_checks_input_lock_before_opening_settings() -> void:
 	## To the menu-toggle read that follows the branch, not 800 chars (55 chars of slack; a guard added inside red it).
 	var anchor := "elif current_state == LoopState.EXPLORATION:\n\t\t\t# Escape belongs to the overworld menu"
 	var at := src.find(anchor)
-	var end := src.find("var x_pressed := OverworldMenu.is_toggle_event(event)", at)
+	var end := src.find("var x_pressed := FieldMenuKey.is_toggle_event(event)", at)
 	assert_gt(end, at, "the menu-toggle read still follows the Start branch")
 	var block := _block_around(src, anchor, end - at)
 	assert_ne(block, "", "EXPLORATION branch must have the transition-block guard")
