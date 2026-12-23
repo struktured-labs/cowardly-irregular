@@ -211,6 +211,16 @@ func _setup_npcs() -> void:
 		"And don't touch any terminal that's already open. Those aren't logs — those are LISTENERS.",
 		"I keep this one alive because the Root remembers what we used to do here. As long as I'm at the prompt, it remembers ME.",
 	]
+	## Once the Root is beaten, the warning about it is over.
+	var gs = get_node_or_null("/root/GameState")
+	if gs != null and gs.is_story_flag_set("arbiter_futuristic_defeated"):
+		sudo.dialogue_lines = [
+			"Mind the heat. Fans still don't work. The dispatcher isn't coming back for that either.",
+			"So you killed Process 1. I felt it go from here. The prompt blinked, and then it waited, like it was my turn.",
+			"There's nothing on the other end to remember me now. So I remember it. That'll have to do.",
+			"The Null Chamber's still out there. Same advice: don't bring a name. It writes you over.",
+			"And the open terminals have gone quiet. I still wouldn't touch them. Quiet isn't closed.",
+		]
 	npcs.add_child(sudo)
 
 

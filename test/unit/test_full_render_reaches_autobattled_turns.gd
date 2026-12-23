@@ -39,7 +39,7 @@ func test_the_speed_gate_is_untouched() -> void:
 	## The whole argument is that SPEED already draws the watching/grinding line. If this arm ever
 	## goes, the cinematic starts firing at 4x and turbo and the change becomes indefensible.
 	var body := _gate_body()
-	assert_true(body.contains("Engine.time_scale > 0.55"),
+	assert_true(body.contains("_chosen_scale() > 0.55"),
 		"Full Render must still be refused above 2x speed")
 	assert_true(body.contains("turbo_mode") and body.contains("autogrind_console_mode"),
 		"turbo and the autogrind console must still refuse it outright")
