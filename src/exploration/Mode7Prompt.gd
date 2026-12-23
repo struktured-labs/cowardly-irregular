@@ -128,5 +128,8 @@ static func owns_info_row(owner: Node2D) -> bool:
 
 
 ## Draws `label` on the shared info row only while `owner` holds it; restores full alpha when not in Mode 7.
+## A hidden label draws nothing, so it asks nobody: every sign and villager used to measure every other one each frame.
 static func share_info_row(owner: Node2D, label: CanvasItem, in_mode7: bool) -> void:
+	if in_mode7 and not label.visible:
+		return
 	label.self_modulate.a = 1.0 if (not in_mode7 or owns_info_row(owner)) else 0.0
