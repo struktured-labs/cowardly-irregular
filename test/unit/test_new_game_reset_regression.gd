@@ -121,8 +121,7 @@ func test_settings_load_validates_battle_speed() -> void:
 	# BATTLE_SCENE_SCRIPT — either spelling means the lookup still validates
 	# against the actual BATTLE_SPEEDS array (not a literal whitelist).
 	var rest = src.substr(idx)
-	var validates := rest.contains("in BATTLE_SCENE_SCRIPT.BATTLE_SPEEDS") \
-		or rest.contains("in BattleSceneScript.BATTLE_SPEEDS")
+	var validates := rest.contains("in BattleSpeed.BATTLE_SPEEDS")
 	assert_true(validates,
 		"default_battle_speed must be validated against the actual " +
 		"BATTLE_SPEEDS array, falling back to 1.0 on drift")

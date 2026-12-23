@@ -69,6 +69,7 @@ func _refresh_hint_for_pad() -> void:
 ## Kept in the literal .text form, so a reader of the source still finds the caption.
 func _set_hint_text(hint: Label) -> void:
 	hint.text = "[%s/Esc] Close" % InputProfileManager.hint_for_action("ui_cancel")
+	hint.text = KeyLabel.on_tv(hint.text)
 
 
 func _build_ui() -> void:

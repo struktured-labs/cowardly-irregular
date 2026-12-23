@@ -469,3 +469,16 @@ func test_a_staged_scene_does_not_become_a_pop_and_keeps_its_music_fade() -> voi
 	var d := _director()
 	var staged := {"presentation": "staged", "steps": []}
 	assert_eq(d._should_fade_music_for(staged), d._should_fade_music_for({"steps": []}), "staged music behaviour is the overlay default, not the pop's")
+
+
+## The watcher reads the registry twice a frame on a map with a region or tile pop; each read used to open and parse the file.
+func test_the_registry_is_parsed_once() -> void:
+	PartyPop.rows_override = null
+	PartyPop._rows = null
+	var first: Array = PartyPop.load_registry()
+	assert_true(is_same(first, PartyPop.load_registry()), "the second ask must hand back the first read, not parse the file again")
+	var parsed: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PartyPop.REGISTRY_PATH))
+	assert_eq(first, parsed["pops"], "CONTROL: and it is what the file says")
+	var planted: Array = [_row({"type": "chest_open", "chest": "c1"}, {})]
+	PartyPop.rows_override = planted
+	assert_true(is_same(planted, PartyPop.load_registry()), "a test's own rows still win over the kept ones")

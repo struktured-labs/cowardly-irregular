@@ -3,8 +3,7 @@ extends Node
 ## GameLoop - Controls the exploration → battle → menu game loop
 ## Manages scene transitions and player persistence
 
-const BattleSceneRes = preload("res://src/battle/BattleScene.tscn")
-const BattleSceneScript = preload("res://src/battle/BattleScene.gd")
+const BATTLE_SCENE_PATH := "res://src/battle/BattleScene.tscn"
 const OverworldSceneRes = preload("res://src/exploration/OverworldScene.tscn")
 const CharacterCreationScreenClass = preload("res://src/ui/CharacterCreationScreen.gd")
 const CustomizationScript = preload("res://src/character/CharacterCustomization.gd")
@@ -80,10 +79,14 @@ const MAP_PATHS := {
 	"AbstractOverworldScript": "res://src/exploration/AbstractOverworld.gd",
 }
 static var _maps: Dictionary = {}
+static var _battle_scene: PackedScene = null
 
 
 static func _static_init() -> void:
-	_fill_maps(OS.has_feature("android"))
+	var on_demand := OS.has_feature("android")
+	_fill_maps(on_demand)
+	if not on_demand:
+		battle_scene_res()
 
 
 ## Loads every map up front, or none when they load on first request (Android).
@@ -92,6 +95,23 @@ static func _fill_maps(on_demand: bool) -> void:
 		return
 	for key in MAP_PATHS:
 		_map_resource(key)
+
+
+## The battle scene pulls in ~23 scripts, so a TV loads it behind the title instead of before it. A fight that comes first waits for it here.
+static func battle_scene_res() -> PackedScene:
+	if _battle_scene == null:
+		var status := ResourceLoader.load_threaded_get_status(BATTLE_SCENE_PATH)
+		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS or status == ResourceLoader.THREAD_LOAD_LOADED:
+			_battle_scene = ResourceLoader.load_threaded_get(BATTLE_SCENE_PATH) as PackedScene
+		if _battle_scene == null:
+			_battle_scene = load(BATTLE_SCENE_PATH) as PackedScene
+	return _battle_scene
+
+
+## Starts loading the battle scene in the background; does nothing once it is loaded or on its way.
+static func warm_battle_scene() -> void:
+	if _battle_scene == null and ResourceLoader.load_threaded_get_status(BATTLE_SCENE_PATH) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		ResourceLoader.load_threaded_request(BATTLE_SCENE_PATH)
 
 
 static func _map_resource(key: String):
@@ -781,13 +801,13 @@ func _maybe_run_battle_smoke() -> void:
 				m.current_hp = 1
 		# Top of the speed ladder for this leg only: Engine.time_scale multiplies delta, so a
 		# saturated box advances more game time per rendered frame instead of fewer rounds.
-		var _speed_was: int = BattleSceneScript._battle_speed_index
-		BattleSceneScript._battle_speed_index = BattleSceneScript.BATTLE_SPEEDS.size() - 1
+		var _speed_was: int = BattleSpeed.index
+		BattleSpeed.index = BattleSpeed.BATTLE_SPEEDS.size() - 1
 		## Umbraxis arrives here without his cave, so leave the note his cutscene leaves: this leg measures the wipe, not an intro panel.
 		GameState.boss_intro_cutscene_for = "shadow_dragon"
 		await _start_battle_async(["shadow_dragon"], true)
 		var game_over_node: Node = await _smoke_await_wipe()
-		BattleSceneScript._battle_speed_index = _speed_was
+		BattleSpeed.index = _speed_was
 		if game_over_node != null:
 			await get_tree().create_timer(1.0).timeout
 			await _smoke_shot("game_over", 0.97)
@@ -2318,6 +2338,7 @@ func _show_title_screen() -> void:
 	_title_screen.settings_selected.connect(_on_title_settings)
 
 	print("[GAME] Showing title screen")
+	warm_battle_scene()
 
 
 func _close_title_screen() -> void:
@@ -2348,11 +2369,10 @@ func _on_title_new_game() -> void:
 	# game, battle speed was 16x, encounter rate 50%... prob not the right
 	# choice"). System settings (volumes, text, accessibility) persist;
 	# run-pacing choices start fresh.
-	var BattleSceneScript = load("res://src/battle/BattleScene.gd")
 	if GameState:
-		GameState.default_battle_speed = BattleSceneScript.DEFAULT_BATTLE_SPEED
+		GameState.default_battle_speed = BattleSpeed.DEFAULT_BATTLE_SPEED
 		GameState.encounter_rate_multiplier = 1.0
-	BattleSceneScript._battle_speed_index = BattleSceneScript.DEFAULT_BATTLE_SPEED_INDEX
+	BattleSpeed.index = BattleSpeed.DEFAULT_BATTLE_SPEED_INDEX
 	if SaveSystem and SaveSystem.has_method("save_settings"):
 		SaveSystem.save_settings()
 	## A latched grind meter survives the clean emit: the renderer takes max(stale_grind, 0) and tweens the new game back up.
@@ -4304,9 +4324,14 @@ const _BOOT_CANARY_SCRIPTS: Array = [
 ]
 
 
+## An exported TV build cannot have a stale class cache, and loading these there would put the battle back in front of the title.
+static func boot_canaries(on_demand: bool) -> Array:
+	return [] if on_demand else _BOOT_CANARY_SCRIPTS
+
+
 func _check_boot_canaries() -> void:
 	var failed: Array[String] = []
-	for path in _BOOT_CANARY_SCRIPTS:
+	for path in boot_canaries(OS.has_feature("android")):
 		var script: Variant = load(path)
 		if script == null:
 			failed.append(str(path))
@@ -4918,7 +4943,8 @@ func _apply_pending_boss_defeat() -> void:
 ## animations to their end state; only a press on a COMPLETED overlay leaves.
 ## Derived from BattleScene's own worst case (line arrives, waits behind an authored line, is read), so the two cannot drift apart.
 func boss_beat_hold_cap_sec() -> float:
-	return BattleManager.GLOAT_WAIT_SEC + BattleSceneScript.BOSS_BEAT_ARRIVAL_SLACK_SEC + 2.0 * BattleSceneScript.BOSS_BEAT_READ_CAP_SEC + 1.0
+	var battle: GDScript = load("res://src/battle/BattleScene.gd")
+	return BattleManager.GLOAT_WAIT_SEC + battle.BOSS_BEAT_ARRIVAL_SLACK_SEC + 2.0 * battle.BOSS_BEAT_READ_CAP_SEC + 1.0
 
 
 ## Holds while the battle scene shows the boss's last words. BOUNDED: a flag that never clears still returns at the cap.
@@ -5661,7 +5687,7 @@ func _prewarm_battle_sprites(enemies: Array) -> void:
 
 	if monster_ids.size() > 0 or party_jobs.size() > 0:
 		print("[PREWARM] Pre-warming sprite cache: %d monsters, %d party members" % [monster_ids.size(), party_jobs.size()])
-		BattleAnimator.prewarm_cache(monster_ids, party_jobs)
+		load("res://src/battle/BattleAnimator.gd").prewarm_cache(monster_ids, party_jobs)  # by path: naming the class loads it at boot
 		print("[PREWARM] Sprite cache pre-warm complete")
 
 
@@ -6050,7 +6076,7 @@ func _start_battle_async(specific_enemies: Array = [], is_encounter: bool = fals
 	var is_miniboss_battle = not has_enemies and (battles_won + 1) % 3 == 0 and battles_won > 0
 
 	# Use preloaded battle scene (always available, no race conditions)
-	var battle_scene = BattleSceneRes.instantiate()
+	var battle_scene = battle_scene_res().instantiate()
 
 	# Set flags and party BEFORE adding to tree (since _ready() uses these)
 	battle_scene.managed_by_game_loop = true
@@ -7843,8 +7869,8 @@ func _show_autogrind_transition() -> void:
 	if BattleManager.turbo_mode:
 		speed_text = "TURBO"
 	else:
-		var speed_idx = BattleSceneScript._battle_speed_index
-		var labels = BattleSceneScript.BATTLE_SPEED_LABELS
+		var speed_idx = BattleSpeed.index
+		var labels = BattleSpeed.BATTLE_SPEED_LABELS
 		if speed_idx < labels.size():
 			speed_text = labels[speed_idx]
 
@@ -7902,7 +7928,7 @@ func _start_autogrind_battle(enemy_data: Array) -> void:
 		await current_scene.tree_exited
 
 	# Create battle scene using preloaded resource (avoids redundant disk load)
-	var battle_scene = BattleSceneRes.instantiate()
+	var battle_scene = battle_scene_res().instantiate()
 
 	# Configure for autogrind
 	battle_scene.managed_by_game_loop = true

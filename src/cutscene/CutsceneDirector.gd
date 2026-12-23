@@ -2665,7 +2665,7 @@ func _step_hide_prop(step: Dictionary) -> void:
 
 
 static func prop_art(id: String) -> Dictionary:
-	var manifest = JSON.parse_string(FileAccess.get_file_as_string("res://data/sprite_manifest.json"))
+	var manifest = SpriteList.at("res://data/sprite_manifest.json")
 	var rows = (manifest as Dictionary).get("prop_art", {}) if manifest is Dictionary else {}
 	var row = (rows as Dictionary).get(id, {}) if rows is Dictionary else {}
 	return row if row is Dictionary else {}

@@ -57,5 +57,5 @@ func test_default_speed_is_the_1_5x_rung() -> void:
 	var save_src := FileAccess.get_file_as_string("res://src/save/SaveSystem.gd")
 	assert_true("speed_scale_v3" in save_src,
 		"settings migration v3 must exist so pre-rebase files reset once to the new default")
-	assert_true("BATTLE_SCENE_SCRIPT._battle_speed_index = BATTLE_SCENE_SCRIPT.DEFAULT_BATTLE_SPEED_INDEX" in save_src,
+	assert_true("BattleSpeed.index = BattleSpeed.DEFAULT_BATTLE_SPEED_INDEX" in save_src,
 		"v3 one-time reset must land on the named default")
