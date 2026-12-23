@@ -681,10 +681,10 @@ func _detail_overflows() -> bool:
 
 
 func _footer_base_text() -> String:
-	return "↑↓ / Wheel: Select    %s/%s: Page    %s / RClick: Close    (hover to preview)" % [
+	return KeyLabel.on_tv("↑↓ / Wheel: Select    %s/%s: Page    %s / RClick: Close    (hover to preview)" % [
 		InputProfileManager.hint_for_action("battle_defer"),
 		InputProfileManager.hint_for_action("battle_advance"),
-		InputProfileManager.hint_for_action("ui_cancel")]
+		InputProfileManager.hint_for_action("ui_cancel")])
 
 
 ## Only the footer names the pad, so a pad change re-derives it in place: no rebuild, so the list, detail and scroll stay put.

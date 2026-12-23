@@ -183,6 +183,11 @@ func _code_only(path: String, must_survive: String) -> String:
 	return stripped
 
 
+## What the whole-src sweeps ask the stripper to keep: a data-only script (BattleSpeed, BattleFormation) has no function.
+func _a_code_site(path: String) -> String:
+	return "func " if FileAccess.get_file_as_string(path).contains("func ") else "extends "
+
+
 func _gd_files() -> Array:
 	var out: Array = []
 	for d in LANE_DIRS:
@@ -271,7 +276,7 @@ func test_the_live_dead_split_is_still_what_the_header_claims() -> void:
 		for f in src_files.keys():
 			if f.ends_with("/" + target):
 				continue
-			if _code_only(f, "func ").contains(stem):
+			if _code_only(f, _a_code_site(f)).contains(stem):
 				callers += 1
 		var reachable: bool = callers > 0 and not (callers == 1 and _only_caller_is_dead_hub(src_files, target))
 		if reachable != REACHABILITY[target]:
@@ -320,7 +325,7 @@ func _only_caller_is_dead_hub(src_files: Dictionary, target: String) -> bool:
 	for f in src_files.keys():
 		if f.ends_with("/" + target):
 			continue
-		if _code_only(f, "func ").contains(target.replace(".gd", "")):
+		if _code_only(f, _a_code_site(f)).contains(target.replace(".gd", "")):
 			return f.ends_with("/MenuScene.gd")
 	return false
 

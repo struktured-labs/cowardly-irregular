@@ -1377,6 +1377,7 @@ func _update_turn_order_strip() -> void:
 
 	# Clear existing entries
 	for child in _ctb_timeline.get_children():
+		_ctb_timeline.remove_child(child)  # out now, so the card never holds two sets of rows and the new ones keep their names
 		child.queue_free()
 
 	var queue: Array = _compute_ctb_queue()

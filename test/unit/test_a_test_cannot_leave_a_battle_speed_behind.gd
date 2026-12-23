@@ -38,7 +38,7 @@ func test_the_guard_puts_back_the_rung_a_test_set() -> void:
 	assert_ne(SceneScript._battle_speed_index, prior, "CONTROL: the test really moved the rung")
 	guard.restore()
 	assert_eq(SceneScript._battle_speed_index, prior, "the rung a test set must not outlive it: save_settings() writes this static to disk")
-	assert_eq(SaveSystem.BATTLE_SCENE_SCRIPT._battle_speed_index, prior, "and the value save_settings() would serialise is the prior one")
+	assert_eq(BattleSpeed.index, prior, "and the value save_settings() would serialise is the prior one")
 
 
 func test_the_guard_puts_back_the_options_speed() -> void:

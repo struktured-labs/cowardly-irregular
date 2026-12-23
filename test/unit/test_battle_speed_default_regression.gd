@@ -24,8 +24,8 @@ func test_default_speed_index_is_the_1_5x_rung() -> void:
 	## struktured 2026-10-30 overrode the 2026-07-11 "1x is the default": "2x I find a bit hard to
 	## see animations but 1x feels too slow". Source pin, NOT the live static — suite tests cycle
 	## speeds and mutate the static, so runtime reads are order-dependent.
-	var text = _read(BATTLE_SCENE_PATH)
-	assert_true(text.find("static var _battle_speed_index: int = DEFAULT_BATTLE_SPEED_INDEX") > -1,
+	var text = _read("res://src/battle/BattleSpeed.gd")
+	assert_true(text.find("static var index: int = DEFAULT_BATTLE_SPEED_INDEX") > -1,
 		"the static must start at the named default, not a literal index")
 	var bs = load(BATTLE_SCENE_PATH)
 	assert_eq(bs.BATTLE_SPEEDS[bs.DEFAULT_BATTLE_SPEED_INDEX], 0.375, "the default rung is engine 0.375")
@@ -54,5 +54,5 @@ func test_speed_and_label_arrays_stay_paired() -> void:
 
 func test_save_system_reads_via_preload_const() -> void:
 	var text = _read(SAVE_SYSTEM_PATH)
-	assert_true(text.find("BATTLE_SCENE_SCRIPT._battle_speed_index") > -1,
-		"SaveSystem must read _battle_speed_index via the BATTLE_SCENE_SCRIPT preload const")
+	assert_true(text.find("\"battle_speed_index\": BattleSpeed.index") > -1,
+		"SaveSystem must save the live rung, BattleSpeed.index")

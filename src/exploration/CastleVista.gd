@@ -119,7 +119,7 @@ func _load_tree_art() -> void:
 
 ## manifest vista_art: key -> its entry (path, windows, tier, source).
 static func vista_art_entry(key: String) -> Dictionary:
-	var m: Variant = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST))
+	var m: Variant = SpriteList.at(MANIFEST)
 	var sec: Variant = (m as Dictionary).get("vista_art", {}) if m is Dictionary else {}
 	if sec is Dictionary and (sec as Dictionary).get(key) is Dictionary:
 		return sec[key]
