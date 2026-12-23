@@ -202,6 +202,8 @@ static var _sfx_manifest_loaded: bool = false
 # Reuse streams across plays. Bound retention on memory-constrained TVs.
 static var _sfx_stream_cache: Dictionary = {}
 const ANDROID_SFX_CACHE_LIMIT := 96
+## Streams kept at once; 0 = all of them (desktop, web).
+static var _sfx_cache_limit: int = ANDROID_SFX_CACHE_LIMIT if OS.has_feature("android") else 0
 
 # Per-key cooldown timestamps to prevent SFX pileup at high battle speeds
 var _sfx_cooldowns: Dictionary = {}
@@ -1139,11 +1141,18 @@ static func _load_sfx_manifest() -> void:
 
 
 static func _cache_sfx(key: String, stream: AudioStream) -> void:
-	# Only called on misses. Dictionary order is insertion order. Active
-	# players retain their own streams when the oldest cache entry expires.
-	if OS.has_feature("android") and _sfx_stream_cache.size() >= ANDROID_SFX_CACHE_LIMIT:
+	# Dictionary order is insertion order, so the first key is the one unused longest. Active players retain their own streams when it goes.
+	if _sfx_cache_limit > 0 and _sfx_stream_cache.size() >= _sfx_cache_limit:
 		_sfx_stream_cache.erase(_sfx_stream_cache.keys()[0])
 	_sfx_stream_cache[key] = stream
+
+
+## A played cue moves to the back of the queue: voiced lines, each heard once, used to push out the menu and footstep cues heard all the time.
+static func _sfx_used(key: String) -> void:
+	if _sfx_cache_limit > 0:
+		var stream = _sfx_stream_cache[key]
+		_sfx_stream_cache.erase(key)
+		_sfx_stream_cache[key] = stream
 
 
 func _try_play_sfx_from_manifest(player: AudioStreamPlayer, sound_key: String, volume_db_override: float = NAN, pitch_scale: float = 1.0, pitch_jitter: bool = true) -> bool:
@@ -1200,6 +1209,7 @@ func _try_play_sfx_from_manifest(player: AudioStreamPlayer, sound_key: String, v
 
 	# Check stream cache first
 	if _sfx_stream_cache.has(resolved_key):
+		_sfx_used(resolved_key)
 		var cached_stream = _sfx_stream_cache[resolved_key]
 		if cached_stream:
 			player.stream = cached_stream
@@ -1548,12 +1558,31 @@ static func voiced_line_clip(speaker: String, text: String) -> String:
 	_load_sfx_manifest()
 	if speaker.strip_edges() == "" or text.strip_edges() == "":
 		return ""
-	var want: String = voiced_line_key("", text)
-	for key in _sfx_manifest:
-		var e = _sfx_manifest[key]
-		if e is Dictionary and e.has("line") and voiced_line_key("", str(e["line"])) == want and speaks_as(str(e.get("speaker", "")), speaker):
+	_ensure_voiced_line_index()
+	for key in _voiced_line_index.get(voiced_line_key("", text), []):
+		if speaks_as(str((_sfx_manifest.get(key, {}) as Dictionary).get("speaker", "")), speaker):
 			return str(key)
 	return ""
+
+
+## Normalised line -> manifest keys, in manifest order. The old walk normalised ~2,470 lines on every spoken or unvoiced line.
+static var _voiced_line_index: Dictionary = {}
+static var _voiced_line_index_size: int = -1
+
+
+## Rebuilt when entries come or go (tests stub and erase them); the game never changes the manifest after loading it.
+static func _ensure_voiced_line_index() -> void:
+	if _voiced_line_index_size == _sfx_manifest.size():
+		return
+	_voiced_line_index = {}
+	for key in _sfx_manifest:
+		var e: Variant = _sfx_manifest[key]
+		if e is Dictionary and (e as Dictionary).has("line"):
+			var k: String = voiced_line_key("", str(e["line"]))
+			if not _voiced_line_index.has(k):
+				_voiced_line_index[k] = []
+			_voiced_line_index[k].append(key)
+	_voiced_line_index_size = _sfx_manifest.size()
 
 
 ## A panel may name a boss by a titled form ("Pyrroth, the Ember Wyrm", "Chancellor Mordaine") where a cutscene says "Pyrroth".
@@ -2891,12 +2920,34 @@ func _generate_impact(playback: AudioStreamGeneratorPlayback, samples: int, freq
 
 
 func _generate_thud(playback: AudioStreamGeneratorPlayback, samples: int, freq: float, rate: int, dur: float) -> void:
+	var frames := _thud_frames(samples, freq, rate, dur)
+	# push_buffer takes all or nothing; a short buffer still gets as much as fits, as before.
+	if not playback.push_buffer(frames):
+		for frame in frames:
+			playback.push_frame(frame)
+
+
+## Every crit (3,969 samples) and every kill (6,174) recomputed the same thud on the main thread; a fast grind lands several in one frame.
+static var _thud_cache: Dictionary = {}
+const THUD_CACHE_LIMIT := 8
+
+
+static func _thud_frames(samples: int, freq: float, rate: int, dur: float) -> PackedVector2Array:
+	var key := "%d|%s|%d|%s" % [samples, freq, rate, dur]
+	if _thud_cache.has(key):
+		return _thud_cache[key]
+	var frames := PackedVector2Array()
+	frames.resize(samples)
 	for i in range(samples):
 		var t = float(i) / rate
 		var f = freq * pow(0.5, t * 10)
 		var envelope = pow(1.0 - (t / dur), 2)
 		var sample = sin(t * f * TAU) * envelope
-		playback.push_frame(Vector2(sample, sample) * 0.4)
+		frames[i] = Vector2(sample, sample) * 0.4
+	# damage_taken's synth fallback bends its freq per hit, so an unbounded cache would grow; crit and kill come first and stay.
+	if _thud_cache.size() < THUD_CACHE_LIMIT:
+		_thud_cache[key] = frames
+	return frames
 
 
 func _generate_sparkle(playback: AudioStreamGeneratorPlayback, samples: int, freq: float, rate: int, dur: float) -> void:

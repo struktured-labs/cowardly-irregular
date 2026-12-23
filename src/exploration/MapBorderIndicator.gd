@@ -12,7 +12,7 @@ var _map_height: float
 var _pulse_time: float = 0.0
 
 const EDGE_THRESHOLD: float = 128.0  # Pixels from map edge to start showing
-const LABEL_COLOR = Color(0.8, 0.7, 0.5, 0.0)  # Starts invisible, alpha driven by proximity
+const LABEL_COLOR = Color(0.8, 0.7, 0.5)  # self_modulate fades it in by proximity, shadow and all
 const ARROW_FONT_SIZE: int = 14
 const TEXT_FONT_SIZE: int = 10
 const MIN_LABEL := Vector2(80, 20)  ## the authored label box; it only grows when the scaled text needs it
@@ -90,7 +90,7 @@ func update(player_pos: Vector2) -> void:
 	if _labels.is_empty():
 		return
 
-	_pulse_time += 0.04
+	_pulse_time += 2.4 * get_process_delta_time()
 	var pulse = 0.5 + 0.5 * sin(_pulse_time * 3.0)
 
 	# Check proximity to each edge
@@ -111,7 +111,7 @@ func _update_edge(dir: String, dist: float, pulse: float) -> void:
 		return
 	if dist <= EDGE_THRESHOLD:
 		var alpha = (1.0 - dist / maxf(EDGE_THRESHOLD, 1.0)) * pulse
-		lbl.add_theme_color_override("font_color", Color(0.8, 0.7, 0.5, alpha))
+		lbl.self_modulate.a = alpha
 		lbl.visible = true
 	else:
 		lbl.visible = false
