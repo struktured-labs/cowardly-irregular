@@ -99,7 +99,7 @@ func rumble(amount: float) -> void:
 	if not should_rumble(amount):
 		return
 	rumble_wanted.emit(amount)
-	var pads := Input.get_connected_joypads()
+	var pads := RealPads.ids()
 	if pads.is_empty():
 		return
 	_last_rumble_at = Time.get_ticks_msec() / 1000.0
