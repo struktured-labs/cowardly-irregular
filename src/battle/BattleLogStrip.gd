@@ -23,6 +23,9 @@ var party_panel: Control = null
 
 var _events: Array[String] = []
 var _rows: Array[RichTextLabel] = []
+## No menu opened in the last round of choices: autobattle is playing. The hint bar then stays, since it is where he reads how to stop it.
+var _hands_off := true
+var _menu_this_round := false
 var _choosing := true
 var _menu_seen_msec := -100000
 var _dirty := true
@@ -77,6 +80,14 @@ func push(message: String) -> void:
 		_events.pop_front()
 
 
+func selection_started() -> void:
+	_menu_this_round = false
+
+
+func execution_started() -> void:
+	_hands_off = not _menu_this_round
+
+
 func shows_choosing() -> bool:
 	return _choosing
 
@@ -94,7 +105,9 @@ func refresh() -> void:
 	var on: bool = not _events.is_empty() and (not is_wanted.is_valid() or bool(is_wanted.call()))
 	if is_choosing.is_valid() and bool(is_choosing.call()):
 		_menu_seen_msec = Time.get_ticks_msec()
-	var choosing: bool = Time.get_ticks_msec() - _menu_seen_msec < CHOOSING_GRACE_MSEC
+		_menu_this_round = true
+		_hands_off = false
+	var choosing: bool = _hands_off or Time.get_ticks_msec() - _menu_seen_msec < CHOOSING_GRACE_MSEC
 	if visible != on:
 		visible = on
 		_dirty = true

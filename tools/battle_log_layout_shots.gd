@@ -4,7 +4,7 @@ extends SceneTree
 ## Args: <label> [monster ids...]  -> tmp/battle_log_layout/<label>.png and a [RECT] line per panel.
 
 const OUT := "res://tmp/battle_log_layout"
-const PANELS := ["EnemyStatusPanel", "BattleLogPanel", "CTBTimeline", "PartyStatusPanel", "PartyPanel", "APPanel", "SpeedPanel"]
+const PANELS := ["EnemyStatusPanel", "BattleLogPanel", "BattleLogStrip", "InputHintBar", "CTBTimeline", "PartyStatusPanel", "PartyPanel", "APPanel", "SpeedPanel"]
 
 
 func _init() -> void:
@@ -52,8 +52,9 @@ func _init() -> void:
 		await process_frame
 	# A few log lines so the log has something to show.
 	var bm = root.get_node_or_null("BattleManager")
-	for n in 6:
-		scene._on_battle_log_message("Hero strikes the foe for %d damage (line %d)" % [10 + n, n])
+	for line in ["[color=#ff8a7a]Goblin[/color] attacks Fighter for [color=yellow]12[/color] damage!", "Cleric uses [color=#7fd4ff]Cure[/color]! Fighter recovers [color=lime]28[/color] HP.",
+			"Rogue attacks [color=#ff8a7a]Slime[/color] for [color=yellow]38[/color] damage! [color=orange]CRITICAL![/color]"]:
+		scene._on_battle_log_message(line)
 	for i in 10:
 		await process_frame
 	await create_timer(0.6).timeout
@@ -75,6 +76,25 @@ func _init() -> void:
 		await process_frame
 	_report(scene, label + "_5rows")
 	await _save("%s/%s_5rows.png" % [OUT, label])
+	# Attacks playing: no menu, a round he chose himself.
+	var strip = scene._log_strip
+	strip.is_choosing = func() -> bool: return false
+	strip._hands_off = false
+	strip._menu_seen_msec = -100000
+	var menu = scene.active_win98_menu
+	if menu != null and is_instance_valid(menu):
+		menu.visible = false
+	scene._on_battle_log_message("[color=#ff8a7a]Cave Rat King[/color] calls on every rat in the castle at once and they arrive in alphabetical order, which takes a while and costs the party dearly")
+	for i in 6:
+		await process_frame
+	_report(scene, label + "_attack")
+	await _save("%s/%s_attack.png" % [OUT, label])
+	# Everyone on Auto: the hint bar must stay.
+	strip._hands_off = true
+	for i in 6:
+		await process_frame
+	_report(scene, label + "_auto")
+	await _save("%s/%s_auto.png" % [OUT, label])
 	quit(0)
 
 

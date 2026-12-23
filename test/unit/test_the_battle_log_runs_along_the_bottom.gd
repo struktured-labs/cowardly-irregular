@@ -35,6 +35,7 @@ func _state(choosing: bool) -> void:
 	_menu_open = choosing
 	if not choosing:
 		_strip()._menu_seen_msec = -100000
+		_strip()._hands_off = false
 	_strip().refresh()
 
 
@@ -156,3 +157,32 @@ func test_many_lines_in_one_frame_are_drawn_once() -> void:
 	assert_eq(_strip().shown_lines(), [], "nothing is rebuilt per line")
 	_strip().refresh()
 	assert_eq(_strip().shown_lines(), ["hit 9", "hit 10", "hit 11"], "one rebuild at the frame's end")
+
+
+## cowir-battle's catch: with everyone on Auto no menu ever opens, and the hint bar is where he reads how to stop it.
+func test_an_autobattled_fight_keeps_the_hint_bar() -> void:
+	_scene.log_message("hit")
+	_menu_open = false
+	_strip().selection_started()
+	_strip().execution_started()
+	_strip().refresh()
+	assert_eq(_hint().modulate.a, 1.0, "no menu opened this round, so the hints stay")
+	assert_lte(_strip().get_global_rect().end.y, _hint().get_global_rect().position.y, "with the strip above them")
+	_strip().selection_started()
+	_menu_open = true
+	_strip().refresh()
+	_menu_open = false
+	_strip().execution_started()
+	_strip()._menu_seen_msec = -100000
+	_strip().refresh()
+	assert_eq(_hint().modulate.a, 0.0, "CONTROL: a round he chose himself hides them while the attacks play")
+
+
+func test_the_real_phase_handlers_drive_it() -> void:
+	_scene.log_message("hit")
+	_strip()._menu_this_round = true
+	_scene._on_execution_phase_started()
+	assert_false(_strip()._hands_off, "a round with a menu is his")
+	_scene._on_selection_phase_started()
+	_scene._on_execution_phase_started()
+	assert_true(_strip()._hands_off, "a round without one is autobattle's")

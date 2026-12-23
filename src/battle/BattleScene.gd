@@ -5755,6 +5755,8 @@ func _restart_battle() -> void:
 func _on_selection_phase_started() -> void:
 	"""Handle selection phase start"""
 	log_message("\n[color=yellow]>>> Selection Phase[/color]", false)
+	if _log_strip != null:
+		_log_strip.selection_started()
 	# Subtle tick to signal the start of the player input window
 	SoundManager.play_ui("phase_select")
 
@@ -5893,6 +5895,8 @@ func _repaint_now() -> void:
 func _on_execution_phase_started() -> void:
 	"""Handle execution phase start - all actions now execute"""
 	log_message("\n[color=yellow]>>> Execution Phase[/color]", false)
+	if _log_strip != null:
+		_log_strip.execution_started()
 	# Brief low pulse to signal the action window opening
 	SoundManager.play_ui("phase_execute")
 	_repaint_soon()
@@ -8703,9 +8707,7 @@ func _record_log(message: String, in_strip: bool) -> void:
 		full_log.append_text(message + "\n")
 
 
-## L toggles the full scrollback overlay — no gamepad binding exists (every face button,
-## shoulder, Select and Start are already claimed in battle), so this is keyboard/mouse only,
-## same class of raw un-bound hotkey as the existing `/Y/F battle shortcuts below.
+## The full history: L, a pad's left stick click (battle_open_log), or a click on the strip.
 func _toggle_log_overlay() -> void:
 	if _log_overlay and is_instance_valid(_log_overlay):
 		_log_overlay.queue_free()
