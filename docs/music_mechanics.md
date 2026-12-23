@@ -30,7 +30,7 @@ A Muse shows up in one of two ways:
   (`instrument_muse` in `data/music_mechanics.json`).
 
 The family is cowir-music's measured lead, never the label in `battle_moods.json`. No row, low confidence, or a family no
-Muse holds (synth, guitar, strings) = nobody comes.
+Muse holds (synth, guitar, strings, reeds) = nobody comes.
 
 At most one Muse per battle, drop-ins and petitions together (`cameo_max_per_battle`).
 
@@ -38,7 +38,7 @@ At most one Muse per battle, drop-ins and petitions together (`cameo_max_per_bat
 |---|---|---|---|
 | Dolce | bells | party regen, 2 turns | cowir-story |
 | Brava | brass | party attack buff ×1.15, 2 turns | cowir-story |
-| Glissy | winds | blind all foes, 2 turns | placeholder |
+| Glissy | flutes, whistles | blind all foes, 2 turns | placeholder |
 | Basso | bass | foes defense ×0.85, 2 turns | placeholder |
 | Stacc | drums | foes speed ×0.85, 2 turns | placeholder |
 | Rubato | piano | party heal 10% max HP | placeholder |

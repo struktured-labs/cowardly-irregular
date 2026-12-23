@@ -115,7 +115,8 @@ struktured: "i didnt literally ask for a guitar UNLESS the song has a guitar its
 | Synth | *Proposed:* Ostina (new) | |
 | A rest | *Proposed:* Caesura | She stays home until a song is found that really falls silent for a bar or more. She strikes as it goes quiet |
 | Slide whistle, trombone | Glissy | |
-| Flute and other winds | Glissy | A slide whistle is the flute's disreputable cousin (cowir-main, for .933). The first measured table has `battle_slime` led by a flute; not confirmed by ear |
+| Reeds (clarinet, sax, oboe) | nobody yet | Better nobody than the wrong Muse |
+| Flute and other whistles | Glissy | A slide whistle is the flute's disreputable cousin (cowir-main, for .933). The first measured table has `battle_slime` led by a flute; not confirmed by ear |
 
 | Proposed Muse | Personality | Domain | Look | Instrument | Candidate statuses |
 |---|---|---|---|---|---|
