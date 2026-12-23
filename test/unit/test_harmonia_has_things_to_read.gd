@@ -4,9 +4,8 @@ extends GutTest
 ## they describe, are read on foot, and change with the story.
 
 const VILLAGE := "res://src/maps/villages/HarmoniaVillage.tscn"
-const NEW := ["harmonia_inn_notice", "harmonia_market_prices", "harmonia_grut_stall", "harmonia_broken_cart", "harmonia_north_ridge"]
+const NEW := ["harmonia_inn_notice", "harmonia_market_prices", "harmonia_grut_stall", "harmonia_broken_cart", "harmonia_north_ridge", "harmonia_green_house"]
 const TILE := 32
-const BV := preload("res://src/maps/villages/BaseVillage.gd")
 
 var _saved: Dictionary = {}
 var _saved_story: Dictionary = {}
@@ -63,17 +62,17 @@ func test_the_words_follow_the_story() -> void:
 			GameState.story_flags.erase(later["flag"])
 			GameState.game_constants.erase("cutscene_flag_" + later["flag"])
 		GameState.game_constants["dungeon_flags"] = {}
-		assert_eq(BV._examine_text_now(entry), entry["text"], "%s: a new game reads the first text" % id)
+		assert_eq(ReadableProp.text_now(entry), entry["text"], "%s: a new game reads the first text" % id)
 		for later in entry.get("after", []):
 			changing += 1
 			GameState.set_story_flag(later["flag"], true)
-			assert_eq(BV._examine_text_now(entry), later["text"], "%s after %s" % [id, later["flag"]])
+			assert_eq(ReadableProp.text_now(entry), later["text"], "%s after %s" % [id, later["flag"]])
 	assert_gt(changing, 5, "CONTROL: several of them change")
 
 
 ## The castle is Theron's reveal; nothing readable may mention it before then.
 func test_the_ridge_keeps_the_secret() -> void:
-	assert_false("castle" in str(_pack()["harmonia_north_ridge"]["text"]).to_lower(), "the ridge is 'empty' until the reveal")
+	assert_false("castle" in str(_pack()["harmonia_north_ridge", "harmonia_green_house"]["text"]).to_lower(), "the ridge is 'empty' until the reveal")
 
 
 ## [every villager's name -> node] in a freshly entered Harmonia, by day or by night.
@@ -127,3 +126,12 @@ func test_nobody_new_crowds_another() -> void:
 		for other in day:
 			if other != who and not (other in ["Wandering Merchant", "Hoop Boy Wim"]):
 				assert_gt(day[who].position.distance_to(day[other].position), 1.9 * TILE, "%s stands on top of %s" % [who, other])
+
+
+func test_the_mapmakers_attic_can_be_read() -> void:
+	var room = load("res://src/maps/interiors/HarmoniaCartographerInterior.gd").new()
+	add_child_autofree(room)
+	await get_tree().process_frame
+	for id in ["cartographer_rejected_drafts", "cartographer_drawing_table"]:
+		assert_not_null(room.npcs.get_node_or_null("Examine_" + id), "%s is placed" % id)
+	assert_false("castle" in str(_pack()["cartographer_rejected_drafts"]["text"]).to_lower(), "the attic keeps the ridge's secret too")

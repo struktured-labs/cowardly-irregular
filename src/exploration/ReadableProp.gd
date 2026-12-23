@@ -367,3 +367,12 @@ func _layout_name_label() -> void:
 		return
 	_label.size = Vector2(w, 0.0)
 	_label.position = Vector2(-w * 0.5, FLAT_OFFSET.y)
+
+
+## What it says now: the last "after" whose story flag is set, else the text it opened the game with. Read when pressed.
+static func text_now(entry: Dictionary) -> String:
+	var said := str(entry.get("text", ""))
+	for later in entry.get("after", []):
+		if GameState != null and GameState.is_story_flag_set(str(later.get("flag", ""))):
+			said = str(later.get("text", said))
+	return said

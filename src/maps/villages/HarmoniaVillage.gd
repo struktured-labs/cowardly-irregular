@@ -67,6 +67,7 @@ const _READ_FROM := {
 	"harmonia_grut_stall": Vector2i(26, 26),
 	"harmonia_broken_cart": Vector2i(34, 26),  # two cells clear of "???", who stands at (36, 26)
 	"harmonia_north_ridge": Vector2i(28, 3),
+	"harmonia_green_house": Vector2i(10, 26),
 }
 
 

@@ -83,6 +83,33 @@
         }
       ]
     },
+    "harmonia_green_house": {
+      "world": 1,
+      "scene": "harmonia_village",
+      "prop": "door",
+      "name": "The Green House",
+      "text": "Somebody is humming inside. Nobody answers."
+    },
+    "cartographer_rejected_drafts": {
+      "world": 1,
+      "scene": "harmonia_cartographer",
+      "prop": "scrolls",
+      "name": "Rejected Drafts",
+      "text": "Old maps, rolled and labelled. 'Too big.' 'Too small.' 'Correct, but nobody believed it.' The last one says 'North ridge', and under that: 'EMPTY. (I was told to write that.)'",
+      "after": [
+        {
+          "flag": "world1_harmonia_after_cave_complete",
+          "text": "The map marked 'North ridge' has been taken out and unrolled. Someone has crossed out EMPTY so hard that the pen went through."
+        }
+      ]
+    },
+    "cartographer_drawing_table": {
+      "world": 1,
+      "scene": "harmonia_cartographer",
+      "prop": "table",
+      "name": "Drawing Table",
+      "text": "A half-inked road, a ruler, a cup of tea with a skin on it. Wendel has marked the ruler in units of his own. The first is 'here'. The last is 'still walking'."
+    },
     "eldertree_gravestone": {
       "world": 1,
       "scene": "eldertree_village",
