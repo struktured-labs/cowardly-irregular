@@ -197,3 +197,30 @@ func test_a_song_that_leaves_takes_her_along() -> void:
 			break
 		m.advance(0.02)
 	assert_true(m.is_queued_for_deletion(), "within two seconds she has finished the beat and gone")
+
+
+## The whole chain in a battle scene: booked, on stage in time, caption on the beat, one hand-over, never two of anyone.
+func test_a_booking_in_battle_brings_her_on_with_her_caption_on_the_beat() -> void:
+	var scene = load("res://src/battle/BattleScene.gd").new()
+	add_child_autofree(scene)
+	await get_tree().process_frame
+	scene.size = Vector2(1280, 720)
+	var state = BattleManager.current_state
+	var how: String = BattleManager._booked_how
+	BattleManager.current_state = BattleManager.BattleState.EXECUTION_PHASE
+	BattleManager._booked_how = ""
+	scene._muse_cue.set_process(false)
+	var on := func() -> Array: return scene.get_children().filter(func(c): return c is MuseCameo and not c.is_queued_for_deletion()).map(func(c): return c.muse_id)
+	var captions := func() -> int: return scene.get_children().filter(func(c): return str(c.name).contains("MusicCameoBanner")).size()
+	BattleManager._book_muse("cameo")
+	assert_eq(on.call(), [], "booked, and not a sign of her yet")
+	_play(scene._muse_cue, 25.0, 26.9)
+	assert_eq(on.call(), ["glissy"], "on her way in before the solo")
+	assert_eq(captions.call(), 0, "unannounced until she plays")
+	_play(scene._muse_cue, 26.9, 27.1)
+	assert_eq(captions.call(), 1, "her caption comes with her first beat")
+	_play(scene._muse_cue, 27.1, 34.6)
+	assert_eq(on.call(), ["glissy", "brava"], "the brass solo brings Brava on")
+	assert_eq(captions.call(), 2, "and hers with hers; Glissy's second phrase is not a second entrance")
+	BattleManager.current_state = state
+	BattleManager._booked_how = how
