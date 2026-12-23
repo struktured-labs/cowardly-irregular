@@ -58,6 +58,16 @@ func _init() -> void:
 			m.current_hp = 999999
 			m.defense = 99999
 			m.magic_defense = 99999
+			m.attack = 9999
+			m.magic = 9999
+		## The same grind every time: no random meta-boss, no stop rule, a fixed seed. Two runs that fought 8 and 23 battles could not be compared.
+		seed(193764)
+		var ag = root.get_node("AutogrindSystem")
+		ag.meta_bosses_enabled = false
+		ag.interrupt_rules["hp_threshold"] = 0.0
+		ag.interrupt_rules["party_death"] = false
+		ag.interrupt_rules["item_depleted"] = false
+		ag.interrupt_rules["max_battles"] = 100000
 		gl._start_autogrind({"ludicrous_speed": false, "auto_advance": false})
 	else:
 		await gl._start_battle_async(ids, true)
@@ -164,7 +174,8 @@ func _starts(gl: Node, ids: Array) -> void:
 
 
 const SLOW_MS := 40.0
-const WATCH_FRAMES := 2400
+const WATCH_BATTLES := 12
+const WATCH_MS_MAX := 90000
 
 
 ## A grind as it plays: the fill averaged over frames where an action is executing, and a marker line in the log after every frame
@@ -181,7 +192,13 @@ func _watch_actions() -> void:
 	var all_ms := 0.0
 	var last := Time.get_ticks_usec()
 	var prev_nodes := 0
-	for i in WATCH_FRAMES:
+	var battles := [0]
+	var on_end := func(_victory): battles[0] += 1
+	bm.battle_ended.connect(on_end)
+	var began := Time.get_ticks_msec()
+	var i := -1
+	while battles[0] < WATCH_BATTLES and Time.get_ticks_msec() - began < WATCH_MS_MAX:
+		i += 1
 		await process_frame
 		var now := Time.get_ticks_usec()
 		var ms := float(now - last) / 1000.0
@@ -205,7 +222,11 @@ func _watch_actions() -> void:
 				peak = total
 				peak_by = by
 		last = Time.get_ticks_usec()
-	print("[COST] ACTIONS: %d of %d frames over %d ms, holding %.0f%% of the time" % [slow, WATCH_FRAMES, int(SLOW_MS), 100.0 * slow_ms / maxf(all_ms, 0.001)])
+	bm.battle_ended.disconnect(on_end)
+	if battles[0] < WATCH_BATTLES:
+		print("[COST] FAIL: only %d of %d battles inside %d s; do not compare this run" % [battles[0], WATCH_BATTLES, WATCH_MS_MAX / 1000])
+	print("[COST] ACTIONS: %d battles in %.1f s, %d frames; %d frames over %d ms, %.0f ms of them a battle" % [
+		battles[0], all_ms / 1000.0, i + 1, slow, int(SLOW_MS), slow_ms / maxf(float(battles[0]), 1.0)])
 	for k in sum:
 		sum[k] = [sum[k][0] / maxi(taken, 1), sum[k][1] / maxi(taken, 1)]
 	_print_fill("FILL during actions (average of %d frames)" % taken, sum)
