@@ -3,6 +3,7 @@ extends GutTest
 ## The TV sat ~35 s on the splash loading scripts, ~23 of them the battle's, pulled in by a speed ladder that Settings and saves read. GameLoop now loads the battle behind the title there, up front everywhere else.
 
 const Loop = preload("res://src/GameLoop.gd")
+const GdSource := preload("res://test/unit/helpers/gd_source.gd")
 
 var _kept: PackedScene
 
@@ -22,14 +23,14 @@ func test_nothing_outside_a_battle_preloads_the_battle_scene() -> void:
 		var src := FileAccess.get_file_as_string(path)
 		assert_false(src.contains("preload(\"res://src/battle/BattleScene"), "%s makes the title wait for the whole battle" % path)
 	assert_gt(seen, 300, "CONTROL: src/ was read")
-	assert_false(RegEx.create_from_string("\\bBattleAnimator\\.").search(FileAccess.get_file_as_string("res://src/GameLoop.gd")) != null,
+	assert_null(RegEx.create_from_string("\\bBattleAnimator\\.(?!gd\")").search(GdSource.code_of("res://src/GameLoop.gd")),
 		"GameLoop names BattleAnimator, which loads it at boot")
 
 
 ## Continue, New Game and every save run these; a load() there would wait for the whole battle, on the first press.
 func test_loading_a_save_does_not_load_the_battle() -> void:
 	for path in ["res://src/meta/GameState.gd", "res://src/save/SaveSystem.gd", "res://src/ui/SettingsMenu.gd", "res://src/ui/TitleScreen.gd"]:
-		var src := FileAccess.get_file_as_string(path)
+		var src: String = GdSource.code_of(path)
 		assert_gt(src.length(), 1000, "CONTROL: %s was read" % path)
 		assert_false(src.contains("load(\"res://src/battle/BattleScene"), "%s loads the whole battle" % path)
 
