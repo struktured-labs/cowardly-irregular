@@ -100,14 +100,14 @@ A Muse arrives because it was asked, plays to be admired, and leaves because it 
   - With no beat to follow, she plays to herself.
 - **The joke in each is timing, not size.** At 4x and above, keep the arrival and the play beat and drop the leaving business.
 - **A Muse is never hit, hurt or pushed.** Its targets react to the mood (they droop, sit up, slip); nothing travels from the Muse to them like a projectile.
-- **Costumes come later.** One cast in its W1 look serves every world until the art is approved. Only Brava's W2 sequins and W3 brass goggles are written so far; the other seven are the story lane's to write first.
+- **Until a costume is drawn, the W1 look serves that world too.** The wardrobe is below.
 
 ### The song decides (2026-12-23)
 
 struktured: "i didnt literally ask for a guitar UNLESS the song has a guitar its all about the song influencing the muses". What is really in the song decides who comes, what she holds, what she plays and when. The cast follows the songs; nobody is invented first and given songs afterwards.
 
 - The source of truth is the music lane's per-track table, measured from the audio. Until it exists, the table below is a proposal.
-- **On hold:** every row and Muse marked *proposed*. Each is made only if the measured songs call for it, and dropped if they don't.
+- **Proposed** rows and Muses appear only if the measured songs call for them. Their sheets may be drawn meanwhile (struktured, 2026-12-23: "keep spending on art").
 - **Open, struktured's to answer:** when the Bard calls a Muse, does the song or the spell decide who answers?
 
 | Lead in the song | Who comes | Note |
@@ -136,6 +136,36 @@ struktured: "i didnt literally ask for a guitar UNLESS the song has a guitar its
 | **Ostina** | Already gliding when you notice her | Barely moves; the light runs round her shell, one coil a beat | Glides on, still playing, as if she never stopped |
 
 Draft captions, W1-safe. Sforza: "Sforza kicks the door in. The foes forget their lines." Ostina: "Ostina says it again. And again. The foes lose their thread."
+
+### Wardrobe, by world
+
+Clothes and materials change. The body, the pose, the silhouette and the kind of instrument do not: covered in shadow, each should still be the same Muse. The sound stays hers too, so a new instrument body must be one that could make it.
+
+| Muse | W2 suburban | W3 steampunk |
+|---|---|---|
+| **Dolce** | Quilted dressing gown, nightcap with a pom-pom; a pastel toy piano with chiming keys | Nightcap of buttoned leather, a pressure gauge for a brooch, steam rising off the bun; a brass music box with a crank |
+| **Stacc** | Sweatbands and a tracksuit top, a fizzy drink within reach; a marching-band snare on a strap | Waistcoat, a pocket watch swinging loose; a riveted snare struck by two little pistons |
+| **Brava** | Sequins, feather boa in place of the ruff; a shiny school-band trumpet | Brass goggles pushed up into the plume, high riveted collar; a horn with far too many valves |
+| **Basso** | Cardigan over the waistcoat, slippers; a dented school sousaphone | Boiler-man's apron and flat cap, moss gone sooty; a tuba plumbed from boiler pipe |
+| **Glissy** | Loud holiday shirt collar, the monocle now one lens of novelty glasses; a plastic slide whistle | Bow tie and a monocle with three swing-out lenses; a slide whistle made from a piston |
+| **Rubato** | Crocheted porch shawl; an upright piano with family photos on top | Travelling shawl, a railway ticket tucked in it; an upright player piano, its paper roll trailing |
+| **Tutti** | Matching school-choir jumpers, the odd one's inside out | Matching factory caps and neckerchiefs, the odd one's cap on backwards |
+| **Caesura** | Cardigan, reading glasses on a chain; a triangle hung from a library lamp | High collar, half-moon lenses; a triangle bent from polished pipe |
+
+| Muse | W4 industrial | W5 digital | W6 abstract |
+|---|---|---|---|
+| **Dolce** | Nightcap made from a hard-hat liner; keys salvaged from a time clock | Dimmed to a soft glow, as if in sleep mode; keys of light | A round shape, a drooping cap, one lit key |
+| **Stacc** | High-visibility vest, ear defenders askew; a snare made from an oil drum lid | Flickers between two poses; a drum pad that lights when struck | A few sharp angles, never quite still |
+| **Brava** | Ruff cut from hazard tape, and worn as if it were silk; a factory horn | Plume and ruff of bright scan lines; a horn with a glowing bell | One tall plume, one curve of gold |
+| **Basso** | Overalls, a union badge, moss in the seams; a tuba of ducting | Blocky, low-resolution, refuses to be updated; a tuba with a speaker for a bell | A wide low shape and a wide low circle |
+| **Glissy** | Boiler suit with one sleeve too long; a slide whistle of copper pipe | Leaves a trail of herself one step behind; a slider of light | One ribbon line and one ring for the monocle |
+| **Rubato** | Work coat round the shoulders like a shawl; a canteen piano missing its front | Shawl of fading light; a piano whose keys linger after they are played | Two wings, and a line of keys with the last one missing |
+| **Tutti** | Matching overalls, the odd one's a size too big | Three copies of one figure, the odd one the wrong colour | Three upright strokes, one leaning |
+| **Caesura** | Grey dust coat, pencil behind the ear; a triangle of rebar | A still figure in a flickering world; a triangle of thin light | An empty outline of an owl, and the triangle |
+
+- **W5 and W6 stay readable:** keep a dark outline round every figure, and no strobing. Stacc's flicker is a change of pose, not of brightness.
+- **Tutti sings; the odd one out is the joke.** Whatever the world, exactly one of the three is wrong, and it is always the same one.
+- Dolce wears the same nightcap shape everywhere, and Caesura's wing goes to the beak everywhere.
 
 ## 6. Story hooks (Phase 1, low scope, nothing built yet)
 
