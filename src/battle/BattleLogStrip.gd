@@ -178,6 +178,8 @@ func _fill(lines: int, px: int, width: float) -> void:
 		row.custom_minimum_size.y = _row_height(px)
 		var at: int = first + i
 		var line: String = _events[at] if at >= 0 else ""
+		if not fits(line, _font(), smallest(px), room):
+			line = short_form(line)
 		var own_px := px_for(line, _font(), px, room)
 		for key in [&"normal_font_size", &"bold_font_size", &"italics_font_size"]:
 			row.add_theme_font_size_override(key, own_px)
@@ -185,13 +187,28 @@ func _fill(lines: int, px: int, width: float) -> void:
 		row.modulate.a = AGE_ALPHA[lines - 1 - i]
 
 
+static func smallest(px: int) -> int:
+	return maxi(mini(BASE_PX, px), ceili(px * 0.75))
+
+
+static func fits(bbcode: String, font: Font, px: int, room: float) -> bool:
+	return font.get_string_size(plain(bbcode), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= room
+
+
 ## A line a little too long for a large Text Size gives up some size before it loses its end: "CRITICAL!" comes last.
 static func px_for(bbcode: String, font: Font, px: int, room: float) -> int:
-	var text := plain(bbcode)
-	for p in range(px, maxi(BASE_PX, ceili(px * 0.75)) - 1, -1):
-		if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, p).x <= room:
+	for p in range(px, smallest(px) - 1, -1):
+		if fits(bbcode, font, p, room):
 			return p
 	return px
+
+
+## Who, whom, the number and the crit, for a line that does not fit even smaller: "Rogue → Slime 38 CRIT". Any other line only drops its bracketed tail.
+static func short_form(bbcode: String) -> String:
+	var out := RegEx.create_from_string("\\s*\\([^()]*\\)\\s*$").sub(bbcode, "")
+	if out.contains(" attacks ") and out.contains(" damage!"):
+		out = out.replace(" attacks ", " → ").replace(" for ", " ")
+	return out.replace(" damage!", "").replace("CRITICAL!", "CRIT")
 
 
 static func plain(bbcode: String) -> String:

@@ -235,3 +235,16 @@ func test_a_critical_is_still_read_at_the_largest_text() -> void:
 	var px: int = _strip()._rows[1].get_theme_font_size("normal_font_size")
 	assert_gte(px, int(TextScale.scaled(BattleLogStrip.BASE_PX) * 0.75), "and stays large (%d px)" % px)
 	assert_eq(BattleLogStrip.px_for(LONG, _strip()._font(), 32, 700.0), 32, "a line that would not fit even so keeps its size and is cut")
+
+
+func test_the_short_form_keeps_who_whom_the_number_and_the_crit() -> void:
+	var hit := "[color=white]%s[/color] attacks [color=%s]%s[/color] for [color=yellow]%d[/color] damage!%s" % ["Rogue", "red", "Slime", 38, " [color=orange]CRITICAL![/color]"]
+	assert_eq(BattleLogStrip.plain(BattleLogStrip.short_form(hit)), "Rogue → Slime 38 CRIT")
+	assert_eq(BattleLogStrip.plain(BattleLogStrip.short_form("  → Cave Rat King takes 41 fire damage! (terrain 1.20x weather 1.00x)")).strip_edges(), "→ Cave Rat King takes 41 fire")
+	assert_eq(BattleLogStrip.short_form("Cleric uses Cure! Fighter recovers 28 HP."), "Cleric uses Cure! Fighter recovers 28 HP.", "a line of another kind is left alone")
+	assert_true(FileAccess.get_file_as_string("res://src/battle/BattleManager.gd").contains("[/color] attacks [color=%s]%s[/color] for [color=yellow]%d[/color] damage!%s"), "CONTROL: that is still how the fight words a hit")
+	GameState.text_size_scale = 2.0
+	_scene._fit_input_hint_bar()
+	_scene.log_message(hit.replace("Rogue", "Masterite Curator of the Flame").replace("Slime", "The Prismatic Construct"))
+	_state(false)
+	assert_true(_strip().shown_lines().back().ends_with("38 CRIT"), "a line far too long is shortened, not cut: %s" % _strip().shown_lines().back())
