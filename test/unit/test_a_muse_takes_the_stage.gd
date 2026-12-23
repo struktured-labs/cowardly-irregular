@@ -190,7 +190,7 @@ func test_a_taken_foe_corner_sends_her_to_the_other_one() -> void:
 	var scythe := {"rect": Rect2(900, 460, 200, 150), "weight": 1.0}
 	var both := _placed(FOE_MUSE, [goblin, scythe]).body_rect()
 	assert_almost_eq(both.end.y, 628.0, 0.01, "both taken: she stays on the bottom edge")
-	assert_lt(both.get_center().x, 642.5, "on her own side of it")
+	assert_gt(both.get_center().x, 642.5, "on the party's half: never closer to the middle than the foes' name plates")
 	assert_almost_eq(_placed(PARTY_MUSE, [scythe]).body_rect().get_center().y, 578.0, 0.01, "CONTROL: a party Muse slides too")
 	assert_gt(_placed(PARTY_MUSE, [scythe]).body_rect().get_center().x, 642.5, "and never crosses over to stand among the foes")
 
@@ -224,6 +224,7 @@ func test_she_steps_clear_when_the_menu_opens() -> void:
 		m.advance(0.1)
 	assert_false(m.body_rect().intersects(open[0]), "a cameo can roll just before the command menu opens; she moved off it: %s vs %s" % [m.body_rect(), open[0]])
 	assert_lt(m.position.distance_to(m._spot), 2.0, "and has walked there, not jumped only on paper")
+	assert_true(m.figure.flip_h, "to the party's corner, still facing in")
 
 
 func test_a_boss_mid_speech_keeps_the_corners() -> void:

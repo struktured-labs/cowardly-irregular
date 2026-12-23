@@ -287,19 +287,17 @@ func _step_clear_of_the_menu() -> void:
 		_take_spot()
 
 
-## Her side's corner. The foes' is often taken, and beside them she reads as one more to target (cowir-story): then she plays at them from the party's corner. Failing both, she slides along her own edge.
+## Her side's corner. The foes' is often taken, and among them she reads as one more to target (cowir-story), so then she plays at them from the party's side; only there does anyone slide.
 func _take_spot() -> void:
 	var blocks: Array = avoid.call() if avoid.is_valid() else []
 	var body := _body()
 	var half := body.size.x * 0.5
 	var left := Vector2(_left + half, _floor)
 	var right := Vector2(_right - half, _floor)
-	var at := right if for_party else left
-	if not for_party and overlap(left, body.size, blocks) > CLEAR_ENOUGH and overlap(right, body.size, blocks) <= CLEAR_ENOUGH:
-		at = right
-	else:
-		at = choose_spot(at.x, (_left + _right) * 0.5, _floor, body.size, blocks)
-	_facing = -1.0 if at.x > (_left + _right) * 0.5 else 1.0
+	var at := left
+	if for_party or overlap(left, body.size, blocks) > CLEAR_ENOUGH:
+		at = choose_spot(right.x, (_left + _right) * 0.5, _floor, body.size, blocks)
+	_facing = 1.0 if at == left else -1.0
 	_spot = at - Vector2((body.get_center().x - _box().x * 0.5) * _facing, 0.0)
 
 

@@ -10706,8 +10706,7 @@ func _stage_muse(muse: Dictionary, targets: Array) -> MuseCameo:
 	var after := 0.0
 	for key in _muse_cameos:
 		if is_instance_valid(_muse_cameos[key]):
-			var left: float = _muse_cameos[key].bow_out()
-			after = maxf(after, left if key == for_party else 0.0)
+			after = maxf(after, _muse_cameos[key].bow_out())
 	var cameo := MuseCameo.new()
 	cameo.name = "MuseCameo"
 	cameo.avoid = _muse_blocks
