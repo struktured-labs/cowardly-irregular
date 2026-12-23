@@ -3,7 +3,8 @@
 
 struktured on 2026-12-23: "world 1 art redo is good ship it". Stills: rd_pro__default, 320x180, 0.26 USD each, prompts in PROMPTS.
 
-    uv run --no-project --with pillow python tools/bg/gen_w1_painted_rd.py cave|plains|harmonia <still.png>
+    uv run --no-project --with pillow python tools/bg/gen_w1_painted_rd.py cave|plains <still.png>
+    ... harmonia <still without the castle.png> <still with it.png>
 
 The still is raised so the ground starts near native y 104, where fighters stand; the foot is stretched to fill, mostly behind the log strip.
 """
@@ -17,7 +18,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2] / "assets/battle_backdrops/layered"
 W, H, FRAMES, FOOT = 320, 180, 3, 44
-RAISE = {"cave": 14, "plains": 10, "harmonia": 24}
+RAISE = {"cave": 14, "plains": 10, "harmonia": 27}
 BAYER = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))
 PROMPTS = {
     "cave": "A storybook cave hall: rugged purple-grey rock with ledges and cracks, distant dim blue passage, wall torches with "
@@ -70,14 +71,13 @@ def torches_inward(im: Image.Image, by: int = 18) -> Image.Image:
     return out
 
 
-def hush(im: Image.Image, share: float, haze=(200, 200, 192), down_to: int = 112) -> Image.Image:
+def hush(im: Image.Image, share: float, haze=(200, 200, 192)) -> Image.Image:
     """Morning haze over the houses, so fighters read against the dark timber."""
     px = im.load()
     for y in range(H):
-        k = share * min(1.0, max(0.0, (down_to - y) / 12))
         for x in range(im.width):
-            if k and (im.mode == "RGB" or px[x, y][3]):
-                px[x, y] = snes(a + (b - a) * k for a, b in zip(px[x, y], haze)) + (() if im.mode == "RGB" else (255,))
+            if px[x, y][3]:
+                px[x, y] = (*snes(a + (b - a) * share for a, b in zip(px[x, y], haze)), 255)
     return im
 
 
@@ -121,7 +121,7 @@ def grass(base: Image.Image) -> Image.Image:
     for f, push in enumerate((0, 1, -1)):
         for y in range(84, 114):
             for x in range(W):
-                if x >= 78 and x < 246:
+                if x >= 78 and x < 246:  # the party and the foes stand here
                     continue
                 lean = push if y < 106 and (x // 5) % 2 else 0
                 px[f * W + x, y] = (*src[min(W - 1, max(0, x + lean)), y], 255)
@@ -170,25 +170,68 @@ def crystals(base: Image.Image) -> Image.Image:
     return out
 
 
-def hearths_and_flag() -> Image.Image:
-    """Smoke from the far houses, and Harmonia's blue pennant on the castle tower."""
+def chimneys(town: Image.Image) -> list[tuple[int, int]]:
+    """Two brick chimneys on the far houses; returns where their smoke starts."""
+    px, tops = town.load(), []
+    for x0 in (149, 184):
+        roof = next(y for y in range(H) if px[x0 + 1, y][3] and px[x0 + 1, y][0] > px[x0 + 1, y][1] + 12)
+        for y in range(roof - 7, roof + 2):
+            for x in range(x0, x0 + 4):
+                brick = (152, 104, 88) if x < x0 + 2 else (112, 72, 64)
+                px[x, y] = ((80, 56, 48) if y < roof - 5 else brick) + (255,)
+        tops.append((x0 + 1, roof - 9))
+    return tops
+
+
+def smoke(tops: list[tuple[int, int]]) -> Image.Image:
     out = blank()
     px = out.load()
     for f in range(FRAMES):
-        for cx, cy in ((149, 43), (183, 36)):
+        for cx, cy in tops:
             for n in range(4):
                 x, y, r = cx + (0, 1, 2, 1)[(n + f) % 4], cy - n * 5 - f, 1 + n // 2
                 for dy in range(-r, r + 1):
                     for dx in range(-r, r + 1):
                         if dx * dx + dy * dy <= r * r and 0 <= y + dy and (n < 2 or (x + dx + y + dy) % 2):
                             px[f * W + x + dx, y + dy] = (240, 240, 240, 255) if dy < 0 else (208, 216, 224, 255)
-        for y in range(7):
+    return out
+
+
+def castle(still: Image.Image, town: Image.Image, drop: int) -> Image.Image:
+    """Castle Harmonia, alone, cut from the first still: it stands where the second one is sky or hill, so behind the roofs.
+    Drawn only after Theron's reveal (layers.json "after"). Three frames of its blue pennant."""
+    src, front, out = still.convert("RGB").load(), town.load(), blank()
+    px = out.load()
+
+    def open_air(x: int, y: int) -> bool:
+        r, g, b, a = front[x, y]
+        return not a or g >= r
+    for f in range(FRAMES):
+        for y in range(25, 58):
+            for x in range(158, 212):
+                r, g, b = src[x, y]
+                if r > g + 2 and r > b + 20 and 0 <= y + drop < H and open_air(x, y + drop):
+                    px[f * W + x, y + drop] = (*snes((r, g, b)), 255)
+        top = 27 + drop
+        for y in range(max(0, top - 7), top + 1):
             px[f * W + 187, y] = (72, 48, 40, 255)
         for n in range(9):
             droop = ((n + f * 2) // 3) % 2
-            for y in range(1 + droop, 5 + droop - n // 4):
-                px[f * W + 188 + n, y] = (48, 80, 176, 255) if y < 3 + droop else (32, 56, 136, 255)
+            for y in range(top - 6 + droop, top - 2 + droop - n // 4):
+                if y >= 0:
+                    px[f * W + 188 + n, y] = (48, 80, 176, 255) if y < top - 4 + droop else (32, 56, 136, 255)
     return out
+
+
+def shade(im: Image.Image, x_from: int = 196) -> Image.Image:
+    """The right-hand houses stand in shade, so the Cleric's white robe reads against them."""
+    px = im.load()
+    for x in range(x_from, W):
+        for y in range(24, 114 + (x - x_from) * 27 // 100):  # down to where the walls meet the square
+            r, g, b, a = px[x, y]
+            if a and r + g + b > 330 and r >= g:
+                px[x, y] = (*snes((r * 0.74, g * 0.74, b * 0.82)), 255)
+    return im
 
 
 def save(place: str, layers: list[tuple[str, Image.Image, dict]]) -> None:
@@ -202,7 +245,7 @@ def save(place: str, layers: list[tuple[str, Image.Image, dict]]) -> None:
 
 if __name__ == "__main__":
     where, base = sys.argv[1], None
-    base = raised(Image.open(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else RAISE[where])
+    base = raised(Image.open(sys.argv[2]), RAISE[where])
     if where == "cave":
         base = torches_inward(base)
     moving = lambda fps: {"frames": FRAMES, "fps": fps}
@@ -212,5 +255,9 @@ if __name__ == "__main__":
         save(where, [("sky.png", sky(), {}), ("clouds.png", None, {"drift": -2.0}), ("hills.png", without_sky(base), {}),
                      ("ground.png", grass(base), moving(1.5))])
     else:
-        save(where, [("sky.png", sky(), {}), ("clouds.png", None, {"drift": -1.5}), ("town.png", hush(without_sky(base), 0.3), {}),
-                     ("smoke.png", hearths_and_flag(), moving(2.0))])
+        town = shade(hush(without_sky(base), 0.3))
+        keep = castle(Image.open(sys.argv[3]), town, drop=30 - RAISE[where] - 25)
+        tops = chimneys(town)
+        save(where, [("sky.png", sky(), {}), ("clouds.png", None, {"drift": -1.5}), ("town.png", town, {}),
+                     ("castle.png", keep, {**moving(3.0), "after": "cutscene_flag_world1_harmonia_after_cave_complete"}),
+                     ("smoke.png", smoke(tops), moving(2.0))])
