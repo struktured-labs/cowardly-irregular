@@ -1,14 +1,19 @@
 extends SceneTree
 
 ## Real battle screenshots of the Muse cameo. Run via tools/muse_cameo_shots.sh (sandboxed). -> tmp/muse_cameo/<name>.png
+## Args: [label] [monster ids...]; default "slimes slime bat goblin".
 ## Uses each Muse's own sheet; one without a sheet is drawn as a stand-in blob, and its [MUSE-SHOT] line says so.
 
 const OUT := "res://tmp/muse_cameo"
+var _label := "slimes"
 
 
 func _init() -> void:
 	await process_frame
 	await process_frame
+	var args := OS.get_cmdline_user_args()
+	var foes: Array = Array(args.slice(1)) if args.size() > 1 else ["slime", "bat", "goblin"]
+	_label = args[0] if args.size() > 0 else _label
 	var gs = root.get_node_or_null("GameState")
 	var hints = load("res://src/ui/TutorialHints.gd")
 	for id in hints.HINTS.keys():
@@ -21,7 +26,7 @@ func _init() -> void:
 	gl._close_title_screen()
 	await process_frame
 	gl._create_party()
-	await gl._start_battle_async(["slime", "bat", "goblin"], true)
+	await gl._start_battle_async(foes, true)
 	var scene := _find(root)
 	if scene == null:
 		print("[MUSE-SHOT] FAIL: no BattleScene")
@@ -29,6 +34,7 @@ func _init() -> void:
 		return
 	for i in 150:
 		await process_frame
+	print("[MUSE-SHOT] party=%d foes=%d" % [scene.party_sprite_nodes.size(), scene.enemy_sprite_nodes.size()])
 	for id in ["dolce", "brava", "glissy", "basso"]:
 		await _shoot(scene, id, "")
 	var actor = root.get_node("BattleManager").player_party[0]
@@ -63,7 +69,7 @@ func _shoot(scene: Node, id: String, tag: String) -> void:
 			m.advance(0.05)
 		await process_frame
 		await process_frame
-		root.get_viewport().get_texture().get_image().save_png("%s/%s%s_%d.png" % [OUT, id, tag, int(at * 100)])
+		root.get_viewport().get_texture().get_image().save_png("%s/%s_%s%s_%d.png" % [OUT, _label, id, tag, int(at * 100)])
 	print("[MUSE-SHOT] SCREEN %s%s spot=%s facing=%.0f standin=%s" % [id, tag, m._spot, m._facing, standin])
 	m.queue_free()
 	for c in scene.get_children():
