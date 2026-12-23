@@ -201,4 +201,7 @@ func test_a_step_with_no_marker_says_where_it_happens() -> void:
 				met += 1
 				assert_true(str(o.get("description", "")).contains(steps[step]), "%s step %d does not say where: '%s'" % [qid, step, o.get("description", "")])
 		assert_eq(met, steps.size(), "CONTROL: %s has the steps judged here" % qid)
-	assert_false(str(QuestSystem.get_quest("world5_allocated_never_freed").get("objectives", [])).contains("remember_all"), "the objective names the function before the process table shows it")
+	## Step 2 is where the process table shows the name; step 3's choices may use it.
+	var leak: Array = QuestSystem.get_quest("world5_allocated_never_freed").get("objectives", [])
+	for i in 2:
+		assert_false(str(leak[i].get("description", "")).contains("remember_all"), "step %d names the function before the process table shows it" % (i + 1))
