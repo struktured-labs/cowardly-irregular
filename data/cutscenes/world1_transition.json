@@ -4,7 +4,8 @@
   "world": 1,
   "trigger": "world1_epilogue_complete",
   "background": "harmonia_square_portal",
-  "description": "The party stands at the portal in Harmonia's square. They read the last page of Mordaine's ledger \u2014 a map of phases, not accounts. Five more worlds like this one. The Fighter steps through first.",
+  "description": "The party stands at the portal in Harmonia's square. They read the last page of Mordaine's ledger — a map of phases, not accounts. Five more worlds like this one. The Fighter steps through first.",
+  "music_carries_on": true,
   "steps": [
     {
       "type": "stop_music"
@@ -73,6 +74,10 @@
       "text": "The Fighter stepped through first. He always did. Not because he wasn't afraid. Because someone had to, and he had decided a long time ago that the someone would be him."
     },
     {
+      "type": "play_music",
+      "track": "cutscene_w2_portal_arrival"
+    },
+    {
       "type": "play_sfx",
       "sfx": "portal_activate"
     },
@@ -92,7 +97,7 @@
     {
       "type": "narration",
       "lines": [
-        "The medieval world didn't end behind them \u2014 it simply stopped being relevant. Like a chapter in a book no one was reading anymore.",
+        "The medieval world didn't end behind them — it simply stopped being relevant. Like a chapter in a book no one was reading anymore.",
         "Somewhere, something calibrated."
       ]
     },
@@ -105,7 +110,7 @@
       "lines": [
         {
           "speaker": "Mage",
-          "text": "The combat scripts \u2014 they came through. Different syntax, same logic. The automation translated.",
+          "text": "The combat scripts — they came through. Different syntax, same logic. The automation translated.",
           "theme": "mage",
           "portrait": "mage",
           "_condition": "playstyle_autobattle"
@@ -117,7 +122,7 @@
       "lines": [
         {
           "speaker": "Bard",
-          "text": "We didn't miss anything back there, did we? I keep feeling like we left something unfinished. Phil said something about dreams \u2014 metal walls, blinking lights. I wrote it all down.",
+          "text": "We didn't miss anything back there, did we? I keep feeling like we left something unfinished. Phil said something about dreams — metal walls, blinking lights. I wrote it all down.",
           "theme": "bard",
           "portrait": "bard",
           "_condition": "playstyle_completionist"

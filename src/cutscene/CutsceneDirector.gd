@@ -123,6 +123,9 @@ var _current_world: int = 0
 ## restore below silently no-opped — leaving the cutscene's own music playing
 ## over gameplay. Verified at runtime 2026-07-26; same family as bug 2801.
 var _pre_cutscene_music: Dictionary = {}
+## `music_carries_on`: this scene's song runs into the scene chained after it, which then owes the map its bed. With none chained, the bed comes back at once.
+var _music_carries_on: bool = false
+var _bed_owed_by_the_next: Dictionary = {}
 ## #764: `music_after` names an AREA bed to crossfade into when a keep_music scene that owns its track ends (Harmonia prologue → town theme).
 var _music_after_area: String = ""
 
@@ -402,6 +405,7 @@ func play_cutscene(cutscene_id: String, replay: bool = false) -> void:
 		_pre_cutscene_music = _world_bed_snapshot()
 		SoundManager.fade_out_music(0.3)
 		await get_tree().create_timer(0.3).timeout
+	_take_the_owed_bed(data)
 
 	cutscene_started.emit(cutscene_id)
 
@@ -462,6 +466,7 @@ func play_cutscene_from_data(cutscene_id: String, data: Dictionary, replay: bool
 		_pre_cutscene_music = _world_bed_snapshot()
 		SoundManager.fade_out_music(0.3)
 		await get_tree().create_timer(0.3).timeout
+	_take_the_owed_bed(data)
 
 	cutscene_started.emit(cutscene_id)
 	_freeze_player()
@@ -1026,6 +1031,13 @@ func _armed_bed() -> Dictionary:
 	if SoundManager and SoundManager.has_method("armed_area_state"):
 		return SoundManager.armed_area_state()
 	return {}
+
+
+func _take_the_owed_bed(data: Dictionary) -> void:
+	_music_carries_on = bool(data.get("music_carries_on", false)) and not _replay
+	if not _bed_owed_by_the_next.is_empty():
+		_pre_cutscene_music = _bed_owed_by_the_next
+		_bed_owed_by_the_next = {}
 
 
 func _should_fade_music_for(data: Dictionary) -> bool:
@@ -2942,7 +2954,9 @@ func _end_cutscene() -> void:
 	# Goes through restore_music_state so an AREA bed comes back via
 	# play_area_music (which re-derives world/interior variants) rather than a
 	# raw track name, and so a map-set bed restores at all.
-	if not _pre_cutscene_music.is_empty() and SoundManager:
+	if _music_carries_on and not _aborted:
+		_bed_owed_by_the_next = _pre_cutscene_music
+	elif not _pre_cutscene_music.is_empty() and SoundManager:
 		SoundManager.restore_music_state(_pre_cutscene_music)
 	elif _music_after_area != "" and not _music_stopped_by_step and not _replay:
 		_crossfade_to_area_after(_music_after_area)
@@ -2981,6 +2995,9 @@ func _end_cutscene() -> void:
 	_aborted = false
 	_black_held_for_chain = hold_black  # set BEFORE the emit, so a chained scene's first step sees it
 	cutscene_finished.emit(finished_id)
+	if not _active and not _bed_owed_by_the_next.is_empty():  # nothing was chained to carry the song into
+		SoundManager.restore_music_state(_bed_owed_by_the_next)
+		_bed_owed_by_the_next = {}
 	if hold_black:
 		if not _active:
 			_black_held_for_chain = false
