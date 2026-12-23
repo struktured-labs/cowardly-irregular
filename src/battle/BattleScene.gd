@@ -5808,8 +5808,11 @@ func _on_selection_turn_started(combatant: Combatant) -> void:
 	"""Handle selection turn start - show menu for player"""
 	_command_menu.invalidate_alive_cache()
 	log_message("[color=aqua]%s selecting...[/color]" % combatant.combatant_name)
-	_update_turn_info()
-	_update_ui()
+	if BattleManager.opening_auto_turn or not (combatant in BattleManager.player_party):
+		_repaint_soon()
+	else:
+		_update_turn_info()
+		_update_ui()
 
 	# Show Win98 menu for player selection (use BattleManager.player_party for correct object identity)
 	var is_player = combatant in BattleManager.player_party
@@ -5832,6 +5835,26 @@ func _on_selection_turn_ended(combatant: Combatant) -> void:
 	# Return the active PC to formation (no-op for enemies).
 	_step_active_pc(combatant, false)
 	_tell_enemy_advance(combatant)
+	_repaint_soon()
+
+
+var _repaint_asked := false
+
+
+## Turn order and side panels, once, at the end of this frame. A round's automatic turns are all chosen inside one frame, and each one
+## rebuilt the whole strip twice over for a picture nobody saw: ~600 nodes, one slow frame a round in a grind (closing probe, .930).
+func _repaint_soon() -> void:
+	if _repaint_asked:
+		return
+	_repaint_asked = true
+	_repaint_now.call_deferred()
+
+
+func _repaint_now() -> void:
+	_repaint_asked = false
+	if not is_inside_tree():
+		return
+	_update_turn_info()
 	_update_ui()
 
 
@@ -5840,8 +5863,7 @@ func _on_execution_phase_started() -> void:
 	log_message("\n[color=yellow]>>> Execution Phase[/color]")
 	# Brief low pulse to signal the action window opening
 	SoundManager.play_ui("phase_execute")
-	_update_turn_info()
-	_update_ui()
+	_repaint_soon()
 
 
 ## A turn lost to a status had NO audio at all. BattleManager's six skip paths (stun,
@@ -5906,7 +5928,7 @@ func _on_action_executing(combatant: Combatant, action: Dictionary) -> void:
 	if combatant in BattleManager.enemy_party and str(action.get("type", "")) in ["attack", "ability"] \
 			and randf() < float(BossBarks.data().get("windup_chance", 0.5)):
 		_boss_bark(combatant, "windup")
-	_update_turn_info()
+	_repaint_soon()
 	_track_advance_run_begin(combatant, action)
 
 	# Placed above the animator lookup deliberately — that guard returns early for any
@@ -7410,7 +7432,7 @@ func _on_action_executed(combatant: Combatant, action: Dictionary, targets: Arra
 	"""Handle action execution — play buff/debuff/status sounds based on ability effect"""
 	_track_advance_run_step(combatant, action, targets)
 	_spend_enemy_tell(combatant, action)
-	_update_ui()
+	_repaint_soon()
 	_check_masterite_phase2_music_swap()
 	# msg 2749 cycle 12: clear the acting-combatant cache once the action fully resolves. Damage_dealt emits from status ticks / reactive counters that fire OUTSIDE an action window now attribute to null, matching the "no acting combatant" fact rather than the last completed action.
 	_last_acting_combatant = null
