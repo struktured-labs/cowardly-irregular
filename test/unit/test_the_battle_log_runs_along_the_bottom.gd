@@ -292,3 +292,23 @@ func test_no_enemy_name_or_bar_starts_behind_the_strip_at_any_text_size() -> voi
 			var end: float = (plate.get_global_transform() * Rect2(Vector2.ZERO, plate.size)).end.y
 			assert_lte(end, scene._log_strip.highest_top(), "%.1f: %s stands clear" % [s, (sprite.get_node("NameLabel") as Label).text])
 			assert_eq(sprite.get_meta("home_position"), scene._enemy_base_positions[scene.enemy_sprite_nodes.find(sprite)], "both books agree")
+
+
+## cowir-battle's catch: it runs again after layout, so it must not add to itself or catch a lunger mid-swing.
+func test_seating_the_enemies_twice_changes_nothing_and_spares_a_lunger() -> void:
+	GameState.text_size_scale = 2.0
+	var scene: Control = load("res://src/battle/BattleScene.tscn").instantiate()
+	scene.managed_by_game_loop = true
+	scene.forced_enemies = ["slime", "bat", "goblin"]
+	add_child_autofree(scene)
+	for i in 4:
+		await get_tree().process_frame
+	scene._seat_enemies_above_the_log()
+	var rests: Array = scene.enemy_sprite_nodes.map(func(s): return s.get_meta("home_position"))
+	assert_true(scene.enemy_sprite_nodes.any(func(s): return s.has_meta("log_lifted_from")), "CONTROL: at 200% somebody had to be lifted")
+	var lunger: Node2D = scene.enemy_sprite_nodes[0]
+	lunger.position += Vector2(140, 20)
+	var mid: Vector2 = lunger.position
+	scene._seat_enemies_above_the_log()
+	assert_eq(scene.enemy_sprite_nodes.map(func(s): return s.get_meta("home_position")), rests, "the rests do not creep up")
+	assert_eq(lunger.position, mid, "an enemy mid-lunge is left to its own tween")

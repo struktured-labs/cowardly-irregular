@@ -1282,6 +1282,7 @@ func _run_party_relayout() -> void:
 	_party_relayout_queued = false
 	if is_inside_tree():
 		_place_party(true)
+		_seat_enemies_above_the_log()
 		_compact_party_panel()
 
 
@@ -1356,6 +1357,7 @@ func _place_party(animate: bool) -> void:
 
 
 ## An enemy whose name and HP bar would sit behind the log strip stands a little higher. Both are children of its sprite.
+## Runs again whenever the layout settles, so it works from the rest it lifted, never from where a lunge or the idle sway has the sprite.
 const ENEMY_BAR_BELOW_NAME := 10.0
 const ENEMY_MAX_LIFT := 40.0
 
@@ -1365,13 +1367,26 @@ func _seat_enemies_above_the_log() -> void:
 	var ground: float = _log_strip.highest_top() - 2.0
 	for sprite in enemy_sprite_nodes:
 		var plate := sprite.get_node_or_null("NamePlate") as Control if is_instance_valid(sprite) else null
-		if plate == null:
+		if plate == null or not sprite.has_meta("home_position"):
 			continue
-		var over: float = (plate.get_global_transform() * Rect2(Vector2.ZERO, plate.size)).end.y + ENEMY_BAR_BELOW_NAME - ground
-		if over > 0.0:
-			var rest: Vector2 = sprite.position - Vector2(0.0, minf(over, ENEMY_MAX_LIFT))
-			sprite.position = rest
-			_set_enemy_rest(sprite, rest)
+		var rest: Vector2 = sprite.get_meta("home_position")
+		## Its own ground: the rest before our lift, unless something else has moved it since.
+		var lifted: Vector2 = sprite.get_meta("log_lifted_to", Vector2.INF)
+		var from: Vector2 = sprite.get_meta("log_lifted_from") if rest == lifted else rest
+		var below: float = (plate.position.y + plate.size.y * plate.scale.y) * sprite.scale.y + ENEMY_BAR_BELOW_NAME
+		var parent_y: float = (sprite.get_parent() as Node2D).global_position.y if sprite.get_parent() is Node2D else 0.0
+		var to: Vector2 = from - Vector2(0.0, clampf(parent_y + from.y + below - ground, 0.0, ENEMY_MAX_LIFT))
+		if to == rest:
+			continue
+		sprite.set_meta("log_lifted_from", from)
+		sprite.set_meta("log_lifted_to", to)
+		if absf(sprite.position.x - rest.x) < 1.0 and absf(sprite.position.y - rest.y) < ENEMY_AT_REST_SWAY:
+			sprite.position += to - rest
+		_set_enemy_rest(sprite, to)
+
+
+## More than this from its rest and an enemy is lunging, not swaying; its own tween takes it home.
+const ENEMY_AT_REST_SWAY := 8.0
 
 
 func _shift_area(area: Control, dx: float) -> void:
