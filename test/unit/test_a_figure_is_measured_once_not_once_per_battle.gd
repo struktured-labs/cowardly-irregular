@@ -49,6 +49,7 @@ func test_the_next_battles_texture_uses_the_first_measurement() -> void:
 
 func test_a_speakers_head_is_found_once() -> void:
 	Bubble.head_point_of(_frame(0))
+	assert_eq(Bubble._head_cache.size(), 1, "the first search is remembered")
 	Aura.remember(Bubble._head_cache, _frame(0), Vector2(7, 9))
 	assert_eq(Bubble.head_point_of(_frame(0)), Vector2(7, 9), "a new texture on the same frame is answered from the cache")
 
