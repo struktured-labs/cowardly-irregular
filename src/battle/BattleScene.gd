@@ -1216,8 +1216,8 @@ func _layout_party_ranks() -> void:
 	_seat_above_the_log(n)
 
 
-## struktured 2026-12-23, on the log strip: "concerned the bard might lose real estate". When the lowest feet would stand behind it the whole
-## formation closes up a little, evenly from its top member down, so its shape and order stay; one that clears the strip is left as it is.
+## struktured 2026-12-23, on the log strip: "concerned the bard might lose real estate". When the lowest feet would stand behind it, every
+## formation closes up by the same share, from its top member down; so shape and order stay, and changing formation hops nobody twice.
 const LOG_STRIP_FEET_GAP := 4.0
 const FORMATION_MIN_SQUEEZE := 0.8
 var _party_lift: Array[float] = []
@@ -1226,25 +1226,28 @@ func _seat_above_the_log(n: int) -> void:
 	_party_lift.clear()
 	if _log_strip == null or not is_instance_valid(_log_strip) or not _log_strip_is_wanted():
 		return
-	var ys: Array[float] = []
-	var top := INF
-	var low := -INF
-	var feet := -INF
-	for i in n:
-		var sprite = party_sprite_nodes[i]
-		var y: float = _party_slot(i).y if is_instance_valid(sprite) else 0.0
-		ys.append(y)
-		if not is_instance_valid(sprite):
-			continue
-		top = minf(top, y)
-		low = maxf(low, y)
-		feet = maxf(feet, y + AdvanceAuraClass.figure_rect_in_sprite(sprite, &"idle").end.y)
-	var over: float = feet - (_log_strip.rect_for(false).position.y - LOG_STRIP_FEET_GAP)
-	if over <= 0.0 or low - top <= 0.0:
+	var ground: float = _log_strip.highest_top() - LOG_STRIP_FEET_GAP
+	var keep := 1.0
+	for f in PartyFormation.size():
+		var ys := _formation_ys(n, f)
+		var span: float = ys.max() - ys.min()
+		var over: float = ys.max() + PARTY_FEET_BELOW_SLOT - ground
+		if over > 0.0 and span > 0.0:
+			keep = minf(keep, 1.0 - over / span)
+	keep = maxf(keep, FORMATION_MIN_SQUEEZE)
+	if keep >= 1.0:
 		return
-	var keep: float = maxf(FORMATION_MIN_SQUEEZE, 1.0 - over / (low - top))
-	for y in ys:
-		_party_lift.append((y - top) * (1.0 - keep))
+	var now := _formation_ys(n, -1)
+	for y in now:
+		_party_lift.append((y - now.min()) * (1.0 - keep))
+
+
+func _formation_ys(n: int, formation: int) -> Array:
+	var out: Array = []
+	for i in n:
+		var y: float = party_positions[i].global_position.y if i < party_positions.size() else 100.0 + i * 100
+		out.append(y + _get_formation_offset(i, party_members.size(), formation).y)
+	return out
 
 
 ## Where member i rests: its slot, raised when the log strip needs the ground.
@@ -1350,6 +1353,25 @@ func _place_party(animate: bool) -> void:
 			create_tween().tween_property(sprite, "position", rest, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		else:
 			sprite.position = rest
+
+
+## An enemy whose name and HP bar would sit behind the log strip stands a little higher. Both are children of its sprite.
+const ENEMY_BAR_BELOW_NAME := 10.0
+const ENEMY_MAX_LIFT := 40.0
+
+func _seat_enemies_above_the_log() -> void:
+	if _log_strip == null or not is_instance_valid(_log_strip) or not _log_strip_is_wanted():
+		return
+	var ground: float = _log_strip.highest_top() - 2.0
+	for sprite in enemy_sprite_nodes:
+		var plate := sprite.get_node_or_null("NamePlate") as Control if is_instance_valid(sprite) else null
+		if plate == null:
+			continue
+		var over: float = (plate.get_global_transform() * Rect2(Vector2.ZERO, plate.size)).end.y + ENEMY_BAR_BELOW_NAME - ground
+		if over > 0.0:
+			var rest: Vector2 = sprite.position - Vector2(0.0, minf(over, ENEMY_MAX_LIFT))
+			sprite.position = rest
+			_set_enemy_rest(sprite, rest)
 
 
 func _shift_area(area: Control, dx: float) -> void:
@@ -1730,6 +1752,7 @@ func _create_battle_sprites() -> void:
 		# target selection (`is_selecting_target`); ignored otherwise. Uses
 		# input_pickable for cleanest event routing.
 		_add_enemy_click_target(sprite, i)
+	_seat_enemies_above_the_log()
 
 
 func _add_enemy_click_target(sprite: AnimatedSprite2D, enemy_idx: int) -> void:

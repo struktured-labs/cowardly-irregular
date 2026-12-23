@@ -258,7 +258,7 @@ func test_every_formation_stands_above_the_strip_with_its_shape_kept() -> void:
 	for f in _scene.PartyFormation.size():
 		_scene.current_formation = f
 		_scene._place_party(false)
-		var top: float = _strip().rect_for(false).position.y
+		var top: float = _strip().highest_top()
 		var slots: Array = range(5).map(func(i): return _scene._party_slot(i).y)
 		var homes: Array = range(5).map(func(i): return _scene._party_home(i).y)
 		for i in 5:
@@ -270,4 +270,25 @@ func test_every_formation_stands_above_the_strip_with_its_shape_kept() -> void:
 					assert_lt(homes[i], homes[j], "formation %d keeps its order" % f)
 		assert_almost_eq(homes.min(), slots.min(), 0.01, "formation %d: the top member does not move" % f)
 		closed_up += 1 if homes != slots else 0
-	assert_gt(closed_up, 0, "CONTROL: at least one formation had to close up")
+	assert_eq(closed_up, _scene.PartyFormation.size(), "all of them close up by the same share, so changing formation hops nobody twice")
+
+
+func test_no_enemy_name_or_bar_starts_behind_the_strip_at_any_text_size() -> void:
+	for s in [1.0, 1.5, 2.0]:
+		GameState.text_size_scale = s
+		var scene: Control = load("res://src/battle/BattleScene.tscn").instantiate()
+		scene.managed_by_game_loop = true
+		scene.forced_enemies = ["slime", "bat", "goblin"]
+		add_child_autofree(scene)
+		for i in 4:
+			await get_tree().process_frame
+		assert_eq(scene.enemy_sprite_nodes.size(), 3, "CONTROL: three enemies stand at %.1f" % s)
+		scene._seat_enemies_above_the_log()
+		for sprite in scene.enemy_sprite_nodes:
+			var plate := sprite.get_node_or_null("NamePlate") as Control
+			assert_not_null(plate, "CONTROL: it has a name")
+			if plate == null:
+				continue
+			var end: float = (plate.get_global_transform() * Rect2(Vector2.ZERO, plate.size)).end.y
+			assert_lte(end, scene._log_strip.highest_top(), "%.1f: %s stands clear" % [s, (sprite.get_node("NameLabel") as Label).text])
+			assert_eq(sprite.get_meta("home_position"), scene._enemy_base_positions[scene.enemy_sprite_nodes.find(sprite)], "both books agree")

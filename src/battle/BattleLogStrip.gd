@@ -159,6 +159,11 @@ func rect_for(choosing: bool) -> Rect2:
 	return Rect2(left, bottom - h, maxf(0.0, right - left), h)
 
 
+## The highest the strip reaches in either state: whoever stands above this stays clear of it all fight long.
+func highest_top() -> float:
+	return minf(rect_for(true).position.y, rect_for(false).position.y)
+
+
 func _row_height(px: int) -> float:
 	return ceilf(_font().get_height(px)) + 2.0
 
