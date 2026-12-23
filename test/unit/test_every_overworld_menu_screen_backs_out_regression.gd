@@ -83,15 +83,27 @@ func _press_back() -> void:
 var _held_flags: Dictionary = {}
 
 
-## The companion's Ask row is the one conditional row: the sweep runs with him in the party so it is offered.
+var _held_constants: Dictionary = {}
+var _was_remote: bool
+
+
+## Two rows are conditional: the companion's Ask, and Party Chat on a TV remote with a chat waiting. The sweep runs with both offered.
 func before_each() -> void:
 	_held_flags = GameState.story_flags.duplicate(true)
+	_held_constants = GameState.game_constants.duplicate(true)
+	_was_remote = KeyLabel.tv_remote
+	KeyLabel.tv_remote = true
+	for flag in PartyChatSystem.REGISTRY["world1_chapter2"]["unlock"]:
+		GameState.game_constants[flag] = true
+	GameState.game_constants.erase("party_chat_viewed_world1_chapter2")
 	GameState.set_story_flag(CompanionData.FLAG_WITH_PARTY, true)
 
 
 func after_each() -> void:
 	Input.action_release("ui_cancel")
 	GameState.story_flags = _held_flags
+	GameState.game_constants = _held_constants
+	KeyLabel.tv_remote = _was_remote
 
 
 func test_every_screen_the_menu_opens_closes_on_one_back() -> void:
@@ -114,7 +126,7 @@ func test_every_screen_the_menu_opens_closes_on_one_back() -> void:
 	## Today the row set is state-independent — BASE_MENU_OPTIONS is copied whole and `teleport` is
 	## appended unconditionally ("always visible", struktured 2026-08-22) — so this pins a property
 	## that holds rather than repairing one that does not. It reds the day a row becomes conditional.
-	## One row is conditional since the companion landed (`companion_ask`); before_each sets its flag so the sweep still walks every row.
+	## Two rows are conditional now (`companion_ask`, `party_chat`); before_each offers both so the sweep still walks every row.
 	var live_ids: Array[String] = []
 	for id in ids:
 		live_ids.append(str(id))

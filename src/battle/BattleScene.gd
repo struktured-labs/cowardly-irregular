@@ -1114,6 +1114,8 @@ func _apply_battle_speed_index(index: int) -> void:
 	log_message("[color=gray]Battle speed: %s[/color]" % BATTLE_SPEED_LABELS[_battle_speed_index])
 	## ASK Win98Menu, do not restate: speed is raw JOY_BUTTON_Y with no InputMap action, and that file
 	## is where the pad/keyboard decision already lives — "X" is Nintendo-only and ✕ is Cancel on a DualSense.
+	if Win98Menu.remote_only():
+		return  # its row in the battle menu says how
 	_show_hint("speed_toggle", "Tap %s for a faster battle, hold it for a slower one. Higher speeds skip animations for faster grinding." % Win98MenuClass.speed_hint())
 
 
