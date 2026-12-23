@@ -28,12 +28,20 @@ extends GutTest
 const CD := preload("res://src/cutscene/CutsceneDialogue.gd")
 
 
+var _saved_scale: float = 1.0
+
+
+## This duck follows game time on purpose (test_mixer_clock_tweens_ignore_time_scale_regression): a CutsceneDialogue only runs at 1.0.
+## A battle scale (0.25) left by an earlier file made every _settle here read the fade 45% done.
 func before_each() -> void:
+	_saved_scale = Engine.time_scale
+	Engine.time_scale = 1.0
 	SoundManager.duck_music_for_dialogue(false)
 
 
 func after_each() -> void:
 	SoundManager.duck_music_for_dialogue(false)
+	Engine.time_scale = _saved_scale
 
 
 func _db() -> float:
