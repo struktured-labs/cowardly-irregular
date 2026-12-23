@@ -65,7 +65,7 @@ const _READ_FROM := {
 	"harmonia_inn_notice": Vector2i(10, 14),
 	"harmonia_market_prices": Vector2i(17, 26),
 	"harmonia_grut_stall": Vector2i(26, 26),
-	"harmonia_broken_cart": Vector2i(35, 26),
+	"harmonia_broken_cart": Vector2i(34, 26),  # two cells clear of "???", who stands at (36, 26)
 	"harmonia_north_ridge": Vector2i(28, 3),
 }
 
@@ -665,7 +665,10 @@ func _setup_npcs() -> void:
 		"I'm still gonna be just like you when I grow up. But I'm never writing anybody down in a ledger. Ever."
 	]
 	var kid = _create_npc("Young Pip", "child", Vector2(25 * TILE_SIZE, 14 * TILE_SIZE), _pip_after_chancellor if _chancellor_gone else (_pip_post if _after_cave_done else _pip_pre))
-	npcs.add_child(kid)
+	if not _is_night:  # a child is in bed
+		npcs.add_child(kid)
+	else:
+		kid.free()
 
 	# === SIDE-QUEST GIVERS (dialogue owned by QuestSystem when quest business exists) ===
 
@@ -778,6 +781,8 @@ func _setup_npcs() -> void:
 	temporal.sprite_archetype = "dr_temporal"
 	npcs.add_child(temporal)
 
+	_setup_working_villagers(_after_cave_done, _chancellor_gone, _is_night)
+
 	# === WANDERING VILLAGERS ===
 	# Three ambient NPCs walk short loops to make the village feel lived-in.
 	# Each uses a 4-frame walk-cycle archetype shipped in bb60068 (head-locked).
@@ -800,7 +805,10 @@ func _setup_npcs() -> void:
 		"merchant",
 		"merchant"
 	)
-	npcs.add_child(merchant)
+	if not _is_night:
+		npcs.add_child(merchant)
+	else:
+		merchant.free()
 
 	# Patrolling guard — north horizontal path at row 5 (clear from x=10
 	# through x=20 between the magic / armor shops and the weapon shop).
@@ -979,3 +987,67 @@ func _phil_notebook_entries() -> Array:
 		{"heading": "Entry 41", "body": "The scholar says the corruption is in the forest.\n\nHe is right. He has not said where else it is, because he has not looked at anyone recently."},
 	])
 	return pages
+
+
+## People with something to do, on the lawns nobody stood on; by night they have gone home and the lamplighter walks the square.
+## [name, type, look, cell, lines before the cave, after it, after Mordaine]
+const _WORKING_VILLAGERS := [
+	["Berit", "villager", "old_woman", Vector2i(23, 18), [
+		"Mind the washing. That's the Elder's other robe. He has two, and he'd like it known.",
+		"The well water used to be good for linen. Lately it comes up cold enough to hum."
+	], [
+		"Whites are coming up white again. I'm not saying that was you. I'm saying it was Tuesday.",
+		"Five sets of cave clothes, if I'm any judge. Leave them by the well. No charge. Well. Some charge."
+	], [
+		"The castle sent its sheets down. Four hundred years of sheets.",
+		"They asked nicely. Nobody up there has ever asked nicely."
+	]],
+	["Market Seller Odette", "merchant", "young_woman", Vector2i(19, 25), [
+		"Turnips and onions. The rest is a list of things I don't have.",
+		"The carts stopped coming three weeks ago. I still set out the empty baskets. It looks like optimism."
+	], [
+		"A cart came! With wheels! Please buy some cheese.",
+		"I don't know whose cheese it was. I have decided not to know."
+	], [
+		"Somebody from the castle bought ONE onion and said thank you. I had to sit down.",
+		"No more ledger at the gate. I sold a turnip this morning and nobody wrote it down."
+	]],
+	["Gardener Nessa", "villager", "farmer", Vector2i(7, 28), [
+		"Beans here, cabbages there, and that bit is where I shout at the hens.",
+		"Something's been at the roots. From underneath. I've stopped planting carrots. It felt like feeding it."
+	], [
+		"The roots are quiet. I put in a row of carrots, to be brave.",
+		"If you find a hen in the beans, it's Aldwick's. If you find seven, tell me first."
+	], [
+		"She taxed by the row, you know. So everyone planted one very long row.",
+		"I'm going to dig a second row. Just because."
+	]],
+	["Wheelwright Osric", "villager", "old_man", Vector2i(32, 27), [
+		"Chewed. Not cracked, not split. CHEWED. In forty years I've never had to order a wheel by flavour.",
+		"Marta wants it by Friday. I told her Friday was up to the rats."
+	], [
+		"Four wheels, round as the day they were cut. Go on, give it a push. Not that hard.",
+		"No teeth marks in nine days. I'm nearly out of work. Thank you, I think."
+	], [
+		"They want new axles for the castle carts. Paid in advance. In ADVANCE.",
+		"I bit the coin. It's a habit now."
+	]],
+]
+
+
+func _setup_working_villagers(after_cave: bool, chancellor_gone: bool, night: bool) -> void:
+	if night:
+		var round_of_lamps: Array[Vector2] = [Vector2(19 * TILE_SIZE, 15 * TILE_SIZE), Vector2(28 * TILE_SIZE, 15 * TILE_SIZE)]
+		npcs.add_child(_create_wandering_npc("Lamplighter Tam", "young_man",
+			"Five lamps. I light them, I walk round, and by the fifth the first wants me again. It's nice to be wanted.",
+			round_of_lamps, "young_man", "villager"))
+		return
+	for w in _WORKING_VILLAGERS:
+		var lines: Array = w[6] if chancellor_gone else (w[5] if after_cave else w[4])
+		var npc = _create_npc(str(w[0]), str(w[1]), Vector2(w[3] * TILE_SIZE), lines.duplicate())
+		npc.sprite_archetype = str(w[2])
+		npcs.add_child(npc)
+	var hoop: Array[Vector2] = [Vector2(18 * TILE_SIZE, 19 * TILE_SIZE), Vector2(21 * TILE_SIZE, 19 * TILE_SIZE)]
+	npcs.add_child(_create_wandering_npc("Hoop Boy Wim", "child",
+		"I can go all the way there AND back. I've done it nine hundred times. Nobody's told me what it's for.", hoop, "child", "villager"))
+

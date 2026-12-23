@@ -10,16 +10,19 @@ const BV := preload("res://src/maps/villages/BaseVillage.gd")
 
 var _saved: Dictionary = {}
 var _saved_story: Dictionary = {}
+var _saved_phase: float = 0.0
 
 
 func before_each() -> void:
 	_saved = GameState.game_constants.duplicate(true)
 	_saved_story = GameState.story_flags.duplicate(true)
+	_saved_phase = GameState.day_phase
 
 
 func after_each() -> void:
 	GameState.game_constants = _saved
 	GameState.story_flags = _saved_story
+	GameState.day_phase = _saved_phase
 	SoundManager.stop_music()
 
 
@@ -71,3 +74,56 @@ func test_the_words_follow_the_story() -> void:
 ## The castle is Theron's reveal; nothing readable may mention it before then.
 func test_the_ridge_keeps_the_secret() -> void:
 	assert_false("castle" in str(_pack()["harmonia_north_ridge"]["text"]).to_lower(), "the ridge is 'empty' until the reveal")
+
+
+## [every villager's name -> node] in a freshly entered Harmonia, by day or by night.
+func _people(night: bool) -> Dictionary:
+	GameState.day_phase = 0.8 if night else 0.3
+	var v = load(VILLAGE).instantiate()
+	add_child_autofree(v)
+	await get_tree().process_frame
+	var out := {}
+	for n in v.npcs.get_children():
+		if n.get("npc_name") != null:
+			out[str(n.npc_name)] = n
+	return out
+
+
+const WORKERS := ["Berit", "Market Seller Odette", "Gardener Nessa", "Wheelwright Osric", "Hoop Boy Wim"]
+
+
+func test_the_lawns_have_people_by_day_and_they_go_home_at_night() -> void:
+	var day: Dictionary = await _people(false)
+	for who in WORKERS + ["Young Pip", "Wandering Merchant"]:
+		assert_true(day.has(who), "%s is out by day" % who)
+	assert_false(day.has("Lamplighter Tam"), "the lamps are not lit by day")
+	var night: Dictionary = await _people(true)
+	for who in WORKERS + ["Young Pip", "Wandering Merchant"]:
+		assert_false(night.has(who), "%s has gone home" % who)
+	assert_true(night.has("Lamplighter Tam"), "and the lamplighter walks")
+	for who in ["Elder Theron", "Scholar Milo", "Phil the Lost", "Bram Smith", "Farmer Aldwick"]:
+		assert_true(night.has(who), "%s stays: a scene or a quest looks for him" % who)
+
+
+func test_the_new_people_notice_what_happened() -> void:
+	GameState.game_constants.erase("cutscene_flag_world1_harmonia_after_cave_complete")
+	GameState.game_constants.erase("cutscene_flag_world1_mordaine_defeated")
+	GameState.story_flags.erase("world1_mordaine_defeated")
+	GameState.game_constants["dungeon_flags"] = {}
+	var before: Dictionary = await _people(false)
+	GameState.game_constants["cutscene_flag_world1_harmonia_after_cave_complete"] = true
+	var after: Dictionary = await _people(false)
+	GameState.set_story_flag("world1_mordaine_defeated", true)
+	var last: Dictionary = await _people(false)
+	for who in WORKERS.slice(0, 4):
+		assert_ne(before[who].dialogue_lines, after[who].dialogue_lines, "%s notices the cave" % who)
+		assert_ne(after[who].dialogue_lines, last[who].dialogue_lines, "%s notices Mordaine" % who)
+
+
+## Nobody new may stand where another press already answers (nearest wins, so the loser goes mute).
+func test_nobody_new_crowds_another() -> void:
+	var day: Dictionary = await _people(false)
+	for who in WORKERS.slice(0, 4):
+		for other in day:
+			if other != who and not (other in ["Wandering Merchant", "Hoop Boy Wim"]):
+				assert_gt(day[who].position.distance_to(day[other].position), 1.9 * TILE, "%s stands on top of %s" % [who, other])
