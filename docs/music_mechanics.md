@@ -29,8 +29,8 @@ A Muse shows up in one of two ways:
 - **Cameo (music lane):** at round start the battle track's lead-instrument family may bring its Muse on its own
   (`instrument_muse` in `data/music_mechanics.json`).
 
-The family is cowir-music's measured lead, never the label in `battle_moods.json`. No row, low confidence, or a family no
-Muse holds (synth, guitar, strings, reeds) = nobody comes.
+The family is cowir-music's measured lead, never the label in `battle_moods.json`. No row, confidence under `lead_min_confidence`, or a family no
+Muse holds (synth, guitar, strings, organ, reeds) = nobody comes.
 
 At most one Muse per battle, drop-ins and petitions together (`cameo_max_per_battle`).
 
