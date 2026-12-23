@@ -123,15 +123,15 @@ struktured: "if its a guitar solo muse then a guitar should be riffing hard in t
 
 | New Muse | Personality | Domain | Look | Instrument | Candidate statuses |
 |---|---|---|---|---|---|
-| **Sforza** | Short fuse, huge heart, cannot do anything quietly | Slammed Doors & Last Words | Small shaggy goat on two legs, fringe over the eyes, one boot up on a rock | Battered steel-strung guitar, too big for her | `attack_down` or `fear` (foes) |
-| **Ostina** | Obsessive, serene, sure you'll agree if she says it again | Same Thing Again & Lost Afternoons | Snail whose spiral shell lights up coil by coil, a row of keys along its rim | Her own shell. In W1 people call it an organ, for want of a word | `charm` or `pacify` (foes) |
+| **Sforza** | Short fuse, huge heart, cannot do anything quietly | Slammed Doors & Last Words | Small shaggy goat on two legs, fringe over the eyes, one boot up on a rock | Battered steel-strung guitar, too big for her | `attack_down` (foes), chosen by battle |
+| **Ostina** | Obsessive, serene, sure you'll agree if she says it again | Same Thing Again & Lost Afternoons | Snail whose spiral shell lights up coil by coil, a row of keys along its rim | Her own shell. In W1 people call it an organ, for want of a word | `magic_down` (foes), chosen by battle |
 
 | | Comes on | Plays | Leaves |
 |---|---|---|---|
 | **Sforza** | Kicks in from the edge, lands boot-first | Head down, whole body in the strum, looks up only for the last chord | Drops the last chord, turns, is gone before it fades |
 | **Ostina** | Already gliding when you notice her | Barely moves; the light runs round her shell, one coil a beat | Glides on, still playing, as if she never stopped |
 
-Draft captions, W1-safe. Sforza: "Sforza kicks the door in. The foes forget their lines." Ostina: "Ostina says it again. And again. The foes start to agree."
+Draft captions, W1-safe. Sforza: "Sforza kicks the door in. The foes forget their lines." Ostina: "Ostina says it again. And again. The foes lose their thread."
 
 ## 6. Story hooks (Phase 1, low scope, nothing built yet)
 
