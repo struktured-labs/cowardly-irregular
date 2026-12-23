@@ -1373,7 +1373,7 @@ func _seat_enemies_above_the_log() -> void:
 		## Its own ground: the rest before our lift, unless something else has moved it since.
 		var lifted: Vector2 = sprite.get_meta("log_lifted_to", Vector2.INF)
 		var from: Vector2 = sprite.get_meta("log_lifted_from") if rest == lifted else rest
-		var below: float = (plate.position.y + plate.size.y * plate.scale.y) * sprite.scale.y + ENEMY_BAR_BELOW_NAME
+		var below: float = (plate.position.y + plate.size.y * plate.scale.y) * sprite.scale.y + float(plate.get_meta(&"strip_lift", 0.0)) + ENEMY_BAR_BELOW_NAME
 		var parent_y: float = (sprite.get_parent() as Node2D).global_position.y if sprite.get_parent() is Node2D else 0.0
 		var to: Vector2 = from - Vector2(0.0, clampf(parent_y + from.y + below - ground, 0.0, ENEMY_MAX_LIFT))
 		if to == rest:
@@ -2779,6 +2779,7 @@ func _build_log_strip(ui_root: Node, hint_panel: Control) -> void:
 	_log_strip.is_choosing = _command_menu_is_open
 	_log_strip.is_wanted = _log_strip_is_wanted
 	_log_strip.opened.connect(_toggle_log_overlay)
+	hint_panel.item_rect_changed.connect(_queue_party_relayout)  # a bar that wraps to two lines raises the strip
 	ui_root.add_child(_log_strip)
 
 
