@@ -172,6 +172,29 @@ func test_a_taken_corner_slides_her_along_the_edge() -> void:
 	assert_eq(full, Vector2(253, 628), "nowhere is clear: she keeps her corner")
 
 
+func _placed(id: String, blocks: Array) -> MuseCameo:
+	var m := MuseCameo.new()
+	add_child_autofree(m)
+	m.set_process(false)
+	m.avoid = func() -> Array: return blocks
+	m.setup(id, MuseCameo._frames[id], str(MuseSystem.muse(id).get("target", "party")) != "enemies", false, 213.0, 1072.0, 628.0, [])
+	return m
+
+
+## Beside the Goblin, at the Goblin's size, Basso read as a fourth enemy.
+func test_a_taken_foe_corner_sends_her_to_the_other_one() -> void:
+	var goblin := {"rect": Rect2(200, 460, 200, 150), "weight": 1.0}
+	var m := _placed(FOE_MUSE, [goblin])
+	assert_almost_eq(m.body_rect().end.x, 1072.0, 0.01, "she plays from the party's corner")
+	assert_true(m.figure.flip_h, "still facing in, at the foes")
+	var scythe := {"rect": Rect2(900, 460, 200, 150), "weight": 1.0}
+	var both := _placed(FOE_MUSE, [goblin, scythe]).body_rect()
+	assert_almost_eq(both.end.y, 628.0, 0.01, "both taken: she stays on the bottom edge")
+	assert_lt(both.get_center().x, 642.5, "on her own side of it")
+	assert_almost_eq(_placed(PARTY_MUSE, [scythe]).body_rect().get_center().y, 578.0, 0.01, "CONTROL: a party Muse slides too")
+	assert_gt(_placed(PARTY_MUSE, [scythe]).body_rect().get_center().x, 642.5, "and never crosses over to stand among the foes")
+
+
 ## cowir-battle: with the corner already at the middle the search had no way to go and never ended, which would freeze a fight.
 func test_a_field_just_her_width_ends_the_search() -> void:
 	var wall := [{"rect": Rect2(0, 0, 1280, 720), "weight": 1.0}]
