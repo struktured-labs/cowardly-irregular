@@ -948,10 +948,10 @@ def box_closed_reason(script: Path = BOX_BUSY) -> str:
     return ""
 
 
-def refuse_if_the_box_is_closed(script: Path = BOX_BUSY) -> None:
+def refuse_if_the_box_is_closed(script: Path = BOX_BUSY, step: str = "take", kept: str = "takes already made") -> None:
     why = box_closed_reason(script)
     if why:
-        raise SystemExit(f"stopped before the next take: {why}. Re-run after END; takes already made are cached and reused.")
+        raise SystemExit(f"stopped before the next {step}: {why}. Re-run after END; {kept} are cached and reused.")
 
 
 def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
@@ -2127,10 +2127,17 @@ def bark_take(repo: Path, entry: dict) -> str:
     return str(entry.get("source_sha") or "")
 
 
+BOX_CHECK_EVERY = 25  # transcriptions between two looks at the box: a fold that starts mid-audit waits seconds, not for all of it
+
+
 def bark_heard(repo: Path, sfx: dict, keys: list, cache: Path) -> dict:
-    """What Whisper hears in each bark, cached by the take's audio so a re-record is transcribed again (source_sha is the TEXT)."""
+    """What Whisper hears in each bark, cached by the take's audio so a re-record is transcribed again (source_sha is the TEXT).
+
+    Transcribing hundreds of clips is as heavy as recording them, so it stops while a fold or publish holds the box; a full cache needs no box."""
+    fresh = 0
     old = json.loads(cache.read_text()) if cache.exists() else {}
     if any(old.get(k, {}).get("sha") != bark_take(repo, sfx[k]) for k in keys):
+        refuse_if_the_box_is_closed(step="transcription", kept="barks already heard")
         ensure_whisper_runtime()
     out = {}
     cache.parent.mkdir(parents=True, exist_ok=True)
@@ -2140,6 +2147,9 @@ def bark_heard(repo: Path, sfx: dict, keys: list, cache: Path) -> dict:
         if hit and hit.get("sha") == sha:
             out[k] = hit["heard"]
             continue
+        if fresh % BOX_CHECK_EVERY == 0:
+            refuse_if_the_box_is_closed(step="transcription", kept="barks already heard")
+        fresh += 1
         out[k] = whisper(repo / sfx[k]["file"])
         old[k] = {"sha": sha, "heard": out[k]}
         cache.write_text(json.dumps(old, indent=1, ensure_ascii=False) + "\n")
@@ -2233,7 +2243,8 @@ def _the_box_is_read_like_box_busy() -> bool:
 def _bark_cache_survives_a_cut() -> bool:
     """A run cut off after one transcription keeps that one: the next run does not hear it again."""
     g, heard = globals(), []
-    saved = g["ensure_whisper_runtime"], g["whisper"]
+    saved = g["ensure_whisper_runtime"], g["whisper"], g["refuse_if_the_box_is_closed"]
+    g["refuse_if_the_box_is_closed"] = lambda *a, **k: None
     g["ensure_whisper_runtime"] = lambda: None
 
     def cut(path):
@@ -2252,13 +2263,14 @@ def _bark_cache_survives_a_cut() -> bool:
                 pass
             return cache.exists() and "voice_a_b" in json.loads(cache.read_text())
     finally:
-        g["ensure_whisper_runtime"], g["whisper"] = saved
+        g["ensure_whisper_runtime"], g["whisper"], g["refuse_if_the_box_is_closed"] = saved
 
 
 def _bark_rerecord_is_heard_again() -> bool:
     """A re-recorded bark keeps its text source_sha, so only its audio can tell the cache it is a new take."""
     g, heard = globals(), []
-    saved = g["ensure_whisper_runtime"], g["whisper"]
+    saved = g["ensure_whisper_runtime"], g["whisper"], g["refuse_if_the_box_is_closed"]
+    g["refuse_if_the_box_is_closed"] = lambda *a, **k: None
     g["ensure_whisper_runtime"] = lambda: None
     g["whisper"] = lambda path: heard.append(path.read_bytes()) or path.read_bytes().decode()
     try:
@@ -2272,13 +2284,35 @@ def _bark_rerecord_is_heard_again() -> bool:
             third = bark_heard(Path(d), sfx, ["voice_a_b"], cache)["voice_a_b"]
             return (first, second, third, len(heard)) == ("Hi. Hi.", "Hi.", "Hi.", 2)
     finally:
-        g["ensure_whisper_runtime"], g["whisper"] = saved
+        g["ensure_whisper_runtime"], g["whisper"], g["refuse_if_the_box_is_closed"] = saved
+
+
+def _bark_audit_waits_for_the_box() -> tuple:
+    """(a closed box stops it before Whisper loads, a fold starting mid-audit stops it with the heard barks kept, a full cache runs regardless)."""
+    g, calls = globals(), []
+    saved = g["ensure_whisper_runtime"], g["whisper"], g["box_closed_reason"]
+    g["ensure_whisper_runtime"] = lambda: calls.append("runtime")
+    g["whisper"] = lambda path: calls.append("whisper") or "Hi."
+    try:
+        with tempfile.TemporaryDirectory(dir=REPO / "tmp") as d:
+            keys = [f"voice_a_{i:03d}" for i in range(60)]
+            sfx, cache = {k: {"file": k, "source_sha": k} for k in keys}, Path(d) / "heard.json"
+            hear = lambda ks: bark_heard(Path(d), sfx, ks, cache)
+            g["box_closed_reason"] = lambda *a: "a fold holds the box"
+            shut = _exits(lambda: hear(keys)) and calls == []
+            g["box_closed_reason"] = lambda *a: "a fold holds the box" if len(calls) > 5 else ""
+            mid = _exits(lambda: hear(keys)) and calls.count("whisper") == BOX_CHECK_EVERY == len(json.loads(cache.read_text()))
+            g["box_closed_reason"] = lambda *a: "a fold holds the box"
+            return shut, mid, len(hear(keys[:BOX_CHECK_EVERY])) == BOX_CHECK_EVERY
+    finally:
+        g["ensure_whisper_runtime"], g["whisper"], g["box_closed_reason"] = saved
 
 
 def _bark_heard_runtime() -> tuple:
     """(a cache miss sets up the Whisper runtime before transcribing, a full cache hit sets up nothing)."""
     g, calls = globals(), []
-    saved = g["ensure_whisper_runtime"], g["whisper"]
+    saved = g["ensure_whisper_runtime"], g["whisper"], g["refuse_if_the_box_is_closed"]
+    g["refuse_if_the_box_is_closed"] = lambda *a, **k: None
     g["ensure_whisper_runtime"] = lambda: calls.append("runtime")
     g["whisper"] = lambda path: calls.append("whisper") or "Hi."
     try:
@@ -2289,7 +2323,7 @@ def _bark_heard_runtime() -> tuple:
             bark_heard(Path(d), sfx, ["voice_a_b"], cache)
             return miss == ["runtime", "whisper"], calls == []
     finally:
-        g["ensure_whisper_runtime"], g["whisper"] = saved
+        g["ensure_whisper_runtime"], g["whisper"], g["refuse_if_the_box_is_closed"] = saved
 
 
 TAKE_ROOT = REPO
@@ -3186,6 +3220,9 @@ def selftest() -> int:
          re.findall(r"get_length\(\) > ([0-9.]+)", (REPO / "test/unit/test_a_boss_barks_in_battle.gd").read_text()) == [str(BARK_MAX_SEC)]),
         ("the renderer judges a take's length by its key",
          (lambda u: "duration_ok(line, dur, key)" in u[u.find("\ndef render_jobs("):u.find("\ndef ", u.find("\ndef render_jobs(") + 1)])(Path(__file__).read_text())),
+        ("a bark audit does not start transcribing while a fold holds the box", _bark_audit_waits_for_the_box()[0]),
+        ("a fold that starts mid-audit stops it, keeping the barks already heard", _bark_audit_waits_for_the_box()[1]),
+        ("a bark audit served from its cache runs whatever holds the box", _bark_audit_waits_for_the_box()[2]),
         ("a bark audit with a take to transcribe finds Whisper first", _bark_heard_runtime()[0]),
         ("a bark audit served from its cache needs no Whisper", _bark_heard_runtime()[1]),
         ("a bark audit cut off keeps what it already heard", _bark_cache_survives_a_cut()),

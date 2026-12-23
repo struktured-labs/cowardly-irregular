@@ -3362,7 +3362,7 @@ func _make_ai_decision(combatant: Combatant, alive_allies: Array, alive_enemies:
 
 
 ## The stat each self-buff effect raises, as `_execute_support_ability` applies it.
-const SELF_BUFF_STAT := {"defense_up": "defense", "magic_defense_up": "magic_defense", "attack_up": "attack"}
+const SELF_BUFF_STAT := {"defense_up": "defense", "magic_defense_up": "magic_defense", "attack_up": "attack", "adapt_resistance": "defense"}
 ## A worn buff with this many turns left or fewer may be renewed.
 const SELF_BUFF_RENEW_TURNS := 1
 
@@ -3373,7 +3373,8 @@ func _self_buff_is_already_worn(combatant: Combatant, ability: Dictionary) -> bo
 	if str(ability.get("target_type", "")) != "self" or not SELF_BUFF_STAT.has(str(ability.get("effect", ""))):
 		return false
 	var stat: String = SELF_BUFF_STAT[str(ability.get("effect", ""))]
-	var strength: float = float(ability.get("stat_modifier", 1.0))
+	# Adapt authors no strength; its arm falls back to ADAPT_DEF_MOD, so judge it by that.
+	var strength: float = float(ability.get("stat_modifier", ADAPT_DEF_MOD if str(ability.get("effect", "")) == "adapt_resistance" else 1.0))
 	for buff in combatant.active_buffs:
 		if str(buff.get("stat", "")) == stat and float(buff.get("modifier", 1.0)) >= strength \
 				and int(buff.get("remaining_turns", 0)) > SELF_BUFF_RENEW_TURNS:

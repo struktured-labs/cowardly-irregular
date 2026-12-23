@@ -301,7 +301,7 @@ func test_the_speed_helper_covers_the_no_pad_case() -> void:
 	assert_gt(i, -1, "the helper must exist")
 	var j: int = w.find("\nstatic func ", i + 10)
 	var body: String = w.substr(i, (j - i) if j > -1 else 600)
-	assert_true(body.contains("get_connected_joypads().is_empty()"),
+	assert_true(body.contains("RealPads.none()"),
 		"no pad means keyboard vocabulary, decided before any glyph lookup")
 	## The key is matched by position since .768, so the answer is named by the helper that reads this keyboard's label.
 	assert_true(body.contains("speed_key_label()"), "and the keyboard answer names the speed key as this keyboard prints it")
@@ -545,7 +545,7 @@ func test_no_caption_derives_from_an_action_its_own_chain_eats_first() -> void:
 		var hbody: String = ge.substr(hm.get_start(), (hj - hm.get_start()) if hj > -1 else 400)
 		if not hbody.contains("hint_for_action("):
 			continue
-		var checks: bool = hbody.contains("get_connected_joypads().is_empty()") or hbody.contains("_has_pad()")
+		var checks: bool = hbody.contains("RealPads.none()") or hbody.contains("_has_pad()")
 		var call_re := RegEx.new()
 		call_re.compile("%s\\(\"([a-z_]+)\"" % hname)
 		for cm in call_re.search_all(ge):

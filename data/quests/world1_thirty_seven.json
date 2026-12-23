@@ -62,7 +62,7 @@
     },
     {
       "step": 4,
-      "description": "Trade the book for the record of the ancient post.",
+      "description": "Trade Quill the book for the record of the ancient post.",
       "type": "talk",
       "target_npc": "guild_scholar_scriptura",
       "required_flag": "quest_world1_thirty_seven_favor_asked"
