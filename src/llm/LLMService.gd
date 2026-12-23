@@ -73,7 +73,10 @@ var llm_possible: bool = LLMContext.llm_possible()
 ## Master enable flag — when false, every call returns its fallback immediately.
 var llm_enabled: bool = LLMContext.dynamic_dialogue_default():
 	set(value):
+		var was: bool = llm_enabled
 		llm_enabled = value and llm_possible
+		if llm_enabled and not was:
+			_wake_waiting_probe()
 
 ## Backend instances (set up in _ready; replaceable for testing).
 var _backends: Array[LLMBackend] = []
@@ -430,6 +433,13 @@ func local_model_status(base_url: String) -> Dictionary:
 		"local_model_gave_up": ours and _local_model_gave_up, "local_model_restarts": _local_model_restarts,
 		"local_model_max_restarts": LOCAL_MODEL_MAX_RESTARTS,
 		"local_model_file": file, "local_poll_sec": LOCAL_MODEL_POLL_SEC}
+
+
+## A backend that held its boot probe back for the toggle sends it now.
+func _wake_waiting_probe() -> void:
+	for be in _backends:
+		if "waits_for_toggle" in be and bool(be.get("waits_for_toggle")):
+			be.refresh_availability()
 
 
 ## Force an immediate reachability re-probe (Settings "test connection").
