@@ -160,3 +160,16 @@ func test_interact_routing_priority_pinned_in_source() -> void:
 	assert_gt(dynamic_gate, 0)
 	assert_lt(quest_gate, dynamic_gate,
 		"quest-business gate must precede the dynamic-LLM gate in _start_dialogue")
+
+
+## The loader names its files instead of listing the folder (slow on Android), so a quest left out of QUEST_FILES would silently never load.
+func test_every_quest_file_is_named_and_loaded_in_folder_order() -> void:
+	var on_disk: Array = []
+	for f in DirAccess.get_files_at("res://data/quests"):
+		if f.ends_with(".json"):
+			on_disk.append(f.trim_suffix(".json"))
+	assert_gt(on_disk.size(), 30, "CONTROL: the quest folder was read")
+	var script: GDScript = load("res://src/quests/QuestSystem.gd")
+	assert_eq(Array(script.get_script_constant_map().get("QUEST_FILES", [])), on_disk, "QUEST_FILES names every file in data/quests, in order")
+	assert_eq(QuestSystem.get_all_ids().size(), on_disk.size(), "every named quest loads")
+	assert_false(FileAccess.get_file_as_string("res://src/quests/QuestSystem.gd").contains("DirAccess"), "QuestSystem never lists a folder")
