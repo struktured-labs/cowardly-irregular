@@ -111,6 +111,20 @@ func test_called_off_she_ends_on_a_beat() -> void:
 	assert_almost_eq(m._play, 1.0, 0.001, "0.7 s in at 120 bpm, so she finishes the second beat")
 
 
+func test_called_off_on_her_way_in_she_plays_one_beat() -> void:
+	_bed(120.0, 3.0)
+	var m := _muse("basso")
+	m.advance(m._wait + m._arrive * 0.5)
+	assert_eq(m.beat(m.t)[0], "arrive", "CONTROL: seen, not landed")
+	var told: Array = []
+	m.landed.connect(func(beats, _sec): told.append(beats))
+	m.bow_out()
+	while m.beat(m.t)[0] != "gone" and m.t < 9.0:
+		_pos += 0.02
+		m.advance(0.02)
+	assert_eq(told, [1], "a tune of 0 beats would sound the no-song chime as she turns to go")
+
+
 func test_two_of_them_joke_in_whole_beats() -> void:
 	_bed(120.0, 3.0)
 	var straight: float = _muse("basso")._play

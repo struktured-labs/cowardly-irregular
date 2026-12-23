@@ -197,7 +197,8 @@ func bow_out() -> float:
 		return 0.0
 	if beat(t)[0] != "leave":
 		var done := maxf(0.0, t - _wait - _arrive)
-		_play = minf(_play, ceilf(done / _beat_sec) * _beat_sec if _beat_sec > 0.0 else done)
+		# Still on her way in, she plays one beat: a tune of none reads as "no song" to her sound.
+		_play = minf(_play, maxf(1.0, ceilf(done / _beat_sec)) * _beat_sec if _beat_sec > 0.0 else maxf(done, 0.3))
 	return maxf(0.0, total() - t)
 
 
