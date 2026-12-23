@@ -111,12 +111,12 @@ struktured: "i didnt literally ask for a guitar UNLESS the song has a guitar its
 | Piano | Rubato, at the piano | |
 | Bowed strings | *Proposed:* Rubato, with a cello | Second instrument, second sheet: the same moth, hugging a cello taller than they are |
 | Choir | Tutti | |
-| Guitar | *Proposed:* Sforza (new) | |
+| Guitar | *Proposed:* Sforza (new) | First test: the guitar solo struktured picked in `battle_slime` |
 | Synth | *Proposed:* Ostina (new) | |
 | A rest | *Proposed:* Caesura | She stays home until a song is found that really falls silent for a bar or more. She strikes as it goes quiet |
 | Slide whistle, trombone | Glissy | |
 | Reeds (clarinet, sax, oboe) | nobody yet | Better nobody than the wrong Muse |
-| Flute and other whistles | Glissy | A slide whistle is the flute's disreputable cousin (cowir-main, for .933). The first measured table has `battle_slime` led by a flute, and struktured hears "a flute I think or something like that" (2026-12-23) |
+| Flute and other whistles | Glissy | A slide whistle is the flute's disreputable cousin (cowir-main, for .933). `battle_slime` was measured as flute-led, but struktured hears a "guitar solo" in it (2026-12-23), so which Muse that song calls is open again |
 
 | Proposed Muse | Personality | Domain | Look | Instrument | Candidate statuses |
 |---|---|---|---|---|---|
