@@ -438,7 +438,7 @@ func local_model_status(base_url: String) -> Dictionary:
 ## A backend that held its boot probe back for the toggle sends it now.
 func _wake_waiting_probe() -> void:
 	for be in _backends:
-		if "waits_for_toggle" in be and bool(be.get("waits_for_toggle")):
+		if is_instance_valid(be) and "waits_for_toggle" in be and bool(be.get("waits_for_toggle")):
 			be.refresh_availability()
 
 
