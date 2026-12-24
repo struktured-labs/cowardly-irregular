@@ -62,8 +62,8 @@ func set_map_size(w: int, h: int) -> void:
 ## covered by coincidence with a W1 rect that no longer contains Brasston.
 ## A single global list means one world's rect is also "safe" in the others.
 const SAFE_ZONE_RECTS: Array = [
-	# W1 Harmonia — PNG landmark V at (8, 50)
-	[4, 46, 10, 8],
+	# W1 Harmonia — PNG landmark V at (8, 50); two tiles wider to the east, where a New Game starts
+	[4, 46, 12, 8],
 	# W2 Maple Heights — (43, 9) * MAP_SCALE 3
 	[125, 23, 10, 8],
 	# W3 Brasston — (11, 26) * MAP_SCALE 3
@@ -291,7 +291,16 @@ static func crosses_water(species: String) -> bool:
 
 ## A roamer's next step: allowed on ground the map says a walker can stand on, or anywhere for a species that crosses water.
 func can_roam(pos: Vector2, species: String) -> bool:
-	return _host_ground(pos) or crosses_water(species)
+	return not in_harmonias_box(pos) and (_host_ground(pos) or crosses_water(species))
+
+
+## A New Game starts in Harmonia's box, so roamers turn back at its edge. SAFE_ZONE_RECTS lists every world's villages for spawning; only the W1 map has this one.
+func in_harmonias_box(pos: Vector2) -> bool:
+	var host: Node = get_parent()
+	if host == null or not "spawn_points" in host or not host.spawn_points.has("village_entrance"):
+		return false
+	var box: Array = SAFE_ZONE_RECTS[0]
+	return Rect2(box[0] * TILE_SIZE, box[1] * TILE_SIZE, box[2] * TILE_SIZE, box[3] * TILE_SIZE).has_point(pos)
 
 
 ## The owning map's own answer; a map with no such rule allows every step, as before.

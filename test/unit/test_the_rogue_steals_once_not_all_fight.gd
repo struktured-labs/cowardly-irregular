@@ -133,6 +133,10 @@ func test_without_the_turn_gate_steal_fires_every_round() -> void:
 		r["conditions"] = kept
 	assert_eq(stripped, 1, "nothing to strip — the shipped steal rule carries no turn condition, which IS the defect")
 	ab.set_character_script("rogue", script)
+	var steal: Dictionary = JobSystem.abilities["steal"]
+	var rate: Variant = steal["success_rate"]
+	steal["success_rate"] = 0.0  # every try misses: an enemy robbed once is not tried again (struktured 2026-12-23), so one hit would end the count
 	var result := _run_battle()
+	steal["success_rate"] = rate
 	var attempts := _steal_attempts(result.get("log", []) as Array)
 	assert_gt(attempts, 1, "with the gate removed steal must fire repeatedly, else the counter cannot see the defect")

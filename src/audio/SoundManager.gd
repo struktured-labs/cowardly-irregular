@@ -3405,6 +3405,21 @@ func playing_track_position() -> float:
 	return _music_player.get_playback_position()
 
 
+## Is there a bed the player can hear? Playing, not paused, and neither turned right down nor on a muted bus.
+func music_can_be_heard() -> bool:
+	if _music_player == null or not _music_player.playing or _music_player.stream_paused or _music_player.volume_db <= -60.0:
+		return false
+	var bus: StringName = _music_player.bus
+	while bus != &"":
+		var i := AudioServer.get_bus_index(bus)
+		if i < 0:
+			return true
+		if AudioServer.is_bus_mute(i) or AudioServer.get_bus_volume_db(i) <= -60.0:
+			return false
+		bus = AudioServer.get_bus_send(i) if i > 0 else &""
+	return true
+
+
 ## {stem, position_s, pitch_scale, length_s} for the audible bed (the beat-window clock), or {} when silent.
 func playing_track_clock() -> Dictionary:
 	var pos := playing_track_position()
