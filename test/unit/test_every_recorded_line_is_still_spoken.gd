@@ -74,6 +74,18 @@ func test_every_recording_speaks_a_line_some_dialogue_still_shows() -> void:
 	assert_eq(unexplained, [], "these recordings speak words no dialogue shows any more (edited or split after recording): re-record, re-point, or add to KNOWN with why: %s" % [unexplained])
 
 
+func test_a_silence_has_no_recording() -> void:
+	## Mordaine's "..." had a clip that said "Mm-hmm"; play_dialogue_box_line keeps such a line silent, so it was dead weight at best.
+	assert_true(SoundManager.is_ellipsis_only_line("..."), "CONTROL: the panel treats this as a silence")
+	SoundManager.voiced_line_clip("", "")
+	var voiced: Array = []
+	for key in SoundManager._sfx_manifest:
+		var e = SoundManager._sfx_manifest[key]
+		if e is Dictionary and SoundManager.is_ellipsis_only_line(str(e.get("line", ""))):
+			voiced.append("%s heard as \"%s\"" % [key, e.get("whisper_heard", "?")])
+	assert_eq(voiced, [], "a line that is only dots is a silence; a clip for it can only play by accident: %s" % [voiced])
+
+
 func test_every_known_strand_is_still_stranded() -> void:
 	SoundManager.voiced_line_clip("", "")
 	var stranded := _stranded(SoundManager._sfx_manifest, _authored())

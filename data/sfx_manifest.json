@@ -13511,21 +13511,6 @@
       "whisper_score": 1.0,
       "gain_db": 0.3
     },
-    "boss_line_mordaine_13": {
-      "description": "Mordaine voiced line (cutscene world1_mordaine_defeat)",
-      "file": "assets/audio/sfx/boss_line_mordaine_13.ogg",
-      "speaker": "Mordaine",
-      "line": "...",
-      "spoken": "...",
-      "source_sha": "ab5df625bc76dbd4",
-      "voice": "Chatterbox clone of VCTK p225 (Southern England), reference -1 st formants shifted, voice_refs/mordaine.wav (CC BY 4.0)",
-      "voice_gender": "female",
-      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.45 cfg 0.5",
-      "seed": 42,
-      "whisper_heard": "Mm-hmm",
-      "whisper_score": 0.0,
-      "gain_db": 0.3
-    },
     "boss_line_mordaine_14": {
       "description": "Mordaine voiced line (cutscene world1_mordaine_intro)",
       "file": "assets/audio/sfx/boss_line_mordaine_14.ogg",
