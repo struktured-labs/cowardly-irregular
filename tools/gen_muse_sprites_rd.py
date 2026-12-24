@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "tmp" / "muses"
 API = "https://api.retrodiffusion.ai/v2/inferences"
 FRAME = 128
-BUDGET = 15.0
+BUDGET = 100.0  # struktured, 2026-12-23, to me directly: "you can go up to $100 bucks for next couple days". Back to 15 after 2026-12-25.
 
 STYLE = ("16-bit SNES JRPG battle sprite, single small character, full body, side view facing right, "
          "clean dark outline, limited palette, medieval fantasy, plain empty background, no text, no musical notes")
@@ -97,6 +97,7 @@ PICKS = {  # chosen by eye 2026-12-23: still, mirrored (she must face RIGHT)
     "sforza": ("edit_0", False), "ostina": ("still_0", False), "rubato_cello": ("still_1", False),
     "glissy_suburban": ("edit_1", False), "dolce_suburban": ("edit_1", False), "brava_suburban": ("edit_1", False),
     "basso_suburban": ("edit_0", False), "stacc_suburban": ("edit_0", False),
+    "rubato_suburban": ("edit_0", False), "tutti_suburban": ("edit_0", False), "caesura_suburban": ("edit_1", False),
 }
 STAY = ", feet and lower body perfectly still, same character, same colours, no musical notes, no motion lines, no effects"
 MOVES = {
@@ -139,6 +140,12 @@ EDITS = {
                       "and make the tuba a dented dull school-band sousaphone tuba with a sticker on it" + KEEP,
     "stacc_suburban": "dress the cricket in a bright teal and white 1980s tracksuit top with a stripe, a red terry sweatband around its forehead "
                       "and wristbands, and make the drum a shiny white and red marching-band snare on a strap" + KEEP,
+    "rubato_suburban": "replace the shawl with a big soft lavender knitted cardigan with wooden buttons and a small porch-light "
+                       "brooch, and make the piano a small upright living-room piano with a framed photo and a doily on top" + KEEP,
+    "tutti_suburban": "replace the choir robes of all three with matching bright red and gold 1980s school show-choir sweaters with white "
+                      "collars, and keep the odd one of the three just as odd, their sweater on backwards" + KEEP,
+    "caesura_suburban": "dress the owl in a plain grey wool cardigan with a cardigan chain and cat-eye glasses, a school library badge "
+                        "on the chest, and keep the small metal triangle exactly the same" + KEEP,
     "sforza": "replace the lute with an acoustic guitar that has a narrow waist and a figure-eight body, keep it held the same way; "
               "remove the rock, the goat stands on the ground with both boots flat, knees bent in a wide rocker stance; keep the goat, "
               "horns, fringe over the eyes, clothes and colours the same, facing right",
@@ -158,12 +165,15 @@ def edit(check: bool) -> None:
         print(m, "edit", f"${usd:.2f}")
 
 
+BACK = {"caesura_suburban": (38, 52, 110)}  # the grey cardigan dissolved into the usual grey-green
+
+
 def animate(check: bool) -> None:
     ids = [i for i in arg("only").split(",") if i] or list(MUSES)
     style, frames = arg("style", "rd_advanced_animation__custom_action"), int(arg("frames", "8"))
     total = 0.0
     for m in ids:
-        usd, ims = call({"prompt_style": style, "width": FRAME, "height": FRAME, "num_images": 1, "input_image": b64(flat(picked(m))),
+        usd, ims = call({"prompt_style": style, "width": FRAME, "height": FRAME, "num_images": 1, "input_image": b64(flat(picked(m), BACK.get(m, (74, 96, 84)))),
                          "frames_duration": frames, "return_spritesheet": True, "prompt": MOVES[m if m in MOVES else m.rsplit("_", 1)[0]] + STAY}, check)
         total += usd
         for i, b in enumerate(ims):
@@ -200,6 +210,8 @@ PLAY = {
     "glissy_suburban": ("play4_0", [0, 1, 2, 3]), "dolce_suburban": ("play4_0", [2, 1, 0, 1]),
     "brava_suburban": ("play4_0", [2, 3, 0, 1]), "basso_suburban": ("play4_0", [1, 2, 3, 3]),
     "stacc_suburban": ("play4_0", [1, 2, 3, 0]),
+    "rubato_suburban": ("play4_0", [0, 1, 2, 3]), "tutti_suburban": ("play4_0", [0, 1, 2, 3]),
+    "caesura_suburban": ("playb_0", [3, 3, 2, 3]),
     "sforza": ("playb_0", [0, 1, 2, 3]), "ostina": ("still_0", []), "rubato_cello": ("play4_0", [0, 1, 3, 1]),
     "caesura": ("play4_0", [1, 2, 3, 3]),  # one strike, then wing to the beak: played once, last frame held
 }
@@ -259,6 +271,32 @@ def late_singer(frames: list[Image.Image]) -> list[Image.Image]:
     return [mouth(sung, (41, 39), shut, (36, 34)), both, mouth(shut, (36, 34), both, (39, 36)), shut]
 
 
+def late_singer_w2(f: list[Image.Image]) -> list[Image.Image]:
+    """The same joke in the school jumpers: his mouth is shut on the beat and open once the others have stopped."""
+    out = [x.copy() for x in f]
+    out[0].paste(f[3].crop((37, 36, 48, 47)), (41, 39))
+    out[2].paste(f[1].crop((41, 39, 52, 50)), (40, 38))
+    return out
+
+
+def strike_w2(still: Image.Image) -> Image.Image:
+    """Caesura's wing coming up, from the first take; its cardigan had holes, so the still shows through them."""
+    out = still.copy()
+    box = (62, 34, 88, 76)  # beak, chest and the wing; the rest of that take is ragged
+    out.alpha_composite(frames_of("caesura_suburban_play4_0", [1], 1)[0].crop(box), box[:2])
+    return out
+
+
+def hang_w2(im: Image.Image, degrees: float) -> Image.Image:
+    """Clear the generated triangle without touching the grey sleeve above it, then draw hers."""
+    px = im.load()
+    for y in range(58, 100):
+        for x in range(82, FRAME):
+            if y >= 66 and x >= max(83, 96 - (y - 66) * 13 // 18):  # her triangle's slope: the sleeve ends just left of it
+                px[x, y] = (0, 0, 0, 0)
+    return triangle(im, degrees, sweep=False)
+
+
 def monocle(im: Image.Image, centre: tuple[int, int]) -> Image.Image:
     """The generated lens is gold on gold and is lost at 1:1. Same place, a dark rim, a bright ring and a pale glass."""
     from PIL import ImageDraw
@@ -272,13 +310,13 @@ def monocle(im: Image.Image, centre: tuple[int, int]) -> Image.Image:
     return im
 
 
-def triangle(im: Image.Image, degrees: float) -> Image.Image:
+def triangle(im: Image.Image, degrees: float, sweep: bool = True) -> Image.Image:
     """Caesura's triangle, drawn: the generated one breaks up into dashes as it swings."""
     import math
 
     from PIL import ImageDraw
     px = im.load()
-    for y in range(58, 100):
+    for y in range(58, 100 if sweep else 58):
         for x in range(78, FRAME):
             r, g, b, a = px[x, y]
             if a and max(r, g, b) - min(r, g, b) < 26 and (x > 86 or min(r, g, b) > 120):
@@ -326,7 +364,7 @@ def breathe(im: Image.Image) -> Image.Image:
     return out
 
 
-HELD = ("sforza", "ostina", "rubato_cello")  # no song has been shown to need them yet: assembled in tmp/, not in assets/
+HELD = ("ostina", "rubato_cello")  # no song has been shown to need them yet: assembled in tmp/, not in assets/
 
 
 def splice() -> None:
@@ -347,6 +385,11 @@ def splice() -> None:
         if m == "caesura":
             play = [triangle(f, a) for f, a in zip([x.copy() for x in play], (16, -11, 6, 0))]
             still = triangle(still, 0)
+        if m == "tutti_suburban":
+            play = late_singer_w2(play)
+        if m == "caesura_suburban":
+            play = [hang_w2(f, a) for f, a in zip([strike_w2(still)] + [x.copy() for x in play[1:]], (16, -11, 6, 0))]
+            still = hang_w2(still, 0)
         frames = [still, breathe(still)] + play
         if m == "glissy":
             frames = [monocle(f, c) for f, c in zip(frames, ((55, 23), (55, 24), (47, 21), (49, 22), (55, 23), (51, 22)))]
@@ -380,9 +423,9 @@ if __name__ == "__main__":
         splice()
         raise SystemExit
     if "--edit" in sys.argv or "--check-edit" in sys.argv:
-        edit(check="--check-edit" in sys.argv)
+        edit(check="--check-edit" in sys.argv or "--check" in sys.argv)  # "--check --edit" once paid for real
     elif "--animate" in sys.argv or "--check-animate" in sys.argv:
-        animate(check="--check-animate" in sys.argv)
+        animate(check="--check-animate" in sys.argv or "--check" in sys.argv)  # "--check --animate" once paid for real
     elif "--check" in sys.argv or "--stills" in sys.argv:
         stills(check="--check" in sys.argv)
     else:
