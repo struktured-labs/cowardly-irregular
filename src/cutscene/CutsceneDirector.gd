@@ -24,6 +24,7 @@ var _fast_forward: bool = false
 var _skip_hold_time: float = 0.0
 ## True while a `battle` step owns the screen: the Director is hidden, so a held B in the duel menu must not count toward a skip it cannot show.
 var _battle_in_flight: bool = false
+const TIPS_BACK_SEC := 0.6
 ## Seconds of courtesy skip hint still to show at scene start (0 once the player holds B, or once it has faded).
 var _skip_hint_left: float = 0.0
 ## Seconds left in which a second remote Back skips the scene; 0 = no first tap yet.
@@ -345,6 +346,11 @@ func _process(delta: float) -> void:
 ## PUBLIC API
 ## =====================
 
+## Tutorial tips wait while a scene has the stage. A duel inside it is a real fight, with its own tips.
+func holds_tips() -> bool:
+	return _active and not _battle_in_flight
+
+
 func is_active() -> bool:
 	return _active
 
@@ -380,6 +386,7 @@ func play_cutscene(cutscene_id: String, replay: bool = false) -> void:
 		_skip_label.text = skip_prompt_text()  # re-resolved per scene: a pad plugged in after boot changes the answer
 	_current_world = data.get("world", 0)
 	visible = true
+	TutorialHints.hold_for(self)
 
 	# Staged mode: live world stays visible — no backdrop, no dim, puppets act in-scene.
 	_pop = str(data.get("presentation", "")) == PartyPop.PRESENTATION and not _replay  # a replay has no live map under it — plain dialogue over a backdrop
@@ -456,6 +463,7 @@ func play_cutscene_from_data(cutscene_id: String, data: Dictionary, replay: bool
 		_skip_label.text = skip_prompt_text()  # re-resolved per scene: a pad plugged in after boot changes the answer
 	_current_world = data.get("world", 0)
 	visible = true
+	TutorialHints.hold_for(self)
 
 	# Same staged-mode gate as play_cutscene — keep the two entry points in sync.
 	_pop = str(data.get("presentation", "")) == PartyPop.PRESENTATION and not _replay  # a replay has no live map under it — plain dialogue over a backdrop
@@ -1500,10 +1508,6 @@ func _begin_staging(hide_player: bool = true) -> void:
 		return
 	_see_it_from_above(stage, true)
 	_hide_field_hud(stage)
-	for n in stage.find_children("*", "Area2D", true, false):
-		if n is AreaTransition and n._indicator_label != null and is_instance_valid(n._indicator_label) and n._indicator_label.visible:
-			n._indicator_label.visible = false  # "Exit" over somebody's farewell
-			_stage_hidden.append(n._indicator_label)
 	# Live-playtest 2026-07-11 (msg 2388): ambient villagers/wanderers loitered inside the puppet blocking — puppets play EVERYONE, so hide live character NPCs (npc_name-bearing PROPS like BulletinBoard/TallyWall stay on stage).
 	var live_npcs: Array = []
 	for n in stage.find_children("*", "Area2D", true, false):
@@ -1529,6 +1533,10 @@ func _see_it_from_above(stage: Node, on: bool) -> void:
 
 
 func _hide_field_hud(stage: Node2D) -> void:
+	for n in stage.find_children("*", "Area2D", true, false):
+		if n is AreaTransition and n._indicator_label != null and is_instance_valid(n._indicator_label) and n._indicator_label.visible:
+			n._indicator_label.visible = false  # "Exit" over somebody's farewell
+			_stage_hidden.append(n._indicator_label)
 	# Field-HUD widgets are Nodes wrapping a _canvas CanvasLayer (not CanvasItems) — resolve like GameLoop._set_field_hud_hidden or the hide silently no-ops.
 	for prop in ["_minimap", "_threat_meter", "_quest_tracker", "_objective_arrow", "_border_indicator", "_danger_zone"]:
 		if not (prop in stage):
@@ -3197,6 +3205,8 @@ func _end_cutscene() -> void:
 	_aborted = false
 	_black_held_for_chain = hold_black  # set BEFORE the emit, so a chained scene's first step sees it
 	cutscene_finished.emit(finished_id)
+	if is_inside_tree():
+		get_tree().create_timer(TIPS_BACK_SEC).timeout.connect(TutorialHints.give_back)  # late enough for a chained scene to take the stage first
 	if not _active and not _bed_owed_by_the_next.is_empty():  # nothing was chained to carry the song into
 		SoundManager.restore_music_state(_bed_owed_by_the_next)
 		_bed_owed_by_the_next = {}
@@ -3302,6 +3312,7 @@ func _step_battle(step: Dictionary) -> void:
 		attempts += 1
 		var result: String = await game_loop.start_solo_battle(str(combatants[0]), str(enemies[0]), opts)
 		_battle_in_flight = false
+		TutorialHints.hold_for(self)
 		_forget_retry_intro_note(str(enemies[0]))
 		visible = true
 		# Restore what was found: all five duel scenes narrate before they fight, so a hardcoded true re-opened the closed box over the win and over the retry sting.

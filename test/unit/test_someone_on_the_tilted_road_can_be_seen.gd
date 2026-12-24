@@ -48,7 +48,7 @@ func test_she_is_drawn_upright_and_as_tall_as_the_player() -> void:
 		return
 	assert_true(bb.visible)
 	assert_false(t[1]._sprite.visible, "and not smeared on the ground as well")
-	assert_between(bb.scale.y * t[1]._frame_px, 50.0, 200.0, "a person, not a doll or a giant beside the 120 px player")
+	assert_between(bb.scale.y * t[1]._frame_px, 60.0, t[0].player_display_size, "a person further off than the player: smaller, and no doll")
 	t[1].modulate.a = 0.5
 	t[0].process_frame()
 	assert_almost_eq(bb.modulate.a, 0.5, 0.01, "a fade is seen")
