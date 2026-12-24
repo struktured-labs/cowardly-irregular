@@ -125,7 +125,7 @@ func test_the_card_ships_and_promises_only_what_is_true() -> void:
 	var said := JSON.stringify(d)
 	assert_false("Rat King" in said, "the demo no longer ends there")
 	assert_false("full game" in said, "whether demo saves carry over is not decided")
-	assert_eq(str(GameLoopScript.get_script_constant_map()["_CUTSCENE_COMPLETION_FLAGS"]["demo_end"]), SEEN, "the map writes the flag the gate reads")
+	assert_eq(str((GameLoopScript as GDScript).get_script_constant_map()["_CUTSCENE_COMPLETION_FLAGS"]["demo_end"]), SEEN, "the map writes the flag the gate reads")
 
 
 ## cowir-main, 2026-12-23: the changed world must be on screen for a few seconds before the card says anything.
