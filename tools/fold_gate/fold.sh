@@ -10,6 +10,8 @@
 #   label needs a force-push, so 16 of 41 tips in the .746 batch carried one. Exact commit only: a tip
 #   named under any other sha is still skipped. A token may be a bare sha or the args form branch:sha; a
 #   token that names no commit refuses the whole fold (exit 2) — it used to vouch for nothing in silence (.801).
+#   FOLD_EXPECT=<commit> names the merge the wide sweep ran on (the RELEASE's corrected merge). The finished fold
+#   must equal it in every file but src/meta/Version.gd, or no gate scripts are written and the exit is 1.
 #
 # Each tip is merged only if the announced sha is ON origin/lane/<branch> (the READYed commit is merged
 # even when the branch has moved on since), and its three-dot diff deletes nothing undeclared (a stale tree reverts a release that
@@ -56,6 +58,10 @@ for tok in ${FOLD_VERIFIED:-}; do
   git rev-parse -q --verify "${tok##*:}^{commit}" >/dev/null 2>&1 \
     || { echo "fold.sh: FOLD_VERIFIED token '$tok' names no commit — refusing (fix the list, it would vouch for nothing)" >&2; exit 2; }
 done
+if [ -n "${FOLD_EXPECT:-}" ]; then
+  EXPECT="$(git rev-parse -q --verify "$FOLD_EXPECT^{commit}")" \
+    || { echo "fold.sh: FOLD_EXPECT '$FOLD_EXPECT' names no commit — refusing" >&2; exit 2; }
+fi
 git checkout -q -b "fold/v3.33.$NNN" origin/main || exit 2
 
 SKIPPED=0
@@ -89,8 +95,7 @@ done
 
 sed -i "s/^const SEMVER := \"$PREV\"$/const SEMVER := \"$NEXT\"/" src/meta/Version.gd
 grep -q "^const SEMVER := \"$NEXT\"$" src/meta/Version.gd || { echo "fold.sh: SEMVER bump did not apply" >&2; exit 2; }
-TRAILER="Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: ${CLAUDE_SESSION_URL:-https://claude.ai/code/session_0138SrA9DzyyHhWtSHVMBT8x}"
+TRAILER="Co-Authored-By: Claude Code <noreply@anthropic.com>"
 git commit -qam "chore: bump to v$NEXT" -m "$TRAILER" || exit 2
 echo "fold v$NEXT @ $(git rev-parse --short HEAD) · deletions vs main: $(git diff --name-status origin/main...HEAD | grep -c '^D')"
 ## A skipped tip leaves no gate scripts, so chain_when_quiet refuses (.917: a gate launched on a 6-of-7 fold).
@@ -98,6 +103,18 @@ if [ "$SKIPPED" != 0 ] && [ -z "${FOLD_GATE_PARTIAL:-}" ]; then
   rm -f "tmp/chain$NNN.sh" "tmp/gate$NNN.sh" "tmp/rungate$NNN.sh" "tmp/wedgewatch$NNN.sh"
   echo "fold.sh: gate scripts NOT written — a tip was skipped; fix or drop it and rebuild (FOLD_GATE_PARTIAL=1 gates this fold as is)"
   exit 1
+fi
+## The sweep's green is about ITS tree: a fold that differs from it is not gated on that evidence.
+if [ -n "${FOLD_EXPECT:-}" ]; then
+  DIFF="$(git diff --no-renames --name-status "$EXPECT" HEAD -- . ':(exclude)src/meta/Version.gd')" \
+    || { echo "fold.sh: could not compare the fold with FOLD_EXPECT" >&2; exit 2; }
+  if [ -n "$DIFF" ]; then
+    rm -f "tmp/chain$NNN.sh" "tmp/gate$NNN.sh" "tmp/rungate$NNN.sh" "tmp/wedgewatch$NNN.sh"
+    echo "fold.sh: gate scripts NOT written — the fold is not the swept tree ${EXPECT:0:9}; $(printf '%s\n' "$DIFF" | wc -l) file(s) differ:"
+    printf '%s\n' "$DIFF" | head -20
+    exit 1
+  fi
+  echo "fold.sh: equals the swept tree ${EXPECT:0:9} in every file but Version.gd"
 fi
 tools/fold_gate/make.sh "$NNN" || exit 2
 exit "$SKIPPED"
