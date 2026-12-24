@@ -17,6 +17,7 @@ func before_each() -> void:
 
 func after_each() -> void:
 	SoundManager._mixer_stall_watch_force = -1
+	SoundManager._mixer_pos_override = -1.0
 	## Only clear a latch this file planted; a real stall must stay latched (see test_a_wedged_mixer_does_not_lock_the_suite).
 	if _planted:
 		SoundManager._audio_mixer_wedged = false
@@ -33,6 +34,12 @@ func after_each() -> void:
 func _plant() -> bool:
 	if SoundManager.mixer_is_wedged():
 		return true
+	## Hold the playhead still first. The bed really plays, so a mix landing before the next call read as "recovered" and
+	## cleared the plant (.934 gate, 2026-12-24: resumed at 4.036 s). The sample after the pin makes it the baseline.
+	var bed: AudioStreamPlayer = SoundManager._live_bed()
+	if bed != null:
+		SoundManager._mixer_pos_override = bed.get_playback_position()
+		SoundManager.note_mixer_progress()
 	SoundManager._audio_mixer_wedged = true
 	_planted = true
 	return SoundManager.wav_commit_refused()
@@ -95,6 +102,18 @@ func test_a_latched_stop_still_clears_the_music_bookkeeping() -> void:
 	assert_eq(SoundManager._current_music, "", "a latched stop_music skipped its bookkeeping: the next music test starts on this bed")
 	assert_false(SoundManager._music_playing, "a latched stop_music left _music_playing set")
 	assert_true(SoundManager._music_player.playing, "CONTROL: the player itself was never stopped (the mutex call was skipped)")
+
+
+## The race on demand: the bed gets time to move between the plant and the stop.
+func test_a_planted_freeze_holds_while_the_bed_moves() -> void:
+	SoundManager.play_music("dungeon_medieval")
+	var from: float = SoundManager._music_player.get_playback_position()
+	assert_true(_plant(), "CONTROL: the plant latched")
+	var deadline: int = Time.get_ticks_msec() + 5000
+	while SoundManager._music_player.get_playback_position() < from + 0.05 and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	assert_gt(SoundManager._music_player.get_playback_position(), from + 0.04, "CONTROL: the bed really moved")
+	assert_true(SoundManager.wav_commit_refused(), "the bed's own motion cleared the planted freeze")
 
 
 func test_a_latched_ambient_stop_still_clears_its_key() -> void:

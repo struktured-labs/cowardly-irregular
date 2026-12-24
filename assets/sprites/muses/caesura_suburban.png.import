@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cth4ecpf7h2c6"
-path="res://.godot/imported/floor.png-3f89b88bc1591c31bc6f57d1bf8c54ac.ctex"
+uid="uid://dr3hmdjgwh4nl"
+path="res://.godot/imported/caesura_suburban.png-88183197ff3575b0f1db67e79ee8af40.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/battle_backdrops/layered/w1_cave/floor.png"
-dest_files=["res://.godot/imported/floor.png-3f89b88bc1591c31bc6f57d1bf8c54ac.ctex"]
+source_file="res://assets/sprites/muses/caesura_suburban.png"
+dest_files=["res://.godot/imported/caesura_suburban.png-88183197ff3575b0f1db67e79ee8af40.ctex"]
 
 [params]
 

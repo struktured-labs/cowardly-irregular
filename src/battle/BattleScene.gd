@@ -582,6 +582,14 @@ func _ready() -> void:
 	BattleManager.battle_log_message.connect(_on_battle_log_message)
 	if BattleManager.has_signal("muse_answered"):
 		BattleManager.muse_answered.connect(_on_muse_answered)  # #502 Muse banner (petition or cameo)
+	_muse_cue = MuseCue.new()
+	_muse_cue.name = "MuseCue"
+	add_child(_muse_cue)
+	_muse_cue.due.connect(_on_muse_due)
+	_muse_cue.lands.connect(_on_muse_lands)
+	_muse_cue.solo_chosen.connect(SoundManager.lift_solo)
+	_muse_cue.solo_dropped.connect(SoundManager.drop_solo)
+	BattleManager.muse_booked.connect(_on_muse_booked)
 	if BattleManager.has_signal("beat_hit"):
 		BattleManager.beat_hit.connect(_on_beat_hit)  # beat-timed crit popup
 	BattleManager.monster_summoned.connect(_on_monster_summoned)
@@ -742,6 +750,8 @@ func _exit_tree() -> void:
 		BattleManager.battle_log_message.disconnect(_on_battle_log_message)
 	if BattleManager.has_signal("muse_answered") and BattleManager.muse_answered.is_connected(_on_muse_answered):
 		BattleManager.muse_answered.disconnect(_on_muse_answered)
+	if BattleManager.muse_booked.is_connected(_on_muse_booked):
+		BattleManager.muse_booked.disconnect(_on_muse_booked)
 	if BattleManager.has_signal("beat_hit") and BattleManager.beat_hit.is_connected(_on_beat_hit):
 		BattleManager.beat_hit.disconnect(_on_beat_hit)
 	if BattleManager.monster_summoned.is_connected(_on_monster_summoned):
@@ -5228,6 +5238,8 @@ func _on_battle_ended(victory: bool) -> void:
 	"""Handle battle end"""
 	_end_advance_run()
 	_clear_advance_aura()
+	if _muse_cue != null:
+		_muse_cue.cancel()  # her solo never came: nothing is said
 	for m in _muse_cameos.values():
 		if is_instance_valid(m):
 			m.queue_free()  # the results own the screen now
@@ -10803,7 +10815,7 @@ func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	panel.add_child(label)
 	panel.z_index = 50
-	add_child(panel)
+	add_child(panel, true)  # a hand-over has two up: both keep a name that can be found
 	panel.reset_size()
 	panel.position = Vector2((size.x - panel.size.x) * 0.5, banner_top())  # under the round line, which wraps to two at the largest Text Size
 	panel.modulate.a = 0.0
@@ -10813,9 +10825,47 @@ func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	tw.tween_interval(MUSIC_CAMEO_SHOW_SEC)
 	tw.tween_property(panel, "modulate:a", 0.0, 0.4)
 	tw.tween_callback(panel.queue_free)
+	if _muse_landing:
+		var on: Variant = _muse_cameos.get(muse_id)
+		if is_instance_valid(on):
+			on.meet(_muse_audience(targets))
+		return
 	var cameo := _stage_muse(muse, targets)
 	if cameo != null:
 		cameo.landed.connect(_play_muse_cue.bind(muse_id))  # on the beat she lands on
+
+
+## A booked Muse waits for her solo here; BattleManager.muse_lands applies her effect on its first beat and answers with muse_answered.
+var _muse_cue: MuseCue = null
+var _muse_landing: bool = false
+
+## struktured 2026-12-23: missing the Muses at speed is "a classic vs automated gaming tension". In turbo and the grind console nobody comes: no figure, no effect, no caption.
+func _nobody_is_listening() -> bool:
+	return turbo_mode or autogrind_console_mode
+
+
+func _on_muse_booked() -> void:
+	if not _nobody_is_listening():
+		_muse_cue.book()
+
+
+func _on_muse_due(act: Dictionary) -> void:
+	if _nobody_is_listening():
+		_muse_cue.cancel()
+		return
+	var muse: Dictionary = MusicMechanics.muse_for_instrument(str(act["instrument"]))
+	var cameo := _stage_muse(muse, [], act)
+	if cameo != null:
+		cameo.landed.connect(_play_muse_cue.bind(str(muse["id"])))
+
+
+func _on_muse_lands(act: Dictionary) -> void:
+	if _nobody_is_listening():
+		_muse_cue.cancel()
+		return
+	_muse_landing = true
+	BattleManager.muse_lands(MusicMechanics.muse_for_instrument(str(act["instrument"])))
+	_muse_landing = false
 
 
 ## Her playing: `beats` of `beat_sec` on this song, 0 when there is none to follow. No arrival chime (struktured 2026-12-23: "distracting"); without a tune of her own she is silent.
@@ -10826,7 +10876,7 @@ func _play_muse_cue(_beats: int, _beat_sec: float, _muse_id: String) -> void:
 ## The Muse in her side's front corner. A second call has whoever is on finish on the next beat first. No sheet, turbo, the grind console or a boss mid-speech leaves the banner alone. Nothing here waits or holds the fight.
 var _muse_cameos: Dictionary = {}
 
-func _stage_muse(muse: Dictionary, targets: Array) -> MuseCameo:
+func _stage_muse(muse: Dictionary, targets: Array, act: Dictionary = {}) -> MuseCameo:
 	var for_party: bool = str(muse.get("target", "party")) != "enemies"
 	if turbo_mode or autogrind_console_mode:
 		return null
@@ -10838,24 +10888,18 @@ func _stage_muse(muse: Dictionary, targets: Array) -> MuseCameo:
 	var field := _muse_field()
 	if not MuseCameo.fits(sheet, field.x, field.y):
 		return null
-	var audience: Array = []
-	for c in targets:
-		if not is_instance_valid(c):
-			continue
-		var s: Node2D = _get_combatant_sprite(c)
-		if s is AnimatedSprite2D:
-			audience.append({"sprite": s, "animator": _get_combatant_animator(c), "fighter": c})
 	var after := 0.0
 	for key in _muse_cameos:
-		if is_instance_valid(_muse_cameos[key]):
+		if act.is_empty() and is_instance_valid(_muse_cameos[key]):  # in a hand-over each leaves on her own last note
 			after = maxf(after, _muse_cameos[key].bow_out())
 	var cameo := MuseCameo.new()
 	cameo.name = "MuseCameo"
-	cameo.avoid = _muse_blocks
+	cameo.act = act
+	cameo.avoid = _muse_blocks.bind(cameo)
 	cameo.menu_rect = _open_menu_rect
-	_muse_cameos[for_party] = cameo
+	_muse_cameos[for_party if act.is_empty() else str(muse["id"])] = cameo
 	add_child(cameo)
-	cameo.setup(str(muse.get("id", "")), sheet, for_party, _chosen_scale() > 0.625, field.x, field.y, _muse_floor_y(), audience, after)
+	cameo.setup(str(muse.get("id", "")), sheet, for_party, _chosen_scale() > 0.625, field.x, field.y, _muse_floor_y(), _muse_audience(targets), after)
 	return cameo
 
 
@@ -10868,6 +10912,17 @@ func _open_menu_rect() -> Rect2:
 		out = out.merge(r) if out.has_area() else r
 		m = m.submenu
 	return out
+
+
+func _muse_audience(targets: Array) -> Array:
+	var audience: Array = []
+	for c in targets:
+		if not is_instance_valid(c):
+			continue
+		var s: Node2D = _get_combatant_sprite(c)
+		if s is AnimatedSprite2D:
+			audience.append({"sprite": s, "animator": _get_combatant_animator(c), "fighter": c})
+	return audience
 
 
 ## The field between the side panels, as (left, right): the widest left-column panel on screen, and the PARTY panel, which grows with Text Size.
@@ -10885,12 +10940,20 @@ func _muse_field() -> Vector2:
 
 ## On the grass, and above the input hint bar however many lines it wraps to.
 func _muse_floor_y() -> float:
-	return minf(size.y * 0.872, menu_floor_y())
+	var floor_y := minf(size.y * 0.872, menu_floor_y())
+	var strip := get_node_or_null("UI/BattleLogStrip") as Control
+	if strip == null or not strip.is_visible_in_tree():
+		return floor_y
+	# The log strip grows with Text Size, and between choosing and attacking: she stands clear of the tallest it gets while she is on.
+	return minf(floor_y, float(strip.call("highest_top")) if strip.has_method("highest_top") else strip.get_global_rect().position.y)
 
 
 ## What a Muse slides along to be clear of: fighters, their name plates, and most of all the open menu.
-func _muse_blocks() -> Array:
+func _muse_blocks(newcomer: MuseCameo = null) -> Array:
 	var out: Array = []
+	for m in _muse_cameos.values():
+		if is_instance_valid(m) and m != newcomer and not m.act.is_empty():
+			out.append({"rect": m.body_rect(), "weight": 2.0})
 	for s in party_sprite_nodes + enemy_sprite_nodes:
 		if not is_instance_valid(s) or not s.visible:
 			continue
