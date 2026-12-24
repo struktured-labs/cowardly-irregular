@@ -10,6 +10,10 @@ oaks fading into pale green mist, undergrowth and small mushrooms along the back
 deep.png   the still, raised so the clearing starts where the old floor did; 15-bit colours
 shafts.png 3 frames of light in the mist, dithered, each pixel a lighter version of the painting under it
 fringe.png 3 frames of the canopy's own leaves, a pixel to one side
+
+SINCE 2026-12-24 the shipped pictures also carry GROUND FOR THE TOP SEAT (cowir-main 38895), added by hand on top of this
+script's output: a rise on the plains, a mossy boulder, a rock ledge, a raised street with steps. Rerunning this script alone
+would take it away again; the finished PNGs in git are the source.
 """
 from __future__ import annotations
 
