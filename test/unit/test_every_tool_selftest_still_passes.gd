@@ -73,9 +73,10 @@ extends GutTest
 ##                             by hand when the closure matters.
 
 const TOOLS_DIR := "res://tools"
-## Exempt BY NAME with the measured reason. A count floor cannot express "and why".
+## Exempt BY NAME with the measured reason, too slow or needing a library python3 lacks here. A count floor cannot express "and why".
 const SLOW_TOOLS := {
 	"reachable_from_anchors.py": "33.0 s measured 2026-09-12 — full class_name closure over src/",
+	"measure_battle_rhythm.py": "needs librosa, run by hand through uv as its docstring says — onset detection has no stdlib stand-in",
 }
 ## Named members that must be discovered, one per owning lane, so a broken walk is loud.
 const MUST_DISCOVER := ["cutscene_dispatch.py", "pck_budget.py", "input_caption_audit.py"]

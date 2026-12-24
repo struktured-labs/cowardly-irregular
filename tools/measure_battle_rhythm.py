@@ -64,6 +64,8 @@ BPM_AGREE = 0.06
 WEAK_GRID = 1.5
 WEAK_DOWNBEAT = 0.05
 AGREE_BARS = 8
+ATTACK_SEARCH_S = 0.045
+ATTACK_BIAS_S = 0.003
 
 
 def prompt_bpm(entry: dict):
@@ -99,6 +101,23 @@ def comb(env: np.ndarray, period: float, frames_per_s: float):
     v = env[np.clip(idx, 0, len(env) - 1)].mean(axis=1)
     i = int(np.argmax(v))
     return float(phases[i] / frames_per_s), float(v[i])
+
+
+def attack_shift(y, sr, grid_t) -> float:
+    """Seconds to move the grid so it sits on the ATTACKS, not where a 93 ms analysis window sees them.
+
+    onset_strength's default 2048-sample window peaks late: about 9 ms on a click, 15 on a slow brass attack, and
+    a steady ~20 ms on 64 of these beds (2026-12-23). A 512-sample window reads the same clicks 3 ms late.
+    """
+    import librosa
+
+    hop = 64
+    env = librosa.onset.onset_strength(y=y, sr=sr, hop_length=hop, n_fft=512)
+    shifts = np.arange(-ATTACK_SEARCH_S, ATTACK_SEARCH_S + 1e-9, 0.001)
+    def on_grid(d):
+        i = np.round((grid_t + d) * sr / hop).astype(int)
+        return float(np.mean(env[i[(i >= 0) & (i < len(env))]]))
+    return float(shifts[int(np.argmax([on_grid(d) for d in shifts]))]) - ATTACK_BIAS_S
 
 
 def best_tempo(env, fps, lo, hi, step):
@@ -212,6 +231,9 @@ def measure(path: Path, entry: dict) -> dict:
     conf = margin * agreement
     first_t = float(grid_t[best]) if best < len(grid_t) else float(grid_t[0])
     bar_s = 60.0 / bpm * bpb
+    first_t += attack_shift(y, sr, grid_t)
+    if first_t < 0.0:
+        first_t += bar_s if steady else 60.0 / float(tempos[0]) * bpb
     row = {
         "bpm": round(bpm, 2),
         "offset_ms": int(round((first_t % bar_s) * 1000.0)) if steady else int(round(first_t * 1000.0)),
@@ -247,7 +269,30 @@ def measure(path: Path, entry: dict) -> dict:
     return row
 
 
+def selftest() -> int:
+    """Synthetic beats with a known attack time: the shipped offset must land on it."""
+    rng = np.random.default_rng(1)
+    fails = 0
+    for name, decay, rise in (("click", 0.004, 0.0), ("snare", 0.04, 0.002), ("slow", 0.1, 0.02)):
+        y = 1e-4 * rng.standard_normal(SR * 25)
+        true_t = np.arange(0.2, 24.0, 0.4)
+        for t in true_t:
+            x = np.arange(int(0.12 * SR)) / SR
+            w = rng.standard_normal(len(x)) * np.exp(-x / decay) * (np.minimum(1.0, x / rise) if rise else 1.0)
+            at = int(round(t * SR))
+            y[at:at + len(w)] += 0.5 * w
+        for late in (0.0, 0.02):
+            left = (late + attack_shift(y, SR, true_t + late)) * 1000.0
+            ok = abs(left) <= 10.0
+            fails += 0 if ok else 1
+            print("%-6s grid %2.0f ms late -> %+.1f ms %s" % (name, late * 1000.0, left, "ok" if ok else "FAIL"))
+    print("selftest:", "ok" if not fails else "FAILED")
+    return 1 if fails else 0
+
+
 def main() -> int:
+    if "--selftest" in sys.argv:
+        return selftest()
     manifest = json.loads(MANIFEST.read_text())["tracks"]
     moods = json.loads(MOODS.read_text())["moods"]
     only = None
