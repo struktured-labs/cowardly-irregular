@@ -1,6 +1,6 @@
 extends GutTest
 
-## The Rat King gave his farewell speech to an empty cave (seen in the first photographs, 2026-12-24). He kneels there, beaten, until the line that says he vanished.
+## The Rat King gave his farewell speech to an empty cave (seen in the first photographs, 2026-12-24). He lies there flat out, crown on, until the line that says he vanished.
 
 const WHO := "cave_rat_king"
 
