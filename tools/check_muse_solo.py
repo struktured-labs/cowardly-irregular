@@ -45,7 +45,7 @@ def share(rec, bed, lifted):
 def aligned(rec, bed, lifted, i, n, start):
     """(recording, bed, lifted) for n samples of song from i, moved to where the recording really has them: the mixer's clock
     runs a few parts in a million off the file's, 0.4 ms over a fight, and that alone hid every solo from the fit."""
-    m = 64
+    m = 64 + int(1.5 * i / RATE)  # the drift grows with the song: ~0.7 samples a second measured
     x = rec[i + start:i + start + n]
     best = max(range(-m, m + 1), key=lambda k: abs(float(x @ (bed[i + k:i + k + n] + lifted[i + k:i + k + n]))))
     f = np.fft.rfftfreq(n + 2 * m)
@@ -78,7 +78,7 @@ def judge(rec, bed, lifted, solos):
         bad += 0 if ok else 1
         out.append(f"{'ok  ' if ok else 'FAIL'} {s['instrument']} {p:.2f}-{q:.2f}: lifted share {m:.2f}, in its first 0.25 s {first:.2f}, explained {fit:.3f}")
         gains += [r[1] for r in rows]
-    for t in np.arange(12.0, 40.5, 0.25):
+    for t in np.arange(12.0, max(s["end"] for s in solos) + 1.5, 0.25):
         i = int(t * RATE); j = i + int(0.25 * RATE)
         if j + start <= len(rec):
             gains.append(aligned(rec, bed, lifted, i, j - i, start)[1])
@@ -99,7 +99,7 @@ def selftest():
     never = np.concatenate([np.zeros(12345), 0.3 * bed])
     late = w.copy(); late[int(29.0 * RATE):int(30.5 * RATE)] = 0
     lately = np.concatenate([np.zeros(12345), 0.3 * (bed * (1 - late) + lifted * late)])
-    t = np.arange(len(good)); drift = np.interp(t * (1 + 14e-6), t, good)  # the mixer's clock, as measured
+    t = np.arange(len(good)); drift = np.interp(t * (1 + 28e-6), t, good)  # twice the clock drift measured
     got = [judge(x, bed, lifted, S)[0] for x in (good, never, lately, drift)]
     print("selftest", got, "want [0, 2, 1, 0]")
     return 0 if got == [0, 2, 1, 0] else 1
