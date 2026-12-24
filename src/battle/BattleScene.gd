@@ -9327,6 +9327,29 @@ func banner_top() -> float:
 	return top
 
 
+## Centred on the screen while that is clear, else moved off the enemy and party panels, else wrapped to the room between them:
+## at 200% "…plays the guitar!" ended under the PARTY panel (cowir-cutscenes 38737).
+const SIDE_PANEL_GAP := 8.0
+
+func _fit_between_the_side_panels(panel: PanelContainer, label: Label) -> void:
+	var left := 16.0
+	var right: float = size.x - 16.0
+	var foes := get_node_or_null("UI/EnemyStatusPanel") as Control
+	if foes != null and foes.is_visible_in_tree():
+		left = maxf(left, foes.get_global_rect().end.x + SIDE_PANEL_GAP)
+	var party := get_node_or_null("UI/PartyStatusPanel") as Control
+	if party != null and party.is_visible_in_tree():
+		right = minf(right, party.get_global_rect().position.x - SIDE_PANEL_GAP)
+	panel.reset_size()
+	if panel.size.x > right - left:
+		var room: float = right - left - panel.get_theme_stylebox("panel").get_minimum_size().x
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size = Vector2(room, label.get_theme_font("font").get_multiline_string_size(label.text,
+			HORIZONTAL_ALIGNMENT_CENTER, room, label.get_theme_font_size("font_size")).y)
+		panel.reset_size()
+	panel.position.x = clampf((size.x - panel.size.x) * 0.5, left, maxf(left, right - panel.size.x))
+
+
 func _show_address_banner(text: String) -> void:
 	"""Spawns a transient banner Label centered at the top of the viewport,
 	fades in/holds/fades out via create_tween. Suppressed during turbo /
@@ -10814,8 +10837,8 @@ func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	panel.add_child(label)
 	panel.z_index = 50
 	add_child(panel, true)  # a hand-over has two up: both keep a name that can be found
-	panel.reset_size()
-	panel.position = Vector2((size.x - panel.size.x) * 0.5, banner_top())  # under the round line, which wraps to two at the largest Text Size
+	_fit_between_the_side_panels(panel, label)
+	panel.position.y = banner_top()  # under the round line, which wraps to two at the largest Text Size
 	panel.modulate.a = 0.0
 	var tw := panel.create_tween()
 	tw.set_ignore_time_scale(true)
