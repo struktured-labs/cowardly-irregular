@@ -257,6 +257,30 @@ func _add_prop(kind: int, base_cell: Vector2i) -> VillageProp:
 	return p
 
 
+## The village's drawn gatehouse over its way out (prop_art "gatehouse_<village>"), instead of the banner frame; without the art the frame stays.
+func _stand_gatehouse() -> Node2D:
+	var way_out := transitions.get_node_or_null("Exit") as AreaTransition
+	var village: String = VillagePropScript.village_art_key(_get_area_id())
+	var path: String = VillagePropScript.prop_art_path("gatehouse", "", village)
+	if way_out == null or path == "":
+		return null
+	way_out.show_gate_visual = false
+	way_out.label_without_gate = true
+	way_out.queue_redraw()
+	# Sorted by its foot, on the exit itself: whoever walks out passes under the bridge.
+	var house := Node2D.new()
+	house.name = "Gatehouse"
+	house.position = way_out.position
+	var spr := Sprite2D.new()
+	spr.name = "Sprite"
+	spr.centered = false
+	spr.texture = load(path)
+	spr.position = Vector2(-spr.texture.get_width() / 2.0, -spr.texture.get_height())
+	house.add_child(spr)
+	props.add_child(house)
+	return house
+
+
 ## A tree or bush of a named kind (prop_art "<plant>_<village>"); without its art it is the world's usual tree or planter.
 func _plant(plant: String, base_cell: Vector2i) -> VillageProp:
 	var kind: int = VillagePropScript.Kind.PLANTER if plant.begins_with("bush") else VillagePropScript.Kind.TREE

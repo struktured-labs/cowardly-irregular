@@ -386,9 +386,11 @@ func _setup_buildings() -> void:
 	_add_lamp_post(Vector2i(28, 29))
 	for row in _PLANTS:
 		_plant(row[0], row[1])
-	# The south gate: a lamp each side of the road that runs out through hedge and wall
-	_add_lamp_post(Vector2i(18, 31))
-	_add_lamp_post(Vector2i(25, 31))
+	# The south gate: a lamp each side, and the gatehouse over the road that runs out through hedge and wall
+	# Beside the gatehouse's towers, not behind them
+	_add_lamp_post(Vector2i(17, 30))
+	_add_lamp_post(Vector2i(26, 30))
+	_stand_gatehouse()
 	## LAST, so every door and building node it must defer to already exists. Roofs alternate so a
 	## row of identical blocks reads as separate houses -- the cheapest variety a SNES town buys.
 	_spawn_building_art(BUILDING_ART)
