@@ -59,3 +59,19 @@ func test_in_a_village_nothing_changes() -> void:
 	var a := CutsceneActor.build("x", {"kind": "npc", "archetype": "farmer"})
 	add_child_autofree(a)
 	assert_false(a.is_in_group(Mode7Overlay.BILLBOARD_GROUP))
+
+
+func test_the_camera_does_not_drag_her_behind_the_player() -> void:
+	var t := _stage(Vector2(208, -96))
+	var stage: Node2D = t[0].get_parent()
+	stage.set_script(load("res://test/unit/helpers/tilted_stage.gd"))
+	stage._mode7 = t[0]
+	var was: Node = MapSystem.current_map
+	MapSystem.current_map = stage
+	var d = load("res://src/cutscene/CutsceneDirector.gd").new()
+	add_child_autofree(d)
+	assert_true(d._the_player_is_fixed_to_the_screen(), "a tilted map holds still")
+	t[0].enabled = false
+	assert_false(d._the_player_is_fixed_to_the_screen(), "CONTROL: seen from above, the camera may pan")
+	t[0].enabled = true
+	MapSystem.current_map = was if is_instance_valid(was) else null

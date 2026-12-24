@@ -104,6 +104,9 @@
       "background": "cave_entrance"
     },
     {
+      "type": "stop_music"
+    },
+    {
       "type": "show_figure",
       "monster": "fighter_skeleton_knight",
       "pose": "dead",
@@ -112,9 +115,6 @@
         0.62
       ],
       "scale": 1
-    },
-    {
-      "type": "stop_music"
     },
     {
       "type": "play_sfx",

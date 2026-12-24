@@ -1971,7 +1971,7 @@ func _step_shake(step: Dictionary) -> void:
 ## Pan the live camera to frame an actor or point; offset-tween holds because
 ## nothing re-snaps camera position per frame (only rotation is forced).
 func _step_camera_focus(step: Dictionary) -> void:
-	if _skipping:
+	if _skipping or _the_player_is_fixed_to_the_screen():
 		return
 	var vp := get_viewport()
 	var cam := vp.get_camera_2d() if vp else null
@@ -2005,6 +2005,12 @@ func _step_camera_restore(step: Dictionary) -> void:
 		return
 	_run_camera_tween(cam, _stage_cam_base_offset, step)
 	await _await_pan(cam, _stage_cam_base_offset)
+
+
+## The tilted view draws the player at one spot of the screen, so a pan slides the ground under them and whoever it looks at ends up at their back.
+func _the_player_is_fixed_to_the_screen() -> bool:
+	var stage := _get_live_stage()
+	return stage != null and "_mode7" in stage and stage._mode7 != null and stage._mode7.enabled and stage._mode7._player_overlay_sprite != null
 
 
 ## Awaits the running pan unless a skip lands first — then the camera snaps to `dest`.
@@ -2782,7 +2788,7 @@ func _step_set_background(step: Dictionary) -> void:
 	Usage: {"type": "set_background", "color": "#1a2030"}
 	   or: {"type": "set_background", "top": "#1a2030", "bottom": "#2a3040"}
 	   or: {"type": "set_background", "still": "kings_small_room"}, a cutscene_backdrops picture; the colours beside it are its fallback."""
-	if step.has("still") and _try_load_backdrop_image({"background": step["still"]}):
+	if step.has("still") and _try_load_backdrop_image({"background": step["still"], "dim": step.get("dim", STILL_DIM)}):
 		return
 	if step.has("color"):
 		var c = Color(step["color"])

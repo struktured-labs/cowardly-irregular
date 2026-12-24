@@ -109,6 +109,9 @@
       "background": "cave_entrance"
     },
     {
+      "type": "stop_music"
+    },
+    {
       "type": "show_figure",
       "monster": "rogue_lockward",
       "pose": "dead",
@@ -117,9 +120,6 @@
         0.62
       ],
       "scale": 1
-    },
-    {
-      "type": "stop_music"
     },
     {
       "type": "play_sfx",
