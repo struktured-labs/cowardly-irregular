@@ -71,3 +71,34 @@ func test_a_painting_is_still_a_painting() -> void:
 	assert_true(d._try_load_backdrop_image({"background": "harmonia_inn"}), "CONTROL")
 	assert_true(d._background_texture.visible)
 	assert_true(stage._minimap.visible, "and takes nothing off the map")
+
+
+func test_a_scene_that_names_the_sun_is_not_played_over_a_night_map() -> void:
+	var phase: float = GameState.day_phase
+	var bands := {}
+	var d := _director()
+	var out_of_the_cave: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/cutscenes/world1_chapter4.json"))
+	var a_cave: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/cutscenes/world1_chapter3.json"))
+	for i in 24:
+		GameState.day_phase = i / 24.0
+		var night: bool = GameState.is_night()
+		bands[night] = true
+		assert_eq(d._wants_live_backdrop(out_of_the_cave), not night, "'Daylight, after the cave' at %s" % GameState.get_time_of_day_name())
+		assert_true(d._wants_live_backdrop(a_cave), "CONTROL: a cave has no hour")
+	GameState.day_phase = phase
+	assert_eq(bands.size(), 2, "CONTROL: both day and night were tried")
+
+
+func test_every_live_scene_that_opens_on_daylight_says_so() -> void:
+	var seen := 0
+	for file in DirAccess.get_files_at("res://data/cutscenes"):
+		if not file.ends_with(".json"):
+			continue
+		var text := FileAccess.get_file_as_string("res://data/cutscenes/" + file)
+		var scene = JSON.parse_string(text)
+		if not (scene is Dictionary) or not bool(scene.get("live_backdrop", false)):
+			continue
+		if JSON.stringify(scene.get("steps", [])).to_lower().contains("daylight"):
+			seen += 1
+			assert_true(bool(scene.get("speaks_of_daylight", false)), "%s names daylight" % file)
+	assert_gt(seen, 0, "CONTROL: chapter 4 is one")

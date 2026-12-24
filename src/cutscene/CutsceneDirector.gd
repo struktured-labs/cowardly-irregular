@@ -2617,8 +2617,11 @@ func _has_exploited_systems() -> bool:
 ## =====================
 
 ## `live_backdrop`: the map the player stands on stays in view, dimmed and moving, its HUD put away. A Theater replay stands in no such place, so it shows the authored still.
+## `speaks_of_daylight`: the words name the sun, so after dark the still is shown instead of a night map.
 func _wants_live_backdrop(data: Dictionary) -> bool:
-	return bool(data.get("live_backdrop", false)) and not _replay
+	if _replay or not bool(data.get("live_backdrop", false)):
+		return false
+	return not (bool(data.get("speaks_of_daylight", false)) and GameState != null and GameState.is_night())
 
 
 const BACKDROP := "res://assets/cutscene_backdrops/%s.png"
