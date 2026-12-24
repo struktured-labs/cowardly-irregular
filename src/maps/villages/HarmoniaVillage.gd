@@ -769,6 +769,13 @@ func _setup_npcs() -> void:
 		"Strip malls. Parking lots. The horror.",
 		"Step on the pad and press {confirm} to activate. If you dare."
 	])
+	if transitions.get_node_or_null("SuburbanPortal") == null:  # built earlier in this village's setup, and only once Mordaine has fallen
+		temporal.dialogue_lines = [
+			"My instruments say something will be standing here. Right here. I have cleared a space for it.",
+			"They won't say what. They won't say when. They say 'after'.",
+			"I asked them after WHAT. The needle bent.",
+			"You're standing in the spot, actually. ...No, stay. It won't be today."
+		]
 	temporal.sprite_archetype = "dr_temporal"
 	npcs.add_child(temporal)
 
