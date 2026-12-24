@@ -129,6 +129,7 @@ var _rebalance_review_open: bool = false  ## tick 49
 var _byok_config_open: bool = false  ## tick 50
 var _live_voice_config_open: bool = false
 var can_reach_servers: bool = LLMContext.can_reach_a_server()  ## False hides the server rows; a test sets it before _ready
+var show_debug_rows: bool = not Version.is_demo()  ## False hides every Debug and Dev row and what they open; a test sets it before _ready
 var show_llm_rows: bool = LLMContext.llm_possible()  ## False hides the four LLM switches; a test sets it before _ready
 var _rebalance_history_open: bool = false  ## tick 54
 ## When true, hides the "Quit to Title" action (we're already on the title screen)
@@ -343,93 +344,101 @@ func _build_ui() -> void:
 		_on_setting_click.bind(0), _on_setting_hover.bind(0))
 
 	# Debug Log toggle
-	var debug_item = _create_toggle_setting(
-		"Debug Log",
-		"Show debug messages on screen — also unlocks Advanced/Meta jobs and the debug actions below",
-		debug_log_enabled,
-		1
-	)
-	vbox.add_child(debug_item)
-	_settings_items.append({"control": debug_item, "type": "toggle", "id": "debug_log"})
-	MenuMouseHelper.make_clickable(debug_item, 1, 400, 60,
-		_on_setting_click.bind(1), _on_setting_hover.bind(1))
+	if show_debug_rows:
+		var debug_idx: int = _settings_items.size()
+		var debug_item = _create_toggle_setting(
+			"Debug Log",
+			"Show debug messages on screen — also unlocks Advanced/Meta jobs and the debug actions below",
+			debug_log_enabled,
+			debug_idx
+		)
+		vbox.add_child(debug_item)
+		_settings_items.append({"control": debug_item, "type": "toggle", "id": "debug_log"})
+		MenuMouseHelper.make_clickable(debug_item, debug_idx, 400, 60,
+			_on_setting_click.bind(debug_idx), _on_setting_hover.bind(debug_idx))
 
 	# Controller Overlay toggle
+	var overlay_idx: int = _settings_items.size()
 	var overlay_item = _create_toggle_setting(
 		"Controller Overlay",
 		"Show button hints during autogrind/battle",
 		show_controller_overlay,
-		2
+		overlay_idx
 	)
 	vbox.add_child(overlay_item)
 	_settings_items.append({"control": overlay_item, "type": "toggle", "id": "controller_overlay"})
-	MenuMouseHelper.make_clickable(overlay_item, 2, 400, 60,
-		_on_setting_click.bind(2), _on_setting_hover.bind(2))
+	MenuMouseHelper.make_clickable(overlay_item, overlay_idx, 400, 60,
+		_on_setting_click.bind(overlay_idx), _on_setting_hover.bind(overlay_idx))
 
 	# Music Volume
+	var music_idx: int = _settings_items.size()
 	var music_item = _create_volume_setting(
 		"Music Volume",
 		"Background music volume",
 		VOLUME_LABELS,
 		music_volume_index,
-		3
+		music_idx
 	)
 	vbox.add_child(music_item)
 	_settings_items.append({"control": music_item, "type": "volume", "id": "music_volume"})
-	MenuMouseHelper.make_clickable(music_item, 3, 400, 60,
-		_on_setting_click.bind(3), _on_setting_hover.bind(3))
+	MenuMouseHelper.make_clickable(music_item, music_idx, 400, 60,
+		_on_setting_click.bind(music_idx), _on_setting_hover.bind(music_idx))
 
 	# SFX Volume
+	var sfx_idx: int = _settings_items.size()
 	var sfx_item = _create_volume_setting(
 		"SFX Volume",
 		"Sound effects volume",
 		VOLUME_LABELS,
 		sfx_volume_index,
-		4
+		sfx_idx
 	)
 	vbox.add_child(sfx_item)
 	_settings_items.append({"control": sfx_item, "type": "volume", "id": "sfx_volume"})
-	MenuMouseHelper.make_clickable(sfx_item, 4, 400, 60,
-		_on_setting_click.bind(4), _on_setting_hover.bind(4))
+	MenuMouseHelper.make_clickable(sfx_item, sfx_idx, 400, 60,
+		_on_setting_click.bind(sfx_idx), _on_setting_hover.bind(sfx_idx))
 
 	# Battle Speed Default
+	var speed_idx: int = _settings_items.size()
 	var speed_item = _create_option_setting_small(
 		"Battle Speed Default",
 		"Default battle animation speed",
 		BATTLE_SPEED_LABELS,
 		battle_speed_index,
-		5,
+		speed_idx,
 		_battle_speed_chip_width()
 	)
 	vbox.add_child(speed_item)
 	_settings_items.append({"control": speed_item, "type": "battle_speed", "id": "battle_speed"})
-	MenuMouseHelper.make_clickable(speed_item, 5, 400, 60,
-		_on_setting_click.bind(5), _on_setting_hover.bind(5))
+	MenuMouseHelper.make_clickable(speed_item, speed_idx, 400, 60,
+		_on_setting_click.bind(speed_idx), _on_setting_hover.bind(speed_idx))
 
 	# Text Speed
+	var text_idx: int = _settings_items.size()
 	var text_item = _create_option_setting_small(
 		"Text Speed",
 		"Dialogue text display speed",
 		TEXT_SPEED_LABELS,
 		text_speed_index,
-		6
+		text_idx
 	)
 	vbox.add_child(text_item)
 	_settings_items.append({"control": text_item, "type": "text_speed", "id": "text_speed"})
-	MenuMouseHelper.make_clickable(text_item, 6, 400, 60,
-		_on_setting_click.bind(6), _on_setting_hover.bind(6))
+	MenuMouseHelper.make_clickable(text_item, text_idx, 400, 60,
+		_on_setting_click.bind(text_idx), _on_setting_hover.bind(text_idx))
 
 	# Screen Shake toggle
+	var shake_idx: int = _settings_items.size()
 	var shake_item = _create_toggle_setting(
 		"Screen Shake",
 		"Enable camera shake on hits and effects",
 		screen_shake_enabled,
-		7
+		shake_idx
 	)
 	vbox.add_child(shake_item)
 	_settings_items.append({"control": shake_item, "type": "toggle", "id": "screen_shake"})
-	MenuMouseHelper.make_clickable(shake_item, 7, 400, 60,
-		_on_setting_click.bind(7), _on_setting_hover.bind(7))
+	MenuMouseHelper.make_clickable(shake_item, shake_idx, 400, 60,
+		_on_setting_click.bind(shake_idx), _on_setting_hover.bind(shake_idx))
 
 	# Voice Volume (cowir-music, 2026-11-30): the Voice bus. Dynamic idx, so nothing below renumbers.
 	var voice_vol_idx: int = _settings_items.size()
@@ -637,17 +646,18 @@ func _build_ui() -> void:
 	# find it; user feedback 2026-06-04 "couldn't find settings/debug menu
 	# where to unlock entire party"). The Jukebox / Fight Boss / Debug Teleport
 	# actions below remain debug-gated.
-	var debug_unlock_idx: int = _settings_items.size()
-	var debug_unlock_item = _create_toggle_setting(
-		"Debug: Unlock All Party",
-		"Bypass spotlight gates — every PC is player-controlled",
-		debug_all_pcs_unlocked,
-		debug_unlock_idx
-	)
-	vbox.add_child(debug_unlock_item)
-	_settings_items.append({"control": debug_unlock_item, "type": "toggle", "id": "debug_all_pcs_unlocked"})
-	MenuMouseHelper.make_clickable(debug_unlock_item, debug_unlock_idx, 400, 60,
-		_on_setting_click.bind(debug_unlock_idx), _on_setting_hover.bind(debug_unlock_idx))
+	if show_debug_rows:
+		var debug_unlock_idx: int = _settings_items.size()
+		var debug_unlock_item = _create_toggle_setting(
+			"Debug: Unlock All Party",
+			"Bypass spotlight gates — every PC is player-controlled",
+			debug_all_pcs_unlocked,
+			debug_unlock_idx
+		)
+		vbox.add_child(debug_unlock_item)
+		_settings_items.append({"control": debug_unlock_item, "type": "toggle", "id": "debug_all_pcs_unlocked"})
+		MenuMouseHelper.make_clickable(debug_unlock_item, debug_unlock_idx, 400, 60,
+			_on_setting_click.bind(debug_unlock_idx), _on_setting_hover.bind(debug_unlock_idx))
 
 	# Queue #4 (2026-07-03): per-PC Party Trust rows. Answers "how do I
 	# untrust a PC without debug mode?" — settings-side surface for the
@@ -660,29 +670,31 @@ func _build_ui() -> void:
 	# 'developer mode' for me to test things easier." ON grants every
 	# level-gated ability to the party; OFF strips only above-level
 	# unlocks (earned spells stay). Persists via game_constants.
-	var dev_kits_idx: int = _settings_items.size()
-	var dev_kits_item = _create_toggle_setting(
-		"Dev: Full Job Kits",
-		"Grant all level-gated abilities to the party for testing",
-		dev_full_kits,
-		dev_kits_idx
-	)
-	vbox.add_child(dev_kits_item)
-	_settings_items.append({"control": dev_kits_item, "type": "toggle", "id": "dev_full_kits"})
-	MenuMouseHelper.make_clickable(dev_kits_item, dev_kits_idx, 400, 60,
-		_on_setting_click.bind(dev_kits_idx), _on_setting_hover.bind(dev_kits_idx))
+	if show_debug_rows:
+		var dev_kits_idx: int = _settings_items.size()
+		var dev_kits_item = _create_toggle_setting(
+			"Dev: Full Job Kits",
+			"Grant all level-gated abilities to the party for testing",
+			dev_full_kits,
+			dev_kits_idx
+		)
+		vbox.add_child(dev_kits_item)
+		_settings_items.append({"control": dev_kits_item, "type": "toggle", "id": "dev_full_kits"})
+		MenuMouseHelper.make_clickable(dev_kits_item, dev_kits_idx, 400, 60,
+			_on_setting_click.bind(dev_kits_idx), _on_setting_hover.bind(dev_kits_idx))
 
-	var dev_voice_idx: int = _settings_items.size()
-	var dev_voice_item = _create_toggle_setting(
-		"Dev: Voice Every Line",
-		"Every party voice trigger speaks, no cooldown (testing the voice pack)",
-		dev_voice_every_line,
-		dev_voice_idx
-	)
-	vbox.add_child(dev_voice_item)
-	_settings_items.append({"control": dev_voice_item, "type": "toggle", "id": "dev_voice_every_line"})
-	MenuMouseHelper.make_clickable(dev_voice_item, dev_voice_idx, 400, 60,
-		_on_setting_click.bind(dev_voice_idx), _on_setting_hover.bind(dev_voice_idx))
+	if show_debug_rows:
+		var dev_voice_idx: int = _settings_items.size()
+		var dev_voice_item = _create_toggle_setting(
+			"Dev: Voice Every Line",
+			"Every party voice trigger speaks, no cooldown (testing the voice pack)",
+			dev_voice_every_line,
+			dev_voice_idx
+		)
+		vbox.add_child(dev_voice_item)
+		_settings_items.append({"control": dev_voice_item, "type": "toggle", "id": "dev_voice_every_line"})
+		MenuMouseHelper.make_clickable(dev_voice_item, dev_voice_idx, 400, 60,
+			_on_setting_click.bind(dev_voice_idx), _on_setting_hover.bind(dev_voice_idx))
 
 	# ── Action buttons ───────────────────────────────────────────────────
 	# Stacked in their own VBoxContainer inside the scroll area so any
@@ -760,13 +772,14 @@ func _build_ui() -> void:
 			"View what the daemon has done (%d entries)" % history_count,
 			"rebalance_history")
 	# Debug-only batch
-	if debug_log_enabled:
-		# Tick 235: live subtitles. Jukebox shows the currently-playing track; Debug Teleport shows the current map. Both surface useful at-a-glance state without entering the submenu.
-		add_action.call("Jukebox", _get_jukebox_subtitle(), "jukebox")
-		add_action.call("Fight Boss", "[DEBUG] Battle a Masterite boss", "fight_boss")
-		if not from_title:
-			# Title-screen has no map context, teleport would be a no-op there.
-			add_action.call("Debug Teleport", _get_debug_teleport_subtitle(), "debug_teleport")
+	if show_debug_rows:
+		if debug_log_enabled:
+			# Tick 235: live subtitles. Jukebox shows the currently-playing track; Debug Teleport shows the current map. Both surface useful at-a-glance state without entering the submenu.
+			add_action.call("Jukebox", _get_jukebox_subtitle(), "jukebox")
+			add_action.call("Fight Boss", "[DEBUG] Battle a Masterite boss", "fight_boss")
+			if not from_title:
+				# Title-screen has no map context, teleport would be a no-op there.
+				add_action.call("Debug Teleport", _get_debug_teleport_subtitle(), "debug_teleport")
 	# Quit to Title (hidden when opened from title screen)
 	if not from_title:
 		add_action.call("Quit to Title", "Return to the title screen", "quit_to_title", true)
