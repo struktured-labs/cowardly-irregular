@@ -384,6 +384,9 @@ func process_frame() -> void:
 		_cloud_time += delta * 0.5
 		_shader_mat.set_shader_parameter("cloud_scroll", _cloud_time)
 
+	if _shader_mat:
+		_shader_mat.set_shader_parameter("picture", VirtualGamepadClass.picture_uv)
+
 	# Horizon follows the shared clock. W1's fullscreen overlay already paints that curve,
 	# so the shader stays white there and night is not multiplied twice.
 	if _shader_mat:
