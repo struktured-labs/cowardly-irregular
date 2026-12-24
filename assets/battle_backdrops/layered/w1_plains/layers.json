@@ -8,9 +8,6 @@
    "texture": "sky.png"
   },
   {
-   "texture": "far.png"
-  },
-  {
    "texture": "clouds.png",
    "drift": -2.0
   },
