@@ -12,24 +12,18 @@
    "drift": -1.5
   },
   {
+   "texture": "town.png"
+  },
+  {
    "texture": "castle.png",
+   "frames": 3,
+   "fps": 3.0,
    "after": "cutscene_flag_world1_harmonia_after_cave_complete"
   },
   {
    "texture": "smoke.png",
    "frames": 3,
    "fps": 2.0
-  },
-  {
-   "texture": "town.png"
-  },
-  {
-   "texture": "square.png"
-  },
-  {
-   "texture": "banners.png",
-   "frames": 3,
-   "fps": 3.0
   }
  ]
 }
