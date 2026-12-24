@@ -10811,7 +10811,7 @@ func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	panel.add_child(label)
 	panel.z_index = 50
-	add_child(panel)
+	add_child(panel, true)  # a hand-over has two up: both keep a name that can be found
 	panel.reset_size()
 	panel.position = Vector2((size.x - panel.size.x) * 0.5, banner_top())  # under the round line, which wraps to two at the largest Text Size
 	panel.modulate.a = 0.0
