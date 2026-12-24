@@ -167,6 +167,45 @@ static func judge_now(autobattle: bool = false) -> Dictionary:
 	return judge(str(c.get("stem", "")), float(c.get("position_s", -1.0)), float(c.get("pitch_scale", 1.0)), float(c.get("length_s", 0.0)), float(c.get("correction_s", 0.0)))
 
 
+## The audible bed as the player hears it now, {stem, position_s, pitch_scale} with the latency taken off, or {} when there is nothing to hear.
+static func heard_now() -> Dictionary:
+	var c := clock()
+	if float(c.get("position_s", -1.0)) < 0.0 or (not _clock.is_valid() and not SoundManager.music_can_be_heard()):
+		return {}
+	var pitch := maxf(float(c.get("pitch_scale", 1.0)), 0.01)
+	return {"stem": str(c.get("stem", "")), "position_s": float(c["position_s"]) + float(c.get("correction_s", 0.0)) * pitch, "pitch_scale": pitch}
+
+
+## Solos closer than this are one appearance: she rests between two of her own, and hands over to another's.
+const ACT_GAP_S := 3.0
+
+## The next run of solos in `stem` whose first note comes after `pos`: one act per Muse in a row, [] when the song has none left this pass.
+## An act: {instrument, entry (first note, a pick-up included), start (its first beat, where she lands), end, beats, parts [[from, to, index in solos], ...]}.
+static func acts_ahead(stem: String, pos: float) -> Array:
+	var row: Variant = tracks().get(stem, null)
+	var solos: Variant = (row as Dictionary).get("solos", []) if row is Dictionary else []
+	var acts: Array = []
+	if not (solos is Array):
+		return acts
+	for i in (solos as Array).size():
+		var s: Variant = solos[i]
+		if not (s is Dictionary) or MusicMechanics.muse_for_instrument(str(s.get("instrument", ""))).is_empty():
+			continue
+		var start := float(s.get("start", 0.0))
+		var end := float(s.get("end", start))
+		var entry := minf(start, float(s.get("pickup", start)))
+		if entry <= pos or end <= start:
+			continue
+		if not acts.is_empty() and entry - float(acts[-1]["end"]) > ACT_GAP_S:
+			break
+		if not acts.is_empty() and acts[-1]["instrument"] == str(s["instrument"]):
+			acts[-1]["end"] = end
+			acts[-1]["parts"].append([entry, end, i])
+			continue
+		acts.append({"instrument": str(s["instrument"]), "entry": entry, "start": start, "end": end, "beats": int(s.get("beats", 0)), "parts": [[entry, end, i]]})
+	return acts
+
+
 ## Beats to a bar of the audible bed, 4 when it does not say.
 static func bar_now() -> int:
 	var row: Variant = tracks().get(str(clock().get("stem", "")), null)

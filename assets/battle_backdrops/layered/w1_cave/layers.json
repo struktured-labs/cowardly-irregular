@@ -16,12 +16,6 @@
    "texture": "torches.png",
    "frames": 3,
    "fps": 6.0
-  },
-  {
-   "texture": "floor.png"
-  },
-  {
-   "texture": "stalactites.png"
   }
  ]
 }
