@@ -8106,15 +8106,17 @@ func _party_has_bard() -> bool:
 	return false
 
 
-## Round start: latch the audible track's mood (logged when it changes), then roll a Muse cameo.
+## Round start: latch the audible track's mood (logged when it starts or stops swaying the fight), then roll a Muse cameo.
 func _music_mechanics_round_start() -> void:
 	if not MusicMechanics.is_enabled(is_autobattle_enabled):
 		return
+	var before: float = MusicMechanics.intensity(is_autobattle_enabled)
 	if MusicMechanics.latch_round():
 		var i: float = MusicMechanics.intensity(is_autobattle_enabled)
 		var crit_pts: int = int(round(MusicMechanics.crit_shift(is_autobattle_enabled) * 100.0))
 		var what: String = "foes press the attack" if i > 0.0 else ("foes hang back" if i < 0.0 else "no sway")
-		battle_log_message.emit("[color=#d7b8ff]Music: %s - %s, crit %+d%%.[/color]" % [MusicMechanics.mood_label(i), what, crit_pts])
+		if i != 0.0 or before != 0.0:  # "neutral - no sway, crit +0%" took one of the log strip's two lines to say nothing
+			battle_log_message.emit("[color=#d7b8ff]Music: %s - %s, crit %+d%%.[/color]" % [MusicMechanics.mood_label(i), what, crit_pts])
 		print("[MUSIC-MECH] round %d mood stem=%s intensity=%.2f instrument=%s crit_shift=%.3f" % [current_round, MusicMechanics.latched_stem(), i, MusicMechanics.latched_instrument(), MusicMechanics.crit_shift(is_autobattle_enabled)])
 	var muse: Dictionary = MusicMechanics.roll_cameo(current_round, _party_has_bard(), randf(), is_autobattle_enabled)
 	if not muse.is_empty():

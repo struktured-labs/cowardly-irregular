@@ -4,6 +4,7 @@
   "world": 1,
   "trigger": "boss_lightning_dragon",
   "background": "cave_entrance",
+  "live_backdrop": true,
   "description": "Boss intro for Voltharion in Stormspire Cavern. A hyperactive lightning dragon who has been counting milliseconds.",
   "steps": [
     {

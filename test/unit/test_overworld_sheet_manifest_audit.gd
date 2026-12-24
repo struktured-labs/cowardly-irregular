@@ -86,6 +86,7 @@ const FLAT_LAYOUT_SECTIONS := {
 const MONSTER_PATH_CONSUMERS: Array[String] = [
 	"res://src/exploration/RoamingMonster.gd",
 	"res://src/exploration/MasteriteEncounter.gd",
+	"res://src/cutscene/CutsceneActor.gd",
 ]
 
 

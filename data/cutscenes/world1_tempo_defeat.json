@@ -3,11 +3,86 @@
   "title": "Tempo of the Hunt — Aftermath",
   "world": 1,
   "trigger": "boss_tempo_medieval_defeated",
+  "presentation": "staged",
   "background": "prologue_forest",
-  "description": "The Tempo kneels in the market square — cornered, choosing to kneel rather than having it chosen for them. The hunter who loved the chase discovers their memory only extends as far back as the party's arrival. Still smiling, but somewhere quieter now.",
+  "description": "The Tempo kneels in Eldertree's clearing — cornered, choosing to kneel rather than having it chosen for them. The hunter who loved the chase discovers their memory only extends as far back as the party's arrival. Still smiling, but somewhere quieter now.",
   "steps": [
     {
       "type": "stop_music"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "tempo",
+      "kind": "monster",
+      "monster": "masterite_tempo_medieval",
+      "at": [
+        448,
+        448
+      ],
+      "facing": "down"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "fighter",
+      "kind": "party",
+      "job": "fighter",
+      "at": [
+        448,
+        528
+      ],
+      "facing": "up"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "cleric",
+      "kind": "party",
+      "job": "cleric",
+      "at": [
+        416,
+        528
+      ],
+      "facing": "up"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "mage",
+      "kind": "party",
+      "job": "mage",
+      "at": [
+        480,
+        528
+      ],
+      "facing": "up"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "rogue",
+      "kind": "party",
+      "job": "rogue",
+      "at": [
+        384,
+        528
+      ],
+      "facing": "up"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "bard",
+      "kind": "party",
+      "job": "bard",
+      "at": [
+        512,
+        528
+      ],
+      "facing": "up"
+    },
+    {
+      "type": "camera_focus",
+      "target": [
+        448,
+        512
+      ],
+      "duration": 0.1
     },
     {
       "type": "letterbox_in",
@@ -22,9 +97,19 @@
       "duration": 1.0
     },
     {
+      "type": "kneel",
+      "id": "tempo",
+      "down": true,
+      "duration": 0.6
+    },
+    {
+      "type": "play_music",
+      "track": "cutscene_w1_warden_farewell"
+    },
+    {
       "type": "narration",
       "lines": [
-        "The Tempo knelt in the market square with the grace of something that has never been forced to kneel and is choosing to now rather than having it chosen for them.",
+        "The Tempo knelt in the clearing at the middle of Eldertree with the grace of something that has never been forced to kneel and is choosing to now rather than having it chosen for them.",
         "Even kneeling, it was smiling."
       ]
     },
@@ -112,6 +197,12 @@
       "duration": 0.6
     },
     {
+      "type": "kneel",
+      "id": "tempo",
+      "down": false,
+      "duration": 0.6
+    },
+    {
       "type": "narration",
       "text": "The Tempo rose, and the easy delight had gone sideways into something more complicated. Something genuine, and quieter."
     },
@@ -141,7 +232,7 @@
         },
         {
           "speaker": "Tempo",
-          "text": "Be careful in the palace. The last guardian has been waiting longer than any of us. She has more… history.",
+          "text": "Somebody set me running, once. I never asked who. That's the first question a hunter should ask.",
           "theme": "enemy",
           "portrait": "masterite_tempo_medieval"
         }
@@ -154,6 +245,20 @@
     {
       "type": "narration",
       "text": "The Tempo looked at the party for a moment with the attention of someone memorizing a thing they expect to not see again."
+    },
+    {
+      "type": "move_actor",
+      "id": "tempo",
+      "to": [
+        448,
+        352
+      ],
+      "speed": 260
+    },
+    {
+      "type": "despawn_actor",
+      "id": "tempo",
+      "fade": 0.4
     },
     {
       "type": "wait",

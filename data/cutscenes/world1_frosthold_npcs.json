@@ -5,6 +5,7 @@
   "keep_music": true,
   "trigger": "world1_frosthold_entry",
   "background": "prologue_village",
+  "live_backdrop": true,
   "description": "Mountain village under the Ice Dragon's peak, where the night lasts nine weeks and everyone has had time to form an opinion about you. Guard Ingrid has already judged your level. Old Man Björn remembers the first winter, or possibly the first compile. Hermit Kael automated his life and would like to tell you about it.",
   "steps": [
     {

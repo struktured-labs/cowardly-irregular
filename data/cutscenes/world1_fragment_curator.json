@@ -4,8 +4,9 @@
   "world": 1,
   "trigger": "curator_medieval_defeated",
   "background": "throne_room",
-  "location": "throne_antechamber_hearth",
-  "description": "Found before the throne room doors after defeating the Curator. A vial of something warm, labeled in the Curator's handwriting. The flame she carried was already burning when she arrived. This is the moment she finally asked why.",
+  "live_backdrop": true,
+  "location": "ironhaven_temple_hearth",
+  "description": "Found at the temple hearth in Ironhaven after defeating the Curator. A vial of something warm, labeled in the Curator's handwriting. The flame she carried was already burning when she arrived. This is the moment she finally asked why.",
   "steps": [
     {
       "type": "letterbox_in",
@@ -22,7 +23,7 @@
     {
       "type": "narration",
       "lines": [
-        "The antechamber hearth still burned. Whatever had happened here — the fight, the weight of the Curator's records, the confrontation with Mordaine beyond the sealed doors — the flame had not gone out.",
+        "The temple hearth still burned. Whatever had happened here — the leaning, the fight, the weight of the Curator's records — the flame had not gone out.",
         "At the base of the hearth, placed carefully on the stone: a small vial. Glass, sealed with wax, filled with something that moved with the slow warmth of an ember.",
         "The label was in a precise, careful hand. Scholar's handwriting — the kind that has practiced making letters that will last."
       ]

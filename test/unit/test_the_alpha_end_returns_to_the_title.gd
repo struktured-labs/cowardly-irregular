@@ -57,7 +57,7 @@ func test_the_finished_handler_returns_to_title_after_the_card() -> void:
 
 
 func test_returning_to_title_does_not_wipe_progress() -> void:
-	var gl := _loop(true, {"cutscene_flag_demo_end_complete": true})
+	var gl := _loop(true, {"cutscene_flag_demo_end_world2_complete": true})
 	gl._pending_spotlight_unlock_toast = "rogue"
 	gl._current_map_id = "whispering_cave"
 	# A dummy exploration scene so the teardown path has something to free.
@@ -70,7 +70,7 @@ func test_returning_to_title_does_not_wipe_progress() -> void:
 	assert_eq(gl.current_state, gl.LoopState.TITLE, "after the card the loop must be on the title screen")
 	assert_true(is_instance_valid(gl._title_screen), "the title screen must be showing")
 	assert_eq(gl._pending_spotlight_unlock_toast, "", "the Spotlight Unlocked tip must not be left to fire")
-	assert_true(bool(GameState.game_constants.get("cutscene_flag_demo_end_complete", false)), "the demo-end flag stays set")
+	assert_true(bool(GameState.game_constants.get("cutscene_flag_demo_end_world2_complete", false)), "the demo-end flag stays set")
 	assert_true(bool(GameState.game_constants.get("cutscene_flag_rat_king_defeated", false)), "the Rat King flag stays set")
 	assert_true(bool(GameState.game_constants.get("demo_mode", false)), "demo_mode is not cleared")
 	assert_eq(gl.party.size(), 0, "the in-memory party is dropped the way Quit to Title drops it")

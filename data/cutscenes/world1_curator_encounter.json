@@ -5,6 +5,7 @@
   "world": 1,
   "trigger": "world1_curator_pre_fight",
   "background": "throne_room",
+  "live_backdrop": true,
   "description": "The Curator offers tea and genuine curiosity. Eleven years studying this room. The most interesting thing to happen all decade is that the party might be looking for something that isn't here. FIX 2026-07-28 (cowir-ai msg-3206): this scene's hospitality beat was gated on a 'completionist' branch key that _detect_playstyle CAN NEVER RETURN (it returns automator/grinder/exploiter/manual/balanced only), so it had never played for any player. The beat is unconditional in canon — W1 ch.4 has the Warden offer the guardhouse food with no condition attached — so it is now the default arm rather than a playstyle reward. Playstyle-specific arms (e.g. grinder) are untouched and still take precedence.",
   "steps": [
     {
@@ -27,13 +28,13 @@
                 "speaker": "Curator",
                 "text": "Tea? I have tea. It's a restorative, technically. Also it's good tea.",
                 "theme": "enemy",
-                "portrait": "mysterious"
+                "portrait": "masterite_curator_medieval"
               },
               {
                 "speaker": "Curator",
                 "text": "Since you're not in a hurry — let me tell you about the guardian order. All four of us. What we were made for. What we became instead.",
                 "theme": "enemy",
-                "portrait": "mysterious"
+                "portrait": "masterite_curator_medieval"
               }
             ]
           }
@@ -45,7 +46,7 @@
       "lines": [
         {
           "speaker": "Curator",
-          "text": "Before we begin — and we will begin, I'm sorry about that — can I ask what you think is behind the flame? Not the literal throne room. Behind all of it.",
+          "text": "Before we begin — and we will begin, I'm sorry about that — can I ask what you think is behind the flame? Not the literal altar. Behind all of it.",
           "theme": "enemy",
           "portrait": "masterite_curator_medieval"
         },

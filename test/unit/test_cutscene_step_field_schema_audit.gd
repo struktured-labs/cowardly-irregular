@@ -19,9 +19,11 @@ const KNOWN_ONLY_SEMANTIC := "type"
 const STEP_SCHEMA := {
 	# Actor-lifecycle
 	"spawn_actor":   {"required": ["id", "kind"],
-	                  "optional": ["job", "archetype", "at", "facing", "replace_npc", "at_offset"]},
-	"despawn_actor": {"required": ["id"], "optional": []},
-	"move_actor":    {"required": ["id", "to"], "optional": ["speed"]},
+	                  "optional": ["job", "archetype", "monster", "at", "facing", "replace_npc", "at_offset", "wears", "appear"]},
+	"despawn_actor": {"required": ["id"], "optional": ["fade"]},
+	"kneel":         {"required": ["id"], "optional": ["down", "duration"]},
+	"move_actor":    {"required": ["id"], "optional": ["to", "by", "speed"]},  # to OR by
+	"change_clothes": {"required": ["id"], "optional": ["world", "duration"]},
 	"face_actor":    {"required": ["id"], "optional": ["dir", "toward"]},
 	"emote":         {"required": ["id", "emote"], "optional": ["duration"]},
 	"hop":           {"required": ["id"], "optional": ["times", "duration"]},
@@ -37,7 +39,7 @@ const STEP_SCHEMA := {
 	# Dialogue / narration
 	"dialogue":      {"required": ["lines"], "optional": []},
 	"narration":     {"required": [], "optional": ["text", "lines"]},  # text OR lines
-	"chapter_title": {"required": ["title"], "optional": ["subtitle", "duration"]},
+	"chapter_title": {"required": ["title"], "optional": ["subtitle", "duration", "high"]},
 	"boss_intro":    {"required": ["name"], "optional": ["title"]},
 	"roll_credits":  {"required": ["world"], "optional": ["music"]},
 
@@ -48,7 +50,7 @@ const STEP_SCHEMA := {
 	"letterbox_out":  {"required": [], "optional": ["duration", "ease", "trans"]},
 	"screen_shake":   {"required": [], "optional": ["duration", "intensity"]},
 	"screen_flash":   {"required": [], "optional": ["duration", "color"]},
-	"set_background": {"required": [], "optional": ["color", "top", "bottom"]},
+	"set_background": {"required": [], "optional": ["still", "color", "top", "bottom"]},
 
 	# Time / flags / items
 	"wait":         {"required": ["duration"], "optional": []},
@@ -62,10 +64,13 @@ const STEP_SCHEMA := {
 	# Audio
 	"play_music":   {"required": ["track"], "optional": []},
 	"stop_music":   {"required": [], "optional": []},
+	"resume_music": {"required": [], "optional": ["fade"]},
 	"play_sfx":     {"required": ["sfx"], "optional": []},
 	# A small animated strip over the backdrop (the tiny crown), with its landing cue on a named frame.
 	"show_prop":    {"required": ["prop"], "optional": ["at", "scale", "sfx", "sfx_at_frame"]},
-	"hide_prop":    {"required": [], "optional": ["prop"]},
+	"hide_prop":    {"required": [], "optional": ["prop", "fade"]},
+	"show_figure":  {"required": ["monster"], "optional": ["at", "scale"]},
+	"glimpse":      {"required": ["still"], "optional": ["times"]},
 
 	# Control flow
 	# TWO legal forms, both dispatched by _step_branch and both in its own
