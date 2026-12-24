@@ -693,6 +693,14 @@ func build_command_menu_items_with_targets(combatant: Combatant) -> Array:
 			"data": null,
 			"turnless": true,
 		})
+		# The full log is L or a pad's stick click; a remote has neither.
+		items.append({
+			"id": "battle_log",
+			"label": "Battle Log",
+			"tooltip": "Everything that has happened in this fight. Up and Down scroll it. Costs no turn.",
+			"data": null,
+			"turnless": true,
+		})
 
 	return items
 
@@ -1758,6 +1766,8 @@ func _on_win98_turnless_row(item_id: String, _item_data: Variant) -> void:
 		var menu = _scene.active_win98_menu
 		if menu and is_instance_valid(menu):
 			menu.rename_item("battle_speed", _speed_row_label())
+	elif item_id == "battle_log":
+		_scene._toggle_log_overlay()
 
 
 func _on_win98_defer_requested() -> void:
