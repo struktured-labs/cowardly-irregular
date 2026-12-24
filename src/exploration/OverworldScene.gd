@@ -292,8 +292,14 @@ func _generate_map() -> void:
 
 	print("Tile counts: ", tile_counts)
 
-	# Default spawn: central grassland (column 40, row 25 — clear of water)
+	## A New Game starts here; "default" stays the fallback for every other arrival, on the west edge of the central forest.
+	spawn_points[NEW_GAME_SPAWN] = Vector2(NEW_GAME_TILE * TILE_SIZE) + Vector2.ONE * (TILE_SIZE / 2.0)
 	spawn_points["default"] = Vector2(80 * TILE_SIZE + TILE_SIZE / 2, 50 * TILE_SIZE + TILE_SIZE / 2)
+
+
+## On the road outside Harmonia: inside the monster-free box, three tiles east of the gate's door box: one nearer and a Confirm facing the village reaches the door.
+const NEW_GAME_SPAWN := "new_game"
+const NEW_GAME_TILE := Vector2i(12, 53)
 
 
 ## Markers sit under ridge; the Mode 7 collider shift drops that ridge onto the marker tile, so these arrivals step aside to ground that is clear in the DISPLACED frame.
@@ -420,6 +426,8 @@ const SPINE_SEAL_NAMES := {
 func _spine_telegraph_text(gs: Node) -> String:
 	if gs == null:
 		return "The castle showed itself on the northern ridge, then sealed itself just as fast."
+	if not gs.castle_harmonia_revealed():
+		return "You beat it? Then don't tell me, tell Harmonia. Nobody there has slept."
 	var left: Array[String] = w1_spine_remaining(gs)
 	left.erase("rat_king_defeated")
 	if left.is_empty():
@@ -1125,6 +1133,9 @@ func _get_objective_position() -> Vector2:
 		# pointed SOUTH at the W2 portal while the actual next goal was the dragon spine —
 		# route it through the spine instead: next unbroken seal, then the castle.
 		if gs.get_story_flag("rat_king_defeated") or gs.is_story_flag_set("rat_king_defeated"):
+			# Theron reveals the castle on the first return, so the marker leads home before it leads to a seal.
+			if not gs.castle_harmonia_revealed():
+				return spawn_points.get("village_entrance", Vector2.ZERO)
 			var left: Array[String] = w1_spine_remaining(gs)
 			left.erase("rat_king_defeated")
 			if left.is_empty():
@@ -1244,6 +1255,9 @@ func spawn_player_at(spawn_name: String) -> void:
 	if spawn_points.has(spawn_name):
 		player.teleport(spawn_points[spawn_name])
 		player.reset_step_count()
+		if spawn_name == NEW_GAME_SPAWN:
+			player.current_direction = OverworldPlayerScript.Direction.LEFT
+			player._update_sprite()
 
 
 ## Resume exploration after battle/menu

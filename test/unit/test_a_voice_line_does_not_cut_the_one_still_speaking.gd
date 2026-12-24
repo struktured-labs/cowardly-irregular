@@ -43,8 +43,19 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	SoundManager._mixer_pos_override = -1.0
+	SoundManager._mixer_watch_pos = -1.0
 	SoundManager.stop_voice()
 	SoundManager._audio_mixer_wedged = _saved_wedged
+
+
+## Anything really playing would move and clear a planted latch: hold its playhead still first (the .934 gate, 2026-12-24).
+func _plant_wedge() -> void:
+	var bed: AudioStreamPlayer = SoundManager._live_bed()
+	if bed != null:
+		SoundManager._mixer_pos_override = bed.get_playback_position()
+		SoundManager.note_mixer_progress()
+	SoundManager._audio_mixer_wedged = true
 
 
 func _tone(sec: float) -> AudioStream:
@@ -151,12 +162,12 @@ func test_a_wedged_mixer_refuses_whether_the_channel_is_free_or_busy() -> void:
 	## call that issue #224 hangs on. What IS worth pinning is that the two refusals COMPOSE —
 	## a wedged mixer refuses on a free channel AND on a busy one — which is what this now drives.
 	var a := _tone(A_SEC)
-	SoundManager._audio_mixer_wedged = true
+	_plant_wedge()
 	assert_eq(SoundManager.play_voice_stream(a), 0.0, "a wedged mixer must refuse on a FREE channel")
 	assert_false(SoundManager._voice_player.playing, "and must not have started anything")
 	SoundManager._audio_mixer_wedged = false
 	assert_gt(SoundManager.play_voice_stream(a), 0.0, "PREMISE: it plays once the wedge clears")
-	SoundManager._audio_mixer_wedged = true
+	_plant_wedge()
 	assert_eq(SoundManager.play_voice_stream(_tone(B_SEC)), 0.0,
 		"a wedged mixer must refuse on a BUSY channel too")
 	assert_eq(SoundManager._voice_player.stream, a, "and must not disturb the line already speaking")

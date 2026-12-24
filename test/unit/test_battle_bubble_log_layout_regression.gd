@@ -8,8 +8,8 @@ extends GutTest
 ##    enemies (left 45% of screen) 50px further left.
 ## 2. "the chat box / status box thingy cut offs the text awkwardly on
 ##    top" — log viewport was ~4.8 lines tall; scrolled-to-bottom always
-##    half-clipped the top visible line. Fix: _snap_battle_log_height
-##    shrinks the panel by the fractional line post-layout.
+##    half-clipped the top visible line. The log is a strip of whole
+##    lines now (test_the_battle_log_runs_along_the_bottom).
 
 
 func test_quip_bubble_suppressed_over_victory_panel() -> void:
@@ -44,22 +44,3 @@ func test_quip_bubble_anchors_above_head_not_center() -> void:
 		"party-side bubbles (right 55%+) must bias toward mid-field — smoke showed them colliding with the AUTO button + party panel")
 	assert_false("BattleSpeechBubble.spawn(self, sprite.global_position" in body,
 		"the raw-global-position spawn is the bug — must pass the adjusted anchor")
-
-
-func test_battle_log_height_snap_wired() -> void:
-	var src := FileAccess.get_file_as_string("res://src/battle/BattleScene.gd")
-	assert_true("call_deferred(\"_snap_battle_log_height\")" in src,
-		"log-height snap must be deferred post-layout — measuring before layout settles reads a zero size")
-	# 2026-07-16's battle_log.resized hook was replaced 2026-10-03: the log now re-fits to content whenever the enemy panel resizes.
-	assert_false("battle_log.resized.connect(_snap_battle_log_height)" in src,
-		"the per-resize snap fought the CTB-clearance re-fit (it moved offset_top alone) and must stay removed")
-	assert_true("enemy_panel_for_log.resized.connect(_reposition_battle_log_panel)" in src,
-		"the log must re-fit after REAL layout, now driven by the enemy panel's resize")
-	var i := src.find("func _snap_battle_log_height")
-	assert_gt(i, -1, "_snap_battle_log_height must exist")
-	var next: int = src.find("\nfunc ", i + 1)
-	var body := src.substr(i, (next - i) if next > -1 else 1200)
-	assert_true("fmod(text_h, line_h)" in body,
-		"snap must compute the fractional line via fmod — that fraction IS the half-clipped top line")
-	assert_true("log_panel.offset_top += frac" in body,
-		"panel must shrink by the fraction so the visible area is a whole number of lines")

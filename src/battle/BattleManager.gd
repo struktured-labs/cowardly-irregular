@@ -27,6 +27,8 @@ signal round_started(round_num: int)
 signal round_ended(round_num: int)
 ## #502 Muses: a Muse appeared (a Bard's petition answered, or a music cameo); the cameo banner and staging listen here.
 signal muse_answered(muse_id: String, targets: Array)
+## A Muse is coming: the scene brings her on at the song's next solo and calls muse_lands on its first beat.
+signal muse_booked
 signal damage_dealt(target: Combatant, amount: int, is_crit: bool, element: String, elemental_mod: float)
 signal attack_missed(target: Combatant)
 ## A basic attack's strike `index` (0-based) of `count` is about to resolve; the scene times each strike's number to its own beat.
@@ -39,12 +41,16 @@ signal cast_fizzled(caster: Combatant, banner: String)
 signal status_resisted(target: Combatant, effect: String)
 ## A Steal's outcome, so the scene can show the take arcing back or a fizzle (the log line and the cue were the only tells).
 signal steal_resolved(caster: Combatant, target: Combatant, success: bool)
+## A party member took this item from `target`, by Steal or Mug; it is already in the bag.
+signal item_stolen(caster: Combatant, target: Combatant, item_id: String)
 signal healing_done(target: Combatant, amount: int)
 ## struktured 2026-09-07: MP gains and ability AP grants get their own popups (purple / red) — never healing_done's green.
 signal mp_restored(target: Combatant, amount: int)
 ## MP a drain took from its target, so the victim shows the loss the caster's popup shows as a gain.
 signal mp_drained(target: Combatant, amount: int)
 signal ap_granted(target: Combatant, amount: int)
+## True while a line that already has a speech bubble goes out on battle_log_message; the log strip leaves those out.
+var log_line_is_speech := false
 signal battle_log_message(message: String)
 signal monster_summoned(monster_type: String, summoner: Combatant)
 ## Tick 409: meta_autobattle_editor_requested fires when the
@@ -425,7 +431,7 @@ const PER_BATTLE_METAS: Array[String] = [
 	"_mind_swap_controller", "_steal_response_consumed", "_swayed_stacks", "_utility_spent",
 	"_signature_fired", "_cadence", "_base_speed", "_boss_face_index", "_calibrant_recalibrated",
 	"_learned_adaptation", "_learns_element_counts", "_last_ability_against", "_bark_n",
-	"_in_shared_damage_redirect", "_shadow_step_unswung", "_armor_thorns_element",
+	"_in_shared_damage_redirect", "_shadow_step_unswung", "_armor_thorns_element", "_robbed",
 	"counter_round", "counters_this_round", "counter_miss_bonus", "_drain_base", "_ult", "_face_signature",
 	## ⚠️ TRAILING UNDERSCORE = PREFIX, and these two are why the clear cannot be exact-match only:
 	## the boss-bark trackers are COMPOSED (`"_bark_adv_" + face_key`), so removing the literal string
@@ -658,7 +664,9 @@ func start_battle(players: Array[Combatant], enemies: Array[Combatant]) -> void:
 	_release_llm_asks(false)
 	current_state = BattleState.STARTING
 	current_round = 0
+	_stolen_items = []
 	MusicMechanics.begin_battle()  # #502: forget the last fight's mood and cameo
+	_booked_how = ""
 	_beat_bonus.clear()
 	autogrind_retreat = false
 	_retreat_escape_round = -1
@@ -1450,6 +1458,7 @@ func end_battle(victory: bool) -> void:
 			"base_exp": base_exp,
 			"total_gold": total_gold,
 			"item_drops": item_drops,
+			"stolen_items": _stolen_items,
 			"injuries": injuries,
 			"total_multiplier": reward_multiplier * (one_shot_exp_bonus * autobattle_exp_bonus if stomp_paid else 1.0) * chain_reward,
 			"one_shot_rank": _get_one_shot_rank(_setup_turns_used) if _one_shot_achieved else "",
@@ -1577,6 +1586,7 @@ func _cleanup_battle() -> void:
 	selection_index = 0
 	current_combatant = null
 	_filling_repeat = false
+	_booked_how = ""
 	volatility = null
 	# state stuck at VICTORY/DEFEAT forever without this — every != INACTIVE gate (toasts, spotlight reconcile) read "in battle" for the rest of the session
 	current_state = BattleState.INACTIVE
@@ -6993,20 +7003,46 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 	_ability_exec_depth -= 1
 
 
-## #502 Muses: a player Bard's petition (Lullaby, Battle Hymn, Discord, Riff) may be answered by its Muse.
+## #502 Muses: a player Bard's petition (Lullaby, Battle Hymn, Discord, Riff) may be answered by the Muse of the song playing.
 func _muse_answer(caster: Combatant, ability: Dictionary) -> void:
 	if not (caster in player_party):
 		return
 	var ans: Dictionary = MuseSystem.answer(caster, ability, MuseSystem.next_roll(), is_autobattle_enabled)
 	if ans.is_empty():
 		return
-	battle_log_message.emit("[color=violet]♪ %s answers the petition. %s[/color]" % [str(ans.get("name", "?")), MuseSystem.line_of(ans)])
-	_muse_appear(ans, "petition")
+	_book_muse("petition")
+
+
+var _booked_how: String = ""
+var _landed_muses: Array = []
+
+
+## Promises one Muse to the song's next solo. The battle's one is spent here, since solos back to back land more than once.
+## Turbo and a grind bring nobody: she plays for someone who listens (struktured 2026-12-23, "classic vs automated gaming tension").
+func _book_muse(how: String) -> void:
+	if _booked_how != "" or turbo_mode or AutogrindSystem.is_grinding:
+		return
+	_booked_how = how
+	_landed_muses.clear()
+	MusicMechanics.note_muse_appeared()
+	muse_booked.emit()
+
+
+## The scene, on the first beat of a booked solo. Nothing happens unbooked or once the battle is over; one who plays two solos of a run brings her effect once.
+func muse_lands(m: Dictionary) -> void:
+	var id := str(m.get("id", ""))
+	if _booked_how == "" or id == "" or id in _landed_muses or current_state in [BattleState.INACTIVE, BattleState.VICTORY, BattleState.DEFEAT]:
+		return
+	_landed_muses.append(id)
+	if _booked_how == "petition":
+		battle_log_message.emit("[color=violet]♪ %s answers the petition. %s[/color]" % [str(m.get("name", "?")), MuseSystem.line_of(m)])
+		_muse_appear(m, _booked_how)
+	else:
+		apply_music_cameo(m)
 
 
 ## The one place a Muse's effect lands, for a petition and a cameo alike.
 func _muse_appear(m: Dictionary, how: String) -> void:
-	MusicMechanics.note_muse_appeared()
 	var touched: Array = MuseSystem.apply(m, player_party, enemy_party, float(MusicMechanics.balance("cameo_heal_pct", 0.10)))
 	for c in touched:
 		if str(m.get("status", "")) == "heal":
@@ -7027,9 +7063,9 @@ func _execute_ability_resolve(caster: Combatant, ability_id: String, ability, ab
 			if bool(ability.get("steals", false)):
 				var _steal_rate: float = _steal_success_rate(caster, float(ability.get("success_rate", 0.5)))
 				for _st in retargeted:
-					if is_instance_valid(_st) and _st is Combatant and _st.is_alive:
+					if is_instance_valid(_st) and _st is Combatant and _st.is_alive and not _st.has_meta("_robbed"):
 						if _first_steal_guaranteed(_st) or randf() < _steal_rate:
-							_award_stolen_gold(caster, _st, "mugs")
+							_award_steal(caster, _st, "mugs")
 							# msg 2483: Mug is attack + steal in one action, so its steal-success branch fires the same steal_response the pure Steal handler does — Warden's Key path opens either way. Guarded once per fight by _steal_response_consumed inside the helper.
 							_apply_steal_response(_st)
 						else:
@@ -8070,19 +8106,21 @@ func _party_has_bard() -> bool:
 	return false
 
 
-## Round start: latch the audible track's mood (logged when it changes), then roll a Muse cameo.
+## Round start: latch the audible track's mood (logged when it starts or stops swaying the fight), then roll a Muse cameo.
 func _music_mechanics_round_start() -> void:
 	if not MusicMechanics.is_enabled(is_autobattle_enabled):
 		return
+	var before: float = MusicMechanics.intensity(is_autobattle_enabled)
 	if MusicMechanics.latch_round():
 		var i: float = MusicMechanics.intensity(is_autobattle_enabled)
 		var crit_pts: int = int(round(MusicMechanics.crit_shift(is_autobattle_enabled) * 100.0))
 		var what: String = "foes press the attack" if i > 0.0 else ("foes hang back" if i < 0.0 else "no sway")
-		battle_log_message.emit("[color=#d7b8ff]Music: %s (%s) - %s, crit %+d%%.[/color]" % [MusicMechanics.mood_label(i), MusicMechanics.latched_instrument(), what, crit_pts])
+		if i != 0.0 or before != 0.0:  # "neutral - no sway, crit +0%" took one of the log strip's two lines to say nothing
+			battle_log_message.emit("[color=#d7b8ff]Music: %s - %s, crit %+d%%.[/color]" % [MusicMechanics.mood_label(i), what, crit_pts])
 		print("[MUSIC-MECH] round %d mood stem=%s intensity=%.2f instrument=%s crit_shift=%.3f" % [current_round, MusicMechanics.latched_stem(), i, MusicMechanics.latched_instrument(), MusicMechanics.crit_shift(is_autobattle_enabled)])
 	var muse: Dictionary = MusicMechanics.roll_cameo(current_round, _party_has_bard(), randf(), is_autobattle_enabled)
 	if not muse.is_empty():
-		apply_music_cameo(muse)
+		_book_muse("cameo")
 
 
 ## A music cameo: the lead instrument's Muse turns up on its own. Public so tests and debug can fire one.
@@ -8171,6 +8209,29 @@ func earns_exp_while_dead(combatant: Combatant) -> bool:
 ## ability yields against a goblin — a drain nobody has sized, on monsters a level-3 party meets.
 ## Being robbed must not PAY you; the penalty is struktured's call. Until then the theft fails
 ## honestly and the log says so rather than claiming a transfer that did not happen.
+func _award_steal(caster: Combatant, target: Combatant, verb: String = "stole") -> void:
+	var row: Dictionary = {}
+	if caster != null and caster in player_party and target != null and is_instance_valid(target) and EncounterSystem:
+		row = EncounterSystem.monster_database.get(str(target.get_meta("monster_type", "")), {})
+	var item_id: String = "" if row.is_empty() else StealRules.pick(row, _steal_success_rate(caster, 0.0, 1.0), randf(), randf())
+	if item_id == "":
+		_award_stolen_gold(caster, target, verb)
+		return
+	target.set_meta("_robbed", true)
+	_deliver_item(item_id, _stolen_items)
+	var item_name: String = ItemNameResolver.resolve(item_id)
+	battle_log_message.emit("[color=yellow]%s %s %s from %s![/color]" % [caster.combatant_name, verb, item_name, target.combatant_name])
+	if GameState and "event_log" in GameState and GameState.event_log != null:
+		GameState.event_log.record(EventLog.TYPE_ITEM_OBTAINED, "Stole %s" % item_name, {"item": item_id, "qty": 1})
+	if SoundManager:
+		SoundManager.play_pickup("gold_pickup")
+	item_stolen.emit(caster, target, item_id)
+
+
+## Items stolen this battle, already in the bag, shaped like item_drops; kept whatever becomes of the fight, as stolen gold is.
+var _stolen_items: Array = []
+
+
 func _award_stolen_gold(caster: Combatant, target: Combatant, verb: String = "stole") -> void:
 	if caster == null or not is_instance_valid(caster) or target == null or not is_instance_valid(target):
 		return
@@ -8179,6 +8240,7 @@ func _award_stolen_gold(caster: Combatant, target: Combatant, verb: String = "st
 		battle_log_message.emit("[color=gray]%s rifles through %s's pack and comes up empty.[/color]" % [
 			caster.combatant_name, target.combatant_name])
 		return
+	target.set_meta("_robbed", true)  # Steal costs nothing (struktured 2026-12-23), so an enemy's pockets are what runs out
 	## The log names the coins add_gold credited. The drop-rate dial is already inside that return.
 	var credited: int = int(GameState.add_gold(gold_amount))
 	print("  → Stole %d gold from %s!" % [credited, target.combatant_name])
@@ -8190,13 +8252,13 @@ func _award_stolen_gold(caster: Combatant, target: Combatant, verb: String = "st
 
 
 ## The ONE place a steal rate is composed. Two paths roll for a steal — the pure Steal handler and Mug's physical branch — and each grew its own inline clamp, so tick 462 wired thiefs_glove into one and the steal_boost passive reached one. A Rogue equipping a passive promising "+30% steal success" got it on Steal and not on Mug, which reads as randomness rather than as a bug.
-func _steal_success_rate(caster: Combatant, base_rate: float) -> float:
+func _steal_success_rate(caster: Combatant, base_rate: float, share: float = StealRules.grind_share()) -> float:
 	var equip_bonus: float = _sum_equipment_special_effect(caster, "steal_bonus")
 	var passive_bonus: float = 0.0
 	var ps: Node = get_node_or_null("/root/PassiveSystem")
 	if ps and ps.has_method("get_passive_mods"):
 		passive_bonus = float(ps.get_passive_mods(caster).get("steal_chance", 0.0))
-	return clampf(base_rate + equip_bonus + passive_bonus, 0.0, 1.0)
+	return clampf(base_rate + equip_bonus + passive_bonus, 0.0, 1.0) * share
 
 
 ## 2026-07-15 playtest: Lockward is a knife-edge — a first-turn Steal miss lets Counter Stance one-shot the solo Rogue and no recovery is possible. When a target's monsters.json entry sets `first_steal_guaranteed: true`, the FIRST steal/mug this fight always lands (rate-roll bypassed). Subsequent steals fall back to the normal rate. One-shot only, so grinding doesn't turn Rogue into an infinite-steal turret.
@@ -9034,8 +9096,12 @@ func _execute_support_ability(caster: Combatant, ability: Dictionary, targets: A
 			var effective_rate: float = _steal_success_rate(caster, success_rate)
 			for target in targets:
 				if target and is_instance_valid(target) and target.is_alive:
+					if caster in player_party and target.has_meta("_robbed"):
+						battle_log_message.emit("[color=gray]%s has nothing left to steal.[/color]" % target.combatant_name)
+						steal_resolved.emit(caster, target, false)
+						continue
 					if _first_steal_guaranteed(target) or randf() < effective_rate:
-						_award_stolen_gold(caster, target)
+						_award_steal(caster, target)
 						steal_resolved.emit(caster, target, true)
 						# Boss-specific steal_response (msg 2474): a successful steal against a target with a monsters.json steal_response definition triggers its mechanical effect exactly once per fight (Lockward's vault-crack = defense-break to 50%). Cowir-main's Option 2. Subsequent steals still succeed for gold; only the response is one-shot.
 						_apply_steal_response(target)
@@ -11054,7 +11120,9 @@ func _update_boss_dialogue_phase(combatant: Combatant, quiet: bool = false) -> v
 
 ## A boss line in the battle log under the boss's name, with the authored "Name: '...'" wrapper removed so it is not signed twice.
 func _log_boss_line(combatant: Combatant, line: String) -> void:
+	log_line_is_speech = true
 	battle_log_message.emit("[color=%s]%s: \"%s\"[/color]" % [AccessibilityPalette.penalty_bbcode(), combatant.combatant_name, DialoguePrompts.spoken_line(line)])
+	log_line_is_speech = false
 
 
 ## Returns true when LLM strategy is opt-in AND the persona is on the
@@ -12120,7 +12188,9 @@ func _mark_scripted_spoken(pp, job_id: String, event_kind: String, index: int) -
 func _emit_party_line(combatant: Combatant, line: String, voice_trigger: String = "") -> void:
 	if combatant == null or not is_instance_valid(combatant):
 		return
+	log_line_is_speech = true
 	battle_log_message.emit("[color=#9bbfff]%s: \"%s\"[/color]" % [combatant.combatant_name, line])
+	log_line_is_speech = false
 	# Tick 122: also surface as a speech bubble over the PC's sprite.
 	# Pre-fix, party combat lines only appeared in the battle log
 	# (scrolling text) — players might not realize a specific PC said
@@ -12761,7 +12831,9 @@ func _emit_boss_bark(e: Combatant, lines: Array, idx: int, kind: String = "taunt
 	if lines.is_empty():
 		return
 	var line: String = str(lines[idx % lines.size()])
+	log_line_is_speech = true
 	battle_log_message.emit("[color=magenta]%s: \"%s\"[/color]" % [e.combatant_name, line])
+	log_line_is_speech = false
 	var face_key: String = str(int(e.get_meta("_boss_face_index", 0))) if e.has_meta("_boss_face_index") else "0"
 	boss_combat_line.emit(e, line, "%s_%s" % [kind, face_key])
 

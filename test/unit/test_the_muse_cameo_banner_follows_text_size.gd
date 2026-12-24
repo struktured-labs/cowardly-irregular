@@ -71,3 +71,22 @@ func test_every_muse_banner_fits_the_screen_at_every_text_size() -> void:
 			assert_lte(r.end.x, SCREEN.x - EDGE, "at %.2f %s's banner ends on screen: '%s'" % [s, id, b["text"]])
 			assert_lte(float(b["text_w"]), r.size.x, "at %.2f %s's text fits inside its banner" % [s, id])
 			assert_almost_eq(r.get_center().x, SCREEN.x * 0.5, 1.0, "at %.2f %s's banner stays centred" % [s, id])
+
+
+## At 200% the round line wraps to two, and a caption at a fixed height covered the second one.
+func test_the_caption_stays_clear_of_a_wrapped_round_line() -> void:
+	var ui := Control.new()
+	ui.name = "UI"
+	_scene.add_child(ui)
+	var strip := Control.new()
+	strip.name = "TurnInfoPanel"
+	ui.add_child(strip)
+	for h in [40.0, 112.0, 160.0]:
+		strip.position = Vector2(300, 8)
+		strip.size = Vector2(680, h)
+		for s in _presets():
+			var r: Rect2 = _banner("dolce", float(s))["rect"]
+			assert_gte(r.position.y, strip.get_global_rect().end.y, "at %.2f the caption starts below a round line %d px tall" % [s, h])
+			assert_lt(r.position.y, SCREEN.y * 0.3, "at %.2f it stays at the top of the field" % s)
+	strip.visible = false
+	assert_lt((_banner("dolce", 1.0)["rect"] as Rect2).position.y, 100.0, "with no round line showing it takes the usual top spot")

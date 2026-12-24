@@ -4,6 +4,7 @@
   "world": 1,
   "trigger": "boss_cave_rat_king_defeated",
   "background": "cave_entrance",
+  "live_backdrop": true,
   "description": "After defeating the Cave Rat King. He breaks the fourth wall one final time, hinting that the real threat is deeper. The party finds the first signs of deliberate corruption.",
   "steps": [
     {
@@ -101,7 +102,7 @@
     },
     {
       "type": "narration",
-      "text": "The rat vanished in a puff of cheese-scented smoke, leaving behind only scratches on the cave wall — the same court magic sigils Elder Theron had warned about."
+      "text": "The rat vanished in a puff of cheese-scented smoke, leaving behind only scratches on the cave wall: sigils, in the same formal hand that had arranged the rest of the cave."
     },
     {
       "type": "wait",

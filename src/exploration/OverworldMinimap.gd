@@ -140,6 +140,8 @@ func setup(parent: Node, player: Node2D, map_w: int, map_h: int, tile_size: int,
 			continue
 		if key == "castle_harmonia_entrance":
 			continue  # alias of castle_entrance at the same position — one gold dot, not two stacked
+		if key == "castle_entrance" and not GameState.castle_harmonia_revealed():
+			continue
 		var label_text = SHORT_NAMES.get(key, "")
 		# An unnamed key is an ARRIVAL point (where you land coming back), not a place you travel to.
 		# Drawing them put an anonymous dot beside every dragon cave and one under the player himself.
@@ -169,6 +171,8 @@ func setup(parent: Node, player: Node2D, map_w: int, map_h: int, tile_size: int,
 		["Portal", DOT_COLORS["portal"]],
 		["Castle", DOT_COLORS["castle"]],
 	]
+	if transitions.has("castle_entrance") and not GameState.castle_harmonia_revealed():
+		legend_items.pop_back()
 	_legend_origin = Vector2(legend_x, legend_y)
 	_legend_rows.clear()
 	for i in range(legend_items.size()):

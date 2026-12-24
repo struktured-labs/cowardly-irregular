@@ -71,6 +71,8 @@ var _current_ambient_key: String = ""
 var _ambient_trim_db: float = 0.0  # the playing bed's trim on top of AMBIENT_OFFSET_DB; 0 for weather and every non-soundscape bed
 var _soundscape: AmbientSoundscape  # bed + scheduled one-shots for places with a recipe in data/ambient_recipes.json
 var _crossfade_tween: Tween = null
+var _solo_lift: SoloLift = null
+var _solo_pairs: Dictionary = {}
 ## The SAME tween when a fade-OUT owns it, so "is the bed on its way to silence" is derived from a live object rather than latched in a bool every kill() site would have to clear.
 var _fade_out_tween: Tween = null
 
@@ -2099,7 +2101,7 @@ func play_ambient(sound_key: String, trim_db: float = 0.0) -> void:
 	## SILENT BY DESIGN: music is the foreground layer and already holds this exact bed, so the
 	## ambient copy simply does not start. Not a failure — stop_ambient() above cleared the slot.
 	if _music_player and _music_player.playing and _music_player.stream \
-			and _music_player.stream.resource_path == path:
+			and bed_of(_music_player.stream).resource_path == path:
 		return
 	## SILENT BY DESIGN: a latched headless mix never returns the driver mutex this takes (#224); the latch already warned.
 	if wav_commit_refused():
@@ -3350,6 +3352,8 @@ func _try_play_from_manifest(track_id: String) -> bool:
 		should_loop = entry.get("loop", true)
 	if stream is AudioStreamOggVorbis:
 		stream.loop = should_loop
+	if should_loop:
+		stream = SoloLift.wrap(stream, path.get_file().get_basename(), _solo_pairs)
 	_music_player.stream = stream
 	_music_player.volume_db = _music_base_db
 	## Incoming beds ramp in; a stinger hits on its downbeat.
@@ -3381,12 +3385,21 @@ func _try_play_from_manifest(track_id: String) -> bool:
 
 
 ## Public entry point for this file's world vocabulary — it exists to stop a FOURTH re-derivation of the area→suffix map (three were built in one day), NOT because visual lanes should call it: sprites and cutscenes deliberately resolve costume identity from GameState.current_world instead, which after the interior fix has no known hole while this serves a CACHE, not a live read, whenever play_music has cleared _current_area — menu, battle AND victory, not battle alone: play_area_music is the cache's ONLY writer, so the fallthrough reports the last AREA's world, which is correct-by-design for battle music but diverges from GameState.current_world until area music plays for a newly-entered world; restore_music_state re-calls play_area_music, which rewrites the cache; it no longer clears _current_area itself (2026-09-11 — the clear defeated play_area_music's own early-out and restarted a bed nothing had taken over). Correct for audio-adjacent callers wanting the suffix STRING; returns "medieval" where sheets want "" — translate at your consumer. See test_world_suffix_vocabulary_regression.gd.
+## The song itself. One with solos plays as an AudioStreamSynchronized: stream 0 is the bed, stream 1 the copy with its solos
+## lifted, on one clock. The wrapper has no file of its own, so everything that asks what is playing must look inside.
+static func bed_of(stream: AudioStream) -> AudioStream:
+	var pair := stream as AudioStreamSynchronized
+	if pair == null or pair.stream_count < 1 or pair.get_sync_stream(0) == null:
+		return stream
+	return pair.get_sync_stream(0)
+
+
 ## The stem actually PLAYING, which differs from _current_music: that keeps the REQUESTED id, so a
 ## battle_<monster> with no bed of its own reports the monster while the world bed is what is heard.
 func playing_track_stem() -> String:
 	if _music_player == null or _music_player.stream == null or not _music_player.playing:
 		return ""
-	return str(_music_player.stream.resource_path).get_file().get_basename()
+	return bed_of(_music_player.stream).resource_path.get_file().get_basename()
 
 
 ## Stream-time position of the audible bed, or -1.0 when nothing plays. Stream time, so pitch_scale does not change it.
@@ -3396,12 +3409,76 @@ func playing_track_position() -> float:
 	return _music_player.get_playback_position()
 
 
+## Is there a bed the player can hear? Playing, not paused, and neither turned right down nor on a muted bus.
+func music_can_be_heard() -> bool:
+	if _music_player == null or not _music_player.playing or _music_player.stream_paused or _music_player.volume_db <= -60.0:
+		return false
+	var bus: StringName = _music_player.bus
+	while bus != &"":
+		var i := AudioServer.get_bus_index(bus)
+		if i < 0:
+			return true
+		if AudioServer.is_bus_mute(i) or AudioServer.get_bus_volume_db(i) <= -60.0:
+			return false
+		bus = AudioServer.get_bus_send(i) if i > 0 else &""
+	return true
+
+
+## A Muse is about to play solo `index` of `stem`: the song's own recording of it steps forward (#502).
+func lift_solo(stem: String, index: int) -> void:
+	if _solo_lift == null:
+		_solo_lift = SoloLift.new()
+		_solo_lift.name = "SoloLift"
+		add_child(_solo_lift)
+	if _music_player != null and playing_track_stem() == stem:
+		_solo_lift.choose(stem, index, _music_player.stream)
+
+
+func drop_solo() -> void:
+	if _solo_lift != null:
+		_solo_lift.drop()
+
+
 ## {stem, position_s, pitch_scale, length_s} for the audible bed (the beat-window clock), or {} when silent.
 func playing_track_clock() -> Dictionary:
 	var pos := playing_track_position()
 	if pos < 0.0:
 		return {}
-	return {"stem": playing_track_stem(), "position_s": pos, "pitch_scale": _music_player.pitch_scale, "length_s": _music_player.stream.get_length()}
+	return {"stem": playing_track_stem(), "position_s": pos, "pitch_scale": _music_player.pitch_scale, "length_s": bed_of(_music_player.stream).get_length()}
+
+
+## File stem -> stream seconds where the last fight left a battle song that has solos. This session only.
+## A typical fight ends before a song's first solo, and every fight used to start the song at the same place.
+var _solo_song_left_at: Dictionary = {}
+
+
+func _remember_solo_song() -> void:
+	if not _music_playing or not _current_music.begins_with("battle") or _fight_is_automated():
+		return
+	var stem := playing_track_stem()
+	var at := playing_track_position()
+	if at > 0.0 and (MusicRhythm.tracks().get(stem, {}) as Dictionary).has("solos"):
+		_solo_song_left_at[stem] = at
+
+
+## Turbo and the grind. struktured 2026-12-23: Muses are for playing the classic way, so an automated fight neither moves a
+## song's place nor is given it.
+func _fight_is_automated() -> bool:
+	var battle: Node = get_node_or_null("/root/BattleManager")
+	var grind: Node = get_node_or_null("/root/AutogrindSystem")
+	return (battle != null and bool(battle.get("turbo_mode"))) or (grind != null and bool(grind.get("is_grinding")))
+
+
+## Boss songs always start from the top. Off switch: balance.solo_songs_carry_on in music_mechanics.json.
+func _solo_song_entry(track_id: String) -> float:
+	if not track_id.begins_with("battle_") or _fight_is_automated() or not bool(MusicMechanics.balance("solo_songs_carry_on", true)):
+		return 0.0
+	var stem: String = str((_music_manifest.get(track_id, {}) as Dictionary).get("file", "")).get_file().get_basename()
+	if not _solo_song_left_at.has(stem):
+		return 0.0
+	var row: Dictionary = MusicRhythm.tracks().get(stem, {})
+	return MusicRhythm.resume_point(row, float(_solo_song_left_at[stem]), float(row.get("length_s", 0.0)),
+			float(MusicMechanics.balance("solo_song_lead_in_s", 4.0)))
 
 
 ## True when manifest id `track` names the file audibly playing now, whichever API started it (an area bed leaves _current_music empty).
@@ -3584,6 +3661,8 @@ func play_music(track: String, exact: bool = false, resume_at: float = 0.0) -> v
 	## replaced it. Measured 5x in struktured's 2026-10-05 logs, every one a boss fight.
 	_invalidate_pending_area_start()
 
+	_remember_solo_song()
+
 	# Kill any existing crossfade
 	if _crossfade_tween and _crossfade_tween.is_valid():
 		_crossfade_tween.kill()
@@ -3633,7 +3712,7 @@ func play_music(track: String, exact: bool = false, resume_at: float = 0.0) -> v
 		## clears it at its PLAY, which is below two early `return false`s -- so a failed attempt
 		## would leave the position parked for whatever plays next, which is the leak its own
 		## comment warns about ("a parked position outlives its own start").
-		_pending_resume_position = resume_at
+		_pending_resume_position = resume_at if exact or resume_at > 0.0 else _solo_song_entry(manifest_track_id)
 		if _try_play_from_manifest(manifest_track_id):
 			return
 		_pending_resume_position = 0.0
@@ -3862,6 +3941,19 @@ func _hand_off_to_b() -> bool:
 ## Incoming-bed fade-in. Separate from _crossfade_tween (which owns the OUTGOING player B) so
 ## killing one never strands the other.
 var _fade_in_tween: Tween = null
+var _slow_entry_sec: float = 0.0
+var _slow_entry_until_msec: int = 0
+
+
+## The next bed to start comes up over `sec` instead of FADE_IN_DURATION. Lapses in a second, so a restore that finds its bed already playing leaves nothing behind.
+func enter_slowly(sec: float) -> void:
+	_slow_entry_sec = maxf(sec, 0.0)
+	_slow_entry_until_msec = Time.get_ticks_msec() + 1000
+
+
+## A map just loaded has armed its bed and not started it. Silence asked for now must not have it walk in a frame later.
+func drop_armed_area_bed() -> void:
+	_invalidate_pending_area_start()
 const FADE_IN_DURATION: float = 0.5
 const FADE_IN_FLOOR_DB: float = -40.0
 
@@ -3877,6 +3969,8 @@ func _kill_fade_in() -> void:
 ## quiet player never swells. The target is _music_base_db, which already carries the -10 dB
 ## ceiling and the user's slider.
 func _fade_in_music(target_db: float) -> void:
+	var over: float = _slow_entry_sec if Time.get_ticks_msec() < _slow_entry_until_msec else FADE_IN_DURATION
+	_slow_entry_until_msec = 0
 	_kill_fade_in()
 	if _music_player == null:
 		return
@@ -3887,7 +3981,7 @@ func _fade_in_music(target_db: float) -> void:
 	_fade_in_tween = create_tween()
 	# Mixer-clock subject: a bare envelope stretches by 1/time_scale while the audio it drives does not (9a883dcf).
 	_fade_in_tween.set_ignore_time_scale(true)
-	_fade_in_tween.tween_property(_music_player, "volume_db", target_db, FADE_IN_DURATION)
+	_fade_in_tween.tween_property(_music_player, "volume_db", target_db, over)
 
 
 ## Stop this bed if it is the one playing. A retried fight starts its own theme
@@ -3901,6 +3995,7 @@ func stop_if_current(track: String) -> void:
 func stop_music(keep_outgoing: bool = false) -> void:
 	"""Stop currently playing music. `keep_outgoing` leaves player B's crossfade running
 	(play_area_music's hand-off); every other caller wants the hard stop."""
+	_remember_solo_song()
 	_kill_fade_in()
 	_music_playing = false
 	_current_music = ""
@@ -4648,7 +4743,7 @@ func seconds_until_victory_downbeat() -> float:
 	## the lookup below already answers -1.0 for it. An explicit empty-path guard here was REDUNDANT
 	## — removing it left the arm that drives a generator stream green (measured), so it protected
 	## nothing and only read as protection.
-	var path: String = str(_music_player.stream.resource_path)
+	var path: String = bed_of(_music_player.stream).resource_path
 	var entry = _victory_downbeats().get(path.get_file().get_basename(), null)
 	if not (entry is Dictionary) or not bool((entry as Dictionary).get("agree", false)):
 		return -1.0

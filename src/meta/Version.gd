@@ -20,7 +20,7 @@ class_name Version
 ## OS.execute at all) so they fall back to the clean semver; deploys are
 ## already tagged via butler --userversion.
 
-const SEMVER := "3.33.932-alpha"
+const SEMVER := "3.33.935-alpha"
 
 static var _dev_hash_cached: bool = false
 static var _dev_hash: String = ""
@@ -39,6 +39,11 @@ static func semver() -> String:
 	## `game_version` field. Save tooling parses this so DO NOT prepend "v"
 	## and NEVER append the dev hash.
 	return SEMVER
+
+
+## True in a public demo: tools/demo_feature.py sets the feature on its export stage, and `-- --demo` stands in for it. The one place that decides it.
+static func is_demo() -> bool:
+	return OS.has_feature("demo") or "--demo" in OS.get_cmdline_user_args()
 
 
 ## Git short-hash when running from a source checkout; "" in exports.

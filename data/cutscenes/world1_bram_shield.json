@@ -4,6 +4,7 @@
   "world": 1,
   "trigger": "bram_first_interaction",
   "background": "harmonia_shop",
+  "keep_music": true,
   "description": "First interaction with Bram Smith. The untested sword shop, the creed, and the shield he throws in gratis — because the Fighter's earnestness is painful to witness. Canon: world1_the_usurpers_crown ch.1.",
   "steps": [
     {
@@ -45,7 +46,7 @@
     },
     {
       "type": "narration",
-      "text": "This was technically backward, but he said it with such conviction that it had, over the years, become local wisdom. He sold them what they needed at prices that were almost fair."
+      "text": "He said it to everyone, with such conviction that it had, over the years, become local wisdom. He sold them what they needed at prices that were almost fair."
     },
     {
       "type": "wait",

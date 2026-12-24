@@ -3,6 +3,7 @@
 # Finds a playwright module on the machine (no project-local install needed).
 #   tools/web_smoke.sh [port]
 #   tools/web_smoke.sh --selftest
+#   tools/web_smoke.sh --blind-save-wait MS   CONTROL ONLY: reload MS after saving without looking for the file
 set -euo pipefail
 cd "$(cd "$(dirname "$0")/.." && pwd)"
 
@@ -87,6 +88,16 @@ start_server() {
     return 4
 }
 
+# The check that a save really reached the browser can only be turned off by hand, on the command line: a value left in
+# the environment would switch it off for a publish without anyone reading so. 0 = set or cleared · 2 = bad argument
+blind_wait() {
+    unset WEB_SMOKE_BLIND_SAVE_WAIT_MS
+    [ "${1:-}" = "--blind-save-wait" ] || return 0
+    [[ "${2:-}" =~ ^[0-9]+$ ]] || { echo "[WEB-SMOKE] --blind-save-wait needs milliseconds" >&2; return 2; }
+    export WEB_SMOKE_BLIND_SAVE_WAIT_MS="$2"
+    echo "[WEB-SMOKE] CONTROL RUN: reloads ${2}ms after saving without checking the file; its PASS says nothing about a build"
+}
+
 selftest() {
     local pass=0 fail=0 saw_found=0 saw_skip=0 saw_block=0
     local tmp; tmp="$(mktemp -d "$PWD/tmp/web_smoke_selftest.XXXXXX")"
@@ -153,6 +164,27 @@ selftest() {
     bcheck "sandboxed, no real install either" "" \
         "$(env -u PLAYWRIGHT_BROWSERS_PATH HOME="$tmp/bh_none" XDG_CACHE_HOME="$tmp/xc_empty" bash -c "$(declare -f resolve_browsers); resolve_browsers" 2>/dev/null)"
 
+    # 5c. PRIVATE-NETWORK REQUESTS: the address rules, and that the smoke really watches and really fails on one.
+    node tools/web_private_requests.mjs --selftest > "$tmp/priv.out" 2>&1 && rc=0 || rc=$?
+    command grep -q ' ok / 0 FAIL$' "$tmp/priv.out" || rc=9  # exit 0 with no verdict means it never ran
+    check "private-network address rules" 0 "$rc" "($(tail -1 "$tmp/priv.out"))"
+    command grep -q '^const strays = watchPrivateRequests(page, url);' tools/web_smoke.mjs \
+        && command grep -q '^if (strays.size) errors.push(' tools/web_smoke.mjs && rc=0 || rc=$?
+    check "the smoke watches its page and fails on a stray" 0 "$rc"
+
+    # 5e. THE GAME'S OWN WEB SAVE CODE, run against a stand-in for the browser's storage.
+    node tools/web_save_store_check.mjs --selftest > "$tmp/store.out" 2>&1 && rc=0 || rc=$?
+    command grep -q ' ok / 0 FAIL$' "$tmp/store.out" || rc=9
+    check "a web save is stored before it is called saved" 0 "$rc" "($(tail -1 "$tmp/store.out"))"
+
+    # 5d. THE SAVE CHECK CANNOT BE LEFT OFF: an inherited value is cleared, only the argument sets one.
+    out="$(WEB_SMOKE_BLIND_SAVE_WAIT_MS=4000 bash -c "$(declare -f blind_wait); blind_wait; echo \"[\${WEB_SMOKE_BLIND_SAVE_WAIT_MS-unset}]\"")"
+    bcheck "blind save wait inherited from the environment" "[unset]" "$out"
+    out="$(bash -c "$(declare -f blind_wait); blind_wait --blind-save-wait 400 >/dev/null; echo \"[\${WEB_SMOKE_BLIND_SAVE_WAIT_MS-unset}]\"")"
+    bcheck "blind save wait asked for by hand" "[400]" "$out"
+    blind_wait --blind-save-wait soon 2>/dev/null && rc=0 || rc=$?
+    check "blind save wait without a number" 2 "$rc"
+
     # 6. THE SERVER OWNS ITS PORT. Port 0: it binds a free port and serves OUR directory (a marker file
     #    read back over HTTP, so "something answered" cannot pass for "our server answered").
     mkdir -p "$tmp/www"; echo "smoke-$$-marker" > "$tmp/www/marker.txt"
@@ -185,6 +217,8 @@ selftest() {
 case "${1:-}" in
     --selftest) selftest; exit $? ;;
 esac
+blind_wait "$@" || exit $?
+[ "${1:-}" = "--blind-save-wait" ] && shift 2
 
 PORT="${1:-0}"   # 0 = a free port the OS picks (was a fixed 8371)
 PW_DIR="$(resolve_playwright)" || exit $?

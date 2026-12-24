@@ -255,6 +255,9 @@ func _action_can_be_attempted(combatant: Combatant, ad: Dictionary) -> bool:
 			return false
 		if _revival_target_is_decidable(combatant) and _ability_is_revival(ability_id):
 			return not _get_revivable_allies(combatant).is_empty()
+		## Steal is free, so a rule that always steals would never run dry: with every enemy robbed it falls through to the next rule.
+		if _revival_target_is_decidable(combatant) and _ability_is_steal(ability_id) and combatant in BattleManager.player_party:
+			return not _get_enemies_for(combatant).filter(func(e): return not e.has_meta("_robbed")).is_empty()
 		return true
 	if kind == "item" and _revival_target_is_decidable(combatant) and _item_revives(str(ad.get("id", ""))):
 		return not _get_revivable_allies(combatant).is_empty()
@@ -280,6 +283,10 @@ func _ability_is_revival(ability_id: String) -> bool:
 	if not (ability is Dictionary) or (ability as Dictionary).is_empty():
 		return false
 	return str((ability as Dictionary).get("type", "")) == "revival"
+
+
+func _ability_is_steal(ability_id: String) -> bool:
+	return str(JobSystem.get_ability(ability_id).get("effect", "")) == "steal"
 
 
 func _item_revives(item_id: String) -> bool:
@@ -1035,6 +1042,13 @@ func _resolve_ability_targets(combatant: Combatant, ability_id: String, target_t
 				if fallen.size() > 0:
 					one.append(fallen[0])
 				return one
+	# A robbed enemy has nothing left; steal from the one the rule asks for, else from another who still has something.
+	if _ability_is_steal(ability_id):
+		var picked: Array[Combatant] = _get_targets_by_type(combatant, target_type)
+		var full: Array = _get_enemies_for(combatant).filter(func(e): return not e.has_meta("_robbed"))
+		if not full.is_empty() and picked.size() == 1 and picked[0] != null and picked[0].has_meta("_robbed"):
+			picked[0] = full[0]
+		return picked
 	# "Exploit Weakness": aim this ability at the enemy weak to its own element.
 	if target_type == "weakest_to_ability":
 		var element: String = ""
@@ -1703,9 +1717,7 @@ func _create_thief_default_script(character_id: String) -> Dictionary:
 				"conditions": [
 					{"type": "turn", "op": "<=", "value": 1},
 					{"type": "enemy_hp_percent", "op": ">", "value": 75},
-					{"type": "hp_percent", "op": ">", "value": 70},
-					# 4 MP of the Rogue's base 40 pool.
-					{"type": "mp_percent", "op": ">=", "value": 10}
+					{"type": "hp_percent", "op": ">", "value": 70}
 				],
 				"actions": [{"type": "ability", "id": "steal", "target": "highest_hp_enemy"}]
 			},

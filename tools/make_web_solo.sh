@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# make_web_solo.sh KBPS STAGE — encode assets/audio/music_solo/*.ogg into STAGE exactly like make_web_audio.sh does the beds.
+#
+# A solo file is its song again, whole, with the solos lifted. The game plays both on one clock and crossfades,
+# so the pair must have the same length and loop, in the masters AND after encoding, or they part at the first wrap.
+# make_web_stage.sh runs this after swapping the beds; web and Android both build from that stage.
+#
+# Exit 0 every solo is staged and matches its bed · 4 a pair does not match, or a solo has no bed · 2 cannot check.
+#   tools/make_web_solo.sh --selftest
+set -euo pipefail
+die() { local c="$1"; shift; echo "[solo] BLOCKED: $*" >&2; exit "$c"; }
+
+# Samples in the stream, its rate and its channels, as ffprobe reads them. Empty means unreadable.
+shape() { ffprobe -v error -select_streams a:0 -show_entries stream=sample_rate,channels,duration_ts -of csv=p=0 "$1" || true; }
+loop_of() { command grep -E '^(loop|loop_offset|bpm|beat_count|bar_beats)=' "$1" || true; }
+
+if [ "${1:-}" = "--selftest" ]; then
+    cd "$(cd "$(dirname "$0")/.." && pwd)"
+    ME="$PWD/tools/make_web_solo.sh"; mkdir -p tmp
+    T="$(mktemp -d "$PWD/tmp/solo_selftest.XXXXXX")"; trap 'rm -rf "$T"' EXIT
+    fails=0
+    ok() { if [ "$2" = "$3" ]; then echo "  ok   $1"; else echo "  FAIL $1 (got '$2', want '$3')"; fails=$((fails+1)); fi; }
+    tone() { ffmpeg -v error -y -f lavfi -i "sine=frequency=$2:sample_rate=44100:duration=$3" -ac 1 -c:a libvorbis -b:a 96k "$1"; }
+    params() { printf '[params]\n\nloop=%s\nloop_offset=%s\n' "$2" "$3" > "$1.import"; }
+    # A project with one bed, its solo, and a stage whose bed is already the encoded one.
+    mk() {
+        mkdir -p "$1/tools" "$1/assets/audio/music" "$1/assets/audio/music_solo" "$1/stage/assets/audio/music" "$1/stage/assets/audio/music_solo"
+        cp "$ME" "$1/tools/"
+        tone "$1/assets/audio/music/a.ogg" 440 3.3; tone "$1/assets/audio/music_solo/a.ogg" 660 3.3
+        params "$1/assets/audio/music/a.ogg" true 0; params "$1/assets/audio/music_solo/a.ogg" true 0
+        cp "$1/assets/audio/music_solo/a.ogg" "$1/stage/assets/audio/music_solo/"
+        ffmpeg -v error -y -i "$1/assets/audio/music/a.ogg" -c:a libvorbis -b:a 48k -ac 1 "$1/stage/assets/audio/music/a.ogg"
+    }
+    go() { ( cd "$1" && bash tools/make_web_solo.sh "${2:-48}" stage > out 2>&1 ) && echo 0 || echo $?; }
+    says() { if command grep -q "$2" "$1/out"; then echo yes; else echo no; fi; }
+    mk "$T/good"; before="$(md5sum < "$T/good/assets/audio/music_solo/a.ogg")"
+    ok "a matching pair is staged" "$(go "$T/good")" 0
+    ok "...smaller than its master" "$([ "$(stat -c%s "$T/good/stage/assets/audio/music_solo/a.ogg")" -lt "$(stat -c%s "$T/good/assets/audio/music_solo/a.ogg")" ] && echo yes)" yes
+    ok "...as long as the staged bed" "$(shape "$T/good/stage/assets/audio/music_solo/a.ogg")" "$(shape "$T/good/stage/assets/audio/music/a.ogg")"
+    ok "...and the master is untouched" "$(md5sum < "$T/good/assets/audio/music_solo/a.ogg")" "$before"
+    mk "$T/len"; tone "$T/len/assets/audio/music_solo/a.ogg" 660 3.301
+    ok "a solo 1 ms longer than its song is refused" "$(go "$T/len") $(says "$T/len" 'do not match')" "4 yes"
+    mk "$T/loop"; params "$T/loop/assets/audio/music_solo/a.ogg" false 0
+    ok "a solo that loops differently is refused" "$(go "$T/loop") $(says "$T/loop" 'loop differently')" "4 yes"
+    mk "$T/off"; params "$T/off/assets/audio/music_solo/a.ogg" true 1.5
+    ok "...or from another point" "$(go "$T/off")" 4
+    mk "$T/noimp"; rm "$T/noimp/assets/audio/music_solo/a.ogg.import"
+    ok "a solo with no import settings is refused" "$(go "$T/noimp") $(says "$T/noimp" 'no .import')" "4 yes"
+    mk "$T/orphan"; mv "$T/orphan/assets/audio/music_solo/a.ogg" "$T/orphan/assets/audio/music_solo/b.ogg"
+    ok "a solo with no song is refused" "$(go "$T/orphan") $(says "$T/orphan" 'no song')" "4 yes"
+    mk "$T/bed"; tone "$T/bed/stage/assets/audio/music/a.ogg" 440 3.2
+    ok "a staged bed of another length is refused" "$(go "$T/bed") $(says "$T/bed" 'after encoding')" "4 yes"
+    mk "$T/junk"; echo junk > "$T/junk/assets/audio/music_solo/a.ogg"
+    ok "an unreadable solo is refused" "$(go "$T/junk")" 4
+    mk "$T/empty"; rm "$T/empty/assets/audio/music_solo/"*
+    ok "a solo folder with nothing in it is refused" "$(go "$T/empty")" 2
+    mk "$T/hi"; ok "at 96k the master is copied" "$(go "$T/hi" 96) $(cmp -s "$T/hi/assets/audio/music_solo/a.ogg" "$T/hi/stage/assets/audio/music_solo/a.ogg" && echo same)" "0 same"
+    [ "$fails" -eq 0 ] || { echo "SELFTEST FAILED: $fails"; exit 1; }
+    echo "selftest: all arms as expected"; exit 0
+fi
+
+[ $# -eq 2 ] || die 2 "usage: tools/make_web_solo.sh KBPS STAGE"
+KBPS="$1"; STAGE="$2"; SRC=assets/audio/music_solo; BEDS=assets/audio/music
+case "$KBPS" in ''|*[!0-9]*) die 2 "kbps must be an integer, got '$KBPS'" ;; esac
+for t in ffmpeg ffprobe; do command -v "$t" >/dev/null || die 2 "$t not found"; done
+mapfile -t SOLOS < <(find "$SRC" -name '*.ogg' | sort)
+[ ${#SOLOS[@]} -gt 0 ] || die 2 "$SRC holds no .ogg; remove the folder if no song has solos"
+AR=(); [ "$KBPS" -ge 32 ] || AR=(-ar 22050)   # as make_web_audio.sh: libvorbis has no 24k encoder at 44.1 kHz
+mkdir -p "$STAGE/$SRC"
+for f in "${SOLOS[@]}"; do
+    n="$(basename "$f")"; bed="$BEDS/$n"; out="$STAGE/$SRC/$n"
+    [ -f "$bed" ] || die 4 "$f has no song at $bed"
+    a="$(shape "$f")"; b="$(shape "$bed")"
+    [ -n "$a" ] && [ "$a" = "$b" ] || die 4 "$n: solo and song do not match (rate,channels,samples: '$a' against '$b')"
+    [ -f "$f.import" ] && [ -f "$bed.import" ] || die 4 "$n: no .import beside the solo or its song"
+    [ "$(loop_of "$f.import")" = "$(loop_of "$bed.import")" ] || die 4 "$n: solo and song loop differently (.import)"
+    if [ "$KBPS" -ge 96 ]; then cp -f -- "$f" "$out"
+    else ffmpeg -v error -y -i "$f" -map 0:a:0 -vn -c:a libvorbis -b:a "${KBPS}k" -ac 1 "${AR[@]}" -map_metadata -1 "$out" </dev/null; fi
+    a="$(shape "$out")"; b="$(shape "$STAGE/$bed")"
+    [ -n "$a" ] && [ "$a" = "$b" ] || die 4 "$n: solo and song do not match after encoding ('$a' against '$b')"
+    echo "[solo]     $n @ ${KBPS} kbps, $(stat -c%s "$out") B, same shape as its song ($a)"
+done
+echo "[solo] ${#SOLOS[@]} solo file(s) staged"

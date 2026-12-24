@@ -167,8 +167,101 @@ static func judge_now(autobattle: bool = false) -> Dictionary:
 	return judge(str(c.get("stem", "")), float(c.get("position_s", -1.0)), float(c.get("pitch_scale", 1.0)), float(c.get("length_s", 0.0)), float(c.get("correction_s", 0.0)))
 
 
+## The audible bed as the player hears it now, {stem, position_s, pitch_scale} with the latency taken off, or {} when there is nothing to hear.
+static func heard_now() -> Dictionary:
+	var c := clock()
+	if float(c.get("position_s", -1.0)) < 0.0 or (not _clock.is_valid() and not SoundManager.music_can_be_heard()):
+		return {}
+	var pitch := maxf(float(c.get("pitch_scale", 1.0)), 0.01)
+	return {"stem": str(c.get("stem", "")), "position_s": float(c["position_s"]) + float(c.get("correction_s", 0.0)) * pitch, "pitch_scale": pitch}
+
+
+## Solos closer than this are one appearance: she rests between two of her own, and hands over to another's.
+const ACT_GAP_S := 3.0
+
+## The next run of solos in `stem` whose first note comes after `pos`: one act per Muse in a row, [] when the song has none left this pass.
+## An act: {instrument, entry (first note, a pick-up included), start (its first beat, where she lands), end, beats, parts [[from, to, index in solos], ...]}.
+static func acts_ahead(stem: String, pos: float) -> Array:
+	var row: Variant = tracks().get(stem, null)
+	var solos: Variant = (row as Dictionary).get("solos", []) if row is Dictionary else []
+	var acts: Array = []
+	if not (solos is Array):
+		return acts
+	for i in (solos as Array).size():
+		var s: Variant = solos[i]
+		if not (s is Dictionary) or MusicMechanics.muse_for_instrument(str(s.get("instrument", ""))).is_empty():
+			continue
+		var start := float(s.get("start", 0.0))
+		var end := float(s.get("end", start))
+		var entry := minf(start, float(s.get("pickup", start)))
+		if entry <= pos or end <= start:
+			continue
+		if not acts.is_empty() and entry - float(acts[-1]["end"]) > ACT_GAP_S:
+			break
+		if not acts.is_empty() and acts[-1]["instrument"] == str(s["instrument"]):
+			acts[-1]["end"] = end
+			acts[-1]["parts"].append([entry, end, i])
+			continue
+		acts.append({"instrument": str(s["instrument"]), "entry": entry, "start": start, "end": end, "beats": int(s.get("beats", 0)), "parts": [[entry, end, i]]})
+	return acts
+
+
+## Beats to a bar of the audible bed, 4 when it does not say.
+static func bar_now() -> int:
+	var row: Variant = tracks().get(str(clock().get("stem", "")), null)
+	return maxi(1, int((row as Dictionary).get("beats_per_bar", 4))) if row is Dictionary else 4
+
+
+## Where the audible bed is on its own beat grid: (beats since the first, real seconds a beat takes). (0, 0) with no row, no bed, or nothing to hear.
+static func beats_now() -> Vector2:
+	var c := clock()
+	var row: Variant = tracks().get(str(c.get("stem", "")), null)
+	if not (row is Dictionary) or float(c.get("position_s", -1.0)) < 0.0:
+		return Vector2.ZERO
+	if not _clock.is_valid() and not SoundManager.music_can_be_heard():
+		return Vector2.ZERO
+	var pitch := maxf(float(c.get("pitch_scale", 1.0)), 0.01)
+	var b := _beats_at(row, (float(c["position_s"]) + float(c.get("correction_s", 0.0)) * pitch) * 1000.0)
+	return Vector2(b.x, 60.0 / (b.y * pitch)) if b.y > 0.0 else Vector2.ZERO
+
+
 ## crit_shift + beat bonus, capped at music_crit_total_cap (DamageRules.crit_cap() still applies after).
 static func music_crit_total(crit_shift: float, beat_bonus: float) -> float:
 	if beat_bonus <= 0.0:
 		return crit_shift
 	return minf(crit_shift + beat_bonus, float(MusicMechanics.balance("music_crit_total_cap", 0.15)))
+
+
+## Solos closer together than this are one passage: cutting the last one off means the run is owed whole.
+const SOLO_RUN_GAP_S := 3.0
+
+
+## Where the next fight should pick a song up, given where the last one left it (both in stream seconds, so danger's speed-up
+## doesn't matter). On a beat. A passage that was cut off, or is less than lead_in_s away, is given back whole with lead_in_s
+## before it: time for a Muse booked as the fight opens to come on. 0.0 = from the top: no solos, a drifting tempo, or too near the end.
+static func resume_point(row: Dictionary, left_at_s: float, length_s: float, lead_in_s: float = 4.0) -> float:
+	var solos: Array = row.get("solos", [])
+	var bpm := float(row.get("bpm", 0.0))
+	if solos.is_empty() or bpm <= 0.0 or not bool(row.get("steady", false)) or left_at_s <= 0.0:
+		return 0.0
+	var beat := 60.0 / bpm
+	var offset := float(row.get("offset_ms", 0.0)) / 1000.0
+	var at := offset + floorf((left_at_s - offset) / beat) * beat
+	var run_start := -1.0
+	var run_enters := 0.0
+	var run_end := 0.0
+	for i in solos.size() + 1:
+		var solo: Dictionary = solos[i] if i < solos.size() else {}
+		var enters: float = float(solo.get("pickup", solo.get("start", INF)))
+		if run_start >= 0.0 and enters - run_end >= SOLO_RUN_GAP_S:
+			if at > run_enters - lead_in_s and left_at_s < run_end:
+				at = run_start - ceilf((lead_in_s + run_start - run_enters) / beat) * beat
+				break
+			run_start = -1.0
+		if solo.is_empty():
+			break
+		if run_start < 0.0:
+			run_start = float(solo["start"])
+			run_enters = enters
+		run_end = float(solo["end"])
+	return at if at > 0.0 and at < length_s - 1.0 else 0.0

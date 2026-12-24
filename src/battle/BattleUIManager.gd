@@ -966,7 +966,7 @@ func enemy_list_cap() -> float:
 	var chrome: float = panel.get_combined_minimum_size().y - scroll.custom_minimum_size.y
 	var log_need: float = 0.0
 	var log_panel := _scene.get_node_or_null("UI/BattleLogPanel") as Control
-	if log_panel != null and _scene.has_method("_log_panel_chrome"):
+	if log_panel != null and _scene.has_method("_log_panel_chrome") and _scene.autogrind_console_mode:
 		log_need = _scene._log_panel_chrome(log_panel) + _scene.LOG_PANEL_MIN_TEXT_HEIGHT + _scene.LOG_PANEL_GAP
 	var card_top: float = _scene.get_viewport_rect().size.y - ctb_rest_top()
 	## Never below the first enemy's name; a box grown taller than the room scrolls inside the list like the rest.
@@ -1200,6 +1200,8 @@ func reveal_enemy_stats(enemy: Combatant) -> void:
 
 func update_action_buttons() -> void:
 	"""Enable/disable action buttons based on battle state"""
+	if _scene.btn_attack == null:
+		return  # a scene built without its .tscn has no buttons, as _ready already allows
 	var is_player_selecting = BattleManager.current_state == BattleManager.BattleState.PLAYER_SELECTING
 	var current = BattleManager.current_combatant
 
@@ -1762,14 +1764,6 @@ func _label_wants_full_bank_pulse(ap_label: Control) -> bool:
 	# The value text itself carries the current AP; parse the cap rather than store a shadow copy.
 	var raw: String = str(ap_label.get("text"))
 	return raw.contains("AP: +%d" % BattleManager.FULL_BANK_AP) or raw.contains("AP: +%d" % Combatant.AP_CEILING)
-
-
-func log_message(message: String) -> void:
-	"""Add a message to the battle log"""
-	print(message)
-
-	if _scene.battle_log:
-		_scene.battle_log.append_text(message + "\n")
 
 
 ## A party bar that reads as a bar: a dark track and a coloured fill (the default theme drew both grey,

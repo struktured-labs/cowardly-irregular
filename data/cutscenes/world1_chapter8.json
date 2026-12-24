@@ -63,19 +63,19 @@
           "speaker": "Scholar",
           "text": "I found more documents. In the deepest part of the archive. The part that technically doesn't exist.",
           "theme": "scholar",
-          "portrait": "mysterious"
+          "portrait": "scholarly"
         },
         {
           "speaker": "Scholar",
           "text": "The administrative chart I showed you — I was wrong about what it describes. It isn't a political structure.",
           "theme": "scholar",
-          "portrait": "mysterious"
+          "portrait": "scholarly"
         },
         {
           "speaker": "Scholar",
           "text": "It's a guide. For a journey. Your journey, specifically. Every major location. Every significant enemy. Written before you arrived.",
           "theme": "scholar",
-          "portrait": "mysterious"
+          "portrait": "scholarly"
         },
         {
           "speaker": "Cleric",
@@ -96,13 +96,13 @@
           "speaker": "Scholar",
           "text": "The handwriting on the oldest documents matches the enchantments in the cave. The same as the corrupted forest seals.",
           "theme": "scholar",
-          "portrait": "mysterious"
+          "portrait": "scholarly"
         },
         {
           "speaker": "Scholar",
           "text": "All of it is the same hand. The same author.",
           "theme": "scholar",
-          "portrait": "mysterious"
+          "portrait": "scholarly"
         }
       ]
     },
@@ -123,7 +123,7 @@
           "speaker": "Scholar",
           "text": "Not for her defeat. For your challenge. The distinction matters and I don't yet understand it.",
           "theme": "scholar",
-          "portrait": "mysterious"
+          "portrait": "scholarly"
         },
         {
           "speaker": "Bard",
@@ -158,7 +158,7 @@
           "speaker": "Scholar",
           "text": "There are things in this final column that wouldn't make sense to you yet.",
           "theme": "scholar",
-          "portrait": "mysterious"
+          "portrait": "scholarly"
         },
         {
           "speaker": "Fighter",
@@ -170,7 +170,7 @@
           "speaker": "Scholar",
           "text": "Ask her yourself.",
           "theme": "scholar",
-          "portrait": "mysterious"
+          "portrait": "scholarly"
         }
       ]
     },

@@ -27,7 +27,7 @@ func test_gate_once_after_rat_king_scene_and_skipped_for_old_saves() -> void:
 	assert_gt(ret, -1)
 	assert_true(body.substr(max(0, ret - 120), 120).contains("_current_map_id == \"whispering_cave\""))
 	assert_lt(body.find("return \"world1_rat_king_defeat\""), ret, "plays after the Rat King's own scene")
-	assert_lt(ret, body.find("return \"demo_end\""), "the demo, which ends at this fight, still hears it")
+	assert_lt(ret, body.find("return \"demo_end\""), "the demo hears it too")
 
 
 func test_completion_flag_registered() -> void:

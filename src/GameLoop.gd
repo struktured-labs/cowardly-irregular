@@ -1447,12 +1447,31 @@ func _input(event: InputEvent) -> void:
 	if current_state == LoopState.TITLE or _character_creation_screen:
 		return
 
+	# A paused grind has handed back the field, so the branch below never saw the press its badge asks for.
+	if _is_grind_resume_press(event):
+		_resume_paused_grind()
+		get_viewport().set_input_as_handled()
+		return
+
 	# During autogrind, block editor/menu but allow B to stop
 	if current_state == LoopState.AUTOGRIND:
 		if _autogrind_ui_open():
 			return  # UI handles its own input
 		if event.is_action_pressed("ui_cancel"):
 			_stop_autogrind("Manual stop")
+			get_viewport().set_input_as_handled()
+			return
+		# A TV remote's Right and Up: it has none of the keys below.
+		var remote := AutogrindInputHelper.remote_action(event)
+		if remote != "":
+			match remote:
+				"tier_cycle":
+					if _autogrind_controller and is_instance_valid(_autogrind_controller):
+						_autogrind_controller.cycle_tier()
+				"turbo":
+					if current_scene and "turbo_mode" in current_scene:
+						current_scene.turbo_mode = not current_scene.turbo_mode
+						BattleManager.turbo_mode = current_scene.turbo_mode
 			get_viewport().set_input_as_handled()
 			return
 		# Y button toggles turbo mode
@@ -2422,7 +2441,7 @@ func _on_title_new_game() -> void:
 	# Skip character creation — use default party (fighter/cleric/rogue/mage)
 	_create_party()
 	# Quit to Title keeps the last door, the battle-return tile, and the cave floor; exploration would place the new party there.
-	_spawn_point = "default"
+	_spawn_point = "new_game"
 	_player_position = Vector2.ZERO
 	_position_floor = 0
 	_pending_facing = -1
@@ -2503,14 +2522,25 @@ func check_pending_cutscene() -> void:
 		_play_story_cutscene(pending)
 
 
-## Demo builds stop at the Rat King. OFF unless --demo is passed or the constant is set, so
+## Demo builds stop at the first moment of World 2. OFF unless --demo is passed or the constant is set, so
 ## the full game is unaffected — a demo boundary that leaked into normal play would be worse
 ## than not having one.
 func _demo_mode() -> bool:
-	if "--demo" in OS.get_cmdline_user_args():
+	if Version.is_demo():
 		return true
 	if GameState and "game_constants" in GameState:
 		return bool(GameState.game_constants.get("demo_mode", false))
+	return false
+
+
+## In World 1, with a beaten Masterite whose fragment has not been found: that player went back to finish, and the demo lets them.
+func _w1_aftermath_waits(flags: Dictionary) -> bool:
+	if _get_world_for_map(_current_map_id) != 1:
+		return false
+	for fid in _FRAGMENT_GATES:
+		if str(fid).begins_with("world1_") and _defeat_flag_set(str(_FRAGMENT_GATES[fid]["flag"]), flags) \
+				and not flags.get("cutscene_flag_%s_complete" % fid, false):
+			return true
 	return false
 
 
@@ -2768,19 +2798,9 @@ func _get_pending_story_cutscene() -> String:
 	## slot for a whole act: _retire_secondary_unlock_beat_for_old_saves closes the flag at load, so the
 	## beat is not replayed late on a return to the cave (not a gate on chapter4: that would let another
 	## scene cancel this one — test_no_scene_cancels_another_scenes_gate_regression).
-	## Above the demo boundary so the demo, which ends at this fight, still hears it (before its card, never after).
 	if flags.get("cutscene_flag_world1_rat_king_defeat_complete", false) and not flags.get("cutscene_flag_world1_mordaine_secondary_unlock_complete", false) and not flags.get("cutscene_flag_demo_end_complete", false):
 		if _current_map_id == "whispering_cave":
 			return "world1_mordaine_secondary_unlock"
-	## DEMO BOUNDARY. Placed AFTER world1_rat_king_defeat so that beat still plays, and BEFORE
-	## chapter4 so nothing past the tested mission chains. Returns "" once the card is seen —
-	## short-circuiting every later gate, including the Mordaine escalation, rather than
-	## suppressing them one at a time where a new beat added below would silently escape.
-	if _demo_mode() and flags.get("cutscene_flag_world1_rat_king_defeat_complete", false):
-		if not flags.get("cutscene_flag_demo_end_complete", false):
-			return "demo_end"
-		return ""
-
 	# Chapter 4: plays after rat king boss defeat (key story beat)
 	if flags.get("cutscene_flag_rat_king_defeated", false) and not flags.get("cutscene_flag_chapter4_complete", false):
 		if _current_map_id == "overworld":
@@ -2827,6 +2847,11 @@ func _get_pending_story_cutscene() -> String:
 	if flags.get("cutscene_flag_world1_mordaine_watch_castle_complete", false) and not flags.get("cutscene_flag_world1_mordaine_speaks_complete", false):
 		if _current_map_id == "castle_harmonia" and _cave_floor >= 2 and _cave_floor <= 3:
 			return "world1_mordaine_speaks"
+	# The king speaks before her procedure, which then chains; the Rogue quotes him when she falls. A save past her is past him.
+	if flags.get("cutscene_flag_world1_mordaine_speaks_complete", false) and not GameState.is_story_flag_set("king_aldric_met") \
+			and not flags.get("cutscene_flag_world1_mordaine_defeated", false):
+		if _current_map_id == "castle_harmonia" and _cave_floor == 3:
+			return "world1_chapter9"
 	if flags.get("cutscene_flag_world1_mordaine_speaks_complete", false) and not flags.get("cutscene_flag_world1_mordaine_procedure_complete", false):
 		if _current_map_id == "castle_harmonia" and _cave_floor >= 3 and _cave_floor <= 3:
 			return "world1_mordaine_procedure"
@@ -2856,14 +2881,24 @@ func _get_pending_story_cutscene() -> String:
 			return "world1_epilogue"
 
 	# W1 transition: the party reads the diagram and counts five more worlds. Gated on the epilogue this lane wired in .296, which is what its authored trigger names.
-	if flags.get("cutscene_flag_world1_epilogue_complete", false) and not flags.get("cutscene_flag_world1_transition_complete", false):
-		return "world1_transition"
+	# It is the step through the portal, so it plays on arrival in World 2, just ahead of the prologue, and never to a save already there.
+	if flags.get("cutscene_flag_world1_epilogue_complete", false) and not flags.get("cutscene_flag_world1_transition_complete", false) \
+			and not flags.get("cutscene_flag_world2_prologue_complete", false):
+		if _current_map_id == "suburban_overworld":
+			return "world1_transition"
 
 	# ===== WORLD 2: THE MUNDANE SPRAWL (Suburban) =====
 	# W2 Prologue: portal arrival, gear transformation
 	if flags.get("cutscene_flag_world1_mordaine_defeated", false) and not flags.get("cutscene_flag_world2_prologue_complete", false):
 		if _current_map_id == "suburban_overworld":
 			return "world2_prologue"
+	## DEMO BOUNDARY (struktured 2026-12-23: "the first moment of World 2"). The arrival plays, then the card, then no later gate:
+	## "" short-circuits them all, so a beat added below cannot escape. Only a World 1 Masterite's own aftermath still gets through.
+	if _demo_mode() and flags.get("cutscene_flag_world2_prologue_complete", false):
+		if not flags.get("cutscene_flag_demo_end_world2_complete", false):  # its own flag: a save that saw the old Rat King card still gets this one
+			return "demo_end"
+		if not _w1_aftermath_waits(flags):
+			return ""
 	# W2 Chapter 1: first look at suburb, HOA foreshadow
 	if flags.get("cutscene_flag_world2_prologue_complete", false) and not flags.get("cutscene_flag_world2_chapter1_complete", false):
 		if _current_map_id == "maple_heights_village":
@@ -3094,6 +3129,19 @@ func _get_pending_story_cutscene() -> String:
 	# Each keys on the flag its masterite's defeat writes — a DragonCave subclass writes cutscene_flag_<arch>_<theme>_defeated
 	# into game_constants, a W1 MasteriteEncounter writes w1_<arch>_defeated into story_flags — and, once that world's
 	# aftermath scene is wired, chains behind it. 12 of the 20 wait on dungeons that do not exist yet.
+	# The four village Masterites say goodbye before their fragment is found. A save that already holds the fragment is past it.
+	if _current_map_id == "sandrift_village" and _defeat_flag_set("w1_warden_defeated", flags) and not flags.get("cutscene_flag_world1_warden_defeat_complete", false) \
+			and not flags.get("cutscene_flag_world1_fragment_warden_complete", false):
+		return "world1_warden_defeat"
+	if _current_map_id == "eldertree_village" and _defeat_flag_set("w1_tempo_defeated", flags) and not flags.get("cutscene_flag_world1_tempo_defeat_complete", false) \
+			and not flags.get("cutscene_flag_world1_fragment_tempo_complete", false):
+		return "world1_tempo_defeat"
+	if _current_map_id == "grimhollow_village" and _defeat_flag_set("w1_arbiter_defeated", flags) and not flags.get("cutscene_flag_world1_arbiter_defeat_complete", false) \
+			and not flags.get("cutscene_flag_world1_fragment_arbiter_complete", false):
+		return "world1_arbiter_defeat"
+	if _current_map_id == "ironhaven_village" and _defeat_flag_set("w1_curator_defeated", flags) and not flags.get("cutscene_flag_world1_curator_defeat_complete", false) \
+			and not flags.get("cutscene_flag_world1_fragment_curator_complete", false):
+		return "world1_curator_defeat"
 	for fid in _FRAGMENT_GATES:
 		var g: Dictionary = _FRAGMENT_GATES[fid]
 		if _defeat_flag_set(str(g["flag"]), flags) and _epilogue_done_or_unwired(str(g["after"]), flags) \
@@ -3323,7 +3371,7 @@ const _FRAGMENT_GATES := {
 
 const _CUTSCENE_COMPLETION_FLAGS := {
 	## Demo-build end card. Without this entry it re-fires on every gate check (the Elder Theron loop).
-	"demo_end":                         "cutscene_flag_demo_end_complete",
+	"demo_end":                         "cutscene_flag_demo_end_world2_complete",
 	# World 1 (medieval) — flags drop the "world1_" prefix
 	"world1_prologue":                  "cutscene_flag_prologue_complete",
 	"world1_chapter1":                  "cutscene_flag_chapter1_complete",
@@ -3348,6 +3396,7 @@ const _CUTSCENE_COMPLETION_FLAGS := {
 	"world1_mordaine_watch_road":       "cutscene_flag_world1_mordaine_watch_road_complete",
 	"world1_mordaine_watch_castle":     "cutscene_flag_world1_mordaine_watch_castle_complete",
 	"world1_mordaine_speaks":           "cutscene_flag_world1_mordaine_speaks_complete",
+	"world1_chapter9":                  "cutscene_flag_king_aldric_met",
 	"world1_mordaine_procedure":        "cutscene_flag_world1_mordaine_procedure_complete",
 	"world1_chapter3":                  "cutscene_flag_chapter3_complete",
 	"world1_chapter4":                  "cutscene_flag_chapter4_complete",
@@ -3405,6 +3454,10 @@ const _CUTSCENE_COMPLETION_FLAGS := {
 	"world3_requisition_defeat":        "cutscene_flag_world3_requisition_defeat_complete",
 	"world3_transition":                "cutscene_flag_world3_transition_complete",
 	# Masterite fragment reveals (gated by _FRAGMENT_GATES; the loop returns the id, so the static audit does not see these)
+	"world1_warden_defeat":            "cutscene_flag_world1_warden_defeat_complete",
+	"world1_tempo_defeat":             "cutscene_flag_world1_tempo_defeat_complete",
+	"world1_arbiter_defeat":           "cutscene_flag_world1_arbiter_defeat_complete",
+	"world1_curator_defeat":           "cutscene_flag_world1_curator_defeat_complete",
 	"world1_fragment_arbiter":         "cutscene_flag_world1_fragment_arbiter_complete",
 	"world1_fragment_curator":         "cutscene_flag_world1_fragment_curator_complete",
 	"world1_fragment_tempo":           "cutscene_flag_world1_fragment_tempo_complete",
@@ -3905,6 +3958,9 @@ func _restore_party_from_save_data() -> bool:
 	GameState.migrate_companion_for_old_saves()
 	# Doorstep latch is not in the save. Drop it on every restore, including a party-less one, so the loaded room exits at the village gate.
 	_clear_interior_doorstep()
+	## A save with no position keeps its old fallback, even when loaded right after a New Game.
+	if _spawn_point == "new_game":
+		_spawn_point = "default"
 	if not GameState or GameState.player_party.is_empty():
 		return false
 
@@ -5217,7 +5273,7 @@ func _show_game_over_screen() -> void:
 			if GameState:
 				GameState.battles_won = 0
 			_set_current_map_id("overworld")
-			_spawn_point = "default"
+			_spawn_point = "new_game"
 			await _start_exploration()
 	else:
 		await _continue_from_most_recent_save()
@@ -7739,7 +7795,14 @@ func _resolve_headless_battle(enemy_data: Array) -> void:
 	# Route resolver-rolled drops the same way BattleManager does live: equipment
 	# → shared pool, consumables → party leader. Rare drops flip the same Glow
 	# flag + interrupt-condition flag the live path fires.
-	if victory:
+	## Stolen goods are in the bag the moment they are taken, so a lost fight keeps them, as it keeps stolen gold.
+	var stolen: Dictionary = result.get("stolen_items", {})
+	if not victory:
+		headless_item_drops = {}
+	headless_item_drops = headless_item_drops.duplicate()
+	for item_id in stolen:
+		headless_item_drops[item_id] = int(headless_item_drops.get(item_id, 0)) + int(stolen[item_id])
+	if victory or not stolen.is_empty():
 		for item_id in headless_item_drops:
 			var qty: int = int(headless_item_drops[item_id])
 			## Equipment appends ONE id per call, so a stack needs qty calls. Live calls
@@ -8012,7 +8075,7 @@ func _on_autogrind_battle_ended(victory: bool) -> void:
 		# BattleManager already routed these drops to inventory; without this merge
 		# the live path reported 0 items in total_items_gained while headless (drop
 		# parity fix) reported correctly — dashboard/summary counts diverged by tier.
-		for drop_entry in BattleManager.get_battle_results().get("item_drops", []):
+		for drop_entry in BattleManager.get_battle_results().get("item_drops", []) + BattleManager.get_battle_results().get("stolen_items", []):
 			var drop_id: String = str(drop_entry.get("item", ""))
 			if drop_id != "":
 				items_gained[drop_id] = int(items_gained.get(drop_id, 0)) + int(drop_entry.get("qty", 1))
@@ -8408,6 +8471,22 @@ func _toggle_autogrind_pause() -> void:
 		_autogrind_controller.resume_grind()
 	else:
 		_autogrind_controller.pause_grind()
+
+
+## P, or the pad's battle_toggle_auto, over a field no screen or transition owns, while a grind waits.
+func _is_grind_resume_press(event: InputEvent) -> bool:
+	if current_state != LoopState.EXPLORATION or _autogrind_controller == null or not is_instance_valid(_autogrind_controller):
+		return false
+	var pressed: bool = (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_P) \
+			or (event is InputEventJoypadButton and event.is_action_pressed("battle_toggle_auto"))
+	return pressed and _autogrind_controller.is_paused() and not _in_exploration_transition() and not _a_screen_owns_the_field()
+
+
+func _resume_paused_grind() -> void:
+	current_state = LoopState.AUTOGRIND
+	if _exploration_scene and is_instance_valid(_exploration_scene) and _exploration_scene.has_method("pause"):
+		_exploration_scene.pause()  # as at the start: nobody walks into a fight in the second before the grind's own
+	_autogrind_controller.resume_grind()
 
 
 func _on_autogrind_paused() -> void:

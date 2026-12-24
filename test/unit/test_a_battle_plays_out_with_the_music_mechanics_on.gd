@@ -33,6 +33,7 @@ func before_each() -> void:
 
 func after_each() -> void:
 	MusicMechanics.reset_for_tests()
+	MusicRhythm.reset_for_tests()
 	MuseSystem.reset_for_tests()
 	get_tree().paused = false
 	GameState.boss_intro_cutscene_for = ""
@@ -58,6 +59,10 @@ func _fight(enemies: Array, stem: String, cameo: bool) -> Dictionary:
 	MuseSystem.enabled_override = 1
 	MusicMechanics.forced_stem = stem
 	MusicMechanics.force_cameo_override = 1 if cameo else 0
+	if cameo:
+		MusicRhythm.tracks()
+		MusicRhythm._tracks["probe"] = {"solos": [{"start": 10.0, "end": 14.0, "beats": 8, "instrument": "brass"}]}
+		MusicRhythm.set_clock_for_tests(func(): return {"stem": "probe", "position_s": 2.0, "pitch_scale": 1.0, "length_s": 50.0})
 	var scene = SCENE.instantiate()
 	scene.encounter_enemies = enemies
 	add_child_autofree(scene)
@@ -151,4 +156,4 @@ func test_a_fight_under_a_mellow_bed_plays_out() -> void:
 func test_a_boss_fight_with_a_cameo_plays_out() -> void:
 	var r: Dictionary = await _fight(["cave_rat_king"], INTENSE, true)
 	_judge(r, "boss + cameo", INTENSE)
-	assert_gt(r["cameos"], 0, "CONTROL boss + cameo: the forced cameo appeared")
+	assert_gt(r["cameos"], 0, "CONTROL boss + cameo: the forced cameo was booked")

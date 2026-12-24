@@ -3,29 +3,110 @@
   "title": "Warden of the Old Guard — Aftermath",
   "world": 1,
   "trigger": "boss_warden_medieval_defeated",
-  "background": "cave_entrance",
+  "presentation": "staged",
+  "background": "prologue_village",
   "description": "The Warden kneels after three hundred years of waiting. He gives each party member final words from a soldier who has been watching very carefully. The first Masterite discovers he has questions he cannot answer.",
   "steps": [
     {
       "type": "stop_music"
     },
     {
-      "type": "letterbox_in",
-      "duration": 0.5
-    },
-    {
       "type": "play_music",
       "track": "cutscene_w1_warden_farewell"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "warden",
+      "kind": "monster",
+      "monster": "masterite_warden_medieval",
+      "at": [
+        508,
+        512
+      ],
+      "facing": "down"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "fighter",
+      "kind": "party",
+      "job": "fighter",
+      "at": [
+        508,
+        436
+      ],
+      "facing": "down"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "cleric",
+      "kind": "party",
+      "job": "cleric",
+      "at": [
+        480,
+        436
+      ],
+      "facing": "down"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "mage",
+      "kind": "party",
+      "job": "mage",
+      "at": [
+        536,
+        436
+      ],
+      "facing": "down"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "rogue",
+      "kind": "party",
+      "job": "rogue",
+      "at": [
+        452,
+        436
+      ],
+      "facing": "down"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "bard",
+      "kind": "party",
+      "job": "bard",
+      "at": [
+        564,
+        436
+      ],
+      "facing": "down"
+    },
+    {
+      "type": "camera_focus",
+      "target": [
+        508,
+        504
+      ],
+      "duration": 0.1
+    },
+    {
+      "type": "letterbox_in",
+      "duration": 0.5
     },
     {
       "type": "wait",
       "duration": 1.2
     },
     {
+      "type": "kneel",
+      "id": "warden",
+      "down": true,
+      "duration": 0.6
+    },
+    {
       "type": "narration",
       "lines": [
-        "The chamber was very quiet. The kind of quiet that only exists deep underground, where there is nothing for sound to bounce off of except stone.",
-        "The Warden had gone down on one knee. He stayed there — not from exhaustion, but from something more considered. The armor had stilled in a way that was different from stillness."
+        "The road was very quiet. The kind of quiet a road only gets when nobody has been allowed to use it.",
+        "The Warden had gone down on one knee. He stayed there — not from exhaustion, but from something more considered."
       ]
     },
     {
@@ -46,8 +127,22 @@
           "text": "You are the first to get through.",
           "theme": "enemy",
           "portrait": "masterite_warden_medieval"
+        },
+        {
+          "speaker": "Warden",
+          "text": "I don't know what that means for the other side, but — good. Carry something worth carrying.",
+          "theme": "enemy",
+          "portrait": "masterite_warden_medieval"
         }
       ]
+    },
+    {
+      "type": "play_sfx",
+      "sfx": "sword_on_stone"
+    },
+    {
+      "type": "narration",
+      "text": "He set down his sword deliberately. Placed his shield beside it. The armor began to still in a way that was different from stillness."
     },
     {
       "type": "wait",
@@ -178,6 +273,11 @@
       "duration": 0.3
     },
     {
+      "type": "hop",
+      "id": "bard",
+      "times": 1
+    },
+    {
       "type": "dialogue",
       "lines": [
         {
@@ -194,7 +294,7 @@
         },
         {
           "speaker": "Warden",
-          "text": "When you sang to the wolf pack. That was not the action of a frightened musician. That was strategy. You chose the right moment. You knew music was the correct tool.",
+          "text": "In the middle of all that, you kept time for them. That was not the action of a frightened musician. That was strategy. You chose the right moment. You knew music was the correct tool.",
           "theme": "enemy",
           "portrait": "masterite_warden_medieval"
         },
@@ -225,8 +325,13 @@
       "duration": 0.5
     },
     {
+      "type": "despawn_actor",
+      "id": "warden",
+      "fade": 1.6
+    },
+    {
       "type": "narration",
-      "text": "Behind where the Warden had stood, scratched into the cave wall: traces of court magic. Formal enchantments. The kind of spell that came with a wax seal and a filing system. Someone with authority had been feeding the cave's corruption deliberately."
+      "text": "Behind where the Warden had stood, scratched into the stone: traces of court magic. Formal enchantments. The kind of spell that came with a wax seal and a filing system. Someone with authority had posted him here, and had never meant to relieve him."
     },
     {
       "type": "wait",

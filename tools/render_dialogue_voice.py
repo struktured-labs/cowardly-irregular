@@ -1320,6 +1320,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--playlist", type=Path, default=None, metavar="FILE.m3u", help="With --audit: also write the lines still to listen to as a playlist, in audit order, titled with what each should say")
     p.add_argument("--cleared", default="", metavar="KEY[,KEY...]", help="Record that you listened to these keys' current takes and they say the line; --audit stops listing them until the take changes")
     p.add_argument("--boss-scenes", action="append", default=[], metavar="SPEAKER", help="Record the cutscene lines this voiced boss speaks with no recording, in the voice its recorded lines share (repeatable; the audit's SILENT list names them)")
+    p.add_argument("--boss-as", action="append", default=[], metavar="SHOWN=RECORDED", help="Record the lines SHOWN speaks in the named files, in the voice of the boss recorded as RECORDED, e.g. \"Warden=Warden of the Old Guard\" (repeatable)")
     p.add_argument("--voices-dir", type=Path, metavar="DIR", help="The TTS server's voices/ folder: copy in, from voice_refs/, any voice these clips need that it lacks (never overwrites), before rendering")
     p.add_argument("--cap", type=int, default=150, help="Refuse to render more than this many clips (Phase 1 budget is 107)")
     args = p.parse_args()
@@ -2102,6 +2103,24 @@ def boss_scene_jobs(speakers: list, sfx: dict, scenes: dict, tuning: dict) -> tu
             jobs.append({"job": stem[len("boss_line_"):], "key": key, "existing_key": key, "recast": False, "speaker": who,
                          "text": line, "spoken": spoken_form(line), "respelled": False, "file": f"data/cutscenes/{scene}.json",
                          "scene": scene, "cutscene_id": scene, "index": n - 1, "meta": meta})
+    return jobs, held
+
+
+def boss_as_jobs(pairs: list, sfx: dict, scenes: dict, tuning: dict) -> tuple:
+    """(jobs, held) for a boss a scene shows by another name than its recordings carry: SHOWN's silent lines in these scenes,
+    in RECORDED's voice and numbering, stored under SHOWN, which is the name the game looks a line up by."""
+    jobs, held = [], []
+    for pair in pairs:
+        shown, _, recorded = (x.strip() for x in pair.partition("="))
+        if not shown or not recorded:
+            raise SystemExit(f"--boss-as wants SHOWN=RECORDED, got {pair!r}")
+        view = {k: dict(e, speaker=shown) for k, e in sfx.items()
+                if k.startswith("boss_line_") and isinstance(e, dict) and str(e.get("speaker", "")) in (shown, recorded)}
+        if not any(str(sfx[k].get("speaker", "")) == recorded for k in view):
+            raise SystemExit(f"--boss-as: no boss is recorded as {recorded!r}")
+        got, kept = boss_scene_jobs([shown], view, scenes, tuning)
+        jobs += got
+        held += kept
     return jobs, held
 
 
@@ -3264,6 +3283,9 @@ def selftest() -> int:
         ("a silent boss line is cast in the voice its recorded lines share, numbered after its last key; a duplicate is cast once",
          [(j["key"], j["text"], j["meta"]["voice"], j["meta"]["exag"], j["scene"]) for j in boss_scene_jobs(["Arbiter"], *_SCENE_FIX)[0]]
          == [("boss_line_arb_02", "Order.", "arb.wav", "0.4", "w2_a"), ("boss_line_arb_03", "Grade: F.", "arb.wav", "0.4", "w2_b")]),
+        ("a boss shown by a short name is cast in its recorded voice and numbering, under the shown name, in the named scenes only",
+         [(j["key"], j["speaker"], j["text"], j["meta"]["voice"]) for j in boss_as_jobs(["Arb = Arbiter"], _SCENE_FIX[0], {"x": {"steps": [{"speaker": "Arb", "text": "Kneel."}, {"speaker": "Other", "text": "No."}]}}, {})[0]]
+         == [("boss_line_arb_02", "Arb", "Kneel.", "arb.wav")]),
         ("one voice with a line retaken at another delivery casts in the delivery most lines use; a tie is refused",
          _cast_exags(["Cur"], dict([_boss_rec("boss_line_cur_00", "A.", "Cur", "c.wav"), _boss_rec("boss_line_cur_01", "B.", "Cur", "c.wav"),
                                                                       _boss_rec("boss_line_cur_02", "C.", "Cur", "c.wav", "0.35")]),
@@ -3564,6 +3586,13 @@ def main() -> int:
             print(f"  NEXT {who} (W{w}, ~{c / 1e6:.2f} MB on the web pck)", flush=True)
             args.boss_scenes = [who if b == "next" else b for b in args.boss_scenes]
         found, held = boss_scene_jobs(args.boss_scenes, _manifest_sfx(repo), scenes, tuning)
+        for who, scene, line in held:
+            print(f"  HELD {who} {scene}: opens with a stage direction or its own label, not recorded: {line[:80]}", flush=True)
+        barks += found
+    if args.boss_as:
+        if not args.files:
+            raise SystemExit("--boss-as needs the scene files to read: a short name like 'Warden' is another boss in another world")
+        found, held = boss_as_jobs(args.boss_as, _manifest_sfx(repo), {p.stem: json.loads(p.read_text()) for p in args.files}, tuning)
         for who, scene, line in held:
             print(f"  HELD {who} {scene}: opens with a stage direction or its own label, not recorded: {line[:80]}", flush=True)
         barks += found
