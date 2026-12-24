@@ -93,3 +93,18 @@ func test_a_talk_or_a_scene_holds_everybody() -> void:
 	InputLockManager.pop_lock("shift_test")
 	await _ticks_at(Vector2i(38, 5))
 	assert_ne(_out().size(), before, "control: and afterwards they do")
+
+
+## A door frees the village and builds it again on the way out, so dusk indoors is settled by the clock at the door.
+func test_dusk_indoors_is_settled_when_you_step_out() -> void:
+	await _enter(DAY)
+	assert_true(_out().has("Berit"), "control: out when the player went in")
+	_v.queue_free()
+	await get_tree().process_frame
+	await _enter(NIGHT)
+	var out := _out()
+	for who in DAY_PEOPLE:
+		assert_false(out.has(who), "%s went home meanwhile" % who)
+	assert_eq(out.count("Lamplighter Tam"), 1, "the lamplighter is out, once")
+	await _ticks_at(Vector2i(38, 5))
+	assert_eq(_out().count("Lamplighter Tam"), 1, "and the clock does not send a second one")
