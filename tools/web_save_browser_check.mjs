@@ -1,9 +1,9 @@
-// Proves the web save path (src/save/WebSaveStore.gd) on a REAL web build in headless chromium.
-// Usage: PW_MODULE=file:///.../playwright/index.mjs node tools/web_save_browser_check.mjs URL [close=10] [only=name,name]
+// Proves the web save path (src/save/WebSaveStore.gd) on a REAL web build in a headless browser.
+// Usage: PW_MODULE=file:///.../playwright/index.mjs node tools/web_save_browser_check.mjs URL [close=10] [only=name,name] [browser=chromium|firefox|webkit]
 // Exit 0 = every scenario held · 1 = one did not · 3 = one could not be judged (its control never happened).
 import { readFileSync, mkdirSync } from 'node:fs';
 
-const { chromium } = await import(process.env.PW_MODULE || 'playwright');
+const playwright = await import(process.env.PW_MODULE || 'playwright');
 const url = process.argv[2];
 const opt = Object.fromEntries(process.argv.slice(3).map((a) => a.split('=')));
 const CLOSES = Number(opt.close || 10);
@@ -16,7 +16,12 @@ const SAVE = ROWS.indexOf('save');
 const SETTINGS = ROWS.indexOf('settings');
 if (SAVE < 0 || SETTINGS < 0) throw new Error('the menu rows could not be read from OverworldMenu.gd');
 
-const browser = await chromium.launch();
+const NAME = opt.browser || 'chromium';
+if (!playwright[NAME] || !playwright[NAME].launch) { console.log(`no such browser: ${NAME}`); process.exit(2); }
+// Its own throwaway profile, muted; nothing of the person's own browser is touched.
+const browser = await playwright[NAME].launch(NAME === 'firefox'
+  ? { firefoxUserPrefs: { 'media.volume_scale': '0.0', 'webgl.force-enabled': true, 'webgl.disabled': false } } : {});
+console.log(`  ${NAME} ${browser.version()}`);
 
 // A blank page of the same origin reads what the BROWSER holds, with no engine running.
 async function stored(ctx) {
@@ -204,6 +209,7 @@ const scenarios = {
     return `encounter rate ${before} -> ${now}, still there after closing the tab 0.5s later`;
   },
   async storage_full() {
+    if (NAME !== 'chromium') throw new NotJudged('only Chromium lets a test shrink the quota');
     const g = await start();
     await g.newGame(); await g.toSaveScreen();
     const cdp = await g.ctx.newCDPSession(g.page);
@@ -268,5 +274,5 @@ for (const [name, run] of Object.entries(scenarios)) {
   }
 }
 await browser.close();
-console.log(`[web-save-check] ${failed} failed, ${open} not judged`);
+console.log(`[web-save-check] ${NAME}: ${failed} failed, ${open} not judged`);
 process.exit(failed ? 1 : open ? 3 : 0);
