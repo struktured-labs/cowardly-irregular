@@ -1485,6 +1485,13 @@ const _EXAMINE_OFFSETS := {
 	"rivet_row_incident_numbers": Vector2i(-3, 2),
 	"sandrift_rain_tally": Vector2i(3, 2),
 	"vertex_threshold_tally": Vector2i(2, 3),
+	## Harmonia's own _READ_FROM cells, as steps from the south gate's arrival (22, 30).
+	"harmonia_inn_notice": Vector2i(-12, -16),
+	"harmonia_market_prices": Vector2i(-5, -4),
+	"harmonia_grut_stall": Vector2i(4, -4),
+	"harmonia_broken_cart": Vector2i(12, -4),
+	"harmonia_north_ridge": Vector2i(6, -27),
+	"harmonia_green_house": Vector2i(-12, -4),
 }
 
 const _EXAMINE_PACK := "res://data/examine_texts.json"
@@ -1673,5 +1680,5 @@ func _place_authored_examines() -> void:
 		var prop := ReadableProp.new()
 		prop.name = "Examine_" + str(examine_id)
 		prop.position = _examine_px(cell)
-		prop.setup(str(entry.get("name", "Examine")), func(): return [text])
+		prop.setup(str(entry.get("name", "Examine")), func(): return [ReadableProp.text_now(entry)])
 		npcs.add_child(prop)

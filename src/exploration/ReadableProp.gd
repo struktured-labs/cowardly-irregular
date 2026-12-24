@@ -367,3 +367,19 @@ func _layout_name_label() -> void:
 		return
 	_label.size = Vector2(w, 0.0)
 	_label.position = Vector2(-w * 0.5, FLAT_OFFSET.y)
+
+
+## What it says now: the last "after" whose story flag is set, else the text it opened the game with. Read when pressed.
+static func text_now(entry: Dictionary) -> String:
+	var said := str(entry.get("text", ""))
+	for later in entry.get("after", []):
+		if _has_happened(str(later.get("flag", ""))):
+			said = str(later.get("text", said))
+	return said
+
+
+## A story flag, or "castle_harmonia_revealed": the game's one answer to that, which a dragon or a later world also settles.
+static func _has_happened(flag: String) -> bool:
+	if GameState == null:
+		return false
+	return GameState.castle_harmonia_revealed() if flag == "castle_harmonia_revealed" else GameState.is_story_flag_set(flag)

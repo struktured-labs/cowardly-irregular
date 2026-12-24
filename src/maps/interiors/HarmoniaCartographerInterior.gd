@@ -127,7 +127,7 @@ func _setup_npcs() -> void:
 	var wendel_before := [
 		"Cartography used to be honest work. You draw the mountain. The mountain stays drawn.",
 		"Now? I inked the Whispering Cave twice and it grew a floor between drafts.",
-		"The castle appeared on my map before anyone had SEEN it. I don't draw fast. Something draws first.",
+		"The castle appeared on my map before anyone had SEEN it. I don't draw fast. Something draws first." if gs != null and gs.castle_harmonia_revealed() else "There's a blank on my north ridge that won't take ink. I've tried four kinds. It dries, and in the morning it's blank.",
 		"My master said a good map is a promise. This world keeps renegotiating.",
 		"Take the roads slowly. They're the only lines that have never moved on me.",
 	]
