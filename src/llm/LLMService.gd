@@ -67,7 +67,7 @@ const MODE_CHOICE := "choice"
 
 
 # ── Configuration ─────────────────────────────────────────────────────────────
-## False on Android, where a saved ON (or a save copied from desktop) must not switch this on; a test sets it.
+## False on Android and in a demo, where a saved ON (or a save copied from desktop) must not switch this on; a test sets it.
 var llm_possible: bool = LLMContext.llm_possible()
 
 ## Master enable flag — when false, every call returns its fallback immediately.
@@ -137,7 +137,10 @@ func _ready() -> void:
 	# awaiting coroutine (and its CLIENT_TIMEOUT_SEC guard) would freeze until
 	# unpause. PROCESS_MODE_ALWAYS makes the timeout fire regardless of pause.
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_start_local_model()
+	if llm_possible:
+		_start_local_model()
+	else:
+		llm_enabled = false  # a demo's default is the full game's, which is on
 	_build_backends()
 	_select_backend()
 
