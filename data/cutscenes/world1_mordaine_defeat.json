@@ -10,6 +10,12 @@
       "type": "stop_music"
     },
     {
+      "type": "show_figure",
+      "monster": "chancellor_mordaine",
+      "at": [0.5, 0.8],
+      "scale": 4
+    },
+    {
       "type": "letterbox_in",
       "duration": 0.5
     },
@@ -215,6 +221,11 @@
       "sfx": "reality_glitch"
     },
     {
+      "type": "hide_prop",
+      "prop": "chancellor_mordaine",
+      "fade": 2.4
+    },
+    {
       "type": "narration",
       "lines": [
         "She dissolved.",
@@ -235,6 +246,11 @@
       "type": "screen_shake",
       "duration": 0.5,
       "intensity": 4.0
+    },
+    {
+      "type": "glimpse",
+      "still": "maple_heights_street",
+      "times": 2
     },
     {
       "type": "narration",

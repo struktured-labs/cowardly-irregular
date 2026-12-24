@@ -561,8 +561,13 @@ func _execute_step(step: Dictionary) -> void:
 			_step_set_background(step)
 		"show_prop":
 			_step_show_prop(step)
+		"show_figure":
+			_step_show_figure(step)
 		"hide_prop":
+			await _step_fade_prop(step)
 			_step_hide_prop(step)
+		"glimpse":
+			await _step_glimpse(step)
 		"branch":
 			await _step_branch(step)
 		"chapter_title":
@@ -2831,6 +2836,77 @@ func _step_hide_prop(step: Dictionary) -> void:
 	if old != null and is_instance_valid(old):
 		old.queue_free()
 	_props.erase(id)
+
+
+## {"type":"show_figure","monster":"chancellor_mordaine","at":[0.5,0.7],"scale":4}: a monster's battle sheet, idling over a panel scene's painting. `at` is its cell's bottom-centre; hide_prop takes it away by the same id.
+func _step_show_figure(step: Dictionary) -> void:
+	var id := str(step.get("monster", ""))
+	var manifest = SpriteList.at("res://data/sprite_manifest.json")
+	var row: Dictionary = manifest.get("monster_sheets", {}).get(id, {}) if manifest is Dictionary else {}
+	var path := str(row.get("path", ""))
+	if path == "" or not ResourceLoader.exists(path):
+		push_warning("[CutsceneDirector] show_figure: no monster sheet '%s'" % id)
+		return
+	_step_hide_prop({"prop": id})
+	var tex: Texture2D = load(path)
+	var cell := Vector2(float(row.get("frame_width", 256)), float(row.get("frame_height", 256)))
+	var idle: Dictionary = row.get("animations", {}).get("idle", {})
+	var frames := SpriteFrames.new()
+	frames.add_animation(&"idle")
+	frames.set_animation_speed(&"idle", float(row.get("fps", 8)) * 0.5)
+	for i in range(int(idle.get("start", 0)), int(idle.get("end", 0)) + 1):
+		var atlas := AtlasTexture.new()
+		atlas.atlas = tex
+		atlas.region = Rect2(Vector2(cell.x * float(i), 0.0), cell)
+		frames.add_frame(&"idle", atlas)
+	var spr := AnimatedSprite2D.new()
+	spr.name = "Figure_" + id
+	spr.sprite_frames = frames
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.centered = false
+	spr.offset = Vector2(-cell.x / 2.0, -cell.y)
+	spr.scale = Vector2.ONE * float(maxi(1, int(step.get("scale", 4))))
+	var at = step.get("at", [0.5, 0.7])
+	var share := Vector2(float(at[0]), float(at[1])) if at is Array and at.size() >= 2 else Vector2(0.5, 0.7)
+	spr.position = (get_viewport().get_visible_rect().size * share).round()
+	add_child(spr)
+	move_child(spr, _background_dim.get_index() + 1)
+	spr.play(&"idle")
+	_props[id] = spr
+
+
+## `fade` seconds on hide_prop: it goes out slowly instead of blinking away. A skip ends it.
+func _step_fade_prop(step: Dictionary) -> void:
+	var spr = _props.get(str(step.get("prop", "")), null)
+	var duration: float = float(step.get("fade", 0.0))
+	if spr == null or not is_instance_valid(spr) or duration <= 0.0 or _skipping:
+		return
+	var tween := create_tween()
+	tween.tween_property(spr, "modulate:a", 0.0, duration)
+	await _await_tween_hold(tween)
+
+
+const GLIMPSE_SEC := 0.14
+const GLIMPSE_GAP_SEC := 0.45
+
+
+## {"type":"glimpse","still":"maple_heights_street","times":2}: another place shows through the walls for an instant, then the scene is as it was. Reduce Flashes gets one long look instead of a flicker.
+func _step_glimpse(step: Dictionary) -> void:
+	var path: String = BACKDROP % str(step.get("still", ""))
+	if _skipping or not ResourceLoader.exists(path):
+		return
+	var was := [_background_texture.texture, _background_texture.visible, _background_dim.visible]
+	var calm: bool = flashes_reduced()
+	for i in (1 if calm else clampi(int(step.get("times", 2)), 1, 3)):
+		if i > 0:
+			await _sleep(GLIMPSE_GAP_SEC)
+		_background_texture.texture = load(path)
+		_background_texture.visible = true
+		_background_dim.visible = false
+		await _sleep(1.0 if calm else GLIMPSE_SEC)
+		_background_texture.texture = was[0]
+		_background_texture.visible = was[1]
+		_background_dim.visible = was[2]
 
 
 static func prop_art(id: String) -> Dictionary:
