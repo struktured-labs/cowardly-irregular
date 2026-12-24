@@ -1971,7 +1971,9 @@ func _step_shake(step: Dictionary) -> void:
 ## Pan the live camera to frame an actor or point; offset-tween holds because
 ## nothing re-snaps camera position per frame (only rotation is forced).
 func _step_camera_focus(step: Dictionary) -> void:
-	if _skipping or _the_player_is_fixed_to_the_screen():
+	if _skipping:
+		return
+	if _the_player_is_fixed_to_the_screen():
 		return
 	var vp := get_viewport()
 	var cam := vp.get_camera_2d() if vp else null
