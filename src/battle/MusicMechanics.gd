@@ -264,6 +264,23 @@ static func muse_for_instrument(family: String) -> Dictionary:
 	return out
 
 
+## Who the song playing can bring on: the Muse of its first solo that a Muse holds, or {}. Who really comes, and when, is the solo MuseCue waits for.
+## struktured: a Muse must be the instrument you hear, so a song without such a solo brings nobody.
+static func muse_of_the_song() -> Dictionary:
+	var row: Variant = MusicRhythm.tracks().get(str(MusicRhythm.clock().get("stem", "")), {})
+	var solos: Variant = (row as Dictionary).get("solos", []) if row is Dictionary else []
+	for s in (solos if solos is Array else []):
+		var m := muse_for_instrument(str(s.get("instrument", "")))
+		if not m.is_empty():
+			return m
+	return {}
+
+
+## One a battle, cameos and answered petitions together, so a Bard cannot chain them.
+static func a_muse_has_come() -> bool:
+	return _cameos_this_battle >= int(balance("cameo_max_per_battle", 1))
+
+
 ## Any Muse appearance (a petition answer too) uses up this battle's cameo, so a Muse never doubles up.
 static func note_muse_appeared() -> void:
 	_cameos_this_battle += 1
@@ -281,15 +298,15 @@ static func roll_cameo(round_num: int, has_bard: bool, roll: float, autobattle: 
 		return {}
 	if round_num < int(balance("cameo_min_round", 2)):
 		return {}
-	if _cameos_this_battle >= int(balance("cameo_max_per_battle", 1)):
+	if a_muse_has_come():
 		return {}
 	var chance := float(balance("cameo_chance_per_round", 0.12))
 	if has_bard:
 		chance *= float(balance("cameo_bard_multiplier", 1.5))
 	if not _force_cameo() and roll >= chance:
 		return {}
-	## The caller applies it through BattleManager._muse_appear, which counts it (note_muse_appeared).
-	return muse_for_instrument(latched_instrument())
+	## The caller books her, which spends the battle's one (BattleManager._book_muse).
+	return muse_of_the_song()
 
 
 ## Test helper: drop the cached table and all state.

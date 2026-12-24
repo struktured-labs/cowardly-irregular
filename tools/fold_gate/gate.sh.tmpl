@@ -12,7 +12,7 @@ cd @REPO@
   echo "FILES_REACHED: $(tr -d '\0' < tmp/gate@NNN@.raw | command grep -ao 'res://test/unit/test_[a-z_0-9]*\.gd' | awk '!s[$0]++' | wc -l)"
   ## Mirror EVERY static pre-build check publish_all.sh runs: a tag the publish would refuse must not be cut.
   pub_bad=0; pub_line=""
-  for c in check_polling_bounded check_godot_bounded check_exit_capture check_user_data_sandboxed check_publish_is_optin check_lfs_blobs_current; do
+  for c in check_polling_bounded check_godot_bounded check_exit_capture check_quiet_grep check_user_data_sandboxed check_publish_is_optin check_lfs_blobs_current; do
     st=0; python3 tools/$c.py --selftest > tmp/gate@NNN@.$c.selftest 2>&1 || st=$?
     sc=0; python3 tools/$c.py > tmp/gate@NNN@.$c.scan 2>&1 || sc=$?
     pub_line="$pub_line $c=$st/$sc"; [ $st -ne 0 ] || [ $sc -ne 0 ] && pub_bad=1
