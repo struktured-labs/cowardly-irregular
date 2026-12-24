@@ -21,7 +21,7 @@
         640,
         480
       ],
-      "duration": 0.8
+      "duration": 1.4
     },
     {
       "type": "spawn_actor",
