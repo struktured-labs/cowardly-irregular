@@ -146,6 +146,8 @@ func test_each_fragment_plays_once_its_masterite_falls_and_then_never_again() ->
 func test_one_reveal_completing_does_not_block_another() -> void:
 	_flag("w1_arbiter_defeated")  # the W1 encounter's story flag — the namespace the gate must read through
 	_flag("w1_tempo_defeated")
+	for arch in ["arbiter", "tempo"]:
+		_flag("cutscene_flag_world1_%s_defeat_complete" % arch)  # their farewells come first, and have played
 	var first := _pending()
 	assert_true(first in ["world1_fragment_arbiter", "world1_fragment_tempo"], "one of the two is pending: %s" % first)
 	_flag("cutscene_flag_%s_complete" % first)

@@ -647,6 +647,14 @@ if [ "${WEB_STAGE:-1}" = "1" ]; then
   fi
 fi
 
+# gate 3b-demo: a normal release must never carry the `demo` feature, which ends the game after World 1.
+_DEMO_CHECK="$(cd "$(dirname "$0")" && pwd)/demo_feature.py"
+_DEMO_OUT="$(python3 "$_DEMO_CHECK" --selftest 2>&1)" || {
+  printf '%s\n' "$_DEMO_OUT" | tail -8 >&2
+  echo "[deploy] BLOCKED: tools/demo_feature.py is missing or failed its own selftest." >&2; exit 2; }
+python3 "$_DEMO_CHECK" presets && python3 "$_DEMO_CHECK" check builds/web/index.pck no || {
+  echo "[deploy] BLOCKED: this is not provably a normal build — see above." >&2; exit 2; }
+
 # gate 3c: every asset this build reads AS RAW BYTES must actually be IN the pack, raw.
 # W2-W6 shipped with no overworld map for months because five map PNGs were importer="texture":
 # the pack could then only carry the imported artifact, and FileAccess.get_file_as_bytes() cannot

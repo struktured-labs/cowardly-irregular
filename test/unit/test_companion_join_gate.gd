@@ -79,13 +79,12 @@ func test_other_maps_do_not_open_it() -> void:
 		assert_ne(gl._get_pending_story_cutscene(), JOIN, "%s is not a join map" % map_id)
 
 
-func test_the_demo_boundary_still_ends_the_story_before_the_join() -> void:
+## The demo ran only to the Rat King until 2026-12-23; it now covers World 1, so its players meet Snary too.
+func test_the_demo_includes_the_join() -> void:
 	var open := _loop("fire_dragon_cave")
 	assert_eq(open._get_pending_story_cutscene(), JOIN, "control: this state opens the join in the full game")
-	var card := _loop("fire_dragon_cave", true, {"demo_mode": true})
-	assert_eq(card._get_pending_story_cutscene(), "demo_end", "a demo build shows its end card, not the join")
-	var done := _loop("fire_dragon_cave", true, {"demo_mode": true, "cutscene_flag_demo_end_complete": true})
-	assert_eq(done._get_pending_story_cutscene(), "", "past the demo card nothing chains, the join included")
+	var demo := _loop("fire_dragon_cave", true, {"demo_mode": true})
+	assert_eq(demo._get_pending_story_cutscene(), JOIN, "and in a demo build")
 
 
 func test_no_authored_scene_means_no_gate() -> void:

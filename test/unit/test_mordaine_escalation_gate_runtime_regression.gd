@@ -39,6 +39,7 @@ func before_each() -> void:
 	# Close the earlier Harmonia gates so they can't win the race and mask a result.
 	GameState.game_constants["cutscene_flag_world1_harmonia_after_cave_complete"] = true
 	GameState.game_constants["cutscene_flag_spotlight_unlocked_bard"] = true
+	GameState.game_constants["cutscene_flag_king_aldric_met"] = true  # his scene has its own test
 	for beat in BEATS:
 		GameState.game_constants.erase("cutscene_flag_%s_complete" % beat)
 

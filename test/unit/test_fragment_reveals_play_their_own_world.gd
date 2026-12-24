@@ -10,8 +10,10 @@ const THEME_WORLD := {"suburban": 2, "steampunk": 3, "industrial": 4, "futuristi
 
 ## A fragment shows where it happened: its authored `location`, on the still that is that place (nothing reads the field).
 const PLACE_BACKDROP := {
-	"world1_fragment_arbiter": "prologue_forest",       # corrupted_forest_clearing
-	"world1_fragment_curator": "throne_room",           # throne_antechamber_hearth
+	"world1_fragment_arbiter": "cave_entrance",         # grimhollow_mine_gate
+	"world1_fragment_warden": "prologue_village",       # sandrift_closed_road
+	"world1_fragment_tempo": "prologue_forest",         # eldertree_clearing
+	"world1_fragment_curator": "throne_room",           # ironhaven_temple_hearth
 	"world2_fragment_arbiter": "suburban_school",       # maple_heights_room_204, a classroom
 	"world2_fragment_curator": "community_center",      # hoa_community_center
 	"world2_fragment_tempo": "maple_heights_street",    # maple_heights_outroad
@@ -27,6 +29,10 @@ const PLACE_BACKDROP := {
 
 
 ## Each world's backdrops, derived from what its non-fragment overlay scenes actually show.
+## Songs written for one fragment, whose names carry no world.
+const OWN_SONG := {"world1_fragment_warden": "cutscene_alt_witness_lament"}
+
+
 func _world_backdrops() -> Dictionary:
 	var out: Dictionary = {}
 	var dir := DirAccess.open(CUTSCENE_DIR)
@@ -99,7 +105,7 @@ func test_every_fragment_bed_belongs_to_its_own_world() -> void:
 		var w := _world_of(scenes_once[id])
 		var bed := _bed(scenes_once[id])
 		assert_ne(bed, "", "%s must name a music bed" % id)
-		if not bed.begins_with("cutscene_w%d_" % w):
+		if not bed.begins_with("cutscene_w%d_" % w) and OWN_SONG.get(id, "") != bed:
 			offenders.append("%s (world %d) plays %s, expected a cutscene_w%d_* bed" % [id, w, bed, w])
 	offenders.sort()
 	assert_eq(offenders, [],

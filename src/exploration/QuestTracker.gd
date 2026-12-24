@@ -29,7 +29,9 @@ const OBJECTIVES: Array = [
 	{"flag": "chapter3_complete", "text": "Defeat the Cave Rat King"},
 	# 2026-09-06: the portal line here predated the spine gate — post-Rat-King the real goal
 	# is the four dragon seals, and the portal only exists after Mordaine anyway.
-	{"flag": "rat_king_defeated", "text": "Break the four dragon seals to open Castle Harmonia"},
+	# Theron shows the party the castle on their first return, so no goal names it before that.
+	{"flag": "rat_king_defeated", "text": "Take the news back to Harmonia"},
+	{"castle_revealed": true, "text": "Break the four dragon seals to open Castle Harmonia"},
 	# Last-match wins, so this sits after the seals line and before Mordaine. Rat King alone
 	# still says "break the seals"; all four dragons (the castle's real gate) replace it.
 	# Same strings the quest log already uses, so the banner and the log name one goal.
@@ -334,6 +336,8 @@ func update() -> void:
 
 ## A single flag, or every flag in all_flags. Empty all_flags never matches, so a blank list cannot skip the spine.
 func _entry_reached(entry: Dictionary) -> bool:
+	if entry.get("castle_revealed", false):
+		return GameState.castle_harmonia_revealed()
 	var all_flags: Variant = entry.get("all_flags", null)
 	if all_flags is Array:
 		if (all_flags as Array).is_empty():

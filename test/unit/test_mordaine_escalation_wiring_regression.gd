@@ -245,8 +245,12 @@ func test_keep_music_defaults_off_for_every_other_scene() -> void:
 	## that fight, so restoring the village bed at the end restarted the theme from 0 under the battle flash.
 	## world1_chapter4 joined 2026-12-23: it no longer plays the Warden's farewell song, whom nobody has fought yet; the party
 	## steps out of the cave onto the overworld, and the overworld's own bed carries on.
+	## demo_end joined 2026-12-23: the card stands on World 2's live street, with the street's own bed.
+	## world1_bram_shield joined 2026-12-23: a gift over a shop counter, 300 words of it in dead air until the village song stayed on.
 	assert_eq(opted, [
+			"demo_end.json",
 			"world1_arbiter_encounter.json",
+			"world1_bram_shield.json",
 			"world1_chapter4.json",
 			"world1_curator_encounter.json",
 			"world1_eldertree_npcs.json",

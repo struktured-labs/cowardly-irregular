@@ -4,7 +4,9 @@
   "world": 1,
   "trigger": "world1_spotlight_mage_trigger",
   "background": "cave_entrance",
+  "live_backdrop": true,
   "description": "Whispering Cave, ch.3. A symbol carved into the wall — a notation, not a language. When the Mage reads it, the wall begins to read back. Solo duel with the Prismatic Construct: rotating elemental weakness, must be read live.",
+  "place_music": true,
   "steps": [
     {
       "type": "letterbox_in",
@@ -139,6 +141,9 @@
       "background": "cave_entrance"
     },
     {
+      "type": "stop_music"
+    },
+    {
       "type": "play_sfx",
       "sfx": "spotlight_mage_victory"
     },
@@ -170,6 +175,10 @@
           "portrait": "mage"
         }
       ]
+    },
+    {
+      "type": "resume_music",
+      "fade": 2.5
     },
     {
       "type": "narration",

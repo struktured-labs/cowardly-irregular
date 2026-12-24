@@ -4,7 +4,9 @@
   "world": 1,
   "trigger": "world1_spotlight_fighter_trigger",
   "background": "cave_entrance",
+  "live_backdrop": true,
   "description": "Whispering Cave, ch.3. The chivalric skeleton knight in the antechamber. Fighter's solo duel — the fight the ch.3 prose has been narrating in past-tense until now. Filename _ch2 is vestigial; location is the cave.",
+  "place_music": true,
   "steps": [
     {
       "type": "letterbox_in",
@@ -93,6 +95,9 @@
       "background": "cave_entrance"
     },
     {
+      "type": "stop_music"
+    },
+    {
       "type": "play_sfx",
       "sfx": "spotlight_fighter_victory"
     },
@@ -115,6 +120,10 @@
     {
       "type": "wait",
       "duration": 0.4
+    },
+    {
+      "type": "resume_music",
+      "fade": 2.5
     },
     {
       "type": "narration",

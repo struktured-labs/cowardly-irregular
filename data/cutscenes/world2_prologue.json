@@ -3,6 +3,8 @@
   "title": "The Wrong Side of the Portal",
   "world": 2,
   "trigger": "world2_portal_entry",
+  "presentation": "staged",
+  "flat_view": true,
   "background": "suburban_neighborhood",
   "description": "The party steps through the portal into Maple Heights. Medieval gear transforms into suburban equivalents.",
   "steps": [
@@ -40,6 +42,86 @@
       "sfx": "portal_activate"
     },
     {
+      "type": "spawn_actor",
+      "id": "fighter",
+      "kind": "party",
+      "job": "fighter",
+      "at_offset": [
+        0,
+        0
+      ],
+      "facing": "down",
+      "wears": 1,
+      "appear": 0.45
+    },
+    {
+      "type": "spawn_actor",
+      "id": "cleric",
+      "kind": "party",
+      "job": "cleric",
+      "at_offset": [
+        -56,
+        8
+      ],
+      "facing": "down",
+      "wears": 1,
+      "appear": 0.45
+    },
+    {
+      "type": "spawn_actor",
+      "id": "mage",
+      "kind": "party",
+      "job": "mage",
+      "at_offset": [
+        56,
+        8
+      ],
+      "facing": "down",
+      "wears": 1,
+      "appear": 0.45
+    },
+    {
+      "type": "spawn_actor",
+      "id": "rogue",
+      "kind": "party",
+      "job": "rogue",
+      "at_offset": [
+        -112,
+        24
+      ],
+      "facing": "down",
+      "wears": 1,
+      "appear": 0.45
+    },
+    {
+      "type": "spawn_actor",
+      "id": "bard",
+      "kind": "party",
+      "job": "bard",
+      "at_offset": [
+        112,
+        24
+      ],
+      "facing": "down",
+      "wears": 1,
+      "appear": 0.45
+    },
+    {
+      "type": "wait",
+      "duration": 0.4
+    },
+    {
+      "type": "camera_focus",
+      "target": "fighter",
+      "duration": 0.35
+    },
+    {
+      "type": "change_clothes",
+      "id": "fighter",
+      "world": 2,
+      "duration": 0.8
+    },
+    {
       "type": "dialogue",
       "lines": [
         {
@@ -53,7 +135,23 @@
           "text": "...I'm still the one who stands in front. I think.",
           "theme": "fighter",
           "portrait": "fighter"
-        },
+        }
+      ]
+    },
+    {
+      "type": "camera_focus",
+      "target": "cleric",
+      "duration": 0.35
+    },
+    {
+      "type": "change_clothes",
+      "id": "cleric",
+      "world": 2,
+      "duration": 0.8
+    },
+    {
+      "type": "dialogue",
+      "lines": [
         {
           "speaker": "",
           "text": "The Cleric's robes had become scrubs. Green. With small prints of cartoon bears. Her holy symbol had become a laminated card: SCHOOL NURSE.",
@@ -65,7 +163,23 @@
           "text": "I think we're still supposed to be helping people.",
           "theme": "cleric",
           "portrait": "cleric"
-        },
+        }
+      ]
+    },
+    {
+      "type": "camera_focus",
+      "target": "mage",
+      "duration": 0.35
+    },
+    {
+      "type": "change_clothes",
+      "id": "mage",
+      "world": 2,
+      "duration": 0.8
+    },
+    {
+      "type": "dialogue",
+      "lines": [
         {
           "speaker": "",
           "text": "The Mage came through in jeans and a t-shirt advertising a university whose name he didn't recognize. The staff was a pen. It said PROPERTY OF MAPLE HEIGHTS MIDDLE SCHOOL DO NOT REMOVE.",
@@ -77,13 +191,45 @@
           "text": "New world. New context. Same skills, different costume.",
           "theme": "mage",
           "portrait": "mage"
-        },
+        }
+      ]
+    },
+    {
+      "type": "camera_focus",
+      "target": "rogue",
+      "duration": 0.35
+    },
+    {
+      "type": "change_clothes",
+      "id": "rogue",
+      "world": 2,
+      "duration": 0.8
+    },
+    {
+      "type": "dialogue",
+      "lines": [
         {
           "speaker": "Rogue",
           "text": "I know how this works. I don't know how I know. I just do.",
           "theme": "rogue",
           "portrait": "rogue"
-        },
+        }
+      ]
+    },
+    {
+      "type": "camera_focus",
+      "target": "bard",
+      "duration": 0.35
+    },
+    {
+      "type": "change_clothes",
+      "id": "bard",
+      "world": 2,
+      "duration": 0.8
+    },
+    {
+      "type": "dialogue",
+      "lines": [
         {
           "speaker": "",
           "text": "The Bard's lute had become a trumpet. The sound that came out was not exactly music. A nearby car alarm went off.",
@@ -99,8 +245,43 @@
       ]
     },
     {
+      "type": "camera_focus",
+      "target": "fighter",
+      "duration": 0.5
+    },
+    {
       "type": "wait",
       "duration": 0.3
+    },
+    {
+      "type": "spawn_actor",
+      "id": "lawn_guy",
+      "kind": "npc",
+      "archetype": "farmer",
+      "at_offset": [
+        -176,
+        48
+      ],
+      "facing": "right",
+      "appear": 0.3
+    },
+    {
+      "type": "move_actor",
+      "id": "lawn_guy",
+      "by": [
+        176,
+        0
+      ],
+      "speed": 70
+    },
+    {
+      "type": "face_actor",
+      "id": "lawn_guy",
+      "dir": "up"
+    },
+    {
+      "type": "wait",
+      "duration": 0.5
     },
     {
       "type": "dialogue",
@@ -109,9 +290,27 @@
           "speaker": "Lawn Guy",
           "text": "HOA meeting's not till Thursday.",
           "theme": "mysterious",
-          "portrait": "mysterious"
+          "portrait": "farmer"
         }
       ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.3
+    },
+    {
+      "type": "move_actor",
+      "id": "lawn_guy",
+      "by": [
+        150,
+        0
+      ],
+      "speed": 70
+    },
+    {
+      "type": "despawn_actor",
+      "id": "lawn_guy",
+      "fade": 0.4
     },
     {
       "type": "set_flag",

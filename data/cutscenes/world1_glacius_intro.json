@@ -4,6 +4,7 @@
   "world": 1,
   "trigger": "boss_ice_dragon",
   "background": "cave_entrance",
+  "live_backdrop": true,
   "description": "Boss intro for Glacius in the Glacial Sanctum. A meta-aware ice dragon who has read the documentation while frozen.",
   "steps": [
     {

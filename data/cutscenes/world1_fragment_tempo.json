@@ -3,9 +3,10 @@
   "title": "Fragment: The Trail",
   "world": 1,
   "trigger": "tempo_medieval_defeated",
-  "background": "cave_entrance",
-  "location": "scriptura_market_ridge",
-  "description": "Found on the ridge in Scriptura's market district where the Tempo was first sighted. A calling card, worn at the edges, left by something that ran very fast and had time to think at the end.",
+  "background": "prologue_forest",
+  "live_backdrop": true,
+  "location": "eldertree_clearing",
+  "description": "Found in Eldertree's clearing, where the Tempo was first sighted. A calling card, worn at the edges, left by something that ran very fast and had time to think at the end.",
   "steps": [
     {
       "type": "letterbox_in",
@@ -22,8 +23,8 @@
     {
       "type": "narration",
       "lines": [
-        "The ridge was empty. The market noise below had resumed — vendors, footsteps, the ordinary hum of a place that had been briefly interrupted and was already forgetting.",
-        "On the ground where the Tempo had first appeared, barely visible against the stone: a card. Small, rectangular, printed on one side with nothing but a mark — something between a footprint and a signature, precise enough to be intentional.",
+        "The clearing was empty. The sound of the village had come back — a door, a bucket, birds — the ordinary hum of a place that had been holding very still.",
+        "On the ground where the Tempo had first appeared, barely visible in the grass: a card. Small, rectangular, printed on one side with nothing but a mark — something between a footprint and a signature, precise enough to be intentional.",
         "The edges were worn, as if it had been carried for a long time, or as if the Tempo had a habit of touching it while running."
       ]
     },
@@ -106,7 +107,7 @@
     },
     {
       "type": "narration",
-      "text": "The card was warm from being carried. The mark on it was faded but clear. Something about holding it made the market feel slightly faster — not urgently so, but with the particular energy of a place that has recently been worth running through."
+      "text": "The card was warm from being carried. The mark on it was faded but clear. Something about holding it made the village feel slightly faster — not urgently so, but with the particular energy of a place that has recently been worth running through."
     },
     {
       "type": "wait",

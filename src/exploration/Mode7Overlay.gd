@@ -559,6 +559,23 @@ func _update_billboards() -> void:
 			_billboard_sprites[obj_id].visible = false
 
 
+## A staged scene's actors are flat sprites this view cannot stand up. While `on`, the map is seen from above, as in a village; the tilt comes back after.
+func set_flat(on: bool) -> void:
+	if on == not enabled or _mode7_layer == null or not is_instance_valid(_player_ref):
+		return
+	enabled = not on
+	_mode7_layer.visible = not on
+	_player_overlay_layer.visible = not on
+	var cam := _player_ref.get_node_or_null("Camera") as Camera2D
+	if cam:
+		cam.zoom = Vector2(2.0, 2.0) if on else Vector2(0.85, 0.85)
+		cam.offset = Vector2.ZERO if on else Vector2(0, -20)
+	for obj in _player_ref.get_tree().get_nodes_in_group(BILLBOARD_GROUP) + [_player_ref]:
+		var src = obj.get_node_or_null("Sprite")
+		if on and src is CanvasItem:
+			src.visible = true  # process_frame hides them again
+
+
 func cleanup() -> void:
 	# Static leak: stale true gave VILLAGES the 2x horizontal boost after visiting the overworld — movement overshoot made doors near-impossible to hit (struktured playtest 2026-07-11).
 	is_active = false

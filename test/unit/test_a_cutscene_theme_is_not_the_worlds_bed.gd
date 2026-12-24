@@ -78,5 +78,5 @@ func test_the_w1_ending_does_not_walk_out_playing_the_boss_theme() -> void:
 		if not pre.is_empty():
 			sm.restore_music_state(pre)
 	assert_true(CUTSCENE_TRACK in played, "CONTROL: the chain really does play the dissolution theme")
-	assert_eq(str(sm._current_music), "",
-		"world1_transition ends on an authored stop_music; the player must walk out to the castle in silence, not the dissolution theme")
+	assert_eq(str(sm._current_music), "cutscene_w2_portal_arrival",
+		"world1_transition ends on World 2's arrival song, which runs on into the prologue (2026-12-23), not the dissolution theme")

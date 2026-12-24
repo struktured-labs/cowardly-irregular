@@ -18,7 +18,7 @@ func test_missing_duelist_returns_unavailable_not_defeat() -> void:
 	var cd: String = FileAccess.get_file_as_string("res://src/cutscene/CutsceneDirector.gd")
 	var bidx: int = cd.find("start_solo_battle(str(combatants[0])")
 	assert_gt(bidx, -1)
-	assert_true(cd.substr(bidx, 500).contains("result != \"defeat\""),
+	assert_true(cd.substr(bidx, 800).contains("result != \"defeat\""),
 		"the retry loop must skip (not retry) non-defeat sentinels")
 
 

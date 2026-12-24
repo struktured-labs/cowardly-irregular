@@ -9,6 +9,8 @@ class_name CutsceneActor
 enum Dir { DOWN = 0, LEFT = 1, RIGHT = 2, UP = 3 }
 
 const FRAME_SIZE: int = 32
+const MONSTER_SHEET: String = "res://assets/sprites/monsters/overworld/%s.png"
+const MONSTER_HEIGHT_PX: float = 64.0
 const BUBBLE_MAX_WIDTH: float = 128.0
 const WALK_FRAMES: int = 4
 ## Seconds per walk frame AT THE DEFAULT SPEED. Kept as the anchor rather than the rule: the rule is
@@ -34,6 +36,7 @@ const EMOTE_GLYPHS: Dictionary = {
 }
 
 var actor_id: String = ""
+var job: String = ""
 var _sprite: Sprite2D
 var _frames: Dictionary = {}
 ## The frame this actor's sheet was actually cut at. FRAME_SIZE is the convention; a sheet may differ,
@@ -56,9 +59,12 @@ var _emote_label: Label = null
 var _bubble: Control = null
 var _bubble_left: float = 0.0
 var _shake_tween: Tween = null
+const KNEEL_DEPTH: float = 0.25
+## 0 standing, 1 down on one knee: the feet sink out of the frame and the body lowers onto them.
+var _kneel: float = 0.0
 
 
-## spec: {kind:"party"|"npc", job|archetype:String, facing:String}
+## spec: {kind:"party"|"npc"|"monster", job|archetype|monster:String, facing:String}
 static func build(id: String, spec: Dictionary) -> CutsceneActor:
 	var a := CutsceneActor.new()
 	a.actor_id = id
@@ -68,11 +74,12 @@ static func build(id: String, spec: Dictionary) -> CutsceneActor:
 	a.add_child(a._sprite)
 	var sheet_path: String = ""
 	if str(spec.get("kind", "npc")) == "party":
-		# Party puppets wear the current world's form, same resolution as the live player.
-		# (All staged scenes are W1 today; the post-battle cache caveat is filed against
-		# the shelved puppet-ending and bites nothing that exists.)
-		sheet_path = HybridSpriteLoader.job_asset_path(
-			str(spec.get("job", "fighter")), "overworld", HybridSpriteLoader.current_world_suffix())
+		# Party puppets wear the current world's form, like the live player, unless the scene dresses them for another (`wears`: a world number).
+		a.job = str(spec.get("job", "fighter"))
+		sheet_path = dress_path(a.job, int(spec.get("wears", -1)))
+	elif str(spec.get("kind", "npc")) == "monster":
+		# The figure MasteriteEncounter shows on the map, at the two tiles it fills there.
+		sheet_path = MONSTER_SHEET % str(spec.get("monster", ""))
 	else:
 		sheet_path = HybridSpriteLoader.npc_overworld_path(str(spec.get("archetype", "young_man")))
 	if not a._load_sheet(sheet_path):
@@ -81,9 +88,27 @@ static func build(id: String, spec: Dictionary) -> CutsceneActor:
 		# plays with a flat coloured box standing in for the character. Say so.
 		push_warning("[cutscene] actor '%s' has no sheet at %s — rendering a PLACEHOLDER box, not the character" % [id, sheet_path])
 		a._build_placeholder()
+	if str(spec.get("kind", "npc")) == "monster":
+		a._sprite.scale = Vector2.ONE * (MONSTER_HEIGHT_PX / float(a._frame_px))
 	a.set_facing_name(str(spec.get("facing", "down")))
 	a.z_index = 5
 	return a
+
+
+## A party member's walk sheet as worn in `world` (-1: the world the player is in).
+static func dress_path(job_id: String, world: int = -1) -> String:
+	return HybridSpriteLoader.job_asset_path(job_id, "overworld", HybridSpriteLoader.world_suffix(world))
+
+
+## Puts on the clothes of `world`, keeping place, facing and step. False when this is no party member or there is no such sheet.
+func wear(world: int = -1) -> bool:
+	return job != "" and _load_sheet(dress_path(job, world))
+
+
+## How white the whole figure is, 0 to 1: the moment one set of clothes becomes the other.
+func set_glare(amount: float) -> void:
+	var v: float = 1.0 + clampf(amount, 0.0, 1.0) * 6.0
+	_sprite.modulate = Color(v, v, v, 1.0)
 
 
 ## Slice a 4-row x WALK_FRAMES grid into AtlasTextures keyed "row_col". The frame size is DERIVED
@@ -142,6 +167,7 @@ func _build_placeholder() -> void:
 func _apply_frame() -> void:
 	if _sprite and _frames.has("%d_%d" % [_facing, _anim_frame]):
 		_sprite.texture = _frames["%d_%d" % [_facing, _anim_frame]]
+		_apply_kneel()
 
 
 func _process(delta: float) -> void:
@@ -156,6 +182,18 @@ func _process(delta: float) -> void:
 		_anim_time = 0.0
 		_anim_frame = (_anim_frame + 1) % WALK_FRAMES
 		_apply_frame()
+
+
+func _apply_kneel() -> void:
+	var hidden: float = float(_frame_px) * KNEEL_DEPTH * _kneel
+	_sprite.region_enabled = _kneel > 0.0
+	_sprite.region_rect = Rect2(0.0, 0.0, _frame_px, float(_frame_px) - hidden)
+	_sprite.offset.y = hidden * 0.5
+
+
+func set_kneel(amount: float) -> void:
+	_kneel = clampf(amount, 0.0, 1.0)
+	_apply_kneel()
 
 
 ## Awaited walk in GLOBAL space: faces the motion vector, animates the cycle.

@@ -79,8 +79,8 @@ func test_shadow_position_uses_y_plus_offset() -> void:
 	var fn_idx: int = src.find("static func show(")
 	var next_fn: int = src.find("\nstatic func show_save", fn_idx + 1)
 	var body: String = src.substr(fn_idx, next_fn - fn_idx)
-	assert_true(body.contains("shadow.position = Vector2(x + 2, y + 2)"),
-		"shadow follows label y (y + 2 vertical offset for shadow effect)")
+	assert_true(body.contains("shadow.position = Vector2(x + SHADOW_PX, y + SHADOW_PX)"),
+		"shadow follows label y (SHADOW_PX, 2, off on each axis)")
 
 
 # ── Layer lifecycle ────────────────────────────────────────────────────
