@@ -70,7 +70,14 @@ var _redraw_timer: float = 0.0
 var _triggered: bool = false
 
 
+## A room's way out is a doorway in its south wall, seen from inside; the outdoor gate stood in the middle of every room's floor.
+var _leaves_a_room: bool = false
+const ROOM_SCRIPTS := "res://src/maps/interiors/"
+const LEAVE_TEXT := "Leave"
+
+
 func _ready() -> void:
+	_leaves_a_room = _is_inside_a_room()
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 
@@ -97,6 +104,9 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	if not show_gate_visual:
+		return
+	if _leaves_a_room:
+		_draw_doorway()
 		return
 
 	var gate_type = _get_gate_type()
@@ -165,6 +175,30 @@ func _draw() -> void:
 	draw_colored_polygon(arrow_points, arrow_color)
 
 
+func _is_inside_a_room() -> bool:
+	var n: Node = get_parent()
+	while n != null:
+		var s: Script = n.get_script() as Script
+		while s != null:
+			if s.resource_path.begins_with(ROOM_SCRIPTS):
+				return true
+			s = s.get_base_script()
+		n = n.get_parent()
+	return false
+
+
+## A worn mat on the threshold with daylight coming in below it; whole pixels, four colours, no posts and no flag.
+func _draw_doorway() -> void:
+	draw_rect(Rect2(-22, -10, 44, 22), Color8(56, 40, 32))
+	draw_rect(Rect2(-20, -8, 40, 18), Color8(136, 88, 56))
+	draw_rect(Rect2(-18, -6, 36, 14), Color8(168, 120, 72))
+	for x in range(-16, 17, 8):
+		draw_rect(Rect2(x, -4, 2, 10), Color8(136, 88, 56))
+	draw_rect(Rect2(-20, 12, 40, 4), Color8(232, 208, 144))
+	var glow: float = 0.9 if _player_in_zone else 0.6 + sin(_arrow_blink) * 0.2
+	draw_colored_polygon(PackedVector2Array([Vector2(-6, 18), Vector2(6, 18), Vector2(0, 24)]), Color(1.0, 0.95, 0.6, glow))
+
+
 func _get_gate_type() -> String:
 	"""Determine gate visual style based on target"""
 	var t = target_map.to_lower()
@@ -196,6 +230,8 @@ func _setup_indicator() -> void:
 
 
 func _get_default_indicator_text() -> String:
+	if _leaves_a_room:
+		return LEAVE_TEXT
 	if "village" in target_map.to_lower():
 		return "Enter Village"
 	elif "cave" in target_map.to_lower() or "dungeon" in target_map.to_lower():
