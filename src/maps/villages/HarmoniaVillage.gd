@@ -679,11 +679,8 @@ func _setup_npcs() -> void:
 		"*checks over shoulder*",
 		"I'm still gonna be just like you when I grow up. But I'm never writing anybody down in a ledger. Ever."
 	]
-	var kid = _create_npc("Young Pip", "child", Vector2(25 * TILE_SIZE, 14 * TILE_SIZE), _pip_after_chancellor if _chancellor_gone else (_pip_post if _after_cave_done else _pip_pre))
-	if not _is_night:  # a child is in bed
-		npcs.add_child(kid)
-	else:
-		kid.free()
+	# a child is in bed by night
+	_on_shift(false, func(): return _create_npc("Young Pip", "child", Vector2(25 * TILE_SIZE, 14 * TILE_SIZE), _pip_after_chancellor if _chancellor_gone else (_pip_post if _after_cave_done else _pip_pre)))
 
 	# === SIDE-QUEST GIVERS (dialogue owned by QuestSystem when quest business exists) ===
 
@@ -803,7 +800,7 @@ func _setup_npcs() -> void:
 	temporal.sprite_archetype = "dr_temporal"
 	npcs.add_child(temporal)
 
-	_setup_working_villagers(_after_cave_done, _chancellor_gone, _is_night)
+	_setup_working_villagers(_after_cave_done, _chancellor_gone)
 
 	# === WANDERING VILLAGERS ===
 	# Three ambient NPCs walk short loops to make the village feel lived-in.
@@ -819,18 +816,8 @@ func _setup_npcs() -> void:
 		Vector2(19 * TILE_SIZE, 15 * TILE_SIZE),
 		Vector2(28 * TILE_SIZE, 15 * TILE_SIZE),
 	]
-	var merchant = _create_wandering_npc(
-		"Wandering Merchant",
-		"merchant",
-		"Wares! Wonders! Wholly unwise purchases!",
-		market_loop,
-		"merchant",
-		"merchant"
-	)
-	if not _is_night:
-		npcs.add_child(merchant)
-	else:
-		merchant.free()
+	_on_shift(false, func(): return _create_wandering_npc(
+		"Wandering Merchant", "merchant", "Wares! Wonders! Wholly unwise purchases!", market_loop, "merchant", "merchant"))
 
 	# Patrolling guard — north horizontal path at row 5 (clear from x=10
 	# through x=20 between the magic / armor shops and the weapon shop).
@@ -1057,19 +1044,20 @@ const _WORKING_VILLAGERS := [
 ]
 
 
-func _setup_working_villagers(after_cave: bool, chancellor_gone: bool, night: bool) -> void:
-	if night:
-		var round_of_lamps: Array[Vector2] = [Vector2(19 * TILE_SIZE, 15 * TILE_SIZE), Vector2(28 * TILE_SIZE, 15 * TILE_SIZE)]
-		npcs.add_child(_create_wandering_npc("Lamplighter Tam", "young_man",
-			"Five lamps. I light them, I walk round, and by the fifth the first wants me again. It's nice to be wanted.",
-			round_of_lamps, "young_man", "villager"))
-		return
+func _setup_working_villagers(after_cave: bool, chancellor_gone: bool) -> void:
+	var round_of_lamps: Array[Vector2] = [Vector2(19 * TILE_SIZE, 15 * TILE_SIZE), Vector2(28 * TILE_SIZE, 15 * TILE_SIZE)]
+	_on_shift(true, func(): return _create_wandering_npc("Lamplighter Tam", "young_man",
+		"Five lamps. I light them, I walk round, and by the fifth the first wants me again. It's nice to be wanted.",
+		round_of_lamps, "young_man", "villager"))
 	for w in _WORKING_VILLAGERS:
-		var lines: Array = w[6] if chancellor_gone else (w[5] if after_cave else w[4])
-		var npc = _create_npc(str(w[0]), str(w[1]), Vector2(w[3] * TILE_SIZE), lines.duplicate())
-		npc.sprite_archetype = str(w[2])
-		npcs.add_child(npc)
+		_on_shift(false, _working_villager.bind(w, after_cave, chancellor_gone))
 	var hoop: Array[Vector2] = [Vector2(18 * TILE_SIZE, 19 * TILE_SIZE), Vector2(21 * TILE_SIZE, 19 * TILE_SIZE)]
-	npcs.add_child(_create_wandering_npc("Hoop Boy Wim", "child",
+	_on_shift(false, func(): return _create_wandering_npc("Hoop Boy Wim", "child",
 		"I can go all the way there AND back. I've done it nine hundred times. Nobody's told me what it's for.", hoop, "child", "child"))
 
+
+func _working_villager(w: Array, after_cave: bool, chancellor_gone: bool) -> Node2D:
+	var lines: Array = w[6] if chancellor_gone else (w[5] if after_cave else w[4])
+	var npc = _create_npc(str(w[0]), str(w[1]), Vector2(w[3] * TILE_SIZE), lines.duplicate())
+	npc.sprite_archetype = str(w[2])
+	return npc
