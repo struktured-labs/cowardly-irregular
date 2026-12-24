@@ -4,6 +4,7 @@
   "world": 1,
   "trigger": "world1_spotlight_rogue_trigger",
   "background": "cave_entrance",
+  "live_backdrop": true,
   "description": "Whispering Cave, ch.3. A chest with a Lockward — the guardian moves when the lock is touched. Rogue's solo duel — evade the counter, find the flank.",
   "place_music": true,
   "steps": [

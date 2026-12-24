@@ -6,6 +6,9 @@ const MAPS := {
 	"world1_warden_defeat": "maps/villages/SandriftVillage", "world1_tempo_defeat": "maps/villages/EldertreeVillage",
 	"world1_arbiter_defeat": "maps/villages/GrimhollowVillage", "world1_curator_defeat": "maps/villages/IronhavenVillage",
 	"world1_fragment_warden": "maps/villages/SandriftVillage", "world1_chapter9": "maps/dungeons/CastleHarmonia",
+	"world1_rat_king_defeat": "maps/dungeons/WhisperingCave", "world1_pyrroth_intro": "maps/dungeons/FireDragonCave",
+	"world1_glacius_intro": "maps/dungeons/IceDragonCave", "world1_frosthold_npcs": "maps/villages/FrostholdVillage",
+	"world1_sandrift_npcs": "maps/villages/SandriftVillage", "world1_curator_encounter": "maps/villages/IronhavenVillage",
 	"world2_prologue": "exploration/SuburbanOverworld", "demo_end": "exploration/SuburbanOverworld"}
 const SHOTS := 16
 
@@ -14,7 +17,7 @@ func _init() -> void:
 	var out := ProjectSettings.globalize_path("res://tmp/farewell_shots")
 	DirAccess.make_dir_recursive_absolute(out)
 	var asked := OS.get_cmdline_user_args()
-	create_timer(400.0).timeout.connect(func(): print("[shot] out of time"); quit(1))
+	create_timer(520.0).timeout.connect(func(): print("[shot] out of time"); quit(1))
 	await process_frame
 	await process_frame
 	var gs := root.get_node("GameState")

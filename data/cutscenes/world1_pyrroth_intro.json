@@ -4,6 +4,7 @@
   "world": 1,
   "trigger": "boss_fire_dragon",
   "background": "cave_entrance",
+  "live_backdrop": true,
   "description": "Boss intro for Pyrroth in the Infernal Grotto. A meta-aware fire dragon questions whether the player is actually playing the game.",
   "steps": [
     {

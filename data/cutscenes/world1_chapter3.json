@@ -4,6 +4,7 @@
   "world": 1,
   "trigger": "enter_whispering_cave",
   "background": "cave_entrance",
+  "live_backdrop": true,
   "description": "Entering the Whispering Cave. The honorable skeleton, designed monsters, and deepening mystery.",
   "steps": [
     {

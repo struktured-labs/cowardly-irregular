@@ -49,6 +49,9 @@ var _choice_menu: Node = null
 ## Background layer (captured screenshot or solid color behind dialogue)
 var _background_texture: TextureRect
 var _background_dim: ColorRect
+## A painted still is dimmed by half; a live map keeps more of its light, since night and caves already took some.
+const STILL_DIM := 0.5
+const PLACE_DIM := 0.3
 ## Small sprites shown over the backdrop by `show_prop`, by prop id; freed with the backdrop.
 var _props: Dictionary = {}
 
@@ -185,7 +188,7 @@ func _build_ui() -> void:
 	add_child(_background_texture)
 
 	_background_dim = ColorRect.new()
-	_background_dim.color = Color(0, 0, 0, 0.5)
+	_background_dim.color = Color(0, 0, 0, STILL_DIM)
 	_background_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_background_dim.visible = false
 	add_child(_background_dim)
@@ -387,7 +390,9 @@ func play_cutscene(cutscene_id: String, replay: bool = false) -> void:
 		var cn = data.get("conscript_nearby", null)
 		_conscript_spec = cn if cn is Dictionary else ({} if cn == null else {"radius": CONSCRIPT_RADIUS_DEFAULT})
 		_begin_staging(_scene_spawns_party_puppet(data))
-	elif _wants_live_backdrop(data) or not _try_load_backdrop_image(data):
+	elif _wants_live_backdrop(data) and _show_the_place():
+		pass
+	elif not _try_load_backdrop_image(data):
 		await _capture_background()
 
 	# Fade out current music before cutscene begins (smooth transition).
@@ -460,7 +465,9 @@ func play_cutscene_from_data(cutscene_id: String, data: Dictionary, replay: bool
 		var cn = data.get("conscript_nearby", null)
 		_conscript_spec = cn if cn is Dictionary else ({} if cn == null else {"radius": CONSCRIPT_RADIUS_DEFAULT})
 		_begin_staging(_scene_spawns_party_puppet(data))
-	elif _wants_live_backdrop(data) or not _try_load_backdrop_image(data):
+	elif _wants_live_backdrop(data) and _show_the_place():
+		pass
+	elif not _try_load_backdrop_image(data):
 		await _capture_background()
 
 	# Same entry fade as play_cutscene — keep the two entry points in sync.
@@ -1483,6 +1490,18 @@ func _begin_staging(hide_player: bool = true) -> void:
 	var stage := _get_live_stage()
 	if stage == null:
 		return
+	_hide_field_hud(stage)
+	# Live-playtest 2026-07-11 (msg 2388): ambient villagers/wanderers loitered inside the puppet blocking — puppets play EVERYONE, so hide live character NPCs (npc_name-bearing PROPS like BulletinBoard/TallyWall stay on stage).
+	var live_npcs: Array = []
+	for n in stage.find_children("*", "Area2D", true, false):
+		if (n is OverworldNPC or n is WanderingNPC) and n.visible:
+			n.visible = false
+			_stage_hidden.append(n)
+			live_npcs.append(n)
+	_conscript_nearby_npcs(stage, live_npcs)
+
+
+func _hide_field_hud(stage: Node2D) -> void:
 	# Field-HUD widgets are Nodes wrapping a _canvas CanvasLayer (not CanvasItems) — resolve like GameLoop._set_field_hud_hidden or the hide silently no-ops.
 	for prop in ["_minimap", "_threat_meter", "_quest_tracker", "_objective_arrow", "_border_indicator", "_danger_zone"]:
 		if not (prop in stage):
@@ -1498,14 +1517,6 @@ func _begin_staging(hide_player: bool = true) -> void:
 		if target and is_instance_valid(target) and target.visible:
 			target.visible = false
 			_stage_hidden.append(target)
-	# Live-playtest 2026-07-11 (msg 2388): ambient villagers/wanderers loitered inside the puppet blocking — puppets play EVERYONE, so hide live character NPCs (npc_name-bearing PROPS like BulletinBoard/TallyWall stay on stage).
-	var live_npcs: Array = []
-	for n in stage.find_children("*", "Area2D", true, false):
-		if (n is OverworldNPC or n is WanderingNPC) and n.visible:
-			n.visible = false
-			_stage_hidden.append(n)
-			live_npcs.append(n)
-	_conscript_nearby_npcs(stage, live_npcs)
 
 
 ## Turn the in-radius hidden NPCs into background puppets instead of leaving the frame empty (struktured msg 2392). Each keeps its own look and position; authors drive them with nearby_face / nearby_scatter without knowing who is there.
@@ -2605,9 +2616,25 @@ func _has_exploited_systems() -> bool:
 ## BACKGROUND MANAGEMENT
 ## =====================
 
-## `live_backdrop`: the place the player stands in is the backdrop. A Theater replay stands in no such place, so it shows the authored still.
+## `live_backdrop`: the map the player stands on stays in view, dimmed and moving, its HUD put away. A Theater replay stands in no such place, so it shows the authored still.
 func _wants_live_backdrop(data: Dictionary) -> bool:
 	return bool(data.get("live_backdrop", false)) and not _replay
+
+
+var _in_the_place: bool = false
+
+
+func _show_the_place() -> bool:
+	var stage := _get_live_stage()
+	if stage == null:
+		return false
+	_in_the_place = true
+	_stage_hidden.clear()
+	_hide_field_hud(stage)
+	_background_texture.visible = false
+	_background_dim.color.a = PLACE_DIM
+	_background_dim.visible = true
+	return true
 
 
 func _try_load_backdrop_image(data: Dictionary) -> bool:
@@ -2798,6 +2825,7 @@ func _clear_background() -> void:
 	_props.clear()
 	_background_texture.visible = false
 	_background_dim.visible = false
+	_background_dim.color.a = STILL_DIM
 	_background_texture.texture = null
 
 
@@ -2965,6 +2993,7 @@ func _end_cutscene() -> void:
 		_effects_rect.visible = false
 		_effects_rect.color = Color(0, 0, 0, 0)
 	_clear_background()
+	_in_the_place = false
 
 	# Destroy dialogue
 	if _dialogue and is_instance_valid(_dialogue):
@@ -3130,6 +3159,8 @@ func _step_battle(step: Dictionary) -> void:
 		if _dialogue != null and is_instance_valid(_dialogue):
 			_dialogue.visible = dialogue_was_visible
 		if result == "victory":
+			if _in_the_place and _get_live_stage() != null:
+				_hide_field_hud(_get_live_stage())  # the duel handed back a rebuilt map
 			return
 		if result != "defeat":
 			# not retryable and must not complete-flag, or the duel gate never re-fires

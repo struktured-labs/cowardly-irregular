@@ -5,6 +5,7 @@
   "keep_music": true,
   "trigger": "world1_eldertree_entry",
   "background": "prologue_forest",
+  "live_backdrop": true,
   "description": "Forest-edge village with dying sacred trees. Forest Keeper Anya watches the corruption spread. A refugee from Scriptura speaks of something that measures, something that calibrates. Old Fen sells herbs that heal in the correct direction.",
   "steps": [
     {
