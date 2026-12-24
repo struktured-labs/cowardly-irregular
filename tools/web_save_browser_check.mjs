@@ -75,8 +75,7 @@ class Game {
   async frame() {
     const outer = url.replace('127.0.0.1', 'localhost') + '/frame.html';
     await this.page.route('**/frame.html', (r) => r.fulfill({ contentType: 'text/html',
-      headers: { 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Opener-Policy': 'same-origin' },
-      body: `<body style="margin:0"><iframe id="g" src="${url}/" allow="autoplay; fullscreen; gamepad; cross-origin-isolated" style="border:0;width:1280px;height:720px"></iframe>` }));
+      body: `<body style="margin:0"><iframe id="g" src="${url}/" allow="autoplay; fullscreen; gamepad" style="border:0;width:1280px;height:720px"></iframe>` }));
     await this.page.goto(outer);
     await this.page.waitForSelector('#g');
     await this.page.focus('#g');
