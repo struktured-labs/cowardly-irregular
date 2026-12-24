@@ -9676,6 +9676,7 @@
     "harmonia_village": {
       "path": "res://assets/sprites/tiles/grounds/harmonia_village.png",
       "map_sha256": "ca55f334116a633235221398b8f5253f9a2be2de42a1ca06ab267747f9515ea1",
+      "walls_in_picture": true,
       "tier": "T1",
       "source": "Drawn by script from the village's own map rows (cowir-sprites, 2026-12-24), no image model. Look picked by struktured: between Storybook and Lush. The artist may replace it at any time."
     }

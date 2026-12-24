@@ -763,7 +763,11 @@ func _draw_painted_ground() -> void:
 	over.name = "TilesOverGround"
 	over.tile_set = tile_map.tile_set
 	over.collision_enabled = false
-	var letters: String = _get_ground_art_tile_letters()
+	# A picture that already shows wall, hedge, ledges and stairs has nothing drawn over it; hidden layers still stop the player.
+	var whole: bool = bool(entry.get("walls_in_picture", false))
+	cliff_map.visible = not whole
+	overlay_map.visible = not whole
+	var letters: String = "" if whole else _get_ground_art_tile_letters()
 	for c in tile_map.get_used_cells():
 		var inside: bool = c.y >= 0 and c.y < _map_rows.size() and c.x >= 0 and c.x < str(_map_rows[c.y]).length()
 		if not inside or letters.contains(str(_map_rows[c.y])[c.x]):
