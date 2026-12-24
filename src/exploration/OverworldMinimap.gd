@@ -269,15 +269,20 @@ func _place_poi_labels(pending: Array) -> void:
 	up.reverse()
 	var wide := pending.duplicate()
 	wide.sort_custom(func(a, b): return a["size"].x > b["size"].x)
+	## The most crowded first: whoever has the most other dots within a name's length has the fewest places to go.
+	var tight := pending.duplicate()
+	var crowd := func(e): return pending.filter(func(o): return o["map_pos"].distance_to(e["map_pos"]) < 30.0).size()
+	tight.sort_custom(func(a, b): return crowd.call(a) > crowd.call(b))
 	var best: Array = []
 	var best_away := INF
-	for order in [down, up, wide, pending]:
+	for order in [down, up, wide, pending, tight]:
 		_label_rects.clear()
 		var worst := 0.0
 		for e in order:
 			var at := _nearest_free(e["map_pos"], e["size"])
+			## No free spot in reach: it lies on something, which is worse than any distance.
+			worst = maxf(worst, MAP_SIZE * 2.0 if _overlaps_placed_label(at) else _away(e["map_pos"], at))
 			_label_rects.append(at)
-			worst = maxf(worst, _away(e["map_pos"], at))
 		if worst < best_away:
 			best_away = worst
 			best = []
