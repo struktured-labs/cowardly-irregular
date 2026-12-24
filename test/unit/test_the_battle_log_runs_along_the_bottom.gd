@@ -251,7 +251,10 @@ func test_the_strip_fades_under_a_menu_and_comes_back() -> void:
 func test_no_name_is_drawn_across_the_open_full_log() -> void:
 	var enemy := AnimatedSprite2D.new()
 	_scene.add_child(enemy)
-	enemy.position = SCREEN / 2.0
+	enemy.position = Vector2(230, 330)  # left of every command menu, so only the log can hide it
+	_scene._command_menu.close_win98_menu()
+	for bubble in _scene.get_children().filter(func(c): return c is BattleSpeechBubble):
+		bubble.free()
 	var plate := Panel.new()
 	plate.name = "NamePlate"
 	plate.size = Vector2(40, 10)
