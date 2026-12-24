@@ -69,17 +69,29 @@ func test_the_panel_counts_what_wins_the_duel() -> void:
 
 	BattleManager._win_condition = _authored("cleric_survive_target")
 	var need := int(BattleManager._win_condition["value"])
-	BattleManager.current_round = 3
-	assert_string_contains(shown.call(), "Hold out 3/%d" % need)
+	BattleManager.current_round = 1
+	assert_string_contains(shown.call(), "Hold out 0/%d" % (need - 1), "nothing lasted yet")
 	assert_false(shown.call().contains("Healthy"), "a wound that cannot be hurt is not called healthy")
-	BattleManager.current_round = need
-	assert_string_contains(shown.call(), "Hold out %d/%d" % [need, need])
-	assert_true(BattleManager._evaluate_custom_win_condition(), "a full count is the round the duel is won")
-	BattleManager.current_round = need - 1
-	assert_false(BattleManager._evaluate_custom_win_condition(), "and one short of it is not")
+	_the_full_count_is_the_win(foe)
+	BattleManager._win_condition = {"type": "survive_turns", "value": 3, "_since_round": 5}  # a boss who changes the terms in round five
+	BattleManager.current_round = 5
+	assert_eq(BattleManager.duel_goal(foe), "Hold out 0/3")
+	_the_full_count_is_the_win(foe)
 
 	BattleManager._win_condition = _authored("bard_hostile_courtier")
 	need = int(BattleManager._win_condition["value"])
 	assert_string_contains(shown.call(), "Swayed 0/%d" % need)
 	foe.set_meta("_swayed_stacks", 2)
 	assert_string_contains(shown.call(), "Swayed 2/%d" % need)
+
+
+## The number shown and the number that ends the duel are one: in every round, full exactly when the battle would be won.
+func _the_full_count_is_the_win(foe: Combatant) -> void:
+	var wins := 0
+	for ahead in 10:
+		var parts := BattleManager.duel_goal(foe).trim_prefix("Hold out ").split("/")
+		var won: bool = BattleManager._evaluate_custom_win_condition()
+		assert_eq(parts[0] == parts[1], won, "round %d shows %s/%s" % [BattleManager.current_round, parts[0], parts[1]])
+		wins += int(won)
+		BattleManager.current_round += 1
+	assert_between(wins, 1, 9, "CONTROL: rounds before and after the win were both read")
