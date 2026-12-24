@@ -137,3 +137,22 @@ func test_a_despawned_roamer_leaves_nothing_on_the_overlay() -> void:
 	f["o"]._update_billboards()
 	assert_eq(f["o"]._billboard_sprites.size(), 0, "its copy is let go")
 	assert_eq(f["o"]._billboard_marks.size(), 0, "and its mark")
+
+
+## Travellers were missed the first time: a guard on the road still lay on the grass beside upright slimes.
+func test_a_traveller_on_the_road_stands_up_too() -> void:
+	var f := _field()
+	var t := WanderingNPC.new()
+	t.position = f["player"].global_position + Vector2(80, -260)
+	f["vp"].add_child(t)
+	t.set_process(false)
+	t.set_physics_process(false)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	f["o"]._update_billboards()
+	var bb: Sprite2D = f["o"]._billboard_sprites.get(t.get_instance_id())
+	assert_not_null(bb, "a wandering person is drawn on the overlay")
+	if bb == null:
+		return
+	assert_true(bb.visible, "and shown")
+	assert_eq(t.get_node("Sprite").self_modulate.a, 0.0, "the flat one is hidden")
