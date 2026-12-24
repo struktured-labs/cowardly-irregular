@@ -7,6 +7,8 @@ signal close_requested
 
 const GROUP := "battle_full_log"
 const LINES_PER_STEP := 3.0
+## Above everything a battle draws on the same canvas: speech bubbles are at 95, the command menu at 100, damage numbers at 110.
+const OVER_BATTLE_Z := 180
 
 var scroller: ScrollContainer = null
 var close_btn: Button = null

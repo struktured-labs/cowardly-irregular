@@ -5231,6 +5231,8 @@ func retire_battle_hud() -> void:
 	var speed_panel := find_child("SpeedPanel", true, false) as CanvasItem
 	if speed_panel:
 		speed_panel.visible = false
+	if _log_overlay and is_instance_valid(_log_overlay):
+		_toggle_log_overlay()  # the results own the screen now
 
 
 func _on_battle_ended(victory: bool) -> void:
@@ -8849,6 +8851,7 @@ func _build_log_overlay() -> void:
 	var overlay := FullLogView.new()
 	overlay.name = "FullLogOverlay"
 	overlay.close_requested.connect(_toggle_log_overlay)
+	overlay.z_index = FullLogView.OVER_BATTLE_Z
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 
