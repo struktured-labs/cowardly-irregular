@@ -571,6 +571,8 @@ func _execute_step(step: Dictionary) -> void:
 			_step_set_background(step)
 		"show_prop":
 			_step_show_prop(step)
+		"zoom_background":
+			await _step_zoom_background(step)
 		"show_figure":
 			_step_show_figure(step)
 			await _step_appear_prop(step)
@@ -2798,6 +2800,7 @@ func _step_set_background(step: Dictionary) -> void:
 	Usage: {"type": "set_background", "color": "#1a2030"}
 	   or: {"type": "set_background", "top": "#1a2030", "bottom": "#2a3040"}
 	   or: {"type": "set_background", "still": "kings_small_room"}, a cutscene_backdrops picture; the colours beside it are its fallback."""
+	_unzoom_painting()
 	if step.has("still") and _try_load_backdrop_image({"background": step["still"], "dim": step.get("dim", STILL_DIM)}):
 		return
 	if step.has("color"):
@@ -2944,6 +2947,34 @@ func _step_fade_prop(step: Dictionary) -> void:
 	await _await_tween_hold(tween)
 
 
+## {"type":"zoom_background","to":[0.67,0.28],"scale":4.0,"duration":2.2}: the painting comes nearer until the point `to` (a share of the screen) is at its middle. The next set_background or the scene's end undoes it.
+func _step_zoom_background(step: Dictionary) -> void:
+	var at = step.get("to", [0.5, 0.5])
+	var share := Vector2(float(at[0]), float(at[1])) if at is Array and at.size() >= 2 else Vector2(0.5, 0.5)
+	var scale_to: float = clampf(float(step.get("scale", 2.0)), 1.0, 8.0)
+	var duration: float = float(step.get("duration", 1.0))
+	_background_texture.pivot_offset = _background_texture.size * share
+	if _skipping or duration <= 0.0:
+		_zoom_painting(1.0, share, scale_to)
+		return
+	var tween := create_tween()
+	tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.tween_method(_zoom_painting.bind(share, scale_to), 0.0, 1.0, duration)
+	await _await_tween_hold(tween)
+	if _skipping:
+		_zoom_painting(1.0, share, scale_to)
+
+
+func _zoom_painting(k: float, share: Vector2, scale_to: float) -> void:
+	_background_texture.scale = Vector2.ONE * lerpf(1.0, scale_to, k)
+	_background_texture.position = _background_texture.size * (Vector2(0.5, 0.5) - share) * k
+
+
+func _unzoom_painting() -> void:
+	_background_texture.scale = Vector2.ONE
+	_background_texture.position = Vector2.ZERO
+
+
 const GLIMPSE_SEC := 0.14
 const GLIMPSE_GAP_SEC := 0.45
 
@@ -2980,6 +3011,7 @@ func _clear_background() -> void:
 		if is_instance_valid(_props[id]):
 			_props[id].queue_free()
 	_props.clear()
+	_unzoom_painting()
 	_background_texture.visible = false
 	_background_dim.visible = false
 	_background_dim.color.a = STILL_DIM
