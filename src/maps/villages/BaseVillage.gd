@@ -1239,6 +1239,66 @@ func _create_wandering_npc(npc_name: String, archetype: String, dialogue: String
 	return w
 
 
+## ---- Who is out by day and who by night ----
+
+const SHIFT_CHECK_SECONDS := 1.0
+## Room a villager needs beyond the picture's edge before they come or go: nobody pops in or out in view.
+const SHIFT_MARGIN_PX := 64.0
+## One row per villager who keeps hours: {night: bool, make: Callable, node: the villager while they are out}.
+var _shifts: Array = []
+
+
+## A villager who is only out by night (or only by day). `make` builds them, for the first time and for every later return.
+func _on_shift(night: bool, make: Callable) -> void:
+	var row := {"night": night, "make": make, "node": null}
+	_shifts.append(row)
+	if night == _night_now():
+		row["node"] = make.call()
+		npcs.add_child(row["node"])
+	if _shifts.size() == 1:
+		var clock := Timer.new()
+		clock.name = "ShiftClock"
+		clock.wait_time = SHIFT_CHECK_SECONDS
+		clock.autostart = true
+		clock.timeout.connect(_change_shift)
+		add_child(clock)
+
+
+func _night_now() -> bool:
+	var gs := get_node_or_null("/root/GameState")
+	return gs != null and gs.has_method("is_night") and bool(gs.is_night())
+
+
+## Night fell with the player inside and everyone stayed out until the next visit. Now one villager at a time comes or goes, out of
+## sight, and nobody moves while a talk or a scene holds the screen.
+func _change_shift() -> void:
+	var ilm := get_node_or_null("/root/InputLockManager")
+	if ilm != null and ilm.is_locked():
+		return
+	var night := _night_now()
+	for row in _shifts:
+		var out: bool = is_instance_valid(row["node"])
+		if out and row["night"] != night:
+			if _out_of_sight(row["node"].global_position):
+				row["node"].queue_free()
+				row["node"] = null
+				return
+		elif not out and row["night"] == night:
+			var npc: Node2D = row["make"].call()
+			if _out_of_sight(npc.position):
+				row["node"] = npc
+				npcs.add_child(npc)
+				return
+			npc.free()
+
+
+func _out_of_sight(at: Vector2) -> bool:
+	if camera == null or not is_instance_valid(camera) or not camera.is_inside_tree():
+		return true
+	var view := camera.get_viewport_rect().size / camera.zoom
+	return not Rect2(camera.get_screen_center_position() - view / 2.0, view).grow(SHIFT_MARGIN_PX).has_point(at)
+
+
 func _setup_player() -> void:
 	player = OverworldPlayerScript.new()
 	player.name = "Player"
