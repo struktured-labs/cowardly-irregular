@@ -92,6 +92,7 @@ func _ready() -> void:
 		monster_types = [monster_id]
 
 	_setup_sprite()
+	add_to_group(Mode7Overlay.PAINTED_BILLBOARD_GROUP)
 	_setup_collision()
 	body_entered.connect(_on_body_entered)
 
