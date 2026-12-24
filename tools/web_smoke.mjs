@@ -7,6 +7,7 @@
 const pwModule = process.env.PW_MODULE || 'playwright';
 const { chromium } = await import(pwModule);
 const { readFileSync } = await import('node:fs');
+const { watchPrivateRequests } = await import('./web_private_requests.mjs');
 
 // Save's row index is DERIVED from OverworldMenu.gd, not hardcoded. It was 15,
 // then the Lens screen (3a3e2d13, 2026-07-27) inserted a row at 7 and pushed Save
@@ -37,6 +38,7 @@ const FATAL = /RuntimeError|abort\(|out of memory|failed to (load|instantiate|fe
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const strays = watchPrivateRequests(page, url);
 
 // ⛔ HIDE THE HOST'S CONTROLLERS — the web twin of run_tests.sh's /dev/input jail.
 // Chromium's Gamepad API reads REAL pads on this box (/dev/input/js0 is readable by this
@@ -392,6 +394,10 @@ if (errors.length === 0 && booted && loaded) {
   }
 }
 await browser.close();
+
+// Chrome 142+ asks a player's permission before a public page may reach their own machine, so nothing here may try to.
+if (strays.size) errors.push('the page called the player\'s own machine or network: ' + [...strays].join(', '));
+else console.log('[WEB-SMOKE] private-network requests: none');
 
 if (errors.length) {
   console.log('[WEB-SMOKE] FAIL — ' + errors.length + ' fatal(s):');

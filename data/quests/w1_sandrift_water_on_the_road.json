@@ -16,6 +16,7 @@
     "combat",
     "story"
   ],
+  "settled_flag": "w1_warden_defeated",
   "dialogue": {
     "offer": [
       {
@@ -29,6 +30,18 @@
         "theme": "villager"
       }
     ],
+    "offer_settled": [
+      {
+        "speaker": "Caravan Master Kes",
+        "text": "Nine days that road was closed, by a man in gold armor who wanted 'proof of legitimate business.' Now he's gone, and here you are, looking like proof.",
+        "theme": "villager"
+      },
+      {
+        "speaker": "Caravan Master Kes",
+        "text": "He carried paperwork. New paperwork, new seals, laws we have looked up and cannot find. I'd like to settle with whoever moved him. If that's you, say so.",
+        "theme": "villager"
+      }
+    ],
     "accept": [
       {
         "speaker": "Caravan Master Kes",
@@ -38,6 +51,13 @@
       {
         "speaker": "Caravan Master Kes",
         "text": "You came from the cave? Then you have a story that stamps itself. Try that one.",
+        "theme": "villager"
+      }
+    ],
+    "accept_settled": [
+      {
+        "speaker": "Caravan Master Kes",
+        "text": "It was you. Good. Stay a moment. There's a thing I'd like to say properly, and a thing I'd like to hand over.",
         "theme": "villager"
       }
     ],

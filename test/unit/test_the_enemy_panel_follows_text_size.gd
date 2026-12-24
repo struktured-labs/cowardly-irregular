@@ -132,4 +132,4 @@ func test_the_grown_panel_ends_above_the_turn_order_card_and_keeps_the_log() -> 
 		var bottom: float = (_scene.get_node("UI/EnemyStatusPanel") as Control).get_global_rect().end.y
 		var card_top: float = _scene.get_viewport_rect().size.y - _scene._ui_manager.ctb_rest_top()
 		assert_lt(bottom, card_top, "%.2f: five of the worst enemies end at %.0f, into the turn-order card at %.0f" % [scale, bottom, card_top])
-		assert_true((_scene.get_node("UI/BattleLogPanel") as Control).visible, "%.2f: the battle log lost its last line to the enemy list" % scale)
+		assert_true((_scene.get_node("UI/BattleLogStrip") as Control).visible, "%.2f: the battle log lost its last line to the enemy list" % scale)

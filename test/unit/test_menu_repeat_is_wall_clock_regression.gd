@@ -10,10 +10,19 @@ const FRAME := 0.016
 
 var _r: MenuRepeat
 var _scale_before: float
+var _scale_at_start: float
+
+
+func before_all() -> void:
+	_scale_at_start = Engine.time_scale
 
 
 func before_each() -> void:
 	_scale_before = Engine.time_scale
+	_fresh_ramp()
+
+
+func _fresh_ramp() -> void:
 	_r = MenuRepeat.new(PackedStringArray(["ui_down"]))
 	_r.focused_check = func() -> bool: return true
 
@@ -66,10 +75,15 @@ func test_battle_speed_no_longer_changes_how_fast_the_menu_feels() -> void:
 	## every lane testing at speed saw the designed behaviour and nobody saw his 1x.
 	var want := MenuRepeat.INITIAL_DELAY + MenuRepeat.SLOW_INTERVAL * 3.0
 	var at_1x := _steps_over(want, BATTLE_1X)
-	before_each()
+	_fresh_ramp()  # not before_each(): it would save this arm's 0.25 as the scale to put back (it leaked into 5 audio arms, .931)
 	var at_4x := _steps_over(want, 1.0)
 	assert_eq(at_1x, at_4x,
 		"same real hold gave %d steps at 1x and %d at 4x -- still reading scaled time" % [at_1x, at_4x])
+
+
+## Follows the arm that runs two holds, on purpose: its cleanup has to have put back the scale this file was given.
+func test_the_two_hold_arm_gave_the_scale_back() -> void:
+	assert_eq(Engine.time_scale, _scale_at_start, "an earlier arm left the engine at %.3f" % Engine.time_scale)
 
 
 func test_a_hard_pause_neither_ramps_nor_divides_by_zero() -> void:
