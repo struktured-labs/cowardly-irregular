@@ -44,18 +44,23 @@ static func can_reach_a_server_for(is_web: bool, is_android: bool) -> bool:
 	return not (is_web or is_android)
 
 
+## A public demo (tools/demo_feature.py sets the feature on its export stage; `-- --demo` stands in for it). It offers no LLM and no server: a first-time player has neither.
+static func is_demo() -> bool:
+	return OS.has_feature("demo") or "--demo" in OS.get_cmdline_user_args()
+
+
 ## The answer for the platform this build runs on; the server rows in Settings and the Rule Composer read it.
 static func can_reach_a_server() -> bool:
-	return can_reach_a_server_for(OS.has_feature("web"), OS.has_feature("android"))
+	return can_reach_a_server_for(OS.has_feature("web"), OS.has_feature("android")) and not is_demo()
 
 
-## Whether anything could ever answer the LLM: never on Android, so its switches hide and the service stays off; web keeps them, starting off.
-static func llm_possible_for(is_android: bool) -> bool:
-	return not is_android
+## Whether anything could ever answer the LLM: never on Android or in a demo, so its switches hide and the service stays off; web keeps them, starting off.
+static func llm_possible_for(is_android: bool, demo: bool = false) -> bool:
+	return not (is_android or demo)
 
 
 static func llm_possible() -> bool:
-	return llm_possible_for(OS.has_feature("android"))
+	return llm_possible_for(OS.has_feature("android"), is_demo())
 
 
 ## Whether the rule editors should offer Compose; reads the composer's own field, so the offer and its refusal cannot disagree.
@@ -65,7 +70,7 @@ static func compose_offered() -> bool:
 	return rc == null or not ("can_reach_servers" in rc) or bool(rc.get("can_reach_servers"))
 
 
-## Dynamic Dialogue's default: off where no server can be reached.
+## Dynamic Dialogue's default: off where no server can be reached. A demo is not named here on purpose: it shares settings.json with the full game, so it must save that game's default.
 static func dynamic_dialogue_default_for(is_web: bool, is_android: bool) -> bool:
 	return can_reach_a_server_for(is_web, is_android)
 
