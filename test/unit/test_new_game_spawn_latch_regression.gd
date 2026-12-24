@@ -78,7 +78,7 @@ func test_new_game_places_the_party_at_the_start_not_the_last_door() -> void:
 	gl._player_position = Vector2(4000, 900)
 	gl._current_cave_floor = 5
 	await gl._on_title_new_game()
-	assert_eq(gl.seen_spawn, "default",
+	assert_eq(gl.seen_spawn, "new_game",
 		"New Game handed _start_exploration the last door (%s) — the overworld teleports there when that name exists" % gl.seen_spawn)
 	assert_eq(gl.seen_position, Vector2.ZERO,
 		"New Game handed _start_exploration last run's coordinates %s — that override wins over the start marker" % str(gl.seen_position))
@@ -94,13 +94,13 @@ func test_scene_entry_still_honors_a_door_spawn() -> void:
 	assert_true(explore.contains("spawn_player_at(_spawn_point)"),
 		"doors still place the player through the live spawn latch")
 	var fresh: String = _fn_body(src, "func _on_title_new_game")
-	assert_true(fresh.contains("_spawn_point = \"default\""),
+	assert_true(fresh.contains("_spawn_point = \"new_game\""),
 		"New Game is the path that must drop the last door")
 	assert_true(fresh.contains("_player_position = Vector2.ZERO"),
 		"New Game is the path that must drop the last coordinates")
 	assert_true(fresh.contains("_current_cave_floor = 1"),
 		"New Game is the path that must drop the cave floor a duel or battle saved")
-	var spawn_clear: int = fresh.find("_spawn_point = \"default\"")
+	var spawn_clear: int = fresh.find("_spawn_point = \"new_game\"")
 	var pos_clear: int = fresh.find("_player_position = Vector2.ZERO")
 	var floor_clear: int = fresh.find("_current_cave_floor = 1")
 	var start_call: int = fresh.find("_start_exploration()")

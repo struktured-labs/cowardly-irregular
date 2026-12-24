@@ -4,7 +4,9 @@ extends Node
 ## Manages scene transitions and player persistence
 
 const BATTLE_SCENE_PATH := "res://src/battle/BattleScene.tscn"
-const OverworldSceneRes = preload("res://src/exploration/OverworldScene.tscn")
+const CUTSCENE_DIRECTOR_PATH := "res://src/cutscene/CutsceneDirector.gd"
+const HEADLESS_RESOLVER_PATH := "res://src/autogrind/HeadlessBattleResolver.gd"
+const OVERWORLD_MENU_PATH := "res://src/ui/OverworldMenu.gd"
 const CharacterCreationScreenClass = preload("res://src/ui/CharacterCreationScreen.gd")
 const CustomizationScript = preload("res://src/character/CharacterCustomization.gd")
 const TitleScreenClass = preload("res://src/ui/TitleScreen.gd")
@@ -14,6 +16,7 @@ const RebalanceDaemonScript = preload("res://src/llm/RebalanceDaemon.gd")
 # Keep desktop/web eager loading. Android only needs the maps visited in
 # this session. Retain each after first use to avoid recompiling on return.
 const MAP_PATHS := {
+	"OverworldSceneRes": "res://src/exploration/OverworldScene.tscn",
 	"HarmoniaVillageRes": "res://src/maps/villages/HarmoniaVillage.tscn",
 	"WhisperingCaveRes": "res://src/maps/dungeons/WhisperingCave.tscn",
 	"TavernInteriorScript": "res://src/maps/interiors/TavernInterior.gd",
@@ -79,14 +82,14 @@ const MAP_PATHS := {
 	"AbstractOverworldScript": "res://src/exploration/AbstractOverworld.gd",
 }
 static var _maps: Dictionary = {}
-static var _battle_scene: PackedScene = null
 
 
 static func _static_init() -> void:
 	var on_demand := OS.has_feature("android")
 	_fill_maps(on_demand)
 	if not on_demand:
-		battle_scene_res()
+		for path in LATE_PATHS:
+			late(path)
 
 
 ## Loads every map up front, or none when they load on first request (Android).
@@ -97,26 +100,55 @@ static func _fill_maps(on_demand: bool) -> void:
 		_map_resource(key)
 
 
-## The battle scene pulls in ~23 scripts, so a TV loads it behind the title instead of before it. A fight that comes first waits for it here.
-static func battle_scene_res() -> PackedScene:
-	if _battle_scene == null:
-		var status := ResourceLoader.load_threaded_get_status(BATTLE_SCENE_PATH)
+## What a TV loads behind its title instead of before it, in the order a player can reach it. Everywhere else it is all loaded up front.
+const LATE_PATHS := [MAP_PATHS.OverworldSceneRes, CUTSCENE_DIRECTOR_PATH, OVERWORLD_MENU_PATH, BATTLE_SCENE_PATH, HEADLESS_RESOLVER_PATH]
+static var _late: Dictionary = {}
+
+
+## A LATE_PATHS resource, loaded now if it is not in yet. One that is part-way in the background is waited for, never started twice.
+static func late(path: String) -> Resource:
+	if not _late.has(path):
+		var res: Resource = null
+		var status := ResourceLoader.load_threaded_get_status(path)
 		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS or status == ResourceLoader.THREAD_LOAD_LOADED:
-			_battle_scene = ResourceLoader.load_threaded_get(BATTLE_SCENE_PATH) as PackedScene
-		if _battle_scene == null:
-			_battle_scene = load(BATTLE_SCENE_PATH) as PackedScene
-	return _battle_scene
+			res = ResourceLoader.load_threaded_get(path)
+		if res == null:
+			res = load(path)
+		if res == null:
+			return null
+		_late[path] = res
+	return _late[path]
 
 
-## Starts loading the battle scene in the background; does nothing once it is loaded or on its way.
-static func warm_battle_scene() -> void:
-	if _battle_scene == null and ResourceLoader.load_threaded_get_status(BATTLE_SCENE_PATH) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-		ResourceLoader.load_threaded_request(BATTLE_SCENE_PATH)
+## True for the medieval overworld and every village. Asked by script path: naming the two classes would load both at boot.
+static func is_outdoor_scene(scene: Node) -> bool:
+	var script: Script = scene.get_script() if scene != null else null
+	while script != null:
+		if script.resource_path in ["res://src/exploration/OverworldScene.gd", "res://src/maps/villages/BaseVillage.gd"]:
+			return true
+		script = script.get_base_script()
+	return false
+
+
+static func battle_scene_res() -> PackedScene:
+	return late(BATTLE_SCENE_PATH) as PackedScene
+
+
+## Loads LATE_PATHS in the background, one at a time, so two threads never compile scripts that need each other.
+func _warm_late_paths() -> void:
+	for path in LATE_PATHS:
+		if _late.has(path):
+			continue
+		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_request(path)
+		while not _late.has(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await get_tree().process_frame
+		late(path)
 
 
 static func _map_resource(key: String):
 	if not _maps.has(key):
-		_maps[key] = load(MAP_PATHS[key])
+		_maps[key] = late(MAP_PATHS[key])
 	return _maps[key]
 
 
@@ -655,7 +687,7 @@ func _maybe_run_battle_smoke() -> void:
 		await _smoke_shot("settings")
 		_smoke_tap("ui_cancel")
 		await get_tree().create_timer(0.5).timeout
-		_smoke_key(OverworldMenu.TOGGLE_KEY)
+		_smoke_key(FieldMenuKey.TOGGLE_KEY)
 		await get_tree().create_timer(1.0).timeout
 		await _smoke_shot("overworld_menu")
 		# cursor rests on Quest Log — one confirm renders the QuestSystem UI
@@ -1580,7 +1612,7 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 
 	# Open the overworld menu (exploration only); the buttons live in OverworldMenu.is_toggle_event
-	var x_pressed := OverworldMenu.is_toggle_event(event)
+	var x_pressed := FieldMenuKey.is_toggle_event(event)
 
 	if x_pressed:
 		## The console leaves Y unhandled when there is nothing to resume, and the menu opened on top of it; its siblings above already gate.
@@ -1949,7 +1981,7 @@ func _open_overworld_menu() -> void:
 	_overworld_menu_layer.layer = 50
 	add_child(_overworld_menu_layer)
 
-	var OverworldMenuClass = load("res://src/ui/OverworldMenu.gd")
+	var OverworldMenuClass = late(OVERWORLD_MENU_PATH)
 	_overworld_menu = OverworldMenuClass.new()
 	_overworld_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_overworld_menu_layer.add_child(_overworld_menu)
@@ -2338,7 +2370,7 @@ func _show_title_screen() -> void:
 	_title_screen.settings_selected.connect(_on_title_settings)
 
 	print("[GAME] Showing title screen")
-	warm_battle_scene()
+	_warm_late_paths()
 
 
 func _close_title_screen() -> void:
@@ -2390,7 +2422,7 @@ func _on_title_new_game() -> void:
 	# Skip character creation — use default party (fighter/cleric/rogue/mage)
 	_create_party()
 	# Quit to Title keeps the last door, the battle-return tile, and the cave floor; exploration would place the new party there.
-	_spawn_point = "default"
+	_spawn_point = "new_game"
 	_player_position = Vector2.ZERO
 	_position_floor = 0
 	_pending_facing = -1
@@ -2405,18 +2437,16 @@ func _on_title_new_game() -> void:
 
 
 ## Lazy accessor — CutsceneDirector is GameLoop-owned, NOT an autoload (QuestSystem's cutscene_on_complete flush + both internal lazy-create sites route here).
-func get_cutscene_director() -> CutsceneDirector:
+func get_cutscene_director() -> Node:
 	if not _cutscene_director:
-		_cutscene_director = CutsceneDirector.new()
+		_cutscene_director = late(CUTSCENE_DIRECTOR_PATH).new()
 		add_child(_cutscene_director)
 	return _cutscene_director
 
 
 func _play_new_game_cutscenes() -> void:
 	"""Play prologue cutscene on new game, then start exploration."""
-	if not _cutscene_director:
-		_cutscene_director = CutsceneDirector.new()
-		add_child(_cutscene_director)
+	get_cutscene_director()
 	## A refused prologue stranded a NEW GAME in LoopState.CUTSCENE with nothing left to emit — no scene, no input, no way out.
 	if not _cutscene_director.can_play("world1_prologue"):
 		push_warning("[GameLoop] world1_prologue was refused — starting exploration rather than waiting for a scene that never began")
@@ -3197,9 +3227,7 @@ func theron_sparring_scene_now() -> String:
 
 ## Plays one of the two sparring scenes. Not _play_story_cutscene: neither is one-shot, and that path refuses a scene when ANY of its five duelists is absent, where only that trial should leave the menu.
 func play_theron_sparring(scene_id: String) -> bool:
-	if not _cutscene_director:
-		_cutscene_director = CutsceneDirector.new()
-		add_child(_cutscene_director)
+	get_cutscene_director()
 	if scene_id == "" or not _cutscene_director.can_play(scene_id):
 		return false
 	if GameState:
@@ -3437,9 +3465,7 @@ const _CUTSCENE_COMPLETION_FLAGS := {
 ## Returns false when the director REFUSED — nothing was committed and the gate is still open.
 func _play_story_cutscene(cutscene_id: String) -> bool:
 	"""Play a story cutscene, then resume exploration."""
-	if not _cutscene_director:
-		_cutscene_director = CutsceneDirector.new()
-		add_child(_cutscene_director)
+	get_cutscene_director()
 	## play_cutscene refuses with a bare return, so every line below it used to be committed to a scene that never began: state stuck in CUTSCENE with nothing left to emit, and the one-shot handler surviving to fire on the NEXT scene's finish — marking THIS cutscene complete without it ever playing.
 	if not _cutscene_director.can_play(cutscene_id):
 		push_warning("[GameLoop] '%s' NOT started — the director refused it; nothing committed, gate left open so it replays on the next check" % cutscene_id)
@@ -3879,6 +3905,9 @@ func _restore_party_from_save_data() -> bool:
 	GameState.migrate_companion_for_old_saves()
 	# Doorstep latch is not in the save. Drop it on every restore, including a party-less one, so the loaded room exits at the village gate.
 	_clear_interior_doorstep()
+	## A save with no position keeps its old fallback, even when loaded right after a New Game.
+	if _spawn_point == "new_game":
+		_spawn_point = "default"
 	if not GameState or GameState.player_party.is_empty():
 		return false
 
@@ -5191,7 +5220,7 @@ func _show_game_over_screen() -> void:
 			if GameState:
 				GameState.battles_won = 0
 			_set_current_map_id("overworld")
-			_spawn_point = "default"
+			_spawn_point = "new_game"
 			await _start_exploration()
 	else:
 		await _continue_from_most_recent_save()
@@ -5278,7 +5307,7 @@ func _start_exploration(force_battle_teardown: bool = false) -> void:
 
 	match _current_map_id:
 		"overworld":
-			exploration_scene = OverworldSceneRes.instantiate()
+			exploration_scene = _map_resource("OverworldSceneRes").instantiate()
 		"harmonia_village":
 			exploration_scene = _create_village_scene()
 		"whispering_cave":
@@ -5412,7 +5441,7 @@ func _start_exploration(force_battle_teardown: bool = false) -> void:
 		"vertex_village":
 			exploration_scene = _map_resource("VertexVillageScript").new()
 		_:
-			exploration_scene = OverworldSceneRes.instantiate()
+			exploration_scene = _map_resource("OverworldSceneRes").instantiate()
 
 	add_child(exploration_scene)
 	current_scene = exploration_scene
@@ -5477,7 +5506,7 @@ func _start_exploration(force_battle_teardown: bool = false) -> void:
 		exploration_scene.area_transition.connect(_on_area_transition)
 
 	# Day/night tint follows the map class: outdoors only (interiors have PR-153's modulate, caves are lightless)
-	var outdoor_scene: bool = exploration_scene is OverworldScene or exploration_scene is BaseVillage
+	var outdoor_scene: bool = is_outdoor_scene(exploration_scene)
 	# A scene that lights itself (VillageLighting CanvasModulate) must not ALSO be multiplied by the overlay
 	var scene_lit: bool = exploration_scene.has_method("has_scene_lighting") and bool(exploration_scene.has_scene_lighting())
 	if _day_night_overlay:
@@ -5499,11 +5528,6 @@ func _start_exploration(force_battle_teardown: bool = false) -> void:
 			SoundManager.set_night_music_effects(false)
 	if SoundManager and SoundManager.has_method("set_night_ambience"):
 		SoundManager.set_night_ambience(night_now and outdoor_scene)
-
-	# Pre-warm common area sprites in background (deferred to not block scene setup)
-	# Procedural stand-ins cost seconds on TV even when artist sheets win.
-	if not OS.has_feature("android"):
-		call_deferred("_prewarm_area_sprites")
 
 	# Fire the gated story cutscene ON the freshly-built map (see top-of-function note) — director owns state/locks from here; finish path light-resumes via _resume_exploration_after_cutscene.
 	if pending_story_cutscene != "":
@@ -5689,60 +5713,6 @@ func _prewarm_battle_sprites(enemies: Array) -> void:
 		print("[PREWARM] Pre-warming sprite cache: %d monsters, %d party members" % [monster_ids.size(), party_jobs.size()])
 		load("res://src/battle/BattleAnimator.gd").prewarm_cache(monster_ids, party_jobs)  # by path: naming the class loads it at boot
 		print("[PREWARM] Sprite cache pre-warm complete")
-
-
-func _prewarm_area_sprites() -> void:
-	"""Pre-warm common area enemy sprites on scene load for faster first battle."""
-	var common_enemies: Array = []
-	match _current_map_id:
-		"overworld":
-			common_enemies = ["slime", "bat", "goblin"]
-		"whispering_cave":
-			common_enemies = ["bat", "goblin", "skeleton"]
-		"ice_dragon_cave":
-			common_enemies = ["bat", "skeleton", "ice_dragon"]
-		"shadow_dragon_cave":
-			common_enemies = ["specter", "skeleton", "shadow_dragon"]
-		"lightning_dragon_cave":
-			common_enemies = ["goblin", "bat", "lightning_dragon"]
-		"fire_dragon_cave":
-			common_enemies = ["imp", "skeleton", "fire_dragon"]
-		"backwards_warren":
-			common_enemies = ["bat", "goblin", "skeleton", "cartographer_wraith"]
-		"assembly_core":
-			common_enemies = ["conveyor_gremlin", "toxic_sludge", "assembly_line_automaton", "masterite_warden_industrial"]
-		"rivet_row_tunnels":
-			common_enemies = ["conveyor_gremlin", "toxic_sludge"]
-		"root_process":
-			common_enemies = ["rogue_process", "memory_leak", "recursive_loop", "data_wraith", "masterite_arbiter_futuristic"]
-		"null_chamber":
-			common_enemies = ["null_entity", "forgotten_variable", "empty_set", "the_absence", "masterite_curator_abstract"]
-		"suburban_underground":
-			common_enemies = ["spiteful_crow", "unassuming_dog", "skate_punk", "cranky_lady", "masterite_warden_suburban"]
-		"steampunk_mechanism":
-			common_enemies = ["steam_rat", "cog_swarm", "clockwork_sentinel", "brass_golem", "meta_knight"]
-		"steampunk_overworld":
-			common_enemies = ["clockwork_sentinel", "steam_rat", "brass_golem", "cog_swarm", "pipe_phantom"]
-		"suburban_overworld":
-			common_enemies = ["new_age_retro_hippie", "spiteful_crow", "skate_punk"]
-		"industrial_overworld":
-			common_enemies = ["assembly_line_automaton", "rust_elemental", "toxic_sludge"]
-		"futuristic_overworld":
-			common_enemies = ["rogue_process", "memory_leak", "firewall_sentinel"]
-		"abstract_overworld":
-			common_enemies = ["null_entity", "forgotten_variable", "empty_set"]
-		_:
-			if "cave" in _current_map_id:
-				common_enemies = ["bat", "skeleton", "imp"]
-			elif "village" in _current_map_id:
-				common_enemies = []  # Villages are safe zones
-			else:
-				common_enemies = ["slime", "bat"]
-	if common_enemies.size() > 0:
-		var enemy_data: Array = []
-		for eid in common_enemies:
-			enemy_data.append({"id": eid, "type": eid})
-		_prewarm_battle_sprites(enemy_data)
 
 
 ## Mirrors the early returns below, plus the world_transition suppress inside _start_battle_async. MimicChest will not spend itself when this is true.
@@ -7216,7 +7186,7 @@ func _create_script_scene(script_path: String) -> Node:
 	if ScriptRes:
 		return ScriptRes.new()
 	push_warning("%s not found, falling back to overworld" % script_path)
-	return OverworldSceneRes.instantiate()
+	return _map_resource("OverworldSceneRes").instantiate()
 
 
 func _create_dragon_cave(script_path: String) -> Node:
@@ -7231,7 +7201,7 @@ func _create_dragon_cave(script_path: String) -> Node:
 			print("[CAVE] Restoring to floor %d" % _current_cave_floor)
 		return cave_scene
 	push_warning("%s not found, falling back to overworld" % script_path)
-	return OverworldSceneRes.instantiate()
+	return _map_resource("OverworldSceneRes").instantiate()
 
 
 func _create_dragon_cave_from_script(script_res: GDScript) -> Node:
@@ -7733,7 +7703,7 @@ func _combatant_for_headless(data: Dictionary) -> Combatant:
 
 func _resolve_headless_battle(enemy_data: Array) -> void:
 	_last_grind_enemies = _grind_enemy_ids(enemy_data)
-	var resolver = HeadlessBattleResolver.new()
+	var resolver = late(HEADLESS_RESOLVER_PATH).new()
 	## _on_grind_battle_requested stored the terrain one frame up; only the live branch was reading it.
 	resolver.terrain = _current_terrain
 	## Snapshotted here rather than read inside the resolver, so the engine has no moving global.
@@ -7772,7 +7742,14 @@ func _resolve_headless_battle(enemy_data: Array) -> void:
 	# Route resolver-rolled drops the same way BattleManager does live: equipment
 	# → shared pool, consumables → party leader. Rare drops flip the same Glow
 	# flag + interrupt-condition flag the live path fires.
-	if victory:
+	## Stolen goods are in the bag the moment they are taken, so a lost fight keeps them, as it keeps stolen gold.
+	var stolen: Dictionary = result.get("stolen_items", {})
+	if not victory:
+		headless_item_drops = {}
+	headless_item_drops = headless_item_drops.duplicate()
+	for item_id in stolen:
+		headless_item_drops[item_id] = int(headless_item_drops.get(item_id, 0)) + int(stolen[item_id])
+	if victory or not stolen.is_empty():
 		for item_id in headless_item_drops:
 			var qty: int = int(headless_item_drops[item_id])
 			## Equipment appends ONE id per call, so a stack needs qty calls. Live calls
@@ -8045,7 +8022,7 @@ func _on_autogrind_battle_ended(victory: bool) -> void:
 		# BattleManager already routed these drops to inventory; without this merge
 		# the live path reported 0 items in total_items_gained while headless (drop
 		# parity fix) reported correctly — dashboard/summary counts diverged by tier.
-		for drop_entry in BattleManager.get_battle_results().get("item_drops", []):
+		for drop_entry in BattleManager.get_battle_results().get("item_drops", []) + BattleManager.get_battle_results().get("stolen_items", []):
 			var drop_id: String = str(drop_entry.get("item", ""))
 			if drop_id != "":
 				items_gained[drop_id] = int(items_gained.get(drop_id, 0)) + int(drop_entry.get("qty", 1))

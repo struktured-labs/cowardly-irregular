@@ -46,6 +46,15 @@ const MAPPINGS: Array[String] = [
 	"03000000c82d00001260000011010000,8BitDo Ultimate 2 Wireless Controller for PC,a:b0,b:b1,x:b4,y:b3,leftshoulder:b6,rightshoulder:b7,lefttrigger:a5,righttrigger:a4,back:b10,start:b11,guide:b12,leftstick:b13,rightstick:b14,leftx:a0,lefty:a1,rightx:a2,righty:a3,dpup:h0.1,dpright:h0.2,dpdown:h0.4,dpleft:h0.8,platform:Linux",
 ]
 
+## Android identifies a pad by the first 16 bytes of its NAME (struktured's TCL log: 'virtual-search' is guid
+## 7669727475616c2d736561726368), and hands Godot raw buttons 0-3 = KEYCODE_BUTTON_A/B/X/Y, which it takes as south/east/west/north.
+const ANDROID_MAPPINGS: Array[String] = [
+	# 8BitDo SNES30 over Bluetooth (2820:0009), struktured's TV pad. It sends the letter PRINTED on the button, so A (east)
+	# arrives as 0 (south) and X (north) as 2 (west): Confirm and Back were swapped, and Y opened the field menu instead of X.
+	# From the TV log of 2026-12-22: A B X Y R1 Start arrive as listed. Select sent nothing in it; L1 was not pressed.
+	"38426974646f20534e45533330204761,8Bitdo SNES30 GamePad,b:b0,a:b1,y:b2,x:b3,back:b4,start:b6,leftshoulder:b9,rightshoulder:b10,leftx:a0,lefty:a1,dpup:h0.1,dpright:h0.2,dpdown:h0.4,dpleft:h0.8,platform:Android",
+]
+
 ## Modes of a known pad that produce NO gamepad at all, so "my controller is dead" is diagnosable
 ## instead of mysterious. 2dc8:6013 is the Ultimate 2 asleep in its dock: it enumerates over USB and
 ## binds usbhid, but its HID report descriptor is pure vendor-defined (06 a0 ff, two 63-byte raw
@@ -63,6 +72,9 @@ const USER_MAPPINGS_PATH := "user://input/controller_mappings.json"
 
 func _ready() -> void:
 	register_all()
+	if KeyLabel.tv_remote:
+		for mapping in ANDROID_MAPPINGS:
+			Input.add_joy_mapping(mapping, true)
 	register_user_mappings()
 	# Pads present at boot never emit joy_connection_changed, so audit them directly.
 	for device in Input.get_connected_joypads():

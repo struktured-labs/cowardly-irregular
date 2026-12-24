@@ -37,5 +37,5 @@ func test_escape_still_reaches_the_overworld_menu() -> void:
 	assert_true(OverworldMenu.is_toggle_event(esc),
 		"Escape must still count as the overworld-menu toggle so the menu opens on it")
 	var src := FileAccess.get_file_as_string(GL_PATH)
-	assert_true(src.contains("OverworldMenu.is_toggle_event(event)"),
+	assert_true(src.contains("FieldMenuKey.is_toggle_event(event)"),
 		"GameLoop's opener must ask the predicate — else this arm proves a function nothing calls")

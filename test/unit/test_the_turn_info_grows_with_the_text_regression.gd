@@ -232,7 +232,7 @@ func test_scaling_the_turn_strip_leaves_the_logs_budget_alone() -> void:
 	for s in [1.0, 2.0]:
 		_scene = await _build(float(s))
 		var enemy: Control = _scene.get_node_or_null("UI/EnemyStatusPanel")
-		var panel: Control = _scene.get_node_or_null("UI/BattleLogPanel")
+		var panel: Control = _scene.get_node_or_null("UI/BattleLogStrip")
 		assert_false(enemy == null or panel == null, "fixture: both panels must exist")
 		if enemy == null or panel == null:
 			return

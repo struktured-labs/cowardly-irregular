@@ -286,7 +286,7 @@ gated: ${sha} scripts=99 tests=9 passing=9 failing=0")
 gated: ${nsha} scripts=3 tests=9 passing=9 failing=0" )
     check "committed test below test/unit"  RUN  nested
     nout="$( cd "$sandbox" && "$SELF" nested 2>&1 )"
-    if printf '%s' "$nout" | command grep -qa 'sit BELOW test/unit'; then
+    if command grep -qa 'sit BELOW test/unit' <<<"$nout"; then
         pass=$((pass+1)); printf '  ok      %-32s yes\n' "...for the nested reason"
     else
         fail=$((fail+1)); printf '  FAIL    %-32s %s\n' "...for the nested reason" "$nout"

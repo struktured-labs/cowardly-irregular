@@ -57,7 +57,7 @@ const GROUP_ATTACK_COOLDOWN = 3
 ## RETIREMENT CONDITION, so this note cannot quietly become permanent (@cowir-music's form): the day
 ## the two engines' per-battle state is genuinely the same set, these two collapse into one and this
 ## comment goes with them. Until then the lists disagree BY CONSTRUCTION, not by drift.
-const PER_BATTLE_METAS: Array[String] = ["_next_attack_multiplier", "_regen_per_turn", "_damage_absorb_budget", "_shadow_step_unswung", "counter_round", "counters_this_round", "counter_miss_bonus", "_drain_base", "_struck_by"]
+const PER_BATTLE_METAS: Array[String] = ["_next_attack_multiplier", "_regen_per_turn", "_damage_absorb_budget", "_shadow_step_unswung", "counter_round", "counters_this_round", "counter_miss_bonus", "_drain_base", "_struck_by", "_robbed"]
 var _rounds_since_group_attack: int = 99
 
 var _player_party: Array = []
@@ -74,6 +74,7 @@ var weather: String = "clear"
 ## BattleManager:230. Steal gold scales with the victim's max HP on both sides of the port.
 const STEAL_GOLD_HP_DIVISOR: float = 500.0
 var _stolen_gold: int = 0
+var _stolen_items: Dictionary = {}
 ## Same rule as BattleManager._check_one_shot: every foe died in the round the first hit landed.
 var _one_shot: bool = false
 var _first_damage_round: int = -1
@@ -93,6 +94,7 @@ func resolve_battle(player_party: Array, enemy_party: Array) -> Dictionary:
 	_battle_log.clear()
 	_rounds_since_group_attack = 99
 	_stolen_gold = 0
+	_stolen_items = {}
 	_one_shot = false
 	_first_damage_round = -1
 	_last_cast_id = ""
@@ -1243,34 +1245,19 @@ func _land_attack_strike(attacker, target, roll: Dictionary, defence_share: floa
 
 
 ## Live's chance that a struck monster with counter_abilities strikes back (BattleManager._trigger_monster_counter).
-const COUNTER_CHANCE := 0.4
+const COUNTER_CHANCE := MonsterCounter.CHANCE
 
 
-## Shared by live and grind: clamp((COUNTER_CHANCE + miss bonus) * counter_decay^n, 0, 1),
-## where n is counters already this round. cave_rat_king authors counter_miss_bonus 0.1 so
-## each failed roll adds +10 percentage points; a successful counter resets the bonus.
 static func counter_chance(decay: float, monster: Object, round_no: int) -> float:
-	var n := int(monster.get_meta("counters_this_round", 0)) if int(monster.get_meta("counter_round", -1)) == round_no else 0
-	var bonus := float(monster.get_meta("counter_miss_bonus", 0.0))
-	return clampf((COUNTER_CHANCE + bonus) * pow(clampf(decay, 0.0, 1.0), n), 0.0, 1.0)
+	return MonsterCounter.counter_chance(decay, monster, round_no)
 
 
-## Records one fired counter against the round it fired in (counter_chance reads it back).
-## A successful counter clears the miss bonus, so the next check starts from the 40% base again.
 static func note_counter(monster: Object, round_no: int) -> void:
-	var n := int(monster.get_meta("counters_this_round", 0)) if int(monster.get_meta("counter_round", -1)) == round_no else 0
-	monster.set_meta("counter_round", round_no)
-	monster.set_meta("counters_this_round", n + 1)
-	monster.set_meta("counter_miss_bonus", 0.0)
+	MonsterCounter.note_counter(monster, round_no)
 
 
-## Adds the authored counter_miss_bonus (0 for monsters that omit the field) after a failed roll.
-## The bonus lives on the combatant, so it persists across rounds until a counter fires.
 static func note_counter_miss(monster: Object, increment: float) -> void:
-	if monster == null or increment <= 0.0:
-		return
-	var bonus := float(monster.get_meta("counter_miss_bonus", 0.0)) + increment
-	monster.set_meta("counter_miss_bonus", bonus)
+	MonsterCounter.note_counter_miss(monster, increment)
 
 
 ## Twin of BattleManager._note_struck_by (key == its STRUCK_BY_META, cleared per battle): the last_attacker pick reads it.
@@ -2522,19 +2509,31 @@ const _SECONDARY_STAT_DEBUFF_MAP: Dictionary = {
 ## RETIREMENT CONDITION: when the passives ruling lands, this composes all three and the note goes.
 func _roll_steal(caster, ability: Dictionary, targets: Array, base_rate: float) -> void:
 	var party_side: bool = _player_party.has(caster)
-	var rate: float = clampf(base_rate + _sum_equipment_special_effect(caster, "steal_bonus"), 0.0, 1.0)
+	var rate: float = clampf(base_rate + _sum_equipment_special_effect(caster, "steal_bonus"), 0.0, 1.0) * StealRules.grind_share()
 	for target in targets:
 		if target == null or not is_instance_valid(target) or not target.is_alive:
+			continue
+		if party_side and target.has_meta("_robbed"):
+			_log("%s has nothing left to steal" % target.combatant_name)
 			continue
 		if randf() >= rate:
 			_log("%s fails to steal from %s" % [caster.combatant_name, target.combatant_name])
 			continue
+		if party_side and EncounterSystem:
+			var row: Dictionary = EncounterSystem.monster_database.get(str(target.get_meta("monster_type", "")), {})
+			var item_id: String = "" if row.is_empty() else StealRules.pick(row, _sum_equipment_special_effect(caster, "steal_bonus"), randf(), randf())
+			if item_id != "":
+				target.set_meta("_robbed", true)
+				_stolen_items[item_id] = int(_stolen_items.get(item_id, 0)) + 1
+				_log("%s steals %s from %s" % [caster.combatant_name, ItemNameResolver.resolve(item_id), target.combatant_name])
+				continue
 		## BattleManager:6147 verbatim. rogue_lockward's first_steal_guaranteed and steal_response are
 		## NOT ported: it is the only monster authoring either, and it is neither pooled nor
 		## autogrind_spawned, so no grind can field it by any of the four spawn forms.
 		var amount: int = randi_range(5, 50) * (1 + int(target.max_hp / (target.x10_ratio() * STEAL_GOLD_HP_DIVISOR)))
 		var shown: int = amount
 		if party_side:
+			target.set_meta("_robbed", true)
 			var before: int = _stolen_gold
 			_stolen_gold += amount
 			shown = _steal_share(before, _stolen_gold)
@@ -2984,6 +2983,7 @@ func _build_results(victory: bool, termination_reason: String = "") -> Dictionar
 		"gold_gained": gold,
 		"item_drops": drops["item_drops"],
 		"rare_drops": drops["rare_drops"],
+		"stolen_items": _stolen_items.duplicate(),  # kept win or lose, as stolen gold is
 		"log": _battle_log.duplicate(),
 		"player_party": _player_party,
 		## ⛔ DO NOT READ THIS. GameLoop._resolve_headless_battle frees every enemy three lines after
