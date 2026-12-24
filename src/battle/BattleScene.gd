@@ -88,10 +88,12 @@ const ENEMY_SMALL_FRAME_THRESHOLD: int = 128
 @onready var turn_info: Label = $UI/TurnInfoPanel/TurnInfo
 
 ## Full scrollback behind the condensed log strip; condensed view shows only the newest few, fading older ones.
-const LOG_CONDENSED_LINES := 5
+var _log_strip: BattleLogStrip = null
+var _hud_retired := false
 const LOG_HISTORY_CAP := 400
 var _log_history: Array[String] = []
 var _log_overlay: Control = null
+const FullLogView := preload("res://src/battle/FullLogView.gd")
 
 ## Action buttons (legacy - hidden when using Win98 menu)
 @onready var action_menu_panel: PanelContainer = $UI/ActionMenuPanel
@@ -481,13 +483,6 @@ func _ready() -> void:
 	if battle_log:
 		RetroFontClass.configure_battle_log(battle_log)
 	# 2026-07-15 playtest: log viewport was ~4.8 lines tall so the top visible line was permanently half-clipped — snap the panel to a whole line count once layout settles.
-	call_deferred("_snap_battle_log_height")
-	# 2026-10-03 room-to-breathe pass: the ongoing `.resized -> _snap_battle_log_height` hookup
-	# this comment used to describe is GONE — it nudged offset_top by a few px on every resize
-	# with no matching offset_bottom adjustment, which fought _reposition_battle_log_panel_now's
-	# hard CTB-clearance cap and could drift the panel into an overlap after the fact. The panel
-	# is now re-fitted to its EXACT content every time EnemyStatusPanel resizes or turn info
-	# updates, so the one-shot deferred call above is the only snap this file still needs.
 	var log_expand_btn: Button = get_node_or_null("UI/BattleLogPanel/MarginContainer/VBoxContainer/LogHeader/LogExpandButton")
 	if log_expand_btn:
 		log_expand_btn.pressed.connect(_toggle_log_overlay)
@@ -573,6 +568,7 @@ func _ready() -> void:
 	BattleManager.cast_fizzled.connect(_on_cast_fizzled)
 	BattleManager.status_resisted.connect(_on_status_resisted)
 	BattleManager.steal_resolved.connect(_on_steal_resolved)
+	BattleManager.item_stolen.connect(_on_item_stolen)
 	BattleManager.healing_done.connect(_on_healing_done)
 	BattleManager.mp_restored.connect(_on_mp_restored)
 	BattleManager.mp_drained.connect(_on_mp_drained)
@@ -726,6 +722,8 @@ func _exit_tree() -> void:
 		BattleManager.status_resisted.disconnect(_on_status_resisted)
 	if BattleManager.steal_resolved.is_connected(_on_steal_resolved):
 		BattleManager.steal_resolved.disconnect(_on_steal_resolved)
+	if BattleManager.item_stolen.is_connected(_on_item_stolen):
+		BattleManager.item_stolen.disconnect(_on_item_stolen)
 	if BattleManager.hit_negated.is_connected(_on_hit_negated):
 		BattleManager.hit_negated.disconnect(_on_hit_negated)
 	if BattleManager.cast_fizzled.is_connected(_on_cast_fizzled):
@@ -1083,7 +1081,7 @@ func _toggle_battle_speed() -> void:
 func _slow_battle_speed() -> void:
 	if _battle_speed_index <= 0:
 		SoundManager.play_ui("menu_error")
-		log_message("[color=gray]Battle speed: %s is the slowest[/color]" % BATTLE_SPEED_LABELS[_battle_speed_index])
+		log_aside("[color=gray]Battle speed: %s is the slowest[/color]" % BATTLE_SPEED_LABELS[_battle_speed_index])
 		return
 	_apply_battle_speed_index(_battle_speed_index - 1)
 
@@ -1136,7 +1134,7 @@ func _apply_battle_speed_index(index: int) -> void:
 	_update_speed_indicator()
 	_animate_speed_change()
 	SoundManager.play_ui("speed_change")
-	log_message("[color=gray]Battle speed: %s[/color]" % BATTLE_SPEED_LABELS[_battle_speed_index])
+	log_aside("[color=gray]Battle speed: %s[/color]" % BATTLE_SPEED_LABELS[_battle_speed_index])
 	## ASK Win98Menu, do not restate: speed is raw JOY_BUTTON_Y with no InputMap action, and that file
 	## is where the pad/keyboard decision already lives — "X" is Nintendo-only and ✕ is Cancel on a DualSense.
 	if Win98Menu.remote_only():
@@ -1172,7 +1170,7 @@ func _repeat_previous_actions() -> void:
 		return
 	if BattleManager.repeat_previous_actions():
 		_close_win98_menu()
-		log_message("[color=yellow]>>> Repeating previous actions![/color]")
+		log_aside("[color=yellow]>>> Repeating previous actions![/color]")
 		_repeat_cue(true)
 	else:
 		var why: String = str(BattleManager.last_repeat_refusal)
@@ -1191,6 +1189,7 @@ func _repeat_cue(accepted: bool) -> void:
 ## Two ranks spaced by the members' measured widths, so a wide sheet pushes its neighbours apart ("rogue/bard stacked", 2026-11-01).
 func _layout_party_ranks() -> void:
 	_party_rank_x.clear()
+	_party_lift.clear()
 	var n := party_sprite_nodes.size()
 	var panel := get_node_or_null("UI/PartyStatusPanel") as Control
 	if n == 0 or panel == null or not panel.is_visible_in_tree():
@@ -1218,10 +1217,51 @@ func _layout_party_ranks() -> void:
 	var shift := panel.get_global_rect().position.x - PARTY_PANEL_GAP - max_dx - reach
 	for i in n:
 		_party_rank_x.append(centre[i] + shift)
+	_seat_above_the_log(n)
 
 
-## Where member i rests: its rank's x (body-centred), the marker's y, the formation's offset, feet on the slot line.
+## struktured 2026-12-23, on the log strip: "concerned the bard might lose real estate". When the lowest feet would stand behind it, the
+## formation closes up from its top member down, by what it needs and no more: a share fit for Spread piled the V's Cleric onto its Mage.
+const LOG_STRIP_FEET_GAP := 4.0
+## Two members of one rank (every second one) never stand closer than this, even if some boot stays behind the strip.
+const SAME_RANK_MIN_Y := 178.0
+var _party_lift: Array[float] = []
+
+func _seat_above_the_log(n: int) -> void:
+	_party_lift.clear()
+	if _log_strip == null or not is_instance_valid(_log_strip) or not _log_strip_is_wanted():
+		return
+	if not _log_strip.keeps_its_place_under_a_menu():
+		return  # large text: a party moved up left two heroes' menus a single row, and the hint bar stood over the same boots before
+	var ys := _formation_ys(n, -1)
+	var span: float = ys.max() - ys.min()
+	var over: float = ys.max() + PARTY_FEET_BELOW_SLOT - (_log_strip.highest_top() - LOG_STRIP_FEET_GAP)
+	if over <= 0.0 or span <= 0.0:
+		return
+	var keep: float = 1.0 - over / span
+	for i in range(2, n):
+		var apart: float = absf(ys[i] - ys[i - 2])
+		if apart > 0.0:
+			keep = maxf(keep, minf(1.0, SAME_RANK_MIN_Y / apart))
+	for y in ys:
+		_party_lift.append((y - ys.min()) * (1.0 - keep))
+
+
+func _formation_ys(n: int, formation: int) -> Array:
+	var out: Array = []
+	for i in n:
+		var y: float = party_positions[i].global_position.y if i < party_positions.size() else 100.0 + i * 100
+		out.append(y + _get_formation_offset(i, party_members.size(), formation).y)
+	return out
+
+
+## Where member i rests: its slot, raised when the log strip needs the ground.
 func _party_home(i: int) -> Vector2:
+	return _party_slot(i) - Vector2(0.0, _party_lift[i] if i < _party_lift.size() else 0.0)
+
+
+## Its rank's x (body-centred), the marker's y, the formation's offset, feet on the slot line.
+func _party_slot(i: int) -> Vector2:
 	var sprite = party_sprite_nodes[i]
 	var base: Vector2 = party_positions[i].global_position if i < party_positions.size() else Vector2(600, 100 + i * 100)
 	if i < _party_rank_x.size():
@@ -1247,6 +1287,7 @@ func _run_party_relayout() -> void:
 	_party_relayout_queued = false
 	if is_inside_tree():
 		_place_party(true)
+		_seat_enemies_above_the_log()
 		_compact_party_panel()
 
 
@@ -1320,6 +1361,39 @@ func _place_party(animate: bool) -> void:
 			sprite.position = rest
 
 
+## An enemy whose name and HP bar would sit behind the log strip stands a little higher. Both are children of its sprite.
+## Runs again whenever the layout settles, so it works from the rest it lifted, never from where a lunge or the idle sway has the sprite.
+const ENEMY_BAR_BELOW_NAME := 10.0
+const ENEMY_MAX_LIFT := 40.0
+
+func _seat_enemies_above_the_log() -> void:
+	if _log_strip == null or not is_instance_valid(_log_strip) or not _log_strip_is_wanted():
+		return
+	var ground: float = _log_strip.highest_top() - 2.0
+	for sprite in enemy_sprite_nodes:
+		var plate := sprite.get_node_or_null("NamePlate") as Control if is_instance_valid(sprite) else null
+		if plate == null or not sprite.has_meta("home_position"):
+			continue
+		var rest: Vector2 = sprite.get_meta("home_position")
+		## Its own ground: the rest before our lift, unless something else has moved it since.
+		var lifted: Vector2 = sprite.get_meta("log_lifted_to", Vector2.INF)
+		var from: Vector2 = sprite.get_meta("log_lifted_from") if rest == lifted else rest
+		var below: float = (plate.position.y + plate.size.y * plate.scale.y) * sprite.scale.y + float(plate.get_meta(&"strip_lift", 0.0)) + ENEMY_BAR_BELOW_NAME
+		var parent_y: float = (sprite.get_parent() as Node2D).global_position.y if sprite.get_parent() is Node2D else 0.0
+		var to: Vector2 = from - Vector2(0.0, clampf(parent_y + from.y + below - ground, 0.0, ENEMY_MAX_LIFT))
+		if to == rest:
+			continue
+		sprite.set_meta("log_lifted_from", from)
+		sprite.set_meta("log_lifted_to", to)
+		if absf(sprite.position.x - rest.x) < 1.0 and absf(sprite.position.y - rest.y) < ENEMY_AT_REST_SWAY:
+			sprite.position += to - rest
+		_set_enemy_rest(sprite, to)
+
+
+## More than this from its rest and an enemy is lunging, not swaying; its own tween takes it home.
+const ENEMY_AT_REST_SWAY := 8.0
+
+
 func _shift_area(area: Control, dx: float) -> void:
 	# A scene built from its script alone has no areas; _ready must go on past this line as it did before.
 	if area == null:
@@ -1329,8 +1403,8 @@ func _shift_area(area: Control, dx: float) -> void:
 
 func _start_test_battle() -> void:
 	"""Start a test battle with sprite display"""
-	log_message("[color=cyan]=== COWARDLY IRREGULAR ===[/color]")
-	log_message("[color=yellow]Battle Start![/color]")
+	log_aside("[color=cyan]=== COWARDLY IRREGULAR ===[/color]")
+	log_aside("[color=yellow]Battle Start![/color]")
 
 	# Use external party if provided, otherwise create default party
 	if not _has_external_party:
@@ -1698,6 +1772,7 @@ func _create_battle_sprites() -> void:
 		# target selection (`is_selecting_target`); ignored otherwise. Uses
 		# input_pickable for cleanest event routing.
 		_add_enemy_click_target(sprite, i)
+	_seat_enemies_above_the_log()
 
 
 func _add_enemy_click_target(sprite: AnimatedSprite2D, enemy_idx: int) -> void:
@@ -2474,27 +2549,6 @@ func _update_turn_info() -> void:
 	_reposition_battle_log_panel()
 
 
-## Shrink the BattleLogPanel by the fractional line so the scrolled-to-bottom log never shows a half-clipped top line (playtest 2026-07-15). Measures the REAL label size post-layout instead of guessing theme metrics.
-func _snap_battle_log_height() -> void:
-	if not battle_log or not is_instance_valid(battle_log):
-		return
-	var f := battle_log.get_theme_font("normal_font")
-	var fs: int = battle_log.get_theme_font_size("normal_font_size")
-	if f == null or fs <= 0:
-		return
-	var line_h: float = f.get_height(fs) + float(battle_log.get_theme_constant("line_separation"))
-	if line_h <= 0.0:
-		return
-	var sb := battle_log.get_theme_stylebox("normal")
-	var inset: float = (sb.get_margin(SIDE_TOP) + sb.get_margin(SIDE_BOTTOM)) if sb else 0.0
-	var text_h: float = battle_log.size.y - inset
-	var frac: float = fmod(text_h, line_h)
-	if frac > 1.0:
-		var log_panel = get_node_or_null("UI/BattleLogPanel")
-		if log_panel:
-			log_panel.offset_top += frac
-
-
 const LOG_PANEL_HEIGHT := 192.0
 const LOG_PANEL_GAP := 8.0
 ## LogHeader row + MarginContainer insets — everything in the panel except the RichTextLabel
@@ -2545,6 +2599,18 @@ func _log_panel_chrome(log_panel: Control) -> float:
 	return maxf(0.0, chrome)
 
 
+## The turn-order card sits right under the enemy list.
+func _seat_turn_order(enemy_bottom: float) -> void:
+	var ctb: Control = _ui_manager._ctb_panel if _ui_manager and "_ctb_panel" in _ui_manager else null
+	if ctb == null or not is_instance_valid(ctb):
+		return
+	var vp_h: float = get_viewport_rect().size.y
+	var card_h: float = ctb.get_combined_minimum_size().y
+	var top: float = minf(enemy_bottom + LOG_PANEL_GAP, vp_h - card_h)
+	ctb.offset_top = top - vp_h
+	ctb.offset_bottom = top + card_h - vp_h
+
+
 func _reposition_battle_log_panel_now() -> void:
 	var log_panel := get_node_or_null("UI/BattleLogPanel")
 	var enemy_panel := get_node_or_null("UI/EnemyStatusPanel")
@@ -2556,6 +2622,11 @@ func _reposition_battle_log_panel_now() -> void:
 	var enemy_bottom: float = enemy_panel.position.y + enemy_panel.size.y
 	if enemy_bottom <= 0.0:
 		return  # layout not settled yet
+	## The log runs along the bottom (BattleLogStrip); this panel is only the grind console's frame now.
+	if not autogrind_console_mode:
+		log_panel.visible = false
+		_seat_turn_order(enemy_bottom)
+		return
 	## A tall roster grows the enemy panel past the turn-order card's default top: slide the
 	## whole card down (top and bottom offsets together). Leave the authored -230/-10
 	## offsets alone when the roster does not cross that rest top — rewriting them from an
@@ -2611,8 +2682,16 @@ func _reposition_battle_log_panel_now() -> void:
 	log_panel.offset_bottom = top + final_height
 
 
+## An event of the fight: into the full history and the strip. A line that is no event (what is being selected, phase and round markers,
+## speed, formation, speech with a bubble) goes through log_aside and stays in the history.
 func log_message(message: String) -> void:
-	_ui_manager.log_message(message)
+	print(message)
+	_record_log(message, true)
+
+
+func log_aside(message: String) -> void:
+	print(message)
+	_record_log(message, false)
 
 
 func _show_hint(hint_id: String, text: String) -> void:
@@ -2695,6 +2774,46 @@ func _build_input_hint_bar() -> void:
 
 	ui_root.add_child(hint_panel)
 	_fit_input_hint_bar()
+	_build_log_strip(ui_root, hint_panel)
+
+
+func _build_log_strip(ui_root: Node, hint_panel: Control) -> void:
+	_log_strip = BattleLogStrip.new()
+	_log_strip.hint_bar = hint_panel
+	_log_strip.party_panel = get_node_or_null("UI/PartyStatusPanel") as Control
+	_log_strip.is_choosing = _command_menu_is_open
+	_log_strip.is_wanted = _log_strip_is_wanted
+	_log_strip.opened.connect(_toggle_log_overlay)
+	hint_panel.item_rect_changed.connect(_queue_party_relayout)  # a bar that wraps to two lines raises the strip
+	ui_root.add_child(_log_strip)
+
+
+## At the largest Text Size the log strip reaches the lowest enemy's name; the name moves up onto its owner's feet instead of being covered.
+func _lift_name_above_strip(sprite: Node2D, label: Control, plate: Control, probe: Control) -> void:
+	var was: float = float(probe.get_meta(&"strip_lift", 0.0))
+	var at: Rect2 = probe.get_global_transform() * Rect2(Vector2.ZERO, probe.size)
+	at.position.y += was
+	var want := 0.0
+	if _log_strip != null and is_instance_valid(_log_strip) and _log_strip.visible:
+		var strip: Rect2 = _log_strip.get_global_rect()
+		if at.intersects(strip):
+			want = at.end.y - strip.position.y + 2.0
+	var scale_y: float = absf(sprite.global_scale.y)
+	if is_equal_approx(want, was) or scale_y <= 0.0:
+		return
+	for c in [label, plate]:
+		if c != null:
+			c.position.y += (was - want) / scale_y
+	probe.set_meta(&"strip_lift", want)
+
+
+func _command_menu_is_open() -> bool:
+	return active_win98_menu != null and is_instance_valid(active_win98_menu) and active_win98_menu.visible
+
+
+## Turbo and the grind console show no strip, nor does the results screen.
+func _log_strip_is_wanted() -> bool:
+	return not (turbo_mode or autogrind_console_mode or _hud_retired)
 
 
 ## Gap kept between the hint bar and the left column (enemy list, log, turn order) or the screen edge.
@@ -2873,6 +2992,7 @@ func enable_autogrind_console() -> void:
 		margin.add_child(_autogrind_console)
 	else:
 		log_panel.add_child(_autogrind_console)
+	_reposition_battle_log_panel()  # hidden in a played fight; the console needs its frame back
 
 
 func autogrind_console_log(text: String) -> void:
@@ -4255,6 +4375,11 @@ func _play_change_beats() -> void:
 			_spawn_outcome_sequence(asked[i]["seq"], at, at, power)
 
 
+func _on_item_stolen(_caster: Combatant, target: Combatant, item_id: String) -> void:
+	if is_instance_valid(_results_display):
+		_results_display.on_hit_negated(target, "Stole %s" % ItemNameResolver.resolve(item_id))
+
+
 func _on_steal_resolved(caster: Combatant, target: Combatant, success: bool) -> void:
 	_play_outcome_beat("steal_take" if success else FIZZLE_BEAT, target, caster)
 
@@ -4709,7 +4834,7 @@ func _on_bide_pressed() -> void:
 		log_message("No enemies to attack!")
 		return
 
-	log_message("[color=yellow]Advancing![/color]")
+	log_aside("[color=yellow]Advancing![/color]")
 
 	# Target first alive enemy for now (could add multi-target selection later)
 	var target = alive_enemies[0]
@@ -4743,9 +4868,9 @@ func _on_autobattle_toggled(enabled: bool) -> void:
 	BattleManager.toggle_autobattle(enabled)
 	if enabled:
 		# Tick 239: bonus BBCode (autobattle-enabled feedback).
-		log_message("[color=%s]Autobattle enabled - AI will control your turns[/color]" % AccessibilityPalette.bonus_bbcode())
+		log_aside("[color=%s]Autobattle enabled - AI will control your turns[/color]" % AccessibilityPalette.bonus_bbcode())
 	else:
-		log_message("[color=gray]Autobattle disabled - manual control[/color]")
+		log_aside("[color=gray]Autobattle disabled - manual control[/color]")
 
 
 ## Autobattle system functions
@@ -4763,7 +4888,7 @@ func _enable_all_autobattle() -> void:
 	# Play enable sound
 	SoundManager.play_ui("autobattle_on")
 	# Tick 239: bonus BBCode (all-players autobattle announcement).
-	log_message("[color=%s]>>> AUTOBATTLE: ALL PLAYERS ENABLED[/color]" % AccessibilityPalette.bonus_bbcode())
+	log_aside("[color=%s]>>> AUTOBATTLE: ALL PLAYERS ENABLED[/color]" % AccessibilityPalette.bonus_bbcode())
 
 	# Close any open menu
 	_close_win98_menu()
@@ -4824,7 +4949,7 @@ func _cancel_all_autobattle() -> void:
 	if BattleManager and BattleManager.has_method("clear_pending_player_actions"):
 		BattleManager.clear_pending_player_actions()
 
-	log_message("[color=gray]>>> AUTOBATTLE: Disabled for all players[/color]")
+	log_aside("[color=gray]>>> AUTOBATTLE: Disabled for all players[/color]")
 	_update_ui()
 
 
@@ -4845,7 +4970,7 @@ func _cancel_single_player_autobattle(combatant: Combatant) -> void:
 		_all_autobattle_enabled = false
 
 	SoundManager.play_ui("autobattle_off")
-	log_message("[color=gray]%s: Autobattle disabled[/color]" % combatant.combatant_name)
+	log_aside("[color=gray]%s: Autobattle disabled[/color]" % combatant.combatant_name)
 
 
 func _flash_sprite(sprite: Sprite2D, flash_color: Color) -> void:
@@ -4867,7 +4992,7 @@ func _flash_sprite(sprite: Sprite2D, flash_color: Color) -> void:
 ## Battle event handlers
 func _on_battle_started() -> void:
 	"""Handle battle start"""
-	log_message("[color=yellow]>>> Battle commenced![/color]")
+	log_aside("[color=yellow]>>> Battle commenced![/color]")
 	# MimicChest's loud tell, queued because the chest node is gone by battle start.
 	if GameState and "game_constants" in GameState and GameState.game_constants.has("pending_battle_flavor_line"):
 		log_message("[color=orange]%s[/color]" % str(GameState.game_constants["pending_battle_flavor_line"]))
@@ -4876,11 +5001,11 @@ func _on_battle_started() -> void:
 	# Back/LB/RB and Share/L1/R1. Same defect as the hint bar these two sit beneath.
 	if Win98Menu.remote_only():
 		_show_hint("autobattle", "Choose Auto in the menu and that character's rules play the turn.")
-		_show_hint("controls", "Defer is in the menu (skip, +1 AP) | %s = Advance (queue extra actions)" % Win98Menu.REMOTE_ADVANCE)
+		_show_hint("controls", "Defer is in the menu (skip, half damage, keeps AP) | %s = Advance (queue extra actions)" % Win98Menu.REMOTE_ADVANCE)
 	else:
 		_show_hint("autobattle", "Press %s or F6 to enable Autobattle for all characters!"
 			% InputProfileManager.hint_for_action("battle_toggle_auto"))
-		_show_hint("controls", "%s = Defer (skip, +1 AP) | %s = Advance (queue extra actions)"
+		_show_hint("controls", "%s = Defer (skip, half damage, keeps AP) | %s = Advance (queue extra actions)"
 			% [InputProfileManager.hint_for_action("battle_defer"),
 				InputProfileManager.hint_for_action("battle_advance")])
 
@@ -5084,6 +5209,7 @@ func _get_terrain_battle_track() -> String:
 
 ## Hides what only a live turn uses; the results screen and tools/victory_card_shots.gd both call this, so a shot is a real win.
 func retire_battle_hud() -> void:
+	_hud_retired = true
 	## The header is only rewritten during selection/execution, so "Round 1 - SELECT: Fighter (AP: +1)" sat over VICTORY.
 	var turn_panel := get_node_or_null("UI/TurnInfoPanel") as CanvasItem
 	if turn_panel:
@@ -5153,7 +5279,7 @@ func _on_battle_ended(victory: bool) -> void:
 		log_message("\n[color=%s]=== VICTORY ===[/color]" % AccessibilityPalette.bonus_bbcode())
 		_battle_victory = true
 		if not turbo_mode:
-			log_message("[color=gray]%s to continue...[/color]" % _accept_token())
+			log_aside("[color=gray]%s to continue...[/color]" % _accept_token())
 			## A spotlight duel authors its own victory cue; every ordinary fight falls back.
 			SoundManager.play_battle(BattleManager.victory_cue_for(test_enemies))
 			_play_staggered_victory_animations()
@@ -5169,7 +5295,7 @@ func _on_battle_ended(victory: bool) -> void:
 		var _gl_for_prompt: Node = get_node_or_null("/root/GameLoop")
 		var _in_spotlight_prompt: bool = _gl_for_prompt != null and "_spotlight_duel_active" in _gl_for_prompt and bool(_gl_for_prompt._spotlight_duel_active)
 		if not _in_spotlight_prompt:
-			log_message("[color=gray]%s to restart...[/color]" % _accept_token())
+			log_aside("[color=gray]%s to restart...[/color]" % _accept_token())
 		_play_boss_beat(false)
 		# Play defeat animation for all party members
 		for animator in party_animators:
@@ -5293,11 +5419,11 @@ func _process(delta: float) -> void:
 			_battle_ended = false
 			if _battle_victory:
 				# Victory - could transition to next scene, for now restart
-				log_message("[color=cyan]Starting new battle...[/color]")
+				log_aside("[color=cyan]Starting new battle...[/color]")
 				_restart_battle()
 			else:
 				# Defeat - restart
-				log_message("[color=cyan]Retrying battle...[/color]")
+				log_aside("[color=cyan]Retrying battle...[/color]")
 				_restart_battle()
 
 
@@ -5343,7 +5469,7 @@ func _tick_menu_watchdog() -> void:
 	# A spotlight-locked PC can't hold a manual menu — skip the 3x force-spawn ladder (~10s) and autobattle-resolve now. EXCEPT its own solo duel: the duelist plays manually there, so keep retrying rather than stealing the turn.
 	var own_solo_duel: bool = bm.player_party.size() == 1 and pc in bm.player_party and not pc.is_guest
 	if "autobattle_locked" in pc and pc.autobattle_locked and not own_solo_duel:
-		log_message("[color=orange]⚠ %s auto-resolving turn (spotlight-locked, no manual menu)[/color]" % pc.combatant_name)
+		log_aside("[color=orange]⚠ %s auto-resolving turn (spotlight-locked, no manual menu)[/color]" % pc.combatant_name)
 		_reset_menu_watchdog()
 		if bm.has_method("execute_autobattle_for_current"):
 			bm.execute_autobattle_for_current()
@@ -5352,13 +5478,13 @@ func _tick_menu_watchdog() -> void:
 	if _menu_wd_retries >= MENU_WATCHDOG_MAX_RETRIES:
 		# Terminal fallback (msg 2379): the menu is genuinely wedged; route via autobattle so the battle continues.
 		push_error("[MENU-WATCHDOG] %s force-spawn failed %dx — routing via autobattle terminal fallback%s" % [pc.combatant_name, _menu_wd_retries, _menu_wd_diag(pc)])
-		log_message("[color=red]⚠ Menu wedged after %d retries — routing via autobattle[/color]" % _menu_wd_retries)
+		log_aside("[color=red]⚠ Menu wedged after %d retries — routing via autobattle[/color]" % _menu_wd_retries)
 		_reset_menu_watchdog()
 		if bm.has_method("execute_autobattle_for_current"):
 			bm.execute_autobattle_for_current()
 		return
 	push_warning("[MENU-WATCHDOG] %s PLAYER_SELECTING sat %dms without menu — force-spawn attempt %d/%d%s" % [pc.combatant_name, elapsed, _menu_wd_retries + 1, MENU_WATCHDOG_MAX_RETRIES, _menu_wd_diag(pc)])
-	log_message("[color=orange]⚠ Menu recovery — spawning command menu for %s (attempt %d/%d)[/color]" % [pc.combatant_name, _menu_wd_retries + 1, MENU_WATCHDOG_MAX_RETRIES])
+	log_aside("[color=orange]⚠ Menu recovery — spawning command menu for %s (attempt %d/%d)[/color]" % [pc.combatant_name, _menu_wd_retries + 1, MENU_WATCHDOG_MAX_RETRIES])
 	_menu_wd_started_ms = now
 	_menu_wd_retries += 1
 	_show_win98_command_menu(pc)
@@ -5508,7 +5634,7 @@ func cycle_formation() -> void:
 	current_formation = (current_formation + 1) % PartyFormation.size()
 	var fname = FORMATION_NAMES[current_formation]
 	var desc = FORMATION_DESCRIPTIONS[current_formation]
-	log_message("[color=cyan]Formation: %s — %s[/color]" % [fname, desc])
+	log_aside("[color=cyan]Formation: %s — %s[/color]" % [fname, desc])
 	SoundManager.play_ui("menu_move")
 	TutorialHints.show(self, "first_formation")
 
@@ -5671,6 +5797,7 @@ func _on_inline_autobattle_editor_closed(editor: Control) -> void:
 
 func _restart_battle() -> void:
 	"""Restart the battle"""
+	_hud_retired = false
 	_battle_ended = false
 	_battle_victory = false
 
@@ -5741,7 +5868,9 @@ func _restart_battle() -> void:
 ## CTB Phase Handlers
 func _on_selection_phase_started() -> void:
 	"""Handle selection phase start"""
-	log_message("\n[color=yellow]>>> Selection Phase[/color]")
+	log_aside("\n[color=yellow]>>> Selection Phase[/color]")
+	if _log_strip != null:
+		_log_strip.selection_started()
 	# Subtle tick to signal the start of the player input window
 	SoundManager.play_ui("phase_select")
 
@@ -5811,7 +5940,7 @@ func _dim_inactive_party(active_idx: int, dim_others: bool) -> void:
 func _on_selection_turn_started(combatant: Combatant) -> void:
 	"""Handle selection turn start - show menu for player"""
 	_command_menu.invalidate_alive_cache()
-	log_message("[color=aqua]%s selecting...[/color]" % combatant.combatant_name)
+	log_aside("[color=aqua]%s selecting...[/color]" % combatant.combatant_name)
 	if BattleManager.opening_auto_turn or not (combatant in BattleManager.player_party):
 		_repaint_soon()
 	else:
@@ -5879,7 +6008,9 @@ func _repaint_now() -> void:
 
 func _on_execution_phase_started() -> void:
 	"""Handle execution phase start - all actions now execute"""
-	log_message("\n[color=yellow]>>> Execution Phase[/color]")
+	log_aside("\n[color=yellow]>>> Execution Phase[/color]")
+	if _log_strip != null:
+		_log_strip.execution_started()
 	# Brief low pulse to signal the action window opening
 	SoundManager.play_ui("phase_execute")
 	_repaint_soon()
@@ -7356,7 +7487,7 @@ func _get_combatant_animator(combatant: Combatant) -> BattleAnimatorClass:
 
 func _on_round_ended(round_num: int) -> void:
 	"""Handle round end"""
-	log_message("[color=gray]--- Round %d complete ---[/color]" % round_num)
+	log_aside("[color=gray]--- Round %d complete ---[/color]" % round_num)
 	_panels_soon()
 	# Refresh status icons to update turn counters after duration ticks
 	for combatant in _status_icon_containers.keys():
@@ -8675,37 +8806,22 @@ var _shared_flashes: Dictionary = {}
 
 
 func _on_battle_log_message(message: String) -> void:
-	"""Display battle log message from BattleManager — kept in full in _log_history,
-	   the condensed panel only ever shows the newest LOG_CONDENSED_LINES."""
+	"""Display battle log message from BattleManager."""
+	_record_log(message, not BattleManager.log_line_is_speech)
+
+
+func _record_log(message: String, in_strip: bool) -> void:
 	_log_history.append(message)
 	if _log_history.size() > LOG_HISTORY_CAP:
 		_log_history.pop_front()
-	_refresh_condensed_log()
+	if in_strip and _log_strip != null and is_instance_valid(_log_strip):
+		_log_strip.push(message)
 	var full_log: RichTextLabel = _log_overlay.find_child("FullLogText", true, false) if _log_overlay and is_instance_valid(_log_overlay) else null
 	if full_log:
 		full_log.append_text(message + "\n")
 
 
-## The condensed strip: newest LOG_CONDENSED_LINES lines, each dimmer than the one below it —
-## the "older lines fade out" struktured asked for, instead of the old scroll-forever box.
-func _refresh_condensed_log() -> void:
-	if not battle_log or not is_instance_valid(battle_log):
-		return
-	var n := _log_history.size()
-	var shown := mini(n, LOG_CONDENSED_LINES)
-	var out := ""
-	for i in range(shown):
-		var msg: String = _log_history[n - shown + i]
-		var age := shown - 1 - i  # 0 = newest line, largest = oldest visible line
-		var alpha: float = clampf(1.0 - age * 0.22, 0.28, 1.0)
-		out += "[color=#ffffff%02x]%s[/color]\n" % [int(round(alpha * 255.0)), msg]
-	battle_log.text = out
-	battle_log.scroll_to_line(battle_log.get_line_count())
-
-
-## L toggles the full scrollback overlay — no gamepad binding exists (every face button,
-## shoulder, Select and Start are already claimed in battle), so this is keyboard/mouse only,
-## same class of raw un-bound hotkey as the existing `/Y/F battle shortcuts below.
+## The full history: L, a pad's left stick click (battle_open_log), or a click on the strip.
 func _toggle_log_overlay() -> void:
 	if _log_overlay and is_instance_valid(_log_overlay):
 		_log_overlay.queue_free()
@@ -8718,8 +8834,9 @@ func _build_log_overlay() -> void:
 	var ui_root := get_node_or_null("UI")
 	if not ui_root:
 		return
-	var overlay := Control.new()
+	var overlay := FullLogView.new()
 	overlay.name = "FullLogOverlay"
+	overlay.close_requested.connect(_toggle_log_overlay)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 
@@ -8756,7 +8873,7 @@ func _build_log_overlay() -> void:
 	header.add_child(title)
 	var close_btn := Button.new()
 	close_btn.name = "CloseButton"
-	close_btn.text = "✕ Close (L)"
+	overlay.close_btn = close_btn  # it writes the caption, per device
 	close_btn.add_theme_font_size_override("font_size", TextScale.scaled(16))
 	close_btn.pressed.connect(_toggle_log_overlay)
 	header.add_child(close_btn)
@@ -8765,6 +8882,7 @@ func _build_log_overlay() -> void:
 	scroller.name = "FullLogScroll"
 	scroller.custom_minimum_size = Vector2(0, 480)
 	vbox.add_child(scroller)
+	overlay.scroller = scroller
 	var full_log := RichTextLabel.new()
 	full_log.name = "FullLogText"
 	full_log.bbcode_enabled = true
@@ -8827,7 +8945,7 @@ func _on_advance_trash_talk(combatant: Combatant, line: String) -> void:
 	var sprite = _get_combatant_sprite(combatant)
 	if sprite and is_instance_valid(sprite):
 		_spawn_quip_bubble(sprite, combatant.combatant_name, line, _get_job_quip_color(combatant))
-	log_message('[color=yellow]%s: "%s"[/color]' % [combatant.combatant_name, line])
+	log_aside('[color=yellow]%s: "%s"[/color]' % [combatant.combatant_name, line])
 	_voice_advance_trash_talk(combatant, line)
 
 
@@ -8957,7 +9075,7 @@ func _on_boss_gloat_line(text: String, is_victory: bool) -> void:
 	# conceding in defeat (party won). Both are tagged so the line reads as the
 	# boss speaking, not narration.
 	var color: String = "#cc4444" if not is_victory else "#d8b860"
-	log_message('[color=%s]%s: "%s"[/color]' % [color, _gloat_speaker_name(is_victory), DialoguePrompts.spoken_line(text)])
+	log_aside('[color=%s]%s: "%s"[/color]' % [color, _gloat_speaker_name(is_victory), DialoguePrompts.spoken_line(text)])
 	_gloat_line = {"text": text, "is_victory": is_victory}
 	_start_gloat_voice(text, is_victory)
 
@@ -9299,6 +9417,8 @@ func _spawn_quip_bubble(sprite: Node2D, speaker_name: String, line: String, bord
 func menu_floor_y() -> float:
 	var hint := get_node_or_null("UI/InputHintBar") as Control
 	if hint and hint.is_visible_in_tree():
+		if _log_strip != null and is_instance_valid(_log_strip) and _log_strip.visible and _log_strip.keeps_its_place_under_a_menu():
+			return _log_strip.rect_for(true).position.y - 4.0
 		return hint.get_global_rect().position.y - 4.0
 	return get_viewport_rect().size.y - 10.0
 
@@ -9307,6 +9427,11 @@ func menu_floor_y() -> float:
 ## A drawn speech bubble hides one the same way: a plate sits where the next speaker down puts its bubble (cowir-adhoc 200%).
 func _hide_name_plates_under_menus() -> void:
 	var menus: Array = _bubble_keep_out_rects()
+	if _log_strip != null and is_instance_valid(_log_strip):
+		_log_strip.yield_to(menus)
+	## Plates draw above the UI, so an open full log had SLIME and BAT written across its lines.
+	if _log_overlay != null and is_instance_valid(_log_overlay) and not _log_overlay.is_queued_for_deletion():
+		menus.append(_log_overlay.get_global_rect())
 	for child in get_children():
 		if child is BattleSpeechBubble and not child.is_queued_for_deletion():
 			var drawn: Rect2 = (child as BattleSpeechBubble).drawn_rect()
@@ -9322,6 +9447,7 @@ func _hide_name_plates_under_menus() -> void:
 			if label == null and plate == null:
 				continue
 			var probe: Control = plate if plate != null else label
+			_lift_name_above_strip(sprite, label, plate, probe)
 			var rect: Rect2 = probe.get_global_transform() * Rect2(Vector2.ZERO, probe.size)
 			var covered := false
 			for m in menus:
@@ -9673,7 +9799,7 @@ func _show_victory_quip() -> void:
 		return
 	var line = pool[randi() % pool.size()]
 	# Tick 239: bonus BBCode (PC dialogue speaker — positive valence by convention).
-	log_message("[color=%s]%s:[/color] \"%s\"" % [AccessibilityPalette.bonus_bbcode(), speaker.combatant_name, line])
+	log_aside("[color=%s]%s:[/color] \"%s\"" % [AccessibilityPalette.bonus_bbcode(), speaker.combatant_name, line])
 	var sprite = _get_combatant_sprite(speaker)
 	if sprite and is_instance_valid(sprite):
 		_spawn_quip_bubble(sprite, speaker.combatant_name, line, _get_job_quip_color(speaker), 2.5)
@@ -10473,7 +10599,7 @@ func _show_battle_quip() -> void:
 		if dominant in MONSTER_ENCOUNTER_TEXT:
 			log_message("[color=gray][i]%s[/i][/color]" % MONSTER_ENCOUNTER_TEXT[dominant])
 
-	log_message("[color=#88ccff]%s:[/color] \"%s\"" % [speaker.combatant_name, quip])
+	log_aside("[color=#88ccff]%s:[/color] \"%s\"" % [speaker.combatant_name, quip])
 
 	# Show as visible speech bubble above the speaker's sprite
 	if not turbo_mode:
@@ -10490,7 +10616,7 @@ func show_brave_quip(combatant: Combatant, action_count: int) -> void:
 	if BRAVE_QUIPS.has(job_id):
 		var pool = BRAVE_QUIPS[job_id]
 		var quip = pool[randi() % pool.size()]
-		log_message("[color=#ffcc44]%s:[/color] \"%s\"" % [combatant.combatant_name, quip])
+		log_aside("[color=#ffcc44]%s:[/color] \"%s\"" % [combatant.combatant_name, quip])
 
 
 ## Which marker enemy i of `count` stands on: one enemy takes the middle of the field, two take the ends, three take all.
@@ -10677,7 +10803,7 @@ func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	panel.z_index = 50
 	add_child(panel)
 	panel.reset_size()
-	panel.position = Vector2((size.x - panel.size.x) * 0.5, size.y * 0.12)
+	panel.position = Vector2((size.x - panel.size.x) * 0.5, banner_top())  # under the round line, which wraps to two at the largest Text Size
 	panel.modulate.a = 0.0
 	var tw := panel.create_tween()
 	tw.set_ignore_time_scale(true)
