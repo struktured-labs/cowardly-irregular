@@ -5218,6 +5218,9 @@ func _on_battle_ended(victory: bool) -> void:
 	"""Handle battle end"""
 	_end_advance_run()
 	_clear_advance_aura()
+	for m in _muse_cameos.values():
+		if is_instance_valid(m):
+			m.queue_free()  # the results own the screen now
 	_music_follows_hp = false
 	SoundManager.clear_fight_bed()
 	SoundManager.reset_danger()  # a turbo win or an escape starts no new bed, so nothing else would end the speed-up
@@ -10767,11 +10770,10 @@ func _beat_popup_position(combatant: Combatant, box: Vector2) -> Vector2:
 const MUSIC_CAMEO_SHOW_SEC := 2.4
 const MUSIC_CAMEO_FONT_PX := 16  # the engine default it drew at before it followed Text Size, so 100% is unchanged
 
-func _on_muse_answered(muse_id: String, _targets: Array) -> void:
+func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	var muse: Dictionary = MuseSystem.muse(muse_id)
 	if muse.is_empty():
 		return
-	SoundManager.play_flourish("muse_cameo")  # own voice, so a petition never cuts the Bard's song cue
 	var panel := PanelContainer.new()
 	panel.name = "MusicCameoBanner"
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -10798,3 +10800,94 @@ func _on_muse_answered(muse_id: String, _targets: Array) -> void:
 	tw.tween_interval(MUSIC_CAMEO_SHOW_SEC)
 	tw.tween_property(panel, "modulate:a", 0.0, 0.4)
 	tw.tween_callback(panel.queue_free)
+	var cameo := _stage_muse(muse, targets)
+	if cameo != null:
+		cameo.landed.connect(_play_muse_cue.bind(muse_id))  # on the beat she lands on
+
+
+## Her playing: `beats` of `beat_sec` on this song, 0 when there is none to follow. No arrival chime (struktured 2026-12-23: "distracting"); without a tune of her own she is silent.
+func _play_muse_cue(_beats: int, _beat_sec: float, _muse_id: String) -> void:
+	pass
+
+
+## The Muse in her side's front corner. A second call has whoever is on finish on the next beat first. No sheet, turbo, the grind console or a boss mid-speech leaves the banner alone. Nothing here waits or holds the fight.
+var _muse_cameos: Dictionary = {}
+
+func _stage_muse(muse: Dictionary, targets: Array) -> MuseCameo:
+	var for_party: bool = str(muse.get("target", "party")) != "enemies"
+	if turbo_mode or autogrind_console_mode:
+		return null
+	if _battle_dialogue != null and is_instance_valid(_battle_dialogue) and _battle_dialogue.visible:
+		return null  # the boss is speaking, over the corners she would use
+	var sheet: SpriteFrames = MuseCameo.frames_for(str(muse.get("id", "")))
+	if sheet == null:
+		return null
+	var field := _muse_field()
+	if not MuseCameo.fits(sheet, field.x, field.y):
+		return null
+	var audience: Array = []
+	for c in targets:
+		if not is_instance_valid(c):
+			continue
+		var s: Node2D = _get_combatant_sprite(c)
+		if s is AnimatedSprite2D:
+			audience.append({"sprite": s, "animator": _get_combatant_animator(c), "fighter": c})
+	var after := 0.0
+	for key in _muse_cameos:
+		if is_instance_valid(_muse_cameos[key]):
+			after = maxf(after, _muse_cameos[key].bow_out())
+	var cameo := MuseCameo.new()
+	cameo.name = "MuseCameo"
+	cameo.avoid = _muse_blocks
+	cameo.menu_rect = _open_menu_rect
+	_muse_cameos[for_party] = cameo
+	add_child(cameo)
+	cameo.setup(str(muse.get("id", "")), sheet, for_party, _chosen_scale() > 0.625, field.x, field.y, _muse_floor_y(), audience, after)
+	return cameo
+
+
+## The open command menu with every submenu beside it, or an empty rect.
+func _open_menu_rect() -> Rect2:
+	var out := Rect2()
+	var m: Variant = active_win98_menu
+	while is_instance_valid(m) and m.visible:
+		var r := Rect2(m.position, m.size)
+		out = out.merge(r) if out.has_area() else r
+		m = m.submenu
+	return out
+
+
+## The field between the side panels, as (left, right): the widest left-column panel on screen, and the PARTY panel, which grows with Text Size.
+func _muse_field() -> Vector2:
+	var out := Vector2(0.0, size.x)
+	for pname in ["EnemyStatusPanel", "BattleLogPanel", "CTBTimeline"]:
+		var c := get_node_or_null("UI/" + pname) as Control
+		if c and c.is_visible_in_tree():
+			out.x = maxf(out.x, c.get_global_rect().end.x)
+	var party := get_node_or_null("UI/PartyStatusPanel") as Control
+	if party and party.is_visible_in_tree():
+		out.y = party.get_global_rect().position.x
+	return out + Vector2(8.0, -8.0)
+
+
+## On the grass, and above the input hint bar however many lines it wraps to.
+func _muse_floor_y() -> float:
+	return minf(size.y * 0.872, menu_floor_y())
+
+
+## What a Muse slides along to be clear of: fighters, their name plates, and most of all the open menu.
+func _muse_blocks() -> Array:
+	var out: Array = []
+	for s in party_sprite_nodes + enemy_sprite_nodes:
+		if not is_instance_valid(s) or not s.visible:
+			continue
+		var fig: Rect2 = AdvanceAuraClass.figure_rect_in_sprite(s, &"idle")
+		out.append({"rect": Rect2(s.get_meta("home_position", s.position) + fig.position, fig.size), "weight": 1.0})
+		for c in s.get_children():
+			if c is Control and c.is_visible_in_tree():
+				var at: Transform2D = c.get_global_transform()
+				out.append({"rect": Rect2(at.origin, c.size * at.get_scale().abs()), "weight": 3.0})
+	var menu := _open_menu_rect()
+	if menu.has_area():
+		out.append({"rect": menu, "weight": 6.0})
+	return out
