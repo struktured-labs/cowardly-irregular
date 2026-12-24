@@ -941,6 +941,7 @@ func save_config() -> void:
 		push_warning("[InputProfileManager] Could not move %s into place (error %d) — the previous config is intact and this change applies to this session only." % [staged, err])
 		DirAccess.remove_absolute(staged)
 		return
+	WebSaveStore.keep(CONFIG_PATH)
 	print("[InputProfileManager] Config saved")
 
 
