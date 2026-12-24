@@ -56,6 +56,11 @@ const REPLACEMENTS := {
 	"world1_briefing_skipped": {"flag": "chapter1_complete", "concedes_in": "BRIEFING_SKIPPED_CONCEDES",
 		"reason": "the Rat King fell before the Elder's briefing: this scene plays INSTEAD of chapter 1 (struktured 2026-11-11)"},
 }
+## A scene that EXPIRES once another has played: seeing it afterwards would be wrong. One flag per row, and a stale row reds.
+const EXPIRIES := {
+	"world1_chapter9": {"flag": "world1_mordaine_defeated",
+		"reason": "King Aldric asks for Mordaine to be stopped: a save that has already beaten her is past that request"},
+}
 
 var _src_blob: String = ""
 
@@ -241,11 +246,27 @@ func test_no_reachable_scene_cancels_another_scenes_gate() -> void:
 		for writer in writers.get(flag, []):
 			if str(writer) == scene:
 				continue  # a scene writing its own completion flag is the normal case
-			if _is_declared_replacement(scene, flag):
+			if _is_declared_replacement(scene, flag) or _is_declared_expiry(scene, flag):
 				continue
 			if _is_reachable(str(writer)):
 				offenders.append("%s is gated on NOT %s, which reachable scene %s sets" % [scene, flag, writer])
 	assert_eq(offenders, [], "a scene must not cancel another scene's gate:\n  %s" % "\n  ".join(PackedStringArray(offenders)))
+
+
+func _is_declared_expiry(scene: String, flag: String) -> bool:
+	return str((EXPIRIES.get(scene, {}) as Dictionary).get("flag", "")) == flag
+
+
+func test_a_declared_expiry_is_still_a_gate_and_excuses_one_flag() -> void:
+	var gated := {}
+	for pair in _gates():
+		gated["%s|%s" % [pair[1], pair[0]]] = true
+	for scene in EXPIRIES:
+		var row: Dictionary = EXPIRIES[scene]
+		assert_ne(str(row.get("reason", "")), "", "%s says why it expires" % scene)
+		assert_true(gated.has("%s|%s" % [scene, row["flag"]]), "%s is still gated on NOT %s: a row for a gate that is gone is stale" % [scene, row["flag"]])
+	assert_false(_is_declared_expiry("world1_chapter9", "world1_mordaine_speaks_complete"), "CONTROL: the row excuses one flag, not the scene")
+	assert_false(_is_declared_expiry("world1_mordaine_procedure", "world1_mordaine_defeated"), "CONTROL: nor any other scene")
 
 
 func _is_declared_replacement(scene: String, flag: String) -> bool:
