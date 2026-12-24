@@ -19,9 +19,8 @@ const HEALTHY_MIN := 0.25
 ## meta_knight left 2026-11-20: the S4 redraw made every frame solid; the crisp knight is its frame 0.
 ## masterite_tempo_futuristic and masterite_arbiter_futuristic left 2026-11-21: the S4 redraw replaced their panel frames.
 ## masterite_curator_medieval left 2026-11-21: the S4 redraw made its flame-wrapped hit frames solid.
-const KNOWN := {
-	"ghost": "INTENTIONAL frame 6(dead) — a ghost dissolving to a wisp is the design",
-}
+## ghost left 2026-12-23: redrawn, and it now falls apart into solid wisps instead of fading. Nothing is excused any more.
+const KNOWN := {}
 
 ## id -> why its idle has ink on the frame's bottom row. Shrink it, never grow it.
 const BOTTOM_EDGE_KNOWN := {
@@ -107,6 +106,17 @@ func test_no_ghost_frame_beside_healthy_siblings() -> void:
 	assert_eq(excused, want,
 		"every KNOWN sheet must STILL be detected as ghosted — a missing one means its art was fixed (drop the entry) or the solidity read is broken (the check above is vacuous)")
 	assert_eq(offenders, [], "a frame this faint renders as nothing in battle")
+
+
+func test_the_solidity_read_sees_a_faint_frame() -> void:
+	## CONTROL: with KNOWN empty no shipped sheet proves the detector works, so a made one does.
+	var img := Image.create(16, 8, false, Image.FORMAT_RGBA8)
+	img.fill_rect(Rect2i(0, 0, 8, 8), Color(1, 1, 1, 1))
+	img.fill_rect(Rect2i(8, 0, 8, 8), Color(1, 1, 1, 0.3))
+	var sol := _frame_solidity(img, 8)
+	assert_eq(sol.size(), 2, "both frames are read")
+	assert_gte(float(sol[0]), HEALTHY_MIN, "the solid frame is healthy")
+	assert_lt(float(sol[1]), GHOST_MAX, "the faint one is caught")
 
 
 func test_known_ghost_list_has_not_gone_stale() -> void:
