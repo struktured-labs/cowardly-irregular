@@ -27,6 +27,7 @@ const HINTS = {
 	},
 	"advance_defer": {
 		"title": "Advance & Defer",
+		"touch_body": "Advance queues up to 4 actions in one turn (each costs AP), or 5 at a full bank (+4 AP). OK sends them off. Defer skips your turn and HALVES the damage you take that round. You gain +1 AP every turn either way; Defer banks it, because you spend none.",
 		"body": "Press {advance} to Advance — queue up to 4 actions in one turn (costs AP), or 5 at a full bank (+4 AP). Press {confirm} to commit the queue. Press {defer} to Defer — skip your turn and take HALF damage that round. You gain +1 AP every turn either way; Defer banks it, because you spend none.",
 	},
 	"group_attacks": {
@@ -35,6 +36,7 @@ const HINTS = {
 	},
 	"first_battle": {
 		"title": "Battle Controls",
+		"touch_body": "Tap a row, or tap a fighter to aim at it. OK confirms, Back cancels. Advance queues several actions in one turn. Defer skips the turn and halves the damage you take.",
 		"body": "Navigate menus with {move}. Confirm with {confirm}. Cancel with {cancel}. Use {advance} to queue multiple actions (Advance mode). Use {defer} to Defer — skip your turn and halve the damage you take.",
 	},
 	"first_boss": {
@@ -305,13 +307,18 @@ static func _control_name(ipm, action: String, fallback_key: String) -> String:
 	return "%s / %s" % [glyph, key] if glyph != "" and glyph != key else key
 
 
+## Where a button's name is the verb, "Press Advance to Advance" stutters, so a phone may have its own wording (cowir-story).
+static func words_of(raw_body: String, touch_body: String = "") -> String:
+	return touch_body if touch_body != "" and RealPads.touch_only() else resolve_tokens(raw_body)
+
+
 static func _present(parent: Node, hint_id: String, key: String) -> void:
 	var hint_data = HINTS[hint_id]
 	var hint = TutorialHint.new()
 	parent.add_child(hint)
-	hint.show_hint(key, hint_data["title"], resolve_tokens(hint_data["body"]), float(hint_data.get("min_dismiss", 0.0)))
+	hint.show_hint(key, hint_data["title"], words_of(str(hint_data["body"]), str(hint_data.get("touch_body", ""))), float(hint_data.get("min_dismiss", 0.0)))
 	if is_instance_valid(hint) and not hint.is_queued_for_deletion():
-		hint.follow_pad(str(hint_data["body"]))
+		hint.follow_pad(str(hint_data["body"]), str(hint_data.get("touch_body", "")))
 	# Auto-cleanup after dismissal
 	hint.hint_dismissed.connect(func(_id): hint.queue_free())
 	## Drain on BOTH paths: _exit_tree releases the active gate without emitting

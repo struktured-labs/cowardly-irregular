@@ -6,6 +6,8 @@ class_name VirtualGamepadClass
 ## something in this moment are shown, each with a word and the letter the prompts use.
 ## Presses real pad buttons (RealPads.TOUCH_ID), so everything a pad reaches, it reaches, and prompts name its buttons.
 
+## Advance is dim while a press on it would take no further action.
+var _can_advance: bool = true
 const TONES := {"go": Color(0.18, 0.59, 0.29), "stop": Color(0.74, 0.26, 0.26), "turn": Color(0.24, 0.34, 0.63), "calm": Color(0.29, 0.31, 0.41)}
 const COVER := Color(0.055, 0.055, 0.09)
 const EMULATED_MOUSE := -1  # the device id the engine gives a mouse made from a finger
@@ -300,6 +302,10 @@ func _retake_the_bars() -> void:
 func _process(delta: float) -> void:
 	if not _visible:
 		return
+	var can_advance := _context != "battle" or Win98Menu.advance_has_room(get_tree())
+	if can_advance != _can_advance:
+		_can_advance = can_advance
+		_face.queue_redraw()
 	_poll += delta / maxf(Engine.time_scale, 0.0001)
 	if _poll < CONTEXT_POLL:
 		return
@@ -367,6 +373,9 @@ func _draw_face() -> void:
 		var at: Vector2 = b["pos"]
 		var r: float = b["radius"]
 		var tone: Color = TONES[b["tone"]]
+		var idle: bool = key == "advance" and not _can_advance
+		if idle:
+			tone = tone.darkened(0.55)
 		if b["pressed"]:
 			tone = tone.lightened(0.35)
 		var over: bool = Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size).grow(-r * 0.4).has_point(at)
@@ -377,7 +386,7 @@ func _draw_face() -> void:
 		if word == "":  # a menu asks for this button by its letter
 			_word(font, letter, at, r * 0.6, r * 1.7, 0.95)
 		else:
-			_word(font, word, at, r * 0.5, r * 1.5, 1.0)
+			_word(font, word, at, r * 0.5, r * 1.5, 0.5 if idle else 1.0)
 	if _stick_home != null:
 		var base: Vector2 = _stick_from if _stick_finger != -1 else _stick_home
 		var reach := TouchLayout.STICK_RADIUS * _scale

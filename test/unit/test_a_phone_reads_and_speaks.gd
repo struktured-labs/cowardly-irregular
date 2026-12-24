@@ -145,3 +145,36 @@ func test_the_map_legend_closes_up_again() -> void:
 	assert_eq((map._legend_rows[1][1].position.y - map._legend_rows[0][1].position.y), before, "and close up when the phone is turned back")
 	map._bg.free()
 	map.free()
+
+
+func test_a_card_has_its_own_words_on_a_phone() -> void:
+	assert_eq(TouchLayout.CONTEXTS["battle"]["stick"], "upright", "PRECONDITION: held sideways a fight has no thumbstick")
+	for id in ["first_battle", "advance_defer"]:
+		var hint: Dictionary = TutorialHints.HINTS[id]
+		var said: String = TutorialHints.words_of(str(hint["body"]), str(hint["touch_body"]))
+		assert_eq(said, hint["touch_body"], id)
+		assert_false(said.contains("thumbstick") or said.contains("Press ") or said.contains("{"), said)
+	RealPads.touch_pad = false
+	assert_string_contains(TutorialHints.words_of(TutorialHints.HINTS["first_battle"]["body"], TutorialHints.HINTS["first_battle"]["touch_body"]), "arrow keys", "CONTROL: nobody else is told to tap")
+
+
+func _open_menu(rows: Array) -> Win98Menu:
+	var host := Control.new()
+	add_child_autofree(host)
+	var menu := Win98Menu.new()
+	host.add_child(menu)
+	menu.battle_mode = true
+	menu.is_root_menu = true
+	menu.menu_items.assign(rows)
+	return menu
+
+
+func test_advance_is_lit_only_while_the_queue_has_room() -> void:
+	assert_false(Win98Menu.advance_has_room(get_tree()), "no menu, nothing to add to")
+	var menu := _open_menu([{"id": "a", "label": "Attack"}])
+	menu._max_queue_size = 2
+	assert_true(Win98Menu.advance_has_room(get_tree()))
+	menu._queued_actions.append({"id": "a"})
+	assert_true(Win98Menu.advance_has_room(get_tree()), "one of two")
+	menu._queued_actions.append({"id": "a"})
+	assert_false(Win98Menu.advance_has_room(get_tree()), "full")
