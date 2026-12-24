@@ -59,7 +59,9 @@ func test_web_preset_excludes_all_size_offenders() -> void:
 
 
 func test_w1_w3_music_is_not_excluded() -> void:
-	var filter := _web_exclude_filter()
+	## Only the music patterns: a picture may have "medieval" in its name (battle_world1_medieval.png, which nothing loads).
+	var filter := ", ".join(Array(_web_exclude_filter().split(",")).filter(func(p): return str(p).contains("assets/audio/")))
+	assert_gt(filter.length(), 100, "CONTROL: the music patterns were found")
 	for pat in ["medieval", "suburban", "steampunk"]:
 		assert_false(filter.contains(pat),
 			"reachable-world (W1-W3) music must ship — '%s' found in the web exclude filter" % pat)

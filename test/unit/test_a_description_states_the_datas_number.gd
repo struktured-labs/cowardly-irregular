@@ -16,7 +16,6 @@ const RULES := [
 	["Summons (\\d+) ", "summon_count", "eq"],
 	["(\\d+)% max MP", "mp_restore_percent", "pct"],
 	["\\+(\\d+) AP", "ap_gain", "eq"],
-	["bank (\\d+) AP", "bp_gain", "eq"],
 	["up to (\\d+) deep", "max_depth", "eq"],
 	["take (\\d+)% max HP", "recoil_pct", "pct"],
 ]
@@ -103,3 +102,18 @@ func test_every_stated_number_is_read_or_declared() -> void:
 		if str(DECLARED[key]).strip_edges() == "":
 			stale.append("%s has no reason" % key)
 	assert_eq(stale, [], "a declared number that no description states any more (or has no reason)")
+
+
+## Stand Fast said "bank 1 AP" and passed here, because its bp_gain is 1 in the data; no code reads bp_gain (2026-12-23).
+func test_no_description_promises_the_unbuilt_ap_bank() -> void:
+	var promised := []
+	var with_field := 0
+	for id in _abilities():
+		var a = _abilities()[id]
+		if not a is Dictionary or not a.has("bp_gain"):
+			continue
+		with_field += 1
+		if "AP" in str(a.get("description", "")):
+			promised.append("%s: %s" % [id, a["description"]])
+	assert_gt(with_field, 0, "CONTROL: some ability still carries bp_gain")
+	assert_eq(promised, [], "bp_gain grants nothing, so the text may not offer AP")

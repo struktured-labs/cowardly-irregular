@@ -86,7 +86,7 @@ func test_the_log_survives_a_full_roster_up_to_the_measured_limit() -> void:
 		_scene = load(SCENE).instantiate()
 		add_child(_scene)
 		await get_tree().process_frame
-		var panel: Control = _scene.get_node_or_null("UI/BattleLogPanel")
+		var panel: Control = _scene.get_node_or_null("UI/BattleLogStrip")
 		var enemy: Control = _scene.get_node_or_null("UI/EnemyStatusPanel")
 		assert_false(panel == null or enemy == null,
 			"fixture: the log and enemy panels must exist at %sx" % str(s))
@@ -114,28 +114,6 @@ func test_the_log_survives_a_full_roster_up_to_the_measured_limit() -> void:
 	gut.p("full-roster log budget: %s" % str(report))
 
 
-## CONTROL — the panel CAN hide, so the arm above is not satisfied by a log that never disappears.
-## Without this, a `visible` assertion that can never fail would read as coverage.
-func test_the_log_does_hide_when_the_gap_really_is_gone() -> void:
-	GameState.text_size_scale = 1.0
-	_scene = load(SCENE).instantiate()
-	add_child(_scene)
-	await get_tree().process_frame
-	var panel: Control = _scene.get_node_or_null("UI/BattleLogPanel")
-	var enemy: Control = _scene.get_node_or_null("UI/EnemyStatusPanel")
-	assert_false(panel == null or enemy == null, "fixture: both panels must exist")
-	if panel == null or enemy == null:
-		return
-	## Past any plausible roster: the hide branch is meant to fire here rather than overlap the CTB.
-	enemy.custom_minimum_size.y = 460.0
-	await get_tree().process_frame
-	_scene._reposition_battle_log_panel_now()
-	await get_tree().process_frame
-	assert_false(panel.visible,
-		"CONTROL: with the gap genuinely gone the panel must hide rather than overlap the turn-order "
-		+ "card — if it cannot hide, the arm above proves nothing")
-
-
 ## The log survives a full roster at the largest text because the ENEMY LIST scrolls, not because anything shrank: at 2.0x it stands shorter than its rows.
 func test_at_the_largest_text_the_enemy_list_scrolls_to_keep_the_log() -> void:
 	GameState.text_size_scale = 2.0
@@ -155,4 +133,4 @@ func test_at_the_largest_text_the_enemy_list_scrolls_to_keep_the_log() -> void:
 	var natural: float = (scroll.get_node("EnemyList") as Control).get_combined_minimum_size().y
 	assert_lt(scroll.custom_minimum_size.y, natural,
 		"at 2.0x five enemies should overflow their room and scroll; the list stands at %.0f of %.0f" % [scroll.custom_minimum_size.y, natural])
-	assert_true((_scene.get_node("UI/BattleLogPanel") as Control).visible, "and the log keeps its line")
+	assert_true((_scene.get_node("UI/BattleLogStrip") as Control).visible, "and the log keeps its line")

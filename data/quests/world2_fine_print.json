@@ -101,14 +101,14 @@
     },
     {
       "step": 2,
-      "description": "Get a visitor credential for the Community Center.",
+      "description": "Get a visitor credential: find the mail carrier's lost package, or lead with a healer.",
       "type": "custom",
       "required_flag": "quest_world2_fine_print_credential_obtained",
       "flag_on_complete": "quest_world2_fine_print_credential_obtained"
     },
     {
       "step": 3,
-      "description": "Obtain Form 77-Gamma: Itinerant Wisdom Services.",
+      "description": "Get Form 77-Gamma, Itinerant Wisdom Services, at the Community Center.",
       "type": "custom",
       "required_flag": "quest_world2_fine_print_form_obtained",
       "flag_on_complete": "quest_world2_fine_print_form_obtained"
