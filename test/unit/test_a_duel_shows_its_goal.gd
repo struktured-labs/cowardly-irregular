@@ -1,0 +1,85 @@
+extends GutTest
+## The Cleric's duel is won by lasting eight rounds and the Bard's by three songs that land, and for the whole fight the enemy panel said only "Healthy":
+## a new player's attacks seemed to fail and nothing said how long was left (2026-12-24).
+
+const Fixture := preload("res://test/unit/helpers/battle_scene_fixture.gd")
+const BattleStateGuard := preload("res://test/unit/helpers/battle_state.gd")
+
+
+class Quiet extends "res://src/battle/BattleScene.gd":
+	func _start_test_battle() -> void:
+		pass
+
+
+var _guard = null
+var _terms: Dictionary
+var _round: int
+
+
+func before_each() -> void:
+	_guard = BattleStateGuard.new()
+	_guard.snapshot()
+	_terms = BattleManager._win_condition
+	_round = BattleManager.current_round
+
+
+func after_each() -> void:
+	BattleManager._win_condition = _terms
+	BattleManager.current_round = _round
+	_guard.restore()
+
+
+func _person(who: String) -> Combatant:
+	var c := Combatant.new()
+	c.initialize({"name": who, "max_hp": 500, "max_mp": 10, "attack": 10, "defense": 10, "magic": 10, "magic_defense": 10, "speed": 10})
+	c.job = {"id": "cleric", "name": who}
+	add_child_autofree(c)
+	return c
+
+
+func _words(node: Node) -> String:
+	var out := ""
+	if (node is RichTextLabel or node is Label) and node.visible:
+		out += node.text + "\n"
+	for child in node.get_children():
+		out += _words(child)
+	return out
+
+
+func _authored(id: String) -> Dictionary:
+	return (EncounterSystem.monster_database[id]["win_condition"] as Dictionary).duplicate()
+
+
+func test_the_panel_counts_what_wins_the_duel() -> void:
+	var hero := _person("Cleric")
+	var foe := _person("Wound")
+	foe.set_meta("monster_type", "cleric_survive_target")
+	var scene = Fixture.build(Quiet)
+	scene.party_members.assign([hero])
+	scene.test_enemies.assign([foe])
+	add_child_autofree(scene)
+	BattleManager.player_party.assign([hero])
+	BattleManager.enemy_party.assign([foe])
+	BattleManager._win_condition = {}
+	scene._create_battle_sprites()
+	var shown := func() -> String:
+		scene._update_ui()
+		return _words(scene._ui_manager._enemy_status_boxes[0])
+	assert_string_contains(shown.call(), "Healthy", "CONTROL: an ordinary fight says how the enemy is")
+
+	BattleManager._win_condition = _authored("cleric_survive_target")
+	var need := int(BattleManager._win_condition["value"])
+	BattleManager.current_round = 3
+	assert_string_contains(shown.call(), "Hold out 3/%d" % need)
+	assert_false(shown.call().contains("Healthy"), "a wound that cannot be hurt is not called healthy")
+	BattleManager.current_round = need
+	assert_string_contains(shown.call(), "Hold out %d/%d" % [need, need])
+	assert_true(BattleManager._evaluate_custom_win_condition(), "a full count is the round the duel is won")
+	BattleManager.current_round = need - 1
+	assert_false(BattleManager._evaluate_custom_win_condition(), "and one short of it is not")
+
+	BattleManager._win_condition = _authored("bard_hostile_courtier")
+	need = int(BattleManager._win_condition["value"])
+	assert_string_contains(shown.call(), "Swayed 0/%d" % need)
+	foe.set_meta("_swayed_stacks", 2)
+	assert_string_contains(shown.call(), "Swayed 2/%d" % need)

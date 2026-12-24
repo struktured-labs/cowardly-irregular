@@ -1107,6 +1107,8 @@ func _update_enemy_member_status(idx: int, enemy: Combatant) -> void:
 	if hp_label and hp_label is RichTextLabel:
 		if is_dead:
 			hp_label.text = "[color=%s]DEFEATED[/color]" % AccessibilityPalette.penalty_bbcode()
+		elif BattleManager.duel_goal(enemy) != "":
+			hp_label.text = "[color=magenta]%s[/color]" % BattleManager.duel_goal(enemy)  # "Healthy" on a wound that cannot be hurt read as failing
 		elif is_revealed:
 			var hp_percent = float(enemy.current_hp) / float(enemy.max_hp)
 			# Tick 230: BBCode color via AccessibilityPalette so the enemy HP tooltip matches the colorblind-aware visual HP bar palette (cyan/yellow/magenta in accessibility mode).
