@@ -371,7 +371,10 @@ var _command_menu: BattleCommandMenuClass = null
 var _results_display: BattleResultsDisplayClass = null
 
 ## Tutorial hints (persists across battles via static-like save)
-static var _hints_shown: Dictionary = {}  # {"hint_id": true}  # Static: persists across scene instances within a session. Intentional — hints show once per game session.
+## A log tip read once is remembered in the save, as the tutorial popups are; it came back with every launch of the game.
+const LOG_TIP_KEY := "tutorial_log_"
+## A save from before tips were remembered counts them all as read from here on, so a veteran is not taught the game again (cowir-main 2026-12-24).
+const LOG_TIPS_KNOWN_AFTER_WINS := 20
 
 ## Status effect icon containers (combatant -> HBoxContainer of icons)
 var _status_icon_containers: Dictionary = {}  # {Combatant: HBoxContainer}
@@ -2723,11 +2726,17 @@ func log_aside(message: String) -> void:
 	_record_log(message, false)
 
 
+static func _log_tip_was_read(hint_id: String) -> bool:
+	if GameState.game_constants.get(LOG_TIP_KEY + hint_id, false):
+		return true
+	return GameState.battles_won >= LOG_TIPS_KNOWN_AFTER_WINS and not GameState.game_constants.keys().any(func(k): return str(k).begins_with(LOG_TIP_KEY))
+
+
 func _show_hint(hint_id: String, text: String) -> void:
-	"""Show a one-time tutorial hint in the battle log"""
-	if _hints_shown.has(hint_id):
+	"""Show a one-time tutorial hint in the battle log. A New Game teaches again."""
+	if _log_tip_was_read(hint_id):
 		return
-	_hints_shown[hint_id] = true
+	GameState.game_constants[LOG_TIP_KEY + hint_id] = true
 	log_message("[color=gray][i]Tip: %s[/i][/color]" % text)
 
 
