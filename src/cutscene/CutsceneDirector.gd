@@ -405,6 +405,8 @@ func play_cutscene(cutscene_id: String, replay: bool = false) -> void:
 		_pre_cutscene_music = _world_bed_snapshot()
 		SoundManager.fade_out_music(0.3)
 		await get_tree().create_timer(0.3).timeout
+	elif _keeps_the_place(data):
+		_pre_cutscene_music = _world_bed_snapshot()
 	_take_the_owed_bed(data)
 
 	cutscene_started.emit(cutscene_id)
@@ -466,6 +468,8 @@ func play_cutscene_from_data(cutscene_id: String, data: Dictionary, replay: bool
 		_pre_cutscene_music = _world_bed_snapshot()
 		SoundManager.fade_out_music(0.3)
 		await get_tree().create_timer(0.3).timeout
+	elif _keeps_the_place(data):
+		_pre_cutscene_music = _world_bed_snapshot()
 	_take_the_owed_bed(data)
 
 	cutscene_started.emit(cutscene_id)
@@ -528,6 +532,8 @@ func _execute_step(step: Dictionary) -> void:
 			await _step_screen_flash(step)
 		"play_music":
 			_step_play_music(step)
+		"resume_music":
+			_step_resume_music(step)
 		"stop_music":
 			_step_stop_music(step)
 		"play_sfx":
@@ -1040,7 +1046,14 @@ func _take_the_owed_bed(data: Dictionary) -> void:
 		_bed_owed_by_the_next = {}
 
 
+## `place_music`: people standing in a real place keep its song under them. Unlike keep_music the bed is remembered, so a scene that stops it, or fights a duel, can give it back.
+func _keeps_the_place(data: Dictionary) -> bool:
+	return bool(data.get("place_music", false)) and not _replay and SoundManager != null
+
+
 func _should_fade_music_for(data: Dictionary) -> bool:
+	if _keeps_the_place(data):
+		return false
 	# A pop is an aside on the live map: the bed keeps playing unless the scene opts in with keep_music:false.
 	if str(data.get("presentation", "")) == PartyPop.PRESENTATION and not data.has("keep_music"):
 		return false
@@ -1134,8 +1147,19 @@ func _step_stop_music(_step: Dictionary) -> void:
 	_music_stopped_by_step = true
 	_own_music_track = ""
 	if SoundManager:
+		if SoundManager.has_method("drop_armed_area_bed"):
+			SoundManager.drop_armed_area_bed()  # a duel hands back a rebuilt map whose bed is armed
 		# Same length as the entry fade: a mid-scene stop_music was a click.
 		SoundManager.fade_out_music(0.3)
+
+
+## {"type":"resume_music","fade":2.5}: the place's own song, as it was when the scene began, comes back slowly after a silence.
+func _step_resume_music(step: Dictionary) -> void:
+	if _pre_cutscene_music.is_empty() or not SoundManager or _replay:
+		return
+	SoundManager.enter_slowly(float(step.get("fade", 2.0)))
+	SoundManager.restore_music_state(_pre_cutscene_music)
+	_music_stopped_by_step = false
 
 
 func _step_play_sfx(step: Dictionary) -> void:
@@ -2910,7 +2934,7 @@ const SKIP_DIP_IN_SEC: float = 0.25
 ## Set while a finished scene's black waits for the scene chained after it: its first visible step either fades (keeps it) or clears it.
 var _black_held_for_chain: bool = false
 ## Steps that put nothing on screen, so a held black stays up through them.
-const STEPS_THAT_SHOW_NOTHING := ["stop_music", "play_music", "play_sfx", "set_flag"]
+const STEPS_THAT_SHOW_NOTHING := ["stop_music", "resume_music", "play_music", "play_sfx", "set_flag"]
 ## A scene that ends on black lifts it at this pace once nothing chains, instead of snapping to the map.
 const END_ON_BLACK_FADE_IN_SEC: float = 0.5
 

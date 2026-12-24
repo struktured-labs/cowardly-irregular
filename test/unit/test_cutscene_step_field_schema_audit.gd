@@ -64,6 +64,7 @@ const STEP_SCHEMA := {
 	# Audio
 	"play_music":   {"required": ["track"], "optional": []},
 	"stop_music":   {"required": [], "optional": []},
+	"resume_music": {"required": [], "optional": ["fade"]},
 	"play_sfx":     {"required": ["sfx"], "optional": []},
 	# A small animated strip over the backdrop (the tiny crown), with its landing cue on a named frame.
 	"show_prop":    {"required": ["prop"], "optional": ["at", "scale", "sfx", "sfx_at_frame"]},

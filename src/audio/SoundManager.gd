@@ -3862,6 +3862,19 @@ func _hand_off_to_b() -> bool:
 ## Incoming-bed fade-in. Separate from _crossfade_tween (which owns the OUTGOING player B) so
 ## killing one never strands the other.
 var _fade_in_tween: Tween = null
+var _slow_entry_sec: float = 0.0
+var _slow_entry_until_msec: int = 0
+
+
+## The next bed to start comes up over `sec` instead of FADE_IN_DURATION. Lapses in a second, so a restore that finds its bed already playing leaves nothing behind.
+func enter_slowly(sec: float) -> void:
+	_slow_entry_sec = maxf(sec, 0.0)
+	_slow_entry_until_msec = Time.get_ticks_msec() + 1000
+
+
+## A map just loaded has armed its bed and not started it. Silence asked for now must not have it walk in a frame later.
+func drop_armed_area_bed() -> void:
+	_invalidate_pending_area_start()
 const FADE_IN_DURATION: float = 0.5
 const FADE_IN_FLOOR_DB: float = -40.0
 
@@ -3877,6 +3890,8 @@ func _kill_fade_in() -> void:
 ## quiet player never swells. The target is _music_base_db, which already carries the -10 dB
 ## ceiling and the user's slider.
 func _fade_in_music(target_db: float) -> void:
+	var over: float = _slow_entry_sec if Time.get_ticks_msec() < _slow_entry_until_msec else FADE_IN_DURATION
+	_slow_entry_until_msec = 0
 	_kill_fade_in()
 	if _music_player == null:
 		return
@@ -3887,7 +3902,7 @@ func _fade_in_music(target_db: float) -> void:
 	_fade_in_tween = create_tween()
 	# Mixer-clock subject: a bare envelope stretches by 1/time_scale while the audio it drives does not (9a883dcf).
 	_fade_in_tween.set_ignore_time_scale(true)
-	_fade_in_tween.tween_property(_music_player, "volume_db", target_db, FADE_IN_DURATION)
+	_fade_in_tween.tween_property(_music_player, "volume_db", target_db, over)
 
 
 ## Stop this bed if it is the one playing. A retried fight starts its own theme
