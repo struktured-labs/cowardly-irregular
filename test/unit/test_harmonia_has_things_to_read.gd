@@ -178,3 +178,75 @@ func test_nobody_in_harmonia_spoils_the_castle() -> void:
 				spoilers.append("%s: %s" % [n.get("npc_name"), said])
 	assert_gt(heard, 20, "CONTROL: the residents were heard, %d of them" % heard)
 	assert_eq(spoilers, [], "the castle is Theron's to reveal: %s" % [spoilers])
+
+
+## Night falls while the player stands in the village: people go and come only where nobody is looking (cowir-ai and cowir-sprites, 2026-12-24).
+func _names_of(v: Node) -> Array:
+	var out: Array = []
+	for n in v.npcs.get_children():
+		if n.get("npc_name") != null and not n.is_queued_for_deletion():
+			out.append(str(n.npc_name))
+	return out
+
+
+## A village by day whose camera sees only `around`, in cells.
+func _watched_village(around: Vector2i) -> Node:
+	GameState.day_phase = 0.3
+	var vp := SubViewport.new()
+	vp.size = Vector2i(320, 180)
+	vp.world_2d = World2D.new()
+	add_child_autofree(vp)
+	var v = load(VILLAGE).instantiate()
+	vp.add_child(v)
+	var eye := Camera2D.new()
+	vp.add_child(eye)
+	eye.global_position = Vector2(around * TILE)
+	eye.make_current()
+	eye.reset_smoothing()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	v.get_node("HoursClock").stop()
+	return v
+
+
+func test_night_falls_on_a_player_who_is_already_there() -> void:
+	var v: Node = await _watched_village(Vector2i(5, 3))
+	assert_true("Berit" in _names_of(v) and "Young Pip" in _names_of(v), "CONTROL: it is day")
+	v._keep_hours()
+	assert_true("Berit" in _names_of(v), "CONTROL: nothing changes while it stays day")
+	GameState.day_phase = 0.8
+	assert_true(GameState.is_night(), "CONTROL: night has fallen")
+	v._keep_hours()
+	for who in WORKERS + ["Young Pip", "Wandering Merchant"]:
+		assert_false(who in _names_of(v), "%s has gone home" % who)
+	assert_true("Lamplighter Tam" in _names_of(v), "and the lamplighter has come")
+	assert_true("Elder Theron" in _names_of(v), "CONTROL: those who keep no hours stay")
+	await get_tree().process_frame
+	GameState.day_phase = 0.3
+	v._keep_hours()
+	assert_true("Berit" in _names_of(v), "and in the morning she is back")
+	assert_false("Lamplighter Tam" in _names_of(v), "and he is not")
+	assert_eq(_names_of(v).count("Berit"), 1, "once")
+
+
+func test_nobody_vanishes_while_the_player_looks() -> void:
+	var v: Node = await _watched_village(Vector2i(23, 18))
+	GameState.day_phase = 0.8
+	v._keep_hours()
+	assert_true("Berit" in _names_of(v), "Berit is on screen, so she is still there")
+	assert_false("Gardener Nessa" in _names_of(v), "CONTROL: Nessa was out of sight, and left")
+	v.get_viewport().get_camera_2d().global_position = Vector2(5, 3) * TILE
+	v.get_viewport().get_camera_2d().force_update_scroll()
+	v._keep_hours()
+	assert_false("Berit" in _names_of(v), "she leaves once nobody is looking")
+
+
+func test_nobody_leaves_in_the_middle_of_a_talk() -> void:
+	var v: Node = await _watched_village(Vector2i(5, 3))
+	GameState.day_phase = 0.8
+	InputLockManager.push_lock("test_hours")
+	v._keep_hours()
+	assert_true("Berit" in _names_of(v), "a conversation holds everyone where they are")
+	InputLockManager.pop_lock("test_hours")
+	v._keep_hours()
+	assert_false("Berit" in _names_of(v), "CONTROL: and then she goes")
