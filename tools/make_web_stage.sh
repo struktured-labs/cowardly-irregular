@@ -93,6 +93,17 @@ if [ "${1:-}" = "--selftest" ]; then
     mk "$T/noread"; echo 'nothing here' > "$T/noread/src/SM.gd"; go "$T/noread" 24 32 24000 && r=0 || r=$?
     ok "a manifest that cannot be slimmed safely blocks, before any export" "$r $(calls "$T/noread")" "4 none"
     # The masters are damaged after the baseline: the tier copy is the last write before the check.
+    ok "a project without solos never calls the solo encoder" "$(command grep -c solo "$T/plain/tmp/out")" 0
+    solo() {
+        mk "$1"; mkdir -p "$1/assets/audio/music_solo"; echo master-s > "$1/assets/audio/music_solo/a.ogg"
+        printf '#!/usr/bin/env bash\n%s\n' "$2" > "$1/tools/make_web_solo.sh"; chmod +x "$1/tools/make_web_solo.sh"
+    }
+    solo "$T/solo" 'echo "solo-at-$1" > "$2/assets/audio/music_solo/a.ogg"'; go "$T/solo" --stage-only 24 32 24000 && r=0 || r=$?
+    ok "a solo is staged at the bed's bitrate" "$r $(cat "$T/solo/tmp/web_stage/assets/audio/music_solo/a.ogg")" "0 solo-at-24"
+    solo "$T/solobad" 'exit 4'; go "$T/solobad" 24 32 24000 && r=0 || r=$?
+    ok "a solo that is not fit to ship blocks, before any export" "$r $(calls "$T/solobad")" "4 none"
+    solo "$T/solohurt" 'echo hurt > assets/audio/music_solo/a.ogg'; go "$T/solohurt" --stage-only 24 32 24000 && r=0 || r=$?
+    ok "a damaged solo master blocks" "$r" 4
     for m in plain only; do
         mk "$T/hurt_$m"; sed -i 's|^cp "$TIER"/\*.ogg.*|&; echo hurt > assets/audio/music/a.ogg|' "$T/hurt_$m/tools/make_web_stage.sh"
         f=(); [ "$m" = plain ] || f=(--stage-only)
@@ -241,6 +252,11 @@ fi
 echo "[stage] 3/4 swapping audio + deriving the exclusion list"
 rm -f "$STAGE"/assets/audio/music/*.ogg
 cp "$TIER"/*.ogg "$STAGE/assets/audio/music/"
+# A song's solo version is crossfaded with its bed on one clock, so it takes the bed's encoding and must match its length.
+if [ -d assets/audio/music_solo ]; then
+    SOLO_BASELINE="$(./tools/check_masters_untouched.sh --sig assets/audio/music_solo)"
+    ./tools/make_web_solo.sh "$BITRATE" "$STAGE" || { echo "[stage] BLOCKED: a solo file is not fit to ship — see above." >&2; exit 4; }
+fi
 if [ -n "$VOICE_TIER" ]; then
     # Baselined the same way as music, and verified at the end: the voice masters live beside
     # every other sfx, so the WHOLE sfx dir is signed. No rm here — sfx holds 300+ files that are
@@ -347,6 +363,10 @@ verify_masters() {
     fi
     if [ -n "$VOICE_TIER" ] && ! ./tools/check_masters_untouched.sh --verify assets/audio/sfx "$SFX_BASELINE"; then
         echo "[stage] BLOCKED: the sfx/voice masters did not survive staging — see above." >&2
+        exit 4
+    fi
+    if [ -n "${SOLO_BASELINE:-}" ] && ! ./tools/check_masters_untouched.sh --verify assets/audio/music_solo "$SOLO_BASELINE"; then
+        echo "[stage] BLOCKED: the solo masters did not survive staging — see above." >&2
         exit 4
     fi
 }
