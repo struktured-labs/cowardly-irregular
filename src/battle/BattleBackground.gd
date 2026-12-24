@@ -689,6 +689,15 @@ static func load_layer_spec(folder: String) -> Dictionary:
 	return spec if spec is Dictionary else {}
 
 
+## A layer with `after` is drawn only once that story flag is set: Castle Harmonia is not seen from the village before Theron's reveal.
+static func layer_is_revealed(layer: Dictionary) -> bool:
+	var flag := str(layer.get("after", ""))
+	if flag == "":
+		return true
+	var gs: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("GameState")
+	return gs != null and bool(gs.game_constants.get(flag, false))
+
+
 ## Smallest whole-number scale at which the native art covers the viewport.
 static func integer_cover_scale(native: Vector2, viewport: Vector2) -> int:
 	if native.x <= 0.0 or native.y <= 0.0:
@@ -734,6 +743,8 @@ func _try_load_layered_backdrop() -> bool:
 	root.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var origin := ((vp - native * _layered_scale) * 0.5).floor()
 	for layer in layers:
+		if not layer_is_revealed(layer):
+			continue
 		var tex := load(folder + str(layer.get("texture", ""))) as Texture2D
 		if tex == null:
 			push_warning("[BG] layered backdrop %s: missing %s" % [folder, layer.get("texture", "")])

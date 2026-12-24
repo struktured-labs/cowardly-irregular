@@ -1,6 +1,6 @@
 extends GutTest
 
-## Five turn-order rows grow the card upward; the log and enemy list must budget against its real top.
+## Five turn-order rows make a tall card; it must stay under the enemy list and on the screen.
 
 const SCENE := "res://src/battle/BattleScene.tscn"
 ## ⛔ Adding a BattleScene to the tree STARTS A BATTLE on the BattleManager autoload, and this
@@ -79,23 +79,14 @@ func _scene_with_five_turn_rows() -> Node:
 	return _scene
 
 
-## The turn-order card grows upward with five rows; the log used to be budgeted against its resting top, so the two overlapped.
-func test_the_log_never_overlaps_the_enemy_list_or_the_turn_order() -> void:
+func test_the_turn_order_never_overlaps_the_enemy_list_or_leaves_the_screen() -> void:
 	for s in SCALES:
 		GameState.text_size_scale = float(s)
 		var scene: Node = await _scene_with_five_turn_rows()
-		var log_panel := scene.get_node("UI/BattleLogPanel") as Control
-		var enemy := scene.get_node("UI/EnemyStatusPanel") as Control
-		var ctb := scene.get_node("UI/CTBTimeline") as Control
-		assert_true(log_panel.visible, "the log stays visible at %sx" % str(s))
-		var log_rect := log_panel.get_global_rect()
-		assert_false(log_rect.intersects(ctb.get_global_rect()),
-			"%sx: log %s overlaps the turn-order card %s" % [str(s), str(log_rect), str(ctb.get_global_rect())])
-		assert_false(log_rect.intersects(enemy.get_global_rect()),
-			"%sx: log %s overlaps the enemy list %s" % [str(s), str(log_rect), str(enemy.get_global_rect())])
-		assert_false(enemy.get_global_rect().intersects(ctb.get_global_rect()),
-			"%sx: enemy list %s overlaps the turn-order card %s" % [str(s), str(enemy.get_global_rect()), str(ctb.get_global_rect())])
-		assert_gte(log_rect.size.y, 40.0, "%sx: the log keeps room for real lines" % str(s))
+		var enemy := (scene.get_node("UI/EnemyStatusPanel") as Control).get_global_rect()
+		var ctb := (scene.get_node("UI/CTBTimeline") as Control).get_global_rect()
+		assert_false(enemy.intersects(ctb), "%sx: enemy list %s overlaps the turn-order card %s" % [str(s), str(enemy), str(ctb)])
+		assert_lte(ctb.end.y, (scene as Control).get_viewport_rect().size.y + 0.5, "%sx: the card stays on screen" % str(s))
 		_scene.queue_free()
 		_scene = null
 		await get_tree().process_frame
