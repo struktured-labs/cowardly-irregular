@@ -7,6 +7,8 @@ class_name OverworldMinimap
 
 const MAP_SIZE: float = 120.0  # Minimap display size in pixels
 const LEGEND_FONT_SIZE := 14
+const LABEL_FONT_SIZE := 7
+const LABEL_LINES_AWAY := 6  ## half lines a name may stand above or below its dot
 const LEGEND_PITCH := 14  ## the authored row pitch; it grows with the legend's font so rows never overlap
 var _legend_rows: Array = []  ## [dot, label] per row, re-laid-out on a Text Size change
 var _legend_origin := Vector2.ZERO
@@ -251,30 +253,35 @@ func _add_dot(world_pos: Vector2, color: Color) -> Vector2:
 	return map_pos
 
 
+## Beside its own dot, as near as it fits: right or left of it, then a line further up or down. It used to step down and wrap to
+## the panel's top, so Ironhaven's name stood in the far corner beside two other towns.
 func _place_poi_label(map_pos: Vector2, label_text: String, color: Color) -> void:
-	# Clamp inside the panel + stack below colliding neighbors — right-edge labels (Shadow/Fire) bled past the border and cave+village pairs overlapped in the v3.33.94 web-smoke shot.
-	var est := Vector2(label_text.length() * 4.5 + 2.0, 9.0)
-	var panel := Rect2(_bg.position + Vector2(4, 4), Vector2(MAP_SIZE, MAP_SIZE))
-	var pos := map_pos + Vector2(DOT_SIZE, -4)
-	pos.x = clampf(pos.x, panel.position.x, panel.end.x - est.x)
-	pos.y = clampf(pos.y, panel.position.y, panel.end.y - est.y)
-	var guard := 0
-	while guard < 8 and _overlaps_placed_label(Rect2(pos, est)):
-		pos.y += est.y
-		if pos.y + est.y > panel.end.y:
-			pos.y = panel.position.y
-		guard += 1
-	_label_rects.append(Rect2(pos, est))
 	var lbl = Label.new()
 	lbl.text = label_text
-	lbl.add_theme_font_size_override("font_size", 7)
+	lbl.add_theme_font_size_override("font_size", LABEL_FONT_SIZE)
 	lbl.add_theme_color_override("font_color", color.lightened(0.3))
 	lbl.add_theme_constant_override("outline_size", 1)
 	lbl.add_theme_color_override("font_outline_color", Color.BLACK)
-	lbl.position = pos
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.add_child(lbl)
 	_labels.append(lbl)
+	## Measured, not guessed per letter: a wide name ran over the map's edge.
+	var est := Vector2(ceilf(lbl.get_combined_minimum_size().x), 9.0)
+	var panel := Rect2(_bg.position + Vector2(4, 4), Vector2(MAP_SIZE, MAP_SIZE))
+	var right := map_pos + Vector2(DOT_SIZE, -4)
+	var pos := Vector2(clampf(right.x, panel.position.x, panel.end.x - est.x), clampf(right.y, panel.position.y, panel.end.y - est.y))
+	var best := INF
+	for line in range(-LABEL_LINES_AWAY, LABEL_LINES_AWAY + 1):
+		for x in [right.x, map_pos.x - est.x / 2.0, map_pos.x - DOT_SIZE - est.x, panel.end.x - est.x, panel.position.x]:
+			var at := Rect2(Vector2(x, right.y + line * est.y / 2.0), est)
+			if not panel.encloses(at) or _overlaps_placed_label(at):
+				continue
+			var away: float = map_pos.distance_to(map_pos.clamp(at.position, at.end)) + (0.0 if x == right.x else 1.0)
+			if away < best:
+				best = away
+				pos = at.position
+	_label_rects.append(Rect2(pos, est))
+	lbl.position = pos
 
 
 ## A label must clear other labels AND every marker footprint — a name sitting on top of a dot is
