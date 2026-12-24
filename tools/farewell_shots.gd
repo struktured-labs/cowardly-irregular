@@ -1,37 +1,53 @@
 extends SceneTree
 
-## Frames of the four Masterite farewells, played by the real director on the real village. Run through tools/farewell_shots.sh.
+## Frames of the World 1 ending's scenes, played by the real director on the map each belongs to. Run through tools/farewell_shots.sh [scene ids...].
 
-const VILLAGES := {"warden": "Sandrift", "tempo": "Eldertree", "arbiter": "Grimhollow", "curator": "Ironhaven"}
+const MAPS := {
+	"world1_warden_defeat": "maps/villages/SandriftVillage", "world1_tempo_defeat": "maps/villages/EldertreeVillage",
+	"world1_arbiter_defeat": "maps/villages/GrimhollowVillage", "world1_curator_defeat": "maps/villages/IronhavenVillage",
+	"world1_fragment_warden": "maps/villages/SandriftVillage", "world1_chapter9": "maps/dungeons/CastleHarmonia",
+	"world2_prologue": "exploration/SuburbanOverworld", "demo_end": "exploration/SuburbanOverworld"}
+const SHOTS := 16
 
 
 func _init() -> void:
 	var out := ProjectSettings.globalize_path("res://tmp/farewell_shots")
 	DirAccess.make_dir_recursive_absolute(out)
-	create_timer(150.0).timeout.connect(func(): print("[shot] out of time"); quit(1))
+	var asked := OS.get_cmdline_user_args()
+	create_timer(400.0).timeout.connect(func(): print("[shot] out of time"); quit(1))
 	await process_frame
 	await process_frame
-	for arch in VILLAGES:
-		var v: Node = load("res://src/maps/villages/%sVillage.gd" % VILLAGES[arch]).new()
+	var gs := root.get_node("GameState")
+	for id in MAPS:
+		if not asked.is_empty() and not id in asked:
+			continue
+		gs.current_world = 2 if str(MAPS[id]).contains("Suburban") else 1
+		var v: Node = load("res://src/%s.gd" % MAPS[id]).new()
 		root.add_child(v)
 		current_scene = v
-		for _i in 20:
+		for _i in 30:
 			await process_frame
 		var d = load("res://src/cutscene/CutsceneDirector.gd").new()
 		root.add_child(d)
 		await process_frame
-		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/cutscenes/world1_%s_defeat.json" % arch))
+		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/cutscenes/%s.json" % id))
 		data["steps"] = data["steps"].filter(func(s): return s.get("type") != "set_flag")
-		d.play_cutscene_from_data("shot_%s" % arch, data)
-		for shot in 14:
-			await create_timer(1.6).timeout
-			root.get_viewport().get_texture().get_image().save_png("%s/%s_%02d.png" % [out, arch, shot])
-			for down in [true, false]:
-				var e := InputEventAction.new()
-				e.action = "ui_accept"
-				e.pressed = down
-				Input.parse_input_event(e)
-				await process_frame
+		var over := [false]
+		d.cutscene_finished.connect(func(_id): over[0] = true)
+		d.play_cutscene_from_data("shot_%s" % id, data)
+		for shot in SHOTS:
+			await create_timer(1.5).timeout
+			root.get_viewport().get_texture().get_image().save_png("%s/%s_%02d.png" % [out, id, shot])
+			if over[0]:
+				break
+			for press in 2:
+				for down in [true, false]:
+					var e := InputEventAction.new()
+					e.action = "ui_accept"
+					e.pressed = down
+					Input.parse_input_event(e)
+					await process_frame
+		print("[shot] SCREEN %s: over=%s" % [id, over[0]])
 		d.queue_free()
 		v.queue_free()
 		await process_frame
