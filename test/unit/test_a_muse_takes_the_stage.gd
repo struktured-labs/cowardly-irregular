@@ -55,7 +55,7 @@ func _alone(id: String, quick: bool = false, audience: Array = []) -> MuseCameo:
 
 
 func test_every_muse_comes_on_plays_and_is_gone() -> void:
-	assert_eq(MuseSystem.roster().size(), 8, "CONTROL: the whole roster")
+	assert_eq(MuseSystem.roster().size(), 9, "CONTROL: the whole roster")
 	for id in MuseSystem.roster():
 		var m := _alone(id)
 		m.advance(MuseCameo.ARRIVE + 0.01)
