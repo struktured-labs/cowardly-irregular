@@ -35,6 +35,12 @@
       "duration": 0.6
     },
     {
+      "type": "show_figure",
+      "monster": "chancellor_mordaine",
+      "at": [0.5, 0.8],
+      "scale": 4
+    },
+    {
       "type": "narration",
       "text": "She is already looking at you. She was already looking at you before the doors opened. You were expected."
     },

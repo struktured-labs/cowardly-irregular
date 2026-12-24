@@ -82,3 +82,17 @@ func test_a_skip_shows_nothing_and_leaves_the_room() -> void:
 	await _d._step_glimpse({"still": "maple_heights_street"})
 	assert_eq(_shown(), "throne_room")
 	_d._skipping = false
+
+
+func test_she_is_there_when_the_doors_open_and_she_is_looking_at_you() -> void:
+	var steps: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/cutscenes/world1_throne_room_approach.json"))["steps"]
+	var shown := -1
+	var told := -1
+	for i in steps.size():
+		if str(steps[i].get("type", "")) == "show_figure" and str(steps[i].get("monster", "")) == WHO:
+			shown = i
+		if str(steps[i].get("text", "")).begins_with("She is already looking at you"):
+			told = i
+	assert_gt(told, -1, "CONTROL: the line is in the scene")
+	assert_gt(shown, -1, "she is on screen")
+	assert_lt(shown, told, "before the line that says so")
