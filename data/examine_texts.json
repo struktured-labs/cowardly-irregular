@@ -88,7 +88,7 @@
       "scene": "harmonia_village",
       "prop": "door",
       "name": "The Green House",
-      "text": "Somebody is humming inside. Nobody answers."
+      "text": "Somebody is humming inside. Nobody answers. When you stop knocking, the humming goes back to the start of the tune."
     },
     "cartographer_rejected_drafts": {
       "world": 1,

@@ -108,7 +108,7 @@ func _people(night: bool) -> Dictionary:
 	return out
 
 
-const WORKERS := ["Berit", "Market Seller Odette", "Gardener Nessa", "Wheelwright Osric", "Hoop Boy Wim"]
+const WORKERS := ["Berit", "Market Seller Odette", "Gardener Nessa", "Wheelwright Corbin", "Hoop Boy Wim"]
 
 
 func test_the_lawns_have_people_by_day_and_they_go_home_at_night() -> void:

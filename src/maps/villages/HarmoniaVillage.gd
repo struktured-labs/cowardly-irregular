@@ -1023,7 +1023,7 @@ const _WORKING_VILLAGERS := [
 		"The castle sent its sheets down. Four hundred years of sheets.",
 		"They asked nicely. Nobody up there has ever asked nicely."
 	]],
-	["Market Seller Odette", "merchant", "young_woman", Vector2i(19, 25), [
+	["Market Seller Odette", "merchant", "young_woman", Vector2(19.5, 25), [
 		"Turnips and onions. The rest is a list of things I don't have.",
 		"The carts stopped coming three weeks ago. I still set out the empty baskets. It looks like optimism."
 	], [
@@ -1043,7 +1043,7 @@ const _WORKING_VILLAGERS := [
 		"She taxed by the row, you know. So everyone planted one very long row.",
 		"I'm going to dig a second row. Just because."
 	]],
-	["Wheelwright Osric", "villager", "old_man", Vector2i(32, 27), [
+	["Wheelwright Corbin", "villager", "old_man", Vector2i(32, 27), [
 		"Chewed. Not cracked, not split. CHEWED. In forty years I've never had to order a wheel by flavour.",
 		"Marta wants it by Friday. I told her Friday was up to the rats."
 	], [
@@ -1070,5 +1070,5 @@ func _setup_working_villagers(after_cave: bool, chancellor_gone: bool, night: bo
 		npcs.add_child(npc)
 	var hoop: Array[Vector2] = [Vector2(18 * TILE_SIZE, 19 * TILE_SIZE), Vector2(21 * TILE_SIZE, 19 * TILE_SIZE)]
 	npcs.add_child(_create_wandering_npc("Hoop Boy Wim", "child",
-		"I can go all the way there AND back. I've done it nine hundred times. Nobody's told me what it's for.", hoop, "child", "villager"))
+		"I can go all the way there AND back. I've done it nine hundred times. Nobody's told me what it's for.", hoop, "child", "child"))
 
