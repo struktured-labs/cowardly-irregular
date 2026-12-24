@@ -8,7 +8,7 @@ extends RefCounted
 ## key: what the pad presses it as · button: the real one · word: what it does here.
 const CATALOG := {
 	"ok": {"key": "ui_accept", "button": JOY_BUTTON_B, "word": "OK", "tone": "go"},
-	"talk": {"key": "ui_accept", "button": JOY_BUTTON_B, "word": "Talk", "tone": "go"},
+	"talk": {"key": "ui_accept", "button": JOY_BUTTON_B, "word": "OK", "tone": "go"},
 	"back": {"key": "ui_cancel", "button": JOY_BUTTON_A, "word": "Back", "tone": "stop"},
 	"stop": {"key": "ui_cancel", "button": JOY_BUTTON_A, "word": "Stop", "tone": "stop"},
 	"defer": {"key": "battle_defer", "button": JOY_BUTTON_LEFT_SHOULDER, "word": "Defer", "tone": "turn"},
@@ -37,6 +37,7 @@ const CONTEXTS := {
 	"field_chat": {"left_top": ["chat"], "left_bottom": [], "right_top": ["menu"], "right_bottom": ["talk"], "stick": "always"},
 	"grind": {"left_top": ["pause"], "left_bottom": ["stop"], "right_top": ["rules"], "right_bottom": ["turbo"], "stick": "never"},
 	"scene": {"left_top": [], "left_bottom": [], "right_top": [], "right_bottom": ["ok", "back"], "stick": "always"},
+	"title": {"left_top": [], "left_bottom": [], "right_top": [], "right_bottom": ["ok", "back"], "stick": "always"},
 	"menu": {"left_top": ["l", "select"], "left_bottom": [], "right_top": ["r", "start"], "right_bottom": ["ok", "back", "y", "x"], "stick": "always"},
 }
 
@@ -47,6 +48,15 @@ const EDGE := 7.0
 const STICK_RADIUS := 60.0
 ## Below the picture, this much is room enough for the handheld layout.
 const UPRIGHT_ROOM := 295.0
+## Upright the picture hangs at the top, below the clock and the camera hole, and leaves the rest to the thumbs.
+const UPRIGHT_TOP := 52.0
+
+
+## How far the engine's centred picture is moved on this screen, in window pixels.
+static func picture_shift(window: Vector2, picture: Rect2, thumb: float) -> Vector2:
+	if window.y <= window.x or picture.position.y <= UPRIGHT_TOP * thumb:
+		return Vector2.ZERO
+	return Vector2(0, UPRIGHT_TOP * thumb - picture.position.y).round()
 
 
 static func is_upright(window: Vector2, picture: Rect2, thumb: float) -> bool:
@@ -66,7 +76,7 @@ static func plan(window: Vector2, picture: Rect2, context: String, thumb: float)
 		entry["radius"] = spots[name][1]
 		buttons.append(entry)
 	var steers: bool = ctx["stick"] == "always" or (ctx["stick"] == "upright" and upright)
-	var home := Vector2(maxf(95.0 * thumb, picture.position.x * 0.5), window.y - 92.0 * thumb)
+	var home := Vector2(100.0, 0.0) * thumb + Vector2(0, window.y - 112.0 * thumb) if upright else Vector2((STICK_RADIUS + EDGE) * thumb, window.y - 76.0 * thumb)
 	var zone := Rect2()
 	if steers:
 		zone = Rect2(0, picture.end.y, window.x * 0.5, window.y - picture.end.y) if upright else Rect2(0, window.y * 0.3, window.x * 0.45, window.y * 0.7)

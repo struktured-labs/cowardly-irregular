@@ -987,7 +987,7 @@ func _rows_fitting_from(first: int, px: int) -> int:
 
 ## A one-line row: the height every row had before names could wrap. Icons are sized from it.
 func _line_row_height() -> int:
-	var text_h := maxi(ITEM_HEIGHT, _drawn_line_height(_row_label_font_size()))
+	var text_h := maxi(maxi(ITEM_HEIGHT, TextScale.touch_row_px), _drawn_line_height(_row_label_font_size()))
 	if _menu_has_icons():
 		return maxi(text_h, ICON_PX)
 	return text_h
@@ -2596,6 +2596,8 @@ static func hint_text() -> String:
 	# "Ⓨ Speed · [Select] Auto" — a pad glyph and a pad button, neither of which exists on a
 	# keyboard. The real keys are ` and Tab. face_glyph_for_index falls back to the xbox family
 	# rather than "?", so the HINT_DEFAULT_TEXT path never ran and the [X] literal was moot.
+	if RealPads.touch_only():
+		return ""  # the buttons on the screen say it themselves
 	if RealPads.none():
 		return _keyboard_hint_text()
 	if not InputProfileManager:

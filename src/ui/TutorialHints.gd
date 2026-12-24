@@ -222,11 +222,13 @@ static func resolve_tokens(text: String) -> String:
 		out = out.replace("{advance}", Win98Menu.REMOTE_ADVANCE).replace("{defer}", "Defer in the menu").replace("{move}", "the D-pad")
 	out = out.replace("{confirm}", _control_name(ipm, "ui_accept", "X"))
 	out = out.replace("{cancel}", _control_name(ipm, "ui_cancel", "Z"))
-	out = out.replace("{move}", "D-pad, left stick or the arrow keys")
+	out = out.replace("{move}", "the thumbstick" if RealPads.touch_only() else "D-pad, left stick or the arrow keys")
 	out = out.replace("{menu}", _control_name(ipm, "ui_menu", "Enter"))
 	## A PAD's menu button even with no pad attached: "{menu}" fell back to Enter, so the tip said "on a pad, Enter".
 	var start_name: String = ipm.button_name_for_index(JOY_BUTTON_START) if ipm != null and ipm.has_method("button_name_for_index") else ""
 	out = out.replace("{menu_pad}", start_name if start_name != "" else "Start")
+	if RealPads.touch_only():
+		out = out.replace("the menu ({field_menu})", "the {field_menu}")
 	out = out.replace("{field_menu}", _field_menu_name(ipm))
 	out = out.replace("{defer}", _control_name(ipm, "battle_defer", "Q"))
 	out = out.replace("{advance}", _control_name(ipm, "battle_advance", "W"))
@@ -259,7 +261,7 @@ static func _options_name(ipm) -> String:
 	var r: String = str(ipm.button_name_for_index(JOY_BUTTON_RIGHT_SHOULDER))
 	if l == "" or r == "":
 		return generic
-	return "%s/%s or the O key" % [l, r]
+	return "%s/%s" % [l, r] if RealPads.touch_only() else "%s/%s or the O key" % [l, r]
 
 
 ## The OVERWORLD menu (Quest Log, Party, Items) — not {menu}, which is ui_menu and opens SETTINGS
@@ -278,6 +280,8 @@ static func _field_menu_name(ipm, device_name: String = "") -> String:
 	var bound: Array = ipm.get_current_button_indices(FieldMenuKey.FIELD_MENU_ACTION)
 	var idx: int = int(bound[0]) if not bound.is_empty() else FieldMenuKey.TOGGLE_PAD_BUTTON
 	var pad: String = str(ipm.face_glyph_for_index(idx, device_name))
+	if device_name == "" and RealPads.touch_only():
+		return str(RealPads.touch_words.get(idx, pad))
 	return "%s / %s" % [pad, key] if pad != "" and pad != "?" else key
 
 
@@ -296,6 +300,8 @@ static func _control_name(ipm, action: String, fallback_key: String) -> String:
 	if RealPads.none():
 		return key
 	var glyph: String = ipm.hint_for_action(action)
+	if glyph != "" and RealPads.touch_only():
+		return glyph
 	return "%s / %s" % [glyph, key] if glyph != "" and glyph != key else key
 
 

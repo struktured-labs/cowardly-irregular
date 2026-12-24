@@ -25,6 +25,7 @@ var _context := ""
 var _scale: float = 1.0  # picture pixels in one thumb pixel
 var _built_for: Vector2 = Vector2.ZERO
 var _bars: Array[Rect2] = []
+var _shift: Vector2 = Vector2.ZERO  # window pixels the picture is moved from where the engine centres it
 var _listens_to_window := false
 var _face: Control = null
 var _poll: float = 0.0
@@ -62,8 +63,10 @@ func _is_touch_device() -> bool:
 func _build() -> void:
 	_visible = true
 	_context = _read_context()
-	var picture := _picture()
 	var window: Vector2 = _window_size()
+	_shift = Vector2.ZERO
+	_shift = TouchLayout.picture_shift(window, _picture(), _thumb()) if _may_take_the_bars() else Vector2.ZERO
+	var picture := _picture()
 	var to_picture := _to_picture()
 	_built_for = window
 	_scale = _thumb() * to_picture.get_scale().x
@@ -82,7 +85,43 @@ func _build() -> void:
 		add_child(_face)
 	_take_the_bars(window, picture, to_picture)
 	_face.queue_redraw()
+	_grow_the_text(_scale)
+	_teach_the_words()
 	_announce(true)
+	print("[TOUCH] %s: %s, picture %s in %s, bars %s" % [_context, ", ".join(PackedStringArray(_buttons.values().map(func(b): return b["name"]))), picture, window, "ours" if not _bars.is_empty() else "none"])
+
+
+## A prompt says what the button says. Where a menu wants L, R, X or Y the letter IS the name, so those keep it.
+func _teach_the_words() -> void:
+	var words := {}
+	for key in _buttons:
+		if _buttons[key]["word"] != "":
+			words[int(_buttons[key]["button"])] = _buttons[key]["word"]
+	if words == RealPads.touch_words:
+		return
+	RealPads.touch_words = words
+	if RealPads.touch_pad:
+		_tell_the_prompts(true)
+
+
+## `per_thumb`: picture pixels in one thumb pixel. A phone held sideways has 1.8 of them, upright 3.3, a tablet 1.2.
+func _grow_the_text(per_thumb: float) -> void:
+	var factor := 2.0 if per_thumb > 2.4 else (1.5 if per_thumb > 1.5 else 0.0)
+	var smallest := roundi(11.0 * per_thumb) if factor == 1.5 else 0
+	var row := 48 if factor > 0.0 else 0
+	if factor == TextScale.touch_factor and smallest == TextScale.touch_min_px and row == TextScale.touch_row_px:
+		return
+	TextScale.touch_factor = factor
+	TextScale.touch_min_px = smallest
+	TextScale.touch_row_px = row
+	if GameState:
+		GameState.text_size_scale_changed.emit.call_deferred(maxf(GameState.text_size_scale, factor))
+
+
+func _tell_the_prompts(shown: bool) -> void:
+	var ipm := get_node_or_null("/root/InputProfileManager")
+	if ipm:
+		ipm.input_device_changed.emit.call_deferred(shown)
 
 
 ## Window pixels in one thumb pixel. A browser and Android both draw at the screen's own density.
@@ -100,7 +139,7 @@ func _window_size() -> Vector2:
 
 ## From window pixels to the coordinates the whole game is laid out in. Bars lie at negative ones.
 func _to_picture() -> Transform2D:
-	return get_window().get_final_transform().affine_inverse() if _listens_to_window else Transform2D.IDENTITY
+	return get_window().get_final_transform().affine_inverse() * Transform2D(0.0, -_shift) if _listens_to_window else Transform2D.IDENTITY
 
 
 func _picture() -> Rect2:
@@ -113,7 +152,7 @@ func _picture() -> Rect2:
 func _take_the_bars(window: Vector2, picture: Rect2, to_picture: Transform2D) -> void:
 	_bars.clear()
 	picture_uv = Vector4(0, 0, 1, 1)
-	if not _listens_to_window or DisplayServer.get_name() == "headless":
+	if not _may_take_the_bars():
 		return
 	for bar in [Rect2(0, 0, picture.position.x, window.y), Rect2(picture.end.x, 0, window.x - picture.end.x, window.y),
 			Rect2(0, 0, window.x, picture.position.y), Rect2(0, picture.end.y, window.x, window.y - picture.end.y)]:
@@ -125,11 +164,16 @@ func _take_the_bars(window: Vector2, picture: Rect2, to_picture: Transform2D) ->
 	picture_uv = Vector4(picture.position.x / window.x, picture.position.y / window.y, picture.size.x / window.x, picture.size.y / window.y)
 
 
+func _may_take_the_bars() -> bool:
+	return _listens_to_window and DisplayServer.get_name() != "headless"
+
+
 func _give_the_bars_back() -> void:
 	if _bars.is_empty():
 		return
 	_bars.clear()
 	picture_uv = Vector4(0, 0, 1, 1)
+	_shift = Vector2.ZERO
 	var picture := _picture()
 	_render_root(picture.size, picture, Vector2.ZERO)
 
@@ -160,9 +204,10 @@ func _announce(shown: bool) -> void:
 		return
 	RealPads.touch_pad = shown
 	Input.emulate_mouse_from_touch = not shown
-	var ipm := get_node_or_null("/root/InputProfileManager")
-	if ipm:
-		ipm.input_device_changed.emit.call_deferred(shown)
+	if not shown:
+		RealPads.touch_words = {}
+		_grow_the_text(0.0)
+	_tell_the_prompts(shown)
 
 
 func _hide_pad() -> void:
@@ -187,7 +232,7 @@ func _on_window_input(event: InputEvent) -> void:
 	if _visible and _is_other_hardware(event):
 		_hide_pad()
 	elif event is InputEventScreenTouch or event is InputEventScreenDrag:
-		_handle_touch(event.xformed_by(_to_picture()), event.position)
+		_handle_touch(event.xformed_by(_to_picture()), event.position - _shift)  # the engine still looks for the picture in the middle
 
 
 ## ⛔ LIFTS EVERY FINGER THE PAD IS STILL HOLDING. A release only ever arrives as a touch-UP event,
@@ -263,6 +308,18 @@ func _process(delta: float) -> void:
 	if _touch_map.is_empty() and _stick_finger == -1 and _read_context() != _context:
 		_teardown()
 		_build()
+	_mention_the_other_way()
+
+
+## Upright everything works and nothing is large. Said once, and never again.
+const TURN_FLAG := "phone_turn_mentioned"
+
+func _mention_the_other_way() -> void:
+	if not _context.begins_with("field") or GameState == null or GameState.game_constants.get(TURN_FLAG, false):
+		return
+	if _built_for.y > _built_for.x and TextScale.touch_factor >= 2.0 and Toast:
+		GameState.game_constants[TURN_FLAG] = true
+		Toast.show(self, "Turn your phone sideways for a bigger picture")
 
 
 ## Which screen the player is on, as TouchLayout.CONTEXTS names them.
@@ -289,6 +346,8 @@ static func context_for(gl: Node) -> String:
 			return "grind"
 		gl.LoopState.CUTSCENE:
 			return "scene"
+		gl.LoopState.TITLE:
+			return "menu" if gl._field_modal_open() else "title"
 		gl.LoopState.EXPLORATION:
 			if gl._a_screen_owns_the_field():
 				return "menu"
@@ -315,17 +374,18 @@ func _draw_face() -> void:
 		_face.draw_arc(at, r, 0.0, TAU, 40, Color(1, 1, 1, 0.55), maxf(1.5, r * 0.05), true)
 		var letter: String = InputProfileManager.button_name_for_index(b["button"], RealPads.TOUCH_NAME) if InputProfileManager else ""
 		var word: String = b["word"]
-		if word == "":
+		if word == "":  # a menu asks for this button by its letter
 			_word(font, letter, at, r * 0.6, r * 1.7, 0.95)
 		else:
-			_word(font, word, at - Vector2(0, r * 0.12), r * 0.46, r * 1.75, 1.0)
-			_word(font, letter, at + Vector2(0, r * 0.5), r * 0.32, r * 1.2, 0.6)
+			_word(font, word, at, r * 0.5, r * 1.5, 1.0)
 	if _stick_home != null:
 		var base: Vector2 = _stick_from if _stick_finger != -1 else _stick_home
 		var reach := TouchLayout.STICK_RADIUS * _scale
-		_face.draw_circle(base, reach, Color(0.16, 0.18, 0.28, 0.5))
-		_face.draw_arc(base, reach, 0.0, TAU, 48, Color(1, 1, 1, 0.45), maxf(1.5, reach * 0.03), true)
-		_face.draw_circle(base + _stick_vector() * reach * 0.62, reach * 0.44, Color(0.82, 0.84, 0.92, 0.9 if _stick_finger != -1 else 0.55))
+		var held := _stick_finger != -1
+		var faint := 1.0 if held or not Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size).intersects(Rect2(base - Vector2.ONE * reach, Vector2.ONE * reach * 2.0)) else 0.6
+		_face.draw_circle(base, reach, Color(0.16, 0.18, 0.28, 0.5 * faint))
+		_face.draw_arc(base, reach, 0.0, TAU, 48, Color(1, 1, 1, 0.45 * faint), maxf(1.5, reach * 0.03), true)
+		_face.draw_circle(base + _stick_vector() * reach * 0.62, reach * 0.44, Color(0.82, 0.84, 0.92, 0.9 if held else 0.55 * faint))
 
 
 ## `text` centred on `at`, as big as `height` allows inside `width`.

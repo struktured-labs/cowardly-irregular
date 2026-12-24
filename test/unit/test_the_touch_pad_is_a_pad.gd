@@ -37,6 +37,7 @@ func after_each() -> void:
 		_pad._hide_pad()
 	RealPads.fake_devices = null
 	RealPads.touch_pad = false
+	RealPads.touch_words = {}
 	Input.emulate_mouse_from_touch = true
 	for a in InputMap.get_actions():
 		Input.action_release(a)
@@ -85,8 +86,10 @@ func test_x_opens_the_menu_and_l_r_select_reach_the_field() -> void:
 
 func test_prompts_name_the_buttons_on_the_screen() -> void:
 	assert_eq(RealPads.ids(), [RealPads.TOUCH_ID], "the shown pad is the pad in hand")
-	assert_eq(InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_accept", RealPads.TOUCH_NAME))
-	assert_false(Win98Menu.hint_text().contains("[Tab]"), "no keyboard key: %s" % Win98Menu.hint_text())
+	assert_eq(InputProfileManager.hint_for_action("ui_accept"), "OK", "by the word on the button")
+	assert_eq(InputProfileManager.hint_for_action("battle_defer"), InputProfileManager.hint_for_action("battle_defer", RealPads.TOUCH_NAME),
+		"and by its letter where the button shows one, as in a menu")
+	assert_eq(Win98Menu.hint_text(), "", "the battle's hint bar has nothing left to say")
 	RealPads.fake_devices = {0: {"name": "Xbox Series Controller", "known": true}}
 	assert_eq(RealPads.ids(), [0], "a real pad outranks it")
 	RealPads.fake_devices = null

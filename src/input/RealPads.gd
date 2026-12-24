@@ -16,6 +16,8 @@ static var _proven: Dictionary = {}
 const TOUCH_ID := 90
 const TOUCH_NAME := "On-screen pad (Nintendo Switch layout)"
 static var touch_pad := false
+## What each on-screen button is called right now ({JoyButton: word}); a prompt says the word instead of the letter.
+static var touch_words: Dictionary = {}
 ## Test seam: {device id: {"name": String, "known": bool}} stands in for the hardware; null reads Input.
 static var fake_devices = null
 
@@ -28,6 +30,11 @@ static func ids() -> Array[int]:
 	if out.is_empty() and touch_pad:
 		out.append(TOUCH_ID)
 	return out
+
+
+## The on-screen pad is all the player has: prompts leave out keys, and say what the buttons say.
+static func touch_only() -> bool:
+	return touch_pad and ids() == [TOUCH_ID]
 
 
 static func none() -> bool:
