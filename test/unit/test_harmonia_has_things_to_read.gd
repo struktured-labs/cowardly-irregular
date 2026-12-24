@@ -135,3 +135,29 @@ func test_the_mapmakers_attic_can_be_read() -> void:
 	for id in ["cartographer_rejected_drafts", "cartographer_drawing_table"]:
 		assert_not_null(room.npcs.get_node_or_null("Examine_" + id), "%s is placed" % id)
 	assert_false("castle" in str(_pack()["cartographer_rejected_drafts"]["text"]).to_lower(), "the attic keeps the ridge's secret too")
+
+
+## Every resident's words in a new game, before Theron's reveal: nobody may mention the castle yet.
+func test_nobody_in_harmonia_spoils_the_castle() -> void:
+	for f in ["world1_harmonia_after_cave_complete", "world1_mordaine_defeated"]:
+		GameState.story_flags.erase(f)
+		GameState.game_constants.erase("cutscene_flag_" + f)
+	GameState.game_constants["dungeon_flags"] = {}
+	var heard := 0
+	var spoilers: Array = []
+	for path in [VILLAGE, "res://src/maps/interiors/HarmoniaCartographerInterior.gd", "res://src/maps/interiors/HarmoniaChapelInterior.gd",
+			"res://src/maps/interiors/HarmoniaLibraryInterior.gd"]:
+		var place = load(path).instantiate() if path.ends_with(".tscn") else load(path).new()
+		add_child_autofree(place)
+		await get_tree().process_frame
+		for n in place.npcs.get_children():
+			var said := ""
+			if n.get("dialogue_lines") != null:
+				said = " ".join(PackedStringArray(n.dialogue_lines))
+			elif n.get("dialogue") != null:
+				said = str(n.dialogue)
+			heard += 1 if said != "" else 0
+			if "castle" in said.to_lower():
+				spoilers.append("%s: %s" % [n.get("npc_name"), said])
+	assert_gt(heard, 20, "CONTROL: the residents were heard, %d of them" % heard)
+	assert_eq(spoilers, [], "the castle is Theron's to reveal: %s" % [spoilers])
