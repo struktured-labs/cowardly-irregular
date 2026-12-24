@@ -93,7 +93,7 @@ func test_watchdog_force_spawn_logs_loudly() -> void:
 	var body: String = src.substr(wd_idx, 2800)
 	assert_string_contains(body, "push_warning(\"[MENU-WATCHDOG]",
 		"loud CI signal")
-	assert_string_contains(body, "log_message(\"[color=orange]",
+	assert_string_contains(body, "log_aside(\"[color=orange]",
 		"visible in-battle line — the player sees recovery, not a silent auto-fix")
 	assert_string_contains(body, "_show_win98_command_menu(pc)",
 		"the actual recovery: re-invoke the same menu-spawn call the normal path uses")

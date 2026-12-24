@@ -39,18 +39,21 @@ func _used(sp: Sprite2D) -> Rect2:
 
 func test_no_layer_draws_its_clear_rows() -> void:
 	var judged := 0
+	var authored := 0
 	for c in _cases():
 		var root := _root_for(c[0], c[1])
 		assert_not_null(root, "FLOOR: %s builds a layered backdrop" % c[1])
 		if root == null:
 			continue
+		authored += BB.load_layer_spec(BB.layered_folder_for(c[0], c[1])).get("layers", []).filter(BB.layer_is_revealed).size()
 		for sp in root.get_children():
 			var used := _used(sp)
 			assert_true(sp.region_enabled, "%s draws a region, not the whole sheet" % sp.texture.resource_path)
 			assert_eq(sp.region_rect.position.y, used.position.y, "%s starts at its first drawn row" % sp.texture.resource_path)
 			assert_eq(sp.region_rect.size.y, used.size.y, "%s stops at its last drawn row" % sp.texture.resource_path)
 			judged += 1
-	assert_gte(judged, 20, "CONTROL: every W1 layered backdrop's layers were judged (%d)" % judged)
+	assert_gte(authored, 12, "CONTROL: the four W1 backdrops still have layers to judge (%d)" % authored)
+	assert_eq(judged, authored, "CONTROL: every revealed layer of the four was judged (%d of %d)" % [judged, authored])
 
 
 func test_the_crop_loses_no_pixel_and_keeps_its_place() -> void:

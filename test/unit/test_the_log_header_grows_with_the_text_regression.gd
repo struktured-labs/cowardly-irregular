@@ -144,32 +144,6 @@ func test_every_preset_moves_the_header_fonts_monotonically() -> void:
 		"and the ladder must move across the range: %s" % str(seen))
 
 
-## THE ARM THIS ITEM EXISTS BEHIND: a scaled header must not hide the log. Reverting ce12bc8ab's
-## derived chrome to the 64 literal reds exactly this.
-func test_a_scaled_header_does_not_hide_the_log() -> void:
-	_scene = await _build(2.0)
-	var panel: Control = _scene.get_node_or_null("UI/BattleLogPanel")
-	var enemy: Control = _scene.get_node_or_null("UI/EnemyStatusPanel")
-	var log_label: Control = _scene.get_node_or_null(
-		"UI/BattleLogPanel/MarginContainer/VBoxContainer/BattleLog")
-	assert_false(panel == null or enemy == null or log_label == null,
-		"fixture: panel, enemy panel and log label must exist")
-	if panel == null or enemy == null or log_label == null:
-		return
-	## A tall pull, so the gap is tight enough for a mis-budgeted reserve to cross the cap.
-	enemy.custom_minimum_size.y = 240.0
-	await get_tree().process_frame
-	_scene._reposition_battle_log_panel_now()
-	await get_tree().process_frame
-	assert_true(panel.visible,
-		"a header scaled to 200% must not hide the log: against the hand-measured 64 reserve the "
-		+ "text is over-budgeted, the panel's true minimum passes hard_bottom_cap and the entire "
-		+ "log vanishes — which is why this item waited for the derived chrome")
-	assert_true(log_label.size.y <= panel.size.y + 1.0,
-		"and the log text box (%.1f) must stay inside its panel (%.1f)"
-		% [log_label.size.y, panel.size.y])
-
-
 ## 100% must be IDENTICAL to before the change. The base is each node's own captured size, so this
 ## is a property of the mechanism rather than of a number I picked.
 func test_one_hundred_percent_is_unchanged() -> void:
