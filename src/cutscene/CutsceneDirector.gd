@@ -2621,6 +2621,26 @@ func _wants_live_backdrop(data: Dictionary) -> bool:
 	return bool(data.get("live_backdrop", false)) and not _replay
 
 
+const BACKDROP := "res://assets/cutscene_backdrops/%s.png"
+## Paintings that show Castle Harmonia, and the twin without it: nobody sees the castle before Theron's scene (world1_harmonia_after_cave).
+const BEFORE_THE_CASTLE := {"harmonia_square": "harmonia_square_early"}
+
+
+func _still_for_now(bg: String) -> String:
+	var early: String = str(BEFORE_THE_CASTLE.get(bg, ""))
+	if early == "" or _castle_revealed() or not ResourceLoader.exists(BACKDROP % early):
+		return bg
+	return early
+
+
+func _castle_revealed() -> bool:
+	if GameState == null:
+		return true
+	if GameState.has_method("castle_harmonia_revealed"):
+		return bool(GameState.call("castle_harmonia_revealed"))
+	return GameState.is_story_flag_set("world1_harmonia_after_cave_complete") or GameState.is_world_unlocked(2)
+
+
 var _in_the_place: bool = false
 
 
@@ -2645,7 +2665,7 @@ func _try_load_backdrop_image(data: Dictionary) -> bool:
 	if bg == "":
 		return false
 
-	var path = "res://assets/cutscene_backdrops/%s.png" % bg
+	var path = BACKDROP % _still_for_now(str(bg))
 	if not ResourceLoader.exists(path):
 		push_warning("CutsceneDirector: Backdrop not found: %s" % bg)
 		return false
