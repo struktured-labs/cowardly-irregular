@@ -71,6 +71,8 @@ var _current_ambient_key: String = ""
 var _ambient_trim_db: float = 0.0  # the playing bed's trim on top of AMBIENT_OFFSET_DB; 0 for weather and every non-soundscape bed
 var _soundscape: AmbientSoundscape  # bed + scheduled one-shots for places with a recipe in data/ambient_recipes.json
 var _crossfade_tween: Tween = null
+var _solo_lift: SoloLift = null
+var _solo_pairs: Dictionary = {}
 ## The SAME tween when a fade-OUT owns it, so "is the bed on its way to silence" is derived from a live object rather than latched in a bool every kill() site would have to clear.
 var _fade_out_tween: Tween = null
 
@@ -3350,6 +3352,8 @@ func _try_play_from_manifest(track_id: String) -> bool:
 		should_loop = entry.get("loop", true)
 	if stream is AudioStreamOggVorbis:
 		stream.loop = should_loop
+	if should_loop:
+		stream = SoloLift.wrap(stream, path.get_file().get_basename(), _solo_pairs)
 	_music_player.stream = stream
 	_music_player.volume_db = _music_base_db
 	## Incoming beds ramp in; a stinger hits on its downbeat.
@@ -3418,6 +3422,21 @@ func music_can_be_heard() -> bool:
 			return false
 		bus = AudioServer.get_bus_send(i) if i > 0 else &""
 	return true
+
+
+## A Muse is about to play solo `index` of `stem`: the song's own recording of it steps forward (#502).
+func lift_solo(stem: String, index: int) -> void:
+	if _solo_lift == null:
+		_solo_lift = SoloLift.new()
+		_solo_lift.name = "SoloLift"
+		add_child(_solo_lift)
+	if _music_player != null and playing_track_stem() == stem:
+		_solo_lift.choose(stem, index, _music_player.stream)
+
+
+func drop_solo() -> void:
+	if _solo_lift != null:
+		_solo_lift.drop()
 
 
 ## {stem, position_s, pitch_scale, length_s} for the audible bed (the beat-window clock), or {} when silent.

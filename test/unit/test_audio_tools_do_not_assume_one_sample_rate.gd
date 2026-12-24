@@ -37,6 +37,7 @@ const REWRITERS := ["res://tools/crossfade_loop.py", "res://tools/trim_wrap_padd
 ## file was written for (measured 2026-10-12: a 44.1 kHz master went in and a 48 kHz file came out).
 ## @cowir-music flagged the short list; the fix is that the UNION must cover every encoder.
 const NOT_A_REWRITER := {
+	"render_lifted_solos.py": "derives a solo copy beside the bed and never writes a master; its rate is read from the bed with ffprobe",
 	"audit_loop_seams.py": "reads and reports; its encode is a temp decode for analysis",
 	"elevenlabs_sfx.py": "GENERATES from the API — no master is its input",
 	"render_dialogue_voice.py": "GENERATES hero_line_*.ogg from the local TTS engine's own WAV; 44.1 kHz matches the boss_line_ set it plays beside, and no shipped master is its input (its 16 kHz decode is for Whisper QA only)",
