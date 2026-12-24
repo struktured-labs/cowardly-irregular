@@ -41,11 +41,28 @@ var _center: Vector2 = Vector2.ZERO
 var _anim: float = 0.0
 
 
+## A TV remote has no shoulders to turn a page, so its last slot on each page does.
+const NEXT_PAGE_ID := "__next_page__"
+
+
 func setup(picker_spec: Dictionary) -> void:
 	spec = picker_spec
 	_options = spec.get("options", [])
 	_selected = clampi(int(spec.get("selected", 0)), 0, maxi(0, _options.size() - 1))
+	if KeyLabel.remote_only() and _options.size() > RING_CAPACITY:
+		var per_page := RING_CAPACITY - 1
+		_selected += _selected / per_page
+		_options = _with_next_page_slots(_options, per_page)
 	_page = _selected / RING_CAPACITY
+
+
+static func _with_next_page_slots(options: Array, per_page: int) -> Array:
+	var pages := ceili(float(options.size()) / float(per_page))
+	var out: Array = []
+	for p in pages:
+		out.append_array(options.slice(p * per_page, (p + 1) * per_page))
+		out.append({"id": NEXT_PAGE_ID, "label": "More (%d/%d)" % [p + 1, pages]})
+	return out
 
 
 func _ready() -> void:
@@ -220,6 +237,9 @@ func _confirm() -> void:
 		return
 	var opt = _options[_selected]
 	var oid := str(opt.get("id", "")) if opt is Dictionary else str(opt)
+	if oid == NEXT_PAGE_ID:
+		_turn_page(1)
+		return
 	if SoundManager:
 		SoundManager.play_ui("menu_select")
 	option_chosen.emit(oid, spec)
