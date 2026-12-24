@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## A real slime fight on its own music from the first note, a Muse booked, recorded off the music bus until her solos are over (#502).
-## Run via tools/muse_solo_listen.sh. -> tmp/muse_solo/fight.wav + a [LISTEN] log; tools/check_muse_solo.py says whether the solos stepped forward on time.
+## Run via tools/muse_solo_listen.sh. -> tmp/muse_solo/fight.wav (music only), fight_full.wav (everything) + a [LISTEN] log; tools/check_muse_solo.py says whether the solos stepped forward on time.
 
 const OUT := "res://tmp/muse_solo"
 const FOES := ["slime", "slime", "slime"]
@@ -32,6 +32,9 @@ func _init() -> void:
 	var tape := AudioEffectRecord.new()
 	AudioServer.add_bus_effect(bus, tape)
 	tape.set_recording_active(true)
+	var all := AudioEffectRecord.new()  # what a player hears, hits and all
+	AudioServer.add_bus_effect(AudioServer.get_bus_index("Master"), all)
+	all.set_recording_active(true)
 	await gl._start_battle_async(FOES, true)
 	var scene := _find(root)
 	if scene == null or bus < 0:
@@ -58,6 +61,9 @@ func _init() -> void:
 		if pos >= UNTIL or pos < 0.0:
 			break
 	tape.set_recording_active(false)
+	all.set_recording_active(false)
+	if all.get_recording() != null:
+		all.get_recording().save_to_wav(ProjectSettings.globalize_path(OUT + "/fight_full.wav"))
 	var wav: AudioStreamWAV = tape.get_recording()
 	if wav == null:
 		print("[LISTEN] FAIL: nothing was recorded")
