@@ -39,6 +39,8 @@ signal cast_fizzled(caster: Combatant, banner: String)
 signal status_resisted(target: Combatant, effect: String)
 ## A Steal's outcome, so the scene can show the take arcing back or a fizzle (the log line and the cue were the only tells).
 signal steal_resolved(caster: Combatant, target: Combatant, success: bool)
+## A party member took this item from `target`, by Steal or Mug; it is already in the bag.
+signal item_stolen(caster: Combatant, target: Combatant, item_id: String)
 signal healing_done(target: Combatant, amount: int)
 ## struktured 2026-09-07: MP gains and ability AP grants get their own popups (purple / red) — never healing_done's green.
 signal mp_restored(target: Combatant, amount: int)
@@ -427,7 +429,7 @@ const PER_BATTLE_METAS: Array[String] = [
 	"_mind_swap_controller", "_steal_response_consumed", "_swayed_stacks", "_utility_spent",
 	"_signature_fired", "_cadence", "_base_speed", "_boss_face_index", "_calibrant_recalibrated",
 	"_learned_adaptation", "_learns_element_counts", "_last_ability_against", "_bark_n",
-	"_in_shared_damage_redirect", "_shadow_step_unswung", "_armor_thorns_element",
+	"_in_shared_damage_redirect", "_shadow_step_unswung", "_armor_thorns_element", "_robbed",
 	"counter_round", "counters_this_round", "counter_miss_bonus", "_drain_base", "_ult", "_face_signature",
 	## ⚠️ TRAILING UNDERSCORE = PREFIX, and these two are why the clear cannot be exact-match only:
 	## the boss-bark trackers are COMPOSED (`"_bark_adv_" + face_key`), so removing the literal string
@@ -660,6 +662,7 @@ func start_battle(players: Array[Combatant], enemies: Array[Combatant]) -> void:
 	_release_llm_asks(false)
 	current_state = BattleState.STARTING
 	current_round = 0
+	_stolen_items = []
 	MusicMechanics.begin_battle()  # #502: forget the last fight's mood and cameo
 	_beat_bonus.clear()
 	autogrind_retreat = false
@@ -1452,6 +1455,7 @@ func end_battle(victory: bool) -> void:
 			"base_exp": base_exp,
 			"total_gold": total_gold,
 			"item_drops": item_drops,
+			"stolen_items": _stolen_items,
 			"injuries": injuries,
 			"total_multiplier": reward_multiplier * (one_shot_exp_bonus * autobattle_exp_bonus if stomp_paid else 1.0) * chain_reward,
 			"one_shot_rank": _get_one_shot_rank(_setup_turns_used) if _one_shot_achieved else "",
@@ -7029,9 +7033,9 @@ func _execute_ability_resolve(caster: Combatant, ability_id: String, ability, ab
 			if bool(ability.get("steals", false)):
 				var _steal_rate: float = _steal_success_rate(caster, float(ability.get("success_rate", 0.5)))
 				for _st in retargeted:
-					if is_instance_valid(_st) and _st is Combatant and _st.is_alive:
+					if is_instance_valid(_st) and _st is Combatant and _st.is_alive and not _st.has_meta("_robbed"):
 						if _first_steal_guaranteed(_st) or randf() < _steal_rate:
-							_award_stolen_gold(caster, _st, "mugs")
+							_award_steal(caster, _st, "mugs")
 							# msg 2483: Mug is attack + steal in one action, so its steal-success branch fires the same steal_response the pure Steal handler does — Warden's Key path opens either way. Guarded once per fight by _steal_response_consumed inside the helper.
 							_apply_steal_response(_st)
 						else:
@@ -8174,6 +8178,29 @@ func earns_exp_while_dead(combatant: Combatant) -> bool:
 ## ability yields against a goblin — a drain nobody has sized, on monsters a level-3 party meets.
 ## Being robbed must not PAY you; the penalty is struktured's call. Until then the theft fails
 ## honestly and the log says so rather than claiming a transfer that did not happen.
+func _award_steal(caster: Combatant, target: Combatant, verb: String = "stole") -> void:
+	var row: Dictionary = {}
+	if caster != null and caster in player_party and target != null and is_instance_valid(target) and EncounterSystem:
+		row = EncounterSystem.monster_database.get(str(target.get_meta("monster_type", "")), {})
+	var item_id: String = "" if row.is_empty() else StealRules.pick(row, _steal_success_rate(caster, 0.0, 1.0), randf(), randf())
+	if item_id == "":
+		_award_stolen_gold(caster, target, verb)
+		return
+	target.set_meta("_robbed", true)
+	_deliver_item(item_id, _stolen_items)
+	var item_name: String = ItemNameResolver.resolve(item_id)
+	battle_log_message.emit("[color=yellow]%s %s %s from %s![/color]" % [caster.combatant_name, verb, item_name, target.combatant_name])
+	if GameState and "event_log" in GameState and GameState.event_log != null:
+		GameState.event_log.record(EventLog.TYPE_ITEM_OBTAINED, "Stole %s" % item_name, {"item": item_id, "qty": 1})
+	if SoundManager:
+		SoundManager.play_pickup("gold_pickup")
+	item_stolen.emit(caster, target, item_id)
+
+
+## Items stolen this battle, already in the bag, shaped like item_drops; kept whatever becomes of the fight, as stolen gold is.
+var _stolen_items: Array = []
+
+
 func _award_stolen_gold(caster: Combatant, target: Combatant, verb: String = "stole") -> void:
 	if caster == null or not is_instance_valid(caster) or target == null or not is_instance_valid(target):
 		return
@@ -8182,6 +8209,7 @@ func _award_stolen_gold(caster: Combatant, target: Combatant, verb: String = "st
 		battle_log_message.emit("[color=gray]%s rifles through %s's pack and comes up empty.[/color]" % [
 			caster.combatant_name, target.combatant_name])
 		return
+	target.set_meta("_robbed", true)  # Steal costs nothing (struktured 2026-12-23), so an enemy's pockets are what runs out
 	## The log names the coins add_gold credited. The drop-rate dial is already inside that return.
 	var credited: int = int(GameState.add_gold(gold_amount))
 	print("  → Stole %d gold from %s!" % [credited, target.combatant_name])
@@ -8193,13 +8221,13 @@ func _award_stolen_gold(caster: Combatant, target: Combatant, verb: String = "st
 
 
 ## The ONE place a steal rate is composed. Two paths roll for a steal — the pure Steal handler and Mug's physical branch — and each grew its own inline clamp, so tick 462 wired thiefs_glove into one and the steal_boost passive reached one. A Rogue equipping a passive promising "+30% steal success" got it on Steal and not on Mug, which reads as randomness rather than as a bug.
-func _steal_success_rate(caster: Combatant, base_rate: float) -> float:
+func _steal_success_rate(caster: Combatant, base_rate: float, share: float = StealRules.grind_share()) -> float:
 	var equip_bonus: float = _sum_equipment_special_effect(caster, "steal_bonus")
 	var passive_bonus: float = 0.0
 	var ps: Node = get_node_or_null("/root/PassiveSystem")
 	if ps and ps.has_method("get_passive_mods"):
 		passive_bonus = float(ps.get_passive_mods(caster).get("steal_chance", 0.0))
-	return clampf(base_rate + equip_bonus + passive_bonus, 0.0, 1.0)
+	return clampf(base_rate + equip_bonus + passive_bonus, 0.0, 1.0) * share
 
 
 ## 2026-07-15 playtest: Lockward is a knife-edge — a first-turn Steal miss lets Counter Stance one-shot the solo Rogue and no recovery is possible. When a target's monsters.json entry sets `first_steal_guaranteed: true`, the FIRST steal/mug this fight always lands (rate-roll bypassed). Subsequent steals fall back to the normal rate. One-shot only, so grinding doesn't turn Rogue into an infinite-steal turret.
@@ -9037,8 +9065,12 @@ func _execute_support_ability(caster: Combatant, ability: Dictionary, targets: A
 			var effective_rate: float = _steal_success_rate(caster, success_rate)
 			for target in targets:
 				if target and is_instance_valid(target) and target.is_alive:
+					if caster in player_party and target.has_meta("_robbed"):
+						battle_log_message.emit("[color=gray]%s has nothing left to steal.[/color]" % target.combatant_name)
+						steal_resolved.emit(caster, target, false)
+						continue
 					if _first_steal_guaranteed(target) or randf() < effective_rate:
-						_award_stolen_gold(caster, target)
+						_award_steal(caster, target)
 						steal_resolved.emit(caster, target, true)
 						# Boss-specific steal_response (msg 2474): a successful steal against a target with a monsters.json steal_response definition triggers its mechanical effect exactly once per fight (Lockward's vault-crack = defense-break to 50%). Cowir-main's Option 2. Subsequent steals still succeed for gold; only the response is one-shot.
 						_apply_steal_response(target)

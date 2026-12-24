@@ -1379,7 +1379,7 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 	if item.has("cost"):
 		var cost_label = Label.new()
 		cost_label.name = "Cost"
-		cost_label.text = "%d MP" % int(item["cost"])
+		cost_label.text = "%d MP" % int(item["cost"]) if int(item["cost"]) > 0 else "Free"
 		cost_label.add_theme_font_size_override("font_size", _cost_label_font_size())
 		cost_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		cost_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

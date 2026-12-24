@@ -290,10 +290,11 @@
     "type": "support",
     "effect": "steal",
     "animation": "steal",
-    "mp_cost": 4,
-    "description": "Attempt to steal an item or gold from enemy",
+    "mp_cost": 0,
+    "description": "Try to steal an item from one enemy. Each enemy can be robbed once a battle. Half as likely in an autogrind",
     "target_type": "single_enemy",
     "success_rate": 0.5,
+    "grind_success_share": 0.5,
     "vfx": {
       "sequence": "rogue_steal"
     }
