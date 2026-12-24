@@ -58,6 +58,7 @@ for tok in ${FOLD_VERIFIED:-}; do
   git rev-parse -q --verify "${tok##*:}^{commit}" >/dev/null 2>&1 \
     || { echo "fold.sh: FOLD_VERIFIED token '$tok' names no commit — refusing (fix the list, it would vouch for nothing)" >&2; exit 2; }
 done
+FOLD_EXPECT="${FOLD_EXPECT:-}"
 if [ -n "${FOLD_EXPECT:-}" ]; then
   EXPECT="$(git rev-parse -q --verify "$FOLD_EXPECT^{commit}")" \
     || { echo "fold.sh: FOLD_EXPECT '$FOLD_EXPECT' names no commit — refusing" >&2; exit 2; }
