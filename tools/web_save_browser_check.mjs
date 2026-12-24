@@ -132,6 +132,8 @@ const scenarios = {
   async engine_row() {
     const g = await start();
     await g.newGame(); await g.toSaveScreen(); await g.save();
+    await g.until(() => g.has('[SAVE] the browser will'), 3000);
+    const kept = (g.lines.find((l) => l.includes('[SAVE] the browser will')) || 'the browser was not asked to keep saves').trim();
     const ours = await g.page.evaluate(readRow);
     let theirs = ours;
     for (let i = 0; i < 120 && theirs && theirs.time === ours.time; i++) { await g.page.waitForTimeout(500); theirs = await g.page.evaluate(readRow); }
@@ -141,7 +143,7 @@ const scenarios = {
     await g.page.close();
     need(await new Game(g.ctx, await g.ctx.newPage()).resumes(), 'Continue did not resume after the engine replaced the row');
     await g.ctx.close();
-    return `same key, fields, types, mode ${ours.mode}, ${ours.bytes} bytes; the engine's copy resumes`;
+    return `same key, fields, types, mode ${ours.mode}, ${ours.bytes} bytes; the engine's copy resumes; ${kept}`;
   },
   // A save made while the engine is copying: it waits for the copy's read, is called saved only then, and no copy removes it.
   async during_engine_copy() {
