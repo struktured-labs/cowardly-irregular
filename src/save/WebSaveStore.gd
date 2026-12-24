@@ -40,14 +40,20 @@ const JS := """
       if (db === d) db = null;
       open(function (d2) { put(d2, path, row, ok, fail, true); }, fail);
     }
+    var tx = null;
     try {
-      var tx = d.transaction(STORE, 'readwrite'), st = tx.objectStore(STORE), parts = path.split('/');
+      tx = d.transaction(STORE, 'readwrite');
+      var st = tx.objectStore(STORE), parts = path.split('/');
       tx.oncomplete = ok;
       tx.onabort = function () { lost(tx.error ? tx.error.name : 'aborted'); };
       for (var i = 3; i < parts.length; i++) st.put({ timestamp: row.timestamp, mode: DIR }, parts.slice(0, i).join('/'));
       st.put(row, path);
       if (tx.commit) tx.commit();
-    } catch (e) { lost(e.name || String(e)); }
+    } catch (e) {
+      // Without this the folder rows would commit alone and answer 'stored' for a file that is not there.
+      if (tx) { tx.oncomplete = tx.onabort = null; try { tx.abort(); } catch (e2) {} }
+      lost(e.name || String(e));
+    }
   }
   // Known gap: after such a removal the row is missing for up to KEEP_EVERY ms, on a slot's first save only.
   function keep(path, row, until) {
