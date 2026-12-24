@@ -53,3 +53,17 @@ func test_a_skip_is_there_at_once_and_the_next_painting_is_as_ever() -> void:
 	_d._clear_background()
 	assert_eq(_d._background_texture.scale, Vector2.ONE, "nor does the next scene inherit it")
 	_d._skipping = false
+
+
+func test_a_held_button_hurries_it_and_it_still_arrives() -> void:
+	Input.action_press("ui_accept")
+	await _d._step_zoom_background({"to": [0.672, 0.275], "scale": 5.0, "duration": 0.6})
+	Input.action_release("ui_accept")
+	assert_eq(_d._background_texture.scale, Vector2.ONE * 5.0, "all the way in, no half zoom")
+	_d._step_set_background({"top": "#0a1526", "bottom": "#2c5a86"})
+	assert_eq([_d._background_texture.scale, _d._background_texture.position], [Vector2.ONE, Vector2.ZERO], "the blue between the worlds fills the screen")
+
+
+func test_the_painting_stays_sharp() -> void:
+	assert_eq(int(ProjectSettings.get_setting("rendering/textures/canvas_textures/default_texture_filter")), 0, "nearest, project-wide")
+	assert_eq(_d._background_texture.texture_filter, CanvasItem.TEXTURE_FILTER_PARENT_NODE, "and the painting does not opt out")
