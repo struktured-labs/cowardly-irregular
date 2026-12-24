@@ -5,6 +5,7 @@
   "trigger": "world1_spotlight_cleric_trigger",
   "background": "harmonia_square",
   "description": "Harmonia, ch.1. An old woman at the well is carrying a hurt that is older than the scrape she is holding. Cleric's solo duel — outlast, not defeat. The party cannot help with this. They watch.",
+  "place_music": true,
   "steps": [
     {
       "type": "letterbox_in",
@@ -129,6 +130,9 @@
       }
     },
     {
+      "type": "stop_music"
+    },
+    {
       "type": "play_sfx",
       "sfx": "spotlight_cleric_victory"
     },
@@ -164,6 +168,10 @@
           "portrait": "cleric"
         }
       ]
+    },
+    {
+      "type": "resume_music",
+      "fade": 2.5
     },
     {
       "type": "narration",

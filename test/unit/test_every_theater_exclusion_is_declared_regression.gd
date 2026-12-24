@@ -48,6 +48,13 @@ func _scene_ids() -> Array:
 	return ids
 
 
+## A fragment gate's "after" names the farewell it waits behind, and _epilogue_done_or_unwired steps over one that nothing plays: naming it there is not a caller.
+## Read as one, it kept 15 unplayable Masterite farewells in the Theater, locked for good (2026-12-23).
+func _without_after(code: String) -> String:
+	var re := RegEx.create_from_string("\"after\"\\s*:\\s*\"[^\"]*\"")
+	return re.sub(code, "", true)
+
+
 func _src_code_blob() -> String:
 	var parts: PackedStringArray = []
 	var stack: Array = SRC_DIRS.duplicate()
@@ -63,7 +70,7 @@ func _src_code_blob() -> String:
 				if not f.begins_with("."):
 					stack.append(d + f + "/")
 			elif f.ends_with(".gd") and d + f != GALLERY:
-				parts.append(GdSource.code_of(d + f))
+				parts.append(_without_after(GdSource.code_of(d + f)))
 			f = dir.get_next()
 		dir.list_dir_end()
 	return "\n".join(parts)
@@ -260,6 +267,16 @@ func test_every_theater_scene_is_named_by_something_that_could_play_it() -> void
 		if not (blob.contains("\"%s\"" % id) or data.has(id)):
 			never.append(id)
 	assert_eq(never, [], "these Theater scenes are named nowhere in src/ or data/, so they stay locked forever: wire them, or leave them out in NOT_IN_THEATER with a 'nothing plays it' reason")
+
+
+func test_a_fragment_waiting_behind_a_farewell_is_not_its_caller() -> void:
+	var raw := GdSource.code_of(GAME_LOOP)
+	assert_true(raw.contains("\"after\": \"world2_tempo_defeat\""), "CONTROL: GameLoop still names an unplayed farewell in a fragment gate")
+	var read := _without_after(raw)
+	assert_false(read.contains("\"world2_tempo_defeat\""), "and that is not read as playing it")
+	assert_true(read.contains("\"world2_warden_defeat\""), "while a farewell a gate returns still is")
+	assert_true(read.contains("\"world2_fragment_tempo\""), "and so is the fragment itself")
+	assert_true(_theater_ids().has("world1_tempo_defeat"), "the World 1 farewells play now, so the Theater has them")
 
 
 ## GameLoop skips an epilogue that has no completion flag; once one gains a flag it plays, and leaving it out of the Theater would hide it.

@@ -44,6 +44,7 @@ func _arm_after_watch_castle() -> void:
 	GameState.game_constants["cutscene_flag_chapter4_complete"] = true
 	GameState.game_constants["cutscene_flag_world1_harmonia_after_cave_complete"] = true
 	GameState.game_constants["cutscene_flag_spotlight_unlocked_bard"] = true
+	GameState.game_constants["cutscene_flag_king_aldric_met"] = true
 	GameState.game_constants["cutscene_flag_world1_mordaine_watch_road_complete"] = true
 	GameState.game_constants["cutscene_flag_world1_mordaine_watch_castle_complete"] = true
 	GameState.game_constants.erase("cutscene_flag_world1_mordaine_speaks_complete")

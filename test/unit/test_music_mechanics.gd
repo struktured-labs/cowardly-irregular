@@ -286,3 +286,25 @@ func test_muses_follow_the_music_kill_switch() -> void:
 func test_off_under_gut_by_default() -> void:
 	MusicMechanics.enabled_override = -1
 	assert_false(MusicMechanics.is_enabled(), "existing exact-number tests stay deterministic")
+
+
+## The log strip holds two lines, and a fight on a neutral song opened by spending one on "neutral - no sway, crit +0%" (cowir-sprites' real shots, 2026-12-24).
+func test_the_music_speaks_only_when_it_sways_the_fight() -> void:
+	var heard: Array = []
+	var ear := func(line: String) -> void:
+		if line.contains("Music:"):
+			heard.append(line)
+	BattleManager.battle_log_message.connect(ear)
+	var said := func(stem: String) -> int:
+		heard.clear()
+		MusicMechanics.forced_stem = stem
+		BattleManager._music_mechanics_round_start()
+		return heard.size()
+	MusicMechanics.begin_battle()
+	assert_eq(said.call(NEUTRAL), 0, "a neutral opening has nothing to say")
+	assert_eq(MusicMechanics.latched_stem(), NEUTRAL, "CONTROL: the song was heard all the same")
+	assert_eq(said.call(INTENSE), 1, "foes press the attack")
+	assert_string_contains(str(heard), "crit +5%")
+	assert_eq(said.call(NEUTRAL), 1, "and it says when that is over")
+	assert_eq(said.call(MELLOW), 1, "foes hang back")
+	BattleManager.battle_log_message.disconnect(ear)

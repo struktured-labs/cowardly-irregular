@@ -5,6 +5,7 @@
   "keep_music": true,
   "trigger": "world1_sandrift_entry",
   "background": "prologue_village",
+  "live_backdrop": true,
   "description": "Desert oasis and forced caravan layover, where having time on your hands turns everyone into a theorist. Rex has charted the encounter rate. Gramps thinks knowing the odds beforehand is cowardice. Shifty sells the odds to whoever is still listening.",
   "steps": [
     {

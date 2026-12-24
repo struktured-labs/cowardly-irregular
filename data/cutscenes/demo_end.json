@@ -1,47 +1,143 @@
 {
   "id": "demo_end",
-  "title": "End of the Alpha",
-  "world": 1,
+  "title": "End of the Demo",
+  "world": 2,
   "trigger": "demo_end",
-  "background": "cave_entrance",
-  "description": "Demo-build boundary. Plays once after the Rat King defeat cutscene when demo_mode is on, and nothing story-side chains after it. The player keeps their save and can still explore; what stops is the story queue, so alpha feedback lands on the mission that was actually being tested.",
+  "presentation": "staged",
+  "flat_view": true,
+  "keep_music": true,
+  "background": "suburban_neighborhood",
+  "description": "Demo builds only. Plays once, straight after world2_prologue, on the LIVE street: the five stand there in their World 2 clothes, with the town's own music, for about four seconds before a word is said (cowir-main 38508). No World 2 story starts after it; World 1 stays playable.",
   "steps": [
     {
       "type": "letterbox_in",
       "duration": 0.5
     },
     {
+      "type": "spawn_actor",
+      "id": "fighter",
+      "kind": "party",
+      "job": "fighter",
+      "at_offset": [
+        0,
+        0
+      ],
+      "facing": "down"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "cleric",
+      "kind": "party",
+      "job": "cleric",
+      "at_offset": [
+        -56,
+        8
+      ],
+      "facing": "down"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "mage",
+      "kind": "party",
+      "job": "mage",
+      "at_offset": [
+        56,
+        8
+      ],
+      "facing": "down"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "rogue",
+      "kind": "party",
+      "job": "rogue",
+      "at_offset": [
+        -112,
+        24
+      ],
+      "facing": "down"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "bard",
+      "kind": "party",
+      "job": "bard",
+      "at_offset": [
+        112,
+        24
+      ],
+      "facing": "down"
+    },
+    {
+      "type": "camera_focus",
+      "target": "fighter",
+      "duration": 0.6
+    },
+    {
+      "type": "wait",
+      "duration": 1.4
+    },
+    {
+      "type": "face_actor",
+      "id": "cleric",
+      "dir": "right"
+    },
+    {
+      "type": "face_actor",
+      "id": "mage",
+      "dir": "left"
+    },
+    {
+      "type": "wait",
+      "duration": 0.8
+    },
+    {
+      "type": "emote",
+      "id": "fighter",
+      "emote": "question",
+      "duration": 0.9
+    },
+    {
+      "type": "wait",
+      "duration": 1.0
+    },
+    {
+      "type": "narration",
+      "text": "The mower started up again. Nobody on the street seemed to find any of this unusual, which was the first unusual thing about it."
+    },
+    {
+      "type": "narration",
+      "text": "There was a meeting on Thursday. There was, it would turn out, always a meeting on Thursday."
+    },
+    {
+      "type": "wait",
+      "duration": 0.6
+    },
+    {
+      "type": "chapter_title",
+      "high": true,
+      "title": "COWARDLY IRREGULAR",
+      "subtitle": "The rest of it is on the other side of that lawn"
+    },
+    {
       "type": "wait",
       "duration": 0.4
     },
     {
-      "type": "chapter_title",
-      "title": "END OF THE ALPHA",
-      "subtitle": "Thanks for playing"
-    },
-    {
-      "type": "wait",
-      "duration": 0.3
+      "type": "narration",
+      "text": "That was World 1, and one step past it. This is where the demo ends."
     },
     {
       "type": "narration",
-      "text": "The crown sits crooked on the cave floor. Somewhere above, a kingdom is still deciding whether any of this happened."
+      "text": "Thank you for playing. Every fight you fought by hand counted. So did every one you wrote down and let go of."
     },
     {
       "type": "narration",
-      "text": "That is as far as this build goes. The Rat King was the whole of what we asked you to play, and you have played it."
+      "text": "Your saves are safe. World 1 is still open: go back through the portal and finish whatever you left there. The story will wait for you here, on the sidewalk."
     },
     {
       "type": "narration",
-      "text": "Thank you. Genuinely — you were the first person who wasn't us."
-    },
-    {
-      "type": "narration",
-      "text": "Your save is intact and the world stays open. Wander, grind, break things. Nothing further in the story will start, so anything odd from here is you exploring past the edge of the map, not the game losing its place."
-    },
-    {
-      "type": "narration",
-      "text": "If something felt wrong, felt slow, or felt good — that is the thing we want. Press F1 at any time for the controls."
+      "text": "If something felt wrong, felt slow, or felt good, that is exactly what we want to hear."
     },
     {
       "type": "set_flag",
@@ -50,6 +146,10 @@
     },
     {
       "type": "wait",
+      "duration": 0.4
+    },
+    {
+      "type": "camera_restore",
       "duration": 0.4
     },
     {

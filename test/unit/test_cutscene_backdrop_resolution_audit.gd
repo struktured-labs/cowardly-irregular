@@ -43,8 +43,10 @@ func test_castle_harmonia_throne_repointed_to_existing_asset() -> void:
 	assert_true(FileAccess.file_exists(path), "world1_throne_room_approach.json must exist")
 	var parsed = JSON.parse_string(_read(path))
 	assert_true(parsed is Dictionary, "throne_room_approach must parse")
-	assert_eq(str(parsed.get("background", "")), "throne_room",
-		"world1_throne_room_approach must use the throne_room backdrop, not a made-up variant that falls back to the world gradient (was 'castle_harmonia_throne', pre-fix)")
+	var bg := str(parsed.get("background", ""))
+	assert_true(bg in ["mordaine_sanctum", "throne_room"], "the approach shows her room (2026-12-24: the overturned throne its words describe), not '%s'" % bg)
+	assert_true(ResourceLoader.exists("res://assets/cutscene_backdrops/%s.png" % bg),
+		"and the picture is really there: a made-up name falls back to the world gradient (was 'castle_harmonia_throne', pre-fix)")
 
 
 func test_every_overlay_cutscene_backdrop_resolves() -> void:
@@ -136,6 +138,13 @@ func _named_backgrounds() -> Dictionary:
 		var bg := str(parsed.get("background", "")).strip_edges()
 		if bg != "":
 			out[bg] = int(out.get(bg, 0)) + 1
+		for step in parsed.get("steps", []):  # a picture a scene switches to
+			if step is Dictionary and str(step.get("still", "")) != "":
+				out[str(step["still"])] = int(out.get(str(step["still"]), 0)) + 1
+	var twins: Dictionary = load("res://src/cutscene/CutsceneDirector.gd").BEFORE_THE_CASTLE
+	for with_castle in twins:
+		if out.has(with_castle):
+			out[twins[with_castle]] = 1  # shown in its place until the castle is revealed
 	return out
 
 

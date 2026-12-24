@@ -73,7 +73,7 @@ import sys
 CONTROLS_ROUTED = {
     "world1_chapter3": "return",
     "world1_fragment_arbiter": "fragment_loop",
-    "world1_arbiter_defeat": "fragment_after",
+    "world2_arbiter_defeat": "fragment_after",
     "world1_pyrroth_intro": "cutscene_id_property",
     "world1_orrery": "quest",
     "world1_chapter5": "party_chat",

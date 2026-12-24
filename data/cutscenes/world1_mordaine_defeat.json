@@ -3,19 +3,29 @@
   "title": "The Last Calculation",
   "world": 1,
   "trigger": "boss_mordaine_defeated",
-  "background": "throne_room",
+  "background": "mordaine_sanctum",
+  "dim": 0.25,
   "description": "After Mordaine's defeat. She dissolves like a thought dissolves. The throne room flickers and behind the walls, suburbs. Leads into world1_epilogue.",
   "steps": [
     {
       "type": "stop_music"
     },
     {
-      "type": "letterbox_in",
-      "duration": 0.5
+      "type": "show_figure",
+      "monster": "chancellor_mordaine",
+      "at": [
+        0.5,
+        0.8
+      ],
+      "scale": 4
     },
     {
       "type": "play_music",
       "track": "cutscene_w1_mordaine_dissolution"
+    },
+    {
+      "type": "letterbox_in",
+      "duration": 0.5
     },
     {
       "type": "wait",
@@ -26,13 +36,32 @@
       "text": "The Rogue, while every other party member was occupied managing a summoned guard, walked up to Mordaine. Not attacking. Not flanking. Just walking."
     },
     {
-      "type": "dialogue",
-      "lines": [
+      "type": "branch",
+      "flag": "king_aldric_met",
+      "if_true": [
         {
-          "speaker": "Rogue",
-          "text": "The king is still in there. He spoke to us. The real one. He wants you stopped.",
-          "theme": "rogue",
-          "portrait": "rogue"
+          "type": "dialogue",
+          "lines": [
+            {
+              "speaker": "Rogue",
+              "text": "The king is still in there. He spoke to us. The real one. He wants you stopped.",
+              "theme": "rogue",
+              "portrait": "rogue"
+            }
+          ]
+        }
+      ],
+      "if_false": [
+        {
+          "type": "dialogue",
+          "lines": [
+            {
+              "speaker": "Rogue",
+              "text": "The king is still in there. I've seen his face. He wants you stopped.",
+              "theme": "rogue",
+              "portrait": "rogue"
+            }
+          ]
         }
       ]
     },
@@ -196,6 +225,11 @@
       "sfx": "reality_glitch"
     },
     {
+      "type": "hide_prop",
+      "prop": "chancellor_mordaine",
+      "fade": 2.4
+    },
+    {
       "type": "narration",
       "lines": [
         "She dissolved.",
@@ -216,6 +250,11 @@
       "type": "screen_shake",
       "duration": 0.5,
       "intensity": 4.0
+    },
+    {
+      "type": "glimpse",
+      "still": "maple_heights_street",
+      "times": 2
     },
     {
       "type": "narration",

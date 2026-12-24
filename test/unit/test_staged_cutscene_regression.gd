@@ -406,6 +406,8 @@ func test_staged_scene_actor_sheets_exist_on_disk() -> void:
 			var sheet: String
 			if str(step.get("kind", "npc")) == "party":
 				sheet = "res://assets/sprites/jobs/%s/overworld.png" % str(step.get("job", ""))
+			elif str(step.get("kind", "")) == "monster":
+				sheet = str(SpriteList.at("res://data/sprite_manifest.json").get("monster_sheets", {}).get(str(step.get("monster", "")), {}).get("path", "res://no_such_monster"))
 			else:
 				sheet = "res://assets/sprites/npcs/%s/overworld.png" % str(step.get("archetype", ""))
 			assert_true(ResourceLoader.exists(sheet),
