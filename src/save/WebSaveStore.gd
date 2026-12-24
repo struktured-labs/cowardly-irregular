@@ -61,7 +61,8 @@ const JS := """
     store: function (id, path, text) {
       var self = this, said = false;
       function say(ok, why) { if (!said) { said = true; if (self.done) self.done(id, ok, why || ''); } }
-      var row = { timestamp: new Date(), mode: FILE, contents: new Int8Array(new TextEncoder().encode(text).buffer) };
+      var u = new TextEncoder().encode(text);
+      var row = { timestamp: new Date(), mode: FILE, contents: new Int8Array(u.buffer, u.byteOffset, u.byteLength) };
       latest[path] = row;
       open(function (d) {
         put(d, path, row, function () { say(true); }, function (why) { say(false, why); });
