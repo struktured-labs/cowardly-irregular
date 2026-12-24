@@ -373,6 +373,13 @@ func _layout_name_label() -> void:
 static func text_now(entry: Dictionary) -> String:
 	var said := str(entry.get("text", ""))
 	for later in entry.get("after", []):
-		if GameState != null and GameState.is_story_flag_set(str(later.get("flag", ""))):
+		if _has_happened(str(later.get("flag", ""))):
 			said = str(later.get("text", said))
 	return said
+
+
+## A story flag, or "castle_harmonia_revealed": the game's one answer to that, which a dragon or a later world also settles.
+static func _has_happened(flag: String) -> bool:
+	if GameState == null:
+		return false
+	return GameState.castle_harmonia_revealed() if flag == "castle_harmonia_revealed" else GameState.is_story_flag_set(flag)

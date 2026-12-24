@@ -10,18 +10,22 @@ const TILE := 32
 var _saved: Dictionary = {}
 var _saved_story: Dictionary = {}
 var _saved_phase: float = 0.0
+var _saved_worlds: int = 1
 
 
 func before_each() -> void:
 	_saved = GameState.game_constants.duplicate(true)
 	_saved_story = GameState.story_flags.duplicate(true)
 	_saved_phase = GameState.day_phase
+	_saved_worlds = GameState.worlds_unlocked
+	GameState.worlds_unlocked = 1
 
 
 func after_each() -> void:
 	GameState.game_constants = _saved
 	GameState.story_flags = _saved_story
 	GameState.day_phase = _saved_phase
+	GameState.worlds_unlocked = _saved_worlds
 	SoundManager.stop_music()
 
 
@@ -58,21 +62,37 @@ func test_the_words_follow_the_story() -> void:
 	var changing := 0
 	for id in NEW:
 		var entry: Dictionary = pack[id]
-		for later in entry.get("after", []):
-			GameState.story_flags.erase(later["flag"])
-			GameState.game_constants.erase("cutscene_flag_" + later["flag"])
-		GameState.game_constants["dungeon_flags"] = {}
+		_forget_the_castle()
+		GameState.story_flags.erase("chapter1_complete")
+		GameState.game_constants.erase("cutscene_flag_chapter1_complete")
 		assert_eq(ReadableProp.text_now(entry), entry["text"], "%s: a new game reads the first text" % id)
 		for later in entry.get("after", []):
 			changing += 1
-			GameState.set_story_flag(later["flag"], true)
+			GameState.set_story_flag("world1_harmonia_after_cave_complete" if later["flag"] == "castle_harmonia_revealed" else later["flag"], true)
 			assert_eq(ReadableProp.text_now(entry), later["text"], "%s after %s" % [id, later["flag"]])
 	assert_gt(changing, 5, "CONTROL: several of them change")
 
 
 ## The castle is Theron's reveal; nothing readable may mention it before then.
 func test_the_ridge_keeps_the_secret() -> void:
-	assert_false("castle" in str(_pack()["harmonia_north_ridge", "harmonia_green_house"]["text"]).to_lower(), "the ridge is 'empty' until the reveal")
+	var ridge: Dictionary = _pack()["harmonia_north_ridge"]
+	assert_false("castle" in str(ridge["text"]).to_lower(), "the ridge is 'empty' until the reveal")
+	_forget_the_castle()
+	assert_false(GameState.castle_harmonia_revealed(), "CONTROL: a new game has not seen it")
+	assert_eq(ReadableProp.text_now(ridge), ridge["text"], "and it says so")
+	GameState.set_story_flag("rat_king_defeated", true)
+	GameState.set_story_flag("fire_dragon_defeated", true)
+	assert_true("castle" in ReadableProp.text_now(ridge).to_lower(), "a player whose map already shows it is not told the ridge is empty")
+
+
+## Every flag that settles castle_harmonia_revealed(), unset.
+func _forget_the_castle() -> void:
+	for f in ["world1_harmonia_after_cave_complete", "world1_mordaine_defeated", "castle_warden_defeated", "rat_king_defeated",
+			"fire_dragon_defeated", "ice_dragon_defeated", "lightning_dragon_defeated", "shadow_dragon_defeated"]:
+		GameState.story_flags.erase(f)
+		GameState.game_constants.erase(f)
+		GameState.game_constants.erase("cutscene_flag_" + f)
+	GameState.game_constants["dungeon_flags"] = {}
 
 
 ## [every villager's name -> node] in a freshly entered Harmonia, by day or by night.
@@ -139,10 +159,7 @@ func test_the_mapmakers_attic_can_be_read() -> void:
 
 ## Every resident's words in a new game, before Theron's reveal: nobody may mention the castle yet.
 func test_nobody_in_harmonia_spoils_the_castle() -> void:
-	for f in ["world1_harmonia_after_cave_complete", "world1_mordaine_defeated"]:
-		GameState.story_flags.erase(f)
-		GameState.game_constants.erase("cutscene_flag_" + f)
-	GameState.game_constants["dungeon_flags"] = {}
+	_forget_the_castle()
 	var heard := 0
 	var spoilers: Array = []
 	for path in [VILLAGE, "res://src/maps/interiors/HarmoniaCartographerInterior.gd", "res://src/maps/interiors/HarmoniaChapelInterior.gd",
