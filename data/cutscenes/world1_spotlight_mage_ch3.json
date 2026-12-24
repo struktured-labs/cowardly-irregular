@@ -100,6 +100,16 @@
       "duration": 0.3
     },
     {
+      "type": "show_figure",
+      "monster": "mage_prismatic_construct",
+      "at": [
+        0.28,
+        0.62
+      ],
+      "scale": 1,
+      "appear": 1.2
+    },
+    {
       "type": "narration",
       "text": "The symbols lifted, one at a time, off the stone. They arranged themselves in the air — a construct of geometric light, hexagonal at first, then radial, then cycling. Its color kept changing. So did what its color meant."
     },
@@ -144,12 +154,27 @@
       "type": "stop_music"
     },
     {
+      "type": "show_figure",
+      "monster": "mage_prismatic_construct",
+      "pose": "dead",
+      "at": [
+        0.28,
+        0.62
+      ],
+      "scale": 1
+    },
+    {
       "type": "play_sfx",
       "sfx": "spotlight_mage_victory"
     },
     {
       "type": "wait",
       "duration": 0.6
+    },
+    {
+      "type": "hide_prop",
+      "prop": "mage_prismatic_construct",
+      "fade": 1.2
     },
     {
       "type": "narration",

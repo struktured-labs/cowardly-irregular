@@ -13,6 +13,15 @@
       "duration": 0.3
     },
     {
+      "type": "show_figure",
+      "monster": "fighter_skeleton_knight",
+      "at": [
+        0.28,
+        0.62
+      ],
+      "scale": 1
+    },
+    {
       "type": "narration",
       "text": "The chamber opened wide enough that the torchlight didn't reach the far wall. In the middle of the floor, on a chalk-line that must have been drawn once and re-drawn many times, a skeleton in old plate armor was waiting. It was, when it saw them, standing up."
     },
@@ -98,6 +107,16 @@
       "type": "stop_music"
     },
     {
+      "type": "show_figure",
+      "monster": "fighter_skeleton_knight",
+      "pose": "dead",
+      "at": [
+        0.28,
+        0.62
+      ],
+      "scale": 1
+    },
+    {
       "type": "play_sfx",
       "sfx": "spotlight_fighter_victory"
     },
@@ -120,6 +139,11 @@
     {
       "type": "wait",
       "duration": 0.4
+    },
+    {
+      "type": "hide_prop",
+      "prop": "fighter_skeleton_knight",
+      "fade": 0.8
     },
     {
       "type": "resume_music",

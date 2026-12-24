@@ -33,6 +33,7 @@
       "type": "wait",
       "duration": 0.5
     },
+    { "type": "show_figure", "monster": "cave_rat_king", "pose": "dead", "at": [0.7, 0.62], "scale": 1 },
     {
       "type": "dialogue",
       "lines": [
@@ -100,6 +101,7 @@
       "duration": 0.2,
       "intensity": 2.0
     },
+    { "type": "hide_prop", "prop": "cave_rat_king", "fade": 0.5 },
     {
       "type": "narration",
       "text": "The rat vanished in a puff of cheese-scented smoke, leaving behind only scratches on the cave wall: sigils, in the same formal hand that had arranged the rest of the cave."
