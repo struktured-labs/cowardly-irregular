@@ -4,7 +4,7 @@ extends GutTest
 ## they describe, are read on foot, and change with the story.
 
 const VILLAGE := "res://src/maps/villages/HarmoniaVillage.tscn"
-const NEW := ["harmonia_inn_notice", "harmonia_market_prices", "harmonia_grut_stall", "harmonia_broken_cart", "harmonia_north_ridge", "harmonia_green_house"]
+const NEW := ["harmonia_inn_notice", "harmonia_market_prices", "harmonia_grut_stall", "harmonia_broken_cart", "harmonia_north_ridge", "harmonia_green_house", "harmonia_statue"]
 const TILE := 32
 
 var _saved: Dictionary = {}

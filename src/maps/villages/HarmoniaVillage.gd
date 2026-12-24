@@ -72,6 +72,7 @@ const _READ_FROM := {
 	"harmonia_broken_cart": Vector2i(34, 26),  # two cells clear of "???", who stands at (36, 26)
 	"harmonia_north_ridge": Vector2i(28, 3),
 	"harmonia_green_house": Vector2i(10, 26),
+	"harmonia_statue": Vector2i(17, 10),  # by the fountain; its offset from the arrival would now put it in the south road
 }
 
 
