@@ -1905,7 +1905,7 @@ func _create_enemy_hp_bar(enemy: Combatant, sprite: AnimatedSprite2D) -> void:
 	sprite.add_child(bar_trail)
 
 	var bar_fill = ColorRect.new()
-	bar_fill.color = Color(0.8, 0.2, 0.2)  # Red for enemies
+	bar_fill.color = _hp_ratio_color(float(enemy.current_hp) / float(maxi(1, enemy.max_hp)))  # the first update comes after a boss has finished talking
 	bar_fill.size = ENEMY_HP_BAR_SIZE
 	bar_fill.position = at
 	bar_fill.scale = unscale
@@ -1947,12 +1947,13 @@ func _update_enemy_hp_bars() -> void:
 				t2.tween_property(bar_trail, "size:x", target_w, 0.35)
 				bars["trail_tween"] = t2
 		# Tick 230: floating enemy HP bar via AccessibilityPalette — color-blind mode swaps green/red to cyan/magenta, matching the SaveScreen + StatusMenu HP bar palette.
-		if ratio > 0.5:
-			bar_fill.color = AccessibilityPalette.hp_high()
-		elif ratio > 0.25:
-			bar_fill.color = AccessibilityPalette.hp_mid()
-		else:
-			bar_fill.color = AccessibilityPalette.hp_low()
+		bar_fill.color = _hp_ratio_color(ratio)
+
+
+static func _hp_ratio_color(ratio: float) -> Color:
+	if ratio > 0.5:
+		return AccessibilityPalette.hp_high()
+	return AccessibilityPalette.hp_mid() if ratio > 0.25 else AccessibilityPalette.hp_low()
 
 
 ## A defeated enemy's bar fades out and goes. The modulate fallback path hides the rects for free
@@ -10802,6 +10803,7 @@ func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	var muse: Dictionary = MuseSystem.muse(muse_id)
 	if muse.is_empty():
 		return
+	_panels_soon()  # she lands on the beat, often while a move is being chosen, when nothing else repaints the panels
 	var panel := PanelContainer.new()
 	panel.name = "MusicCameoBanner"
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
