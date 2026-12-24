@@ -72,7 +72,13 @@ def cmd_plan(a):
         p.write(f"jobs={jobs} files={len(set(files))} pinned={len(pinned_set)} default={default}\n")
         for i, s in enumerate(shards):
             with open(os.path.join(a.out, f"shard_{i:02d}.lst"), "w") as fh:
-                for f in s:
+                # Alphabetical within a shard = the order the serial suite runs them in, so a
+                # test sees the same RELATIVE order of its shard-mates as it does serially.
+                # LPT assignment order would otherwise run long files first and expose
+                # order dependencies the serial gate never meets (measured: three files that
+                # leave SoundManager's world suffix "abstract" sort after
+                # test_a_boss_from_exploration_is_a_boss_fight.gd, which assumes "medieval").
+                for f in sorted(s):
                     fh.write("res://" + f + "\n")
             npin = sum(1 for f in s if f in set(pinned_set))
             p.write(f"shard {i:02d}: files={len(s)} est={load[i]:.1f}s pinned={npin}\n")
