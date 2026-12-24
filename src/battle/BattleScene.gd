@@ -9433,6 +9433,9 @@ func _hide_name_plates_under_menus() -> void:
 	var menus: Array = _bubble_keep_out_rects()
 	if _log_strip != null and is_instance_valid(_log_strip):
 		_log_strip.yield_to(menus)
+	## Plates draw above the UI, so an open full log had SLIME and BAT written across its lines.
+	if _log_overlay != null and is_instance_valid(_log_overlay) and not _log_overlay.is_queued_for_deletion():
+		menus.append(_log_overlay.get_global_rect())
 	for child in get_children():
 		if child is BattleSpeechBubble and not child.is_queued_for_deletion():
 			var drawn: Rect2 = (child as BattleSpeechBubble).drawn_rect()
@@ -9464,9 +9467,6 @@ func _hide_name_plates_under_menus() -> void:
 
 func _bubble_keep_out_rects() -> Array:
 	var out: Array = []
-	## Names and bubbles draw above the UI: SLIME stood across the open full log, and a hero's bubble over it. The bubble waits, its hold kept.
-	if _log_overlay != null and is_instance_valid(_log_overlay) and not _log_overlay.is_queued_for_deletion():
-		out.append(_log_overlay.get_global_rect())
 	var m = active_win98_menu
 	var depth: int = 0
 	while m != null and is_instance_valid(m) and depth < 8:

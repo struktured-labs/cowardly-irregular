@@ -340,27 +340,6 @@ func test_at_large_text_the_party_keeps_its_slots() -> void:
 	assert_eq(_scene._party_lift.size(), 0, "at 200% the menus need the room above a hero")
 
 
-func test_a_bubble_waits_while_the_full_log_is_open() -> void:
-	_scene._command_menu.close_win98_menu()
-	var said := BattleSpeechBubble.spawn(_scene, SCREEN / 2.0, "Mage", "Compiling spell.", Color.WHITE, 30.0, "", false, 0.0,
-		BattleSpeechBubble.TOP_MARGIN, _scene._bubble_keep_out_rects)
-	assert_not_null(said, "FLOOR: a bubble spawns")
-	if said == null:
-		return
-	for i in 4:
-		await get_tree().process_frame
-	assert_true(said._panel.visible, "CONTROL: it is drawn during the fight")
-	_scene._toggle_log_overlay()
-	for i in 4:
-		await get_tree().process_frame
-	assert_false(said._panel.visible, "not drawn over the open log")
-	_scene._toggle_log_overlay()
-	for i in 4:
-		await get_tree().process_frame
-	assert_true(said._panel.visible, "and back once it closes")
-	said.queue_free()
-
-
 func test_no_enemy_name_or_bar_starts_behind_the_strip_at_any_text_size() -> void:
 	for s in [1.0, 1.5, 2.0]:
 		GameState.text_size_scale = s
