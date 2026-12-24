@@ -1461,6 +1461,19 @@ func _input(event: InputEvent) -> void:
 			_stop_autogrind("Manual stop")
 			get_viewport().set_input_as_handled()
 			return
+		# A TV remote's Right and Up: it has none of the keys below.
+		var remote := AutogrindInputHelper.remote_action(event)
+		if remote != "":
+			match remote:
+				"tier_cycle":
+					if _autogrind_controller and is_instance_valid(_autogrind_controller):
+						_autogrind_controller.cycle_tier()
+				"turbo":
+					if current_scene and "turbo_mode" in current_scene:
+						current_scene.turbo_mode = not current_scene.turbo_mode
+						BattleManager.turbo_mode = current_scene.turbo_mode
+			get_viewport().set_input_as_handled()
+			return
 		# Y button toggles turbo mode
 		if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_Y:
 			if current_scene and current_scene.has_method("set") and "turbo_mode" in current_scene:

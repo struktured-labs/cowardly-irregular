@@ -455,8 +455,8 @@ func _build_footer(vp_size: Vector2, footer_y: float, footer_h: float) -> void:
 	# Four action buttons spaced across footer
 	# Derived from AutogrindInputHelper, which owns the bindings these rows describe.
 	var btn_data = [
-		{"text": "%s: Pause" % AutogrindInputHelper.hint_for("pause"), "action": "pause", "x": 0},
-		{"text": "%s: Adjust Rules" % AutogrindInputHelper.hint_for("adjust_rules"), "action": "adjust", "x": 1},
+		{"text": AutogrindInputHelper.footer_row("pause", "Pause"), "action": "pause", "x": 0},
+		{"text": AutogrindInputHelper.footer_row("adjust_rules", "Adjust Rules"), "action": "adjust", "x": 1},
 		{"text": "%s: %s" % [AutogrindInputHelper.hint_for("tier_cycle"), AutogrindInputHelper.tier_control_label()], "action": "tier", "x": 2},
 		{"text": "%s: Exit" % AutogrindInputHelper.hint_for("exit"), "action": "exit", "x": 3},
 	]
