@@ -1,5 +1,5 @@
 {
-	"_comment": "Per-bed rhythm for music-driven combat intensity, keyed by audio file stem (same key as battle_moods.json). MEASURED from the oggs by tools/measure_battle_rhythm.py (per-20s-window beat-grid comb; method in its docstring). steady: bpm is exact and offset_ms is the downbeat phase from 0, so beat = (pos_ms - offset_ms) / (60000 / bpm). Not steady: bpm is the median, tempo_map lists [window_start_s, bpm], offset_ms is the first downbeat. The file loops to 0, so the clock jumps by loop_beats' fraction at the wrap. Danger raises music pitch_scale up to 1.15, so a real-time beat lasts beat_ms / pitch_scale. beats_per_bar is 3 only where the prompt says waltz/3-4/6-8. grid_strength, downbeat_confidence, tempo_spread_pct, prompt_bpm and check are diagnostics; a row with check wants a listen. PROVISIONAL. Kept out of data/ so its tracks block is not read as bed consumers.",
+	"_comment": "Per-bed rhythm for music-driven combat intensity, keyed by audio file stem (same key as battle_moods.json). MEASURED from the oggs by tools/measure_battle_rhythm.py (per-20s-window beat-grid comb; method in its docstring). steady: bpm is exact and offset_ms is the downbeat phase from 0, so beat = (pos_ms - offset_ms) / (60000 / bpm). Not steady: bpm is the median, tempo_map lists [window_start_s, bpm], offset_ms is the first downbeat. The file loops to 0, so the clock jumps by loop_beats' fraction at the wrap. Danger raises music pitch_scale up to 1.15, so a real-time beat lasts beat_ms / pitch_scale. beats_per_bar is 3 only where the prompt says waltz/3-4/6-8. grid_strength, downbeat_confidence, tempo_spread_pct, prompt_bpm and check are diagnostics; a row with check wants a listen. PROVISIONAL. Kept out of data/ so its tracks block is not read as bed consumers. solos: passages where one voice carries the song, chosen by struktured by ear (2026-12-23), start and end in seconds of the file; start is on a beat, pickup is where the voice enters if that is earlier. Not measured, so the tool carries them over.",
 	"tracks": {
 		"battle_absence": {
 			"bpm": 130.0,
@@ -678,7 +678,28 @@
 			"prompt_bpm": 110,
 			"length_s": 50.976,
 			"loop_beats": 96.02,
-			"check": "weak downbeat 0.04"
+			"check": "weak downbeat 0.04",
+			"solos": [
+				{
+					"start": 27.351,
+					"end": 30.006,
+					"beats": 5,
+					"instrument": "flute"
+				},
+				{
+					"start": 32.13,
+					"end": 33.96,
+					"beats": 4,
+					"instrument": "flute"
+				},
+				{
+					"start": 34.253,
+					"end": 39.032,
+					"beats": 9,
+					"instrument": "guitar",
+					"pickup": 33.988
+				}
+			]
 		},
 		"battle_snake": {
 			"bpm": 135.0,
