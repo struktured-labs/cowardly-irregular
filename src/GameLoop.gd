@@ -2526,7 +2526,7 @@ func check_pending_cutscene() -> void:
 ## the full game is unaffected — a demo boundary that leaked into normal play would be worse
 ## than not having one.
 func _demo_mode() -> bool:
-	if "--demo" in OS.get_cmdline_user_args():
+	if Version.is_demo():
 		return true
 	if GameState and "game_constants" in GameState:
 		return bool(GameState.game_constants.get("demo_mode", false))
