@@ -1,0 +1,141 @@
+class_name WebSaveStore
+extends RefCounted
+
+## Puts one save file into the browser's storage at once, and says when the browser has it.
+##
+## The engine keeps user:// in memory and copies ALL of it to IndexedDB some 26-30 frames after a file closes, so a tab closed
+## right after "Game saved" lost the save (measured 2026-12-24, .932 and .933; it stopped the .933 web publish).
+## This writes the same row the engine would write, in one transaction of its own. The engine's copy still runs and later replaces it.
+
+## Seconds without an answer before the player is told to keep the tab open.
+const ANSWER_SEC := 15.0
+
+## window.cowirSaves. `keep` guards a slot's FIRST save: an engine copy that listed the files before it existed would remove the row.
+const JS := """
+(function () {
+  if (window.cowirSaves) return;
+  var NAME = '/userfs', STORE = 'FILE_DATA', FILE = 33206, DIR = 16895;
+  var KEEP_EVERY = 250, KEEP_FOR = 30000;
+  var db = null, kept = {};
+  function open(ok, fail) {
+    if (db) return ok(db);
+    var rq;
+    try { rq = window.indexedDB.open(NAME); } catch (e) { return fail(e.name || String(e)); }
+    rq.onupgradeneeded = function () { rq.transaction.abort(); };
+    rq.onerror = function (e) { e.preventDefault(); fail(rq.error ? rq.error.name : 'no storage'); };
+    rq.onsuccess = function () {
+      db = rq.result;
+      db.onclose = function () { db = null; };
+      db.onversionchange = function () { db.close(); db = null; };
+      ok(db);
+    };
+  }
+  function put(d, path, row, ok, fail) {
+    try {
+      var tx = d.transaction(STORE, 'readwrite'), st = tx.objectStore(STORE), parts = path.split('/');
+      tx.oncomplete = ok;
+      tx.onabort = function () { fail(tx.error ? tx.error.name : 'aborted'); };
+      for (var i = 3; i < parts.length; i++) st.put({ timestamp: row.timestamp, mode: DIR }, parts.slice(0, i).join('/'));
+      st.put(row, path);
+      if (tx.commit) tx.commit();
+    } catch (e) { db = null; fail(e.name || String(e)); }
+  }
+  function keep(path, row, until) {
+    if (kept[path] !== row || Date.now() > until) { if (kept[path] === row) delete kept[path]; return; }
+    open(function (d) {
+      var rq;
+      try { rq = d.transaction(STORE, 'readonly').objectStore(STORE).get(path); } catch (e) { db = null; return; }
+      rq.onsuccess = function () {
+        if (kept[path] !== row) return;
+        var now = rq.result;
+        if (now && +now.timestamp !== +row.timestamp) { delete kept[path]; return; }
+        var again = function () { setTimeout(function () { keep(path, row, until); }, KEEP_EVERY); };
+        if (now) again(); else put(d, path, row, again, again);
+      };
+    }, function () {});
+  }
+  window.cowirSaves = {
+    done: null,
+    warm: function () { open(function () {}, function () {}); },
+    store: function (id, path, text) {
+      var self = this, said = false;
+      function say(ok, why) { if (!said) { said = true; if (self.done) self.done(id, ok, why || ''); } }
+      var row = { timestamp: new Date(), mode: FILE, contents: new TextEncoder().encode(text) };
+      kept[path] = row;
+      open(function (d) {
+        put(d, path, row, function () { say(true); setTimeout(function () { keep(path, row, Date.now() + KEEP_FOR); }, KEEP_EVERY); },
+          function (why) { if (kept[path] === row) delete kept[path]; say(false, why); });
+      }, function (why) { delete kept[path]; say(false, why); });
+    },
+    forget: function (path) {
+      delete kept[path];
+      open(function (d) { try { d.transaction(STORE, 'readwrite').objectStore(STORE).delete(path); } catch (e) { db = null; } }, function () {});
+    }
+  };
+})();
+"""
+
+var _js = null  ## window.cowirSaves; a test puts a stand-in here
+var _callback = null  ## held: the page's only reference to it does not keep it alive
+var _waiting: Dictionary = {}  ## {id: Callable(ok: bool, why: String)}
+var _next_id: int = 0
+
+
+## The store for this build, or null where the file system is a real one.
+static func create() -> WebSaveStore:
+	if not OS.has_feature("web"):
+		return null
+	JavaScriptBridge.eval(JS, true)
+	var page = JavaScriptBridge.get_interface("cowirSaves")
+	if page == null:
+		push_warning("[SAVE] the browser's storage could not be reached; the engine's own copy is the only one")
+		return null
+	var s := WebSaveStore.new()
+	s._js = page
+	s._callback = JavaScriptBridge.create_callback(s._on_answer)
+	page.done = s._callback
+	page.warm()
+	return s
+
+
+## Stores `text` as the file at `user_path`; `done` is called exactly once, with (true, "") when the browser has it.
+func store(user_path: String, text: String, done: Callable) -> int:
+	_next_id += 1
+	var id := _next_id
+	_waiting[id] = done
+	_js.store(id, ProjectSettings.globalize_path(user_path), text)
+	return id
+
+
+## A deleted save leaves the browser too, instead of coming back on the next visit.
+func forget(user_path: String) -> void:
+	_js.forget(ProjectSettings.globalize_path(user_path))
+
+
+## No answer in time: the save may still land, but the player must not be told it has.
+func expire(id: int) -> void:
+	_finish(id, false, "no answer")
+
+
+func _on_answer(args: Array) -> void:
+	if args.size() < 3:
+		return
+	_finish(int(args[0]), bool(args[1]), str(args[2]))
+
+
+func _finish(id: int, ok: bool, why: String) -> void:
+	if not _waiting.has(id):
+		return
+	var done: Callable = _waiting[id]
+	_waiting.erase(id)
+	if done.is_valid():
+		done.call(ok, why)
+
+
+## What the player reads when the browser did not store the save.
+static func refusal_text(why: String) -> String:
+	if why == "no answer":
+		return "The browser has not confirmed your save yet — keep this tab open and save again"
+	if why == "QuotaExceededError":
+		return "The browser's storage is full, so this save lasts only until you close the tab"
+	return "The browser did not store your save (%s) — it lasts only until you close the tab" % why

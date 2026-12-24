@@ -91,6 +91,7 @@ func _ready() -> void:
 	_ensure_save_directory()
 	# Load persisted settings
 	load_settings()
+	web_saves = WebSaveStore.create()
 	timer_held = OS.get_environment("COWIR_HOLD_AUTOSAVE_TIMER") == "1"
 
 
@@ -243,8 +244,7 @@ func save_game(slot: int = -1) -> bool:
 		## SaveSystem on save success, BattleManager at battle start").
 		if GameState and GameState.has_method("record_history_checkpoint"):
 			GameState.record_history_checkpoint(false)
-		save_completed.emit(slot)
-		print("Game saved to slot %d" % slot)
+		_announce_saved(slot)
 		return true
 	else:
 		## ⛔ "Failed to write save file" WAS THE WHOLE MESSAGE, on a toast that is wired, to a
@@ -254,6 +254,30 @@ func save_game(slot: int = -1) -> bool:
 			_last_save_reason = "the save file could not be written"
 		save_failed.emit(_last_save_reason)
 		return false
+
+
+## The browser's storage on web, where a written file is only in memory; null everywhere else.
+var web_saves: WebSaveStore = null
+
+
+## "Saved" is said when the save would survive the player leaving: at once on a real disk, on the browser's answer on web.
+func _announce_saved(slot: int) -> void:
+	if web_saves == null:
+		save_completed.emit(slot)
+		print("Game saved to slot %d" % slot)
+		return
+	var path := _get_save_path(slot)
+	var id := web_saves.store(path, FileAccess.get_file_as_string(path), _on_browser_answer.bind(slot))
+	get_tree().create_timer(WebSaveStore.ANSWER_SEC, true, false, true).timeout.connect(web_saves.expire.bind(id))
+
+
+func _on_browser_answer(ok: bool, why: String, slot: int) -> void:
+	if ok:
+		save_completed.emit(slot)
+		print("Game saved to slot %d" % slot)
+		return
+	push_warning("[SAVE] the browser did not store slot %d: %s" % [slot, why])
+	save_failed.emit(WebSaveStore.refusal_text(why))
 
 
 func quick_save() -> bool:
@@ -611,6 +635,8 @@ func delete_save(slot: int) -> bool:
 	var dir = DirAccess.open("user://")
 	if dir:
 		dir.remove(file_path)
+		if web_saves != null:
+			web_saves.forget(file_path)
 		print("Deleted save slot %d" % slot)
 		return true
 
