@@ -20,6 +20,8 @@ const HANDOFF_S := 0.7
 
 func before_each() -> void:
 	SoundManager.stop_music()
+	## Every arm is a session's first fight; a later one carries on where the last left off (test_a_song_with_solos_carries_on).
+	SoundManager._solo_song_left_at.clear()
 	SoundManager.stop_ambient()
 	SoundManager.set_music_volume(1.0)
 
