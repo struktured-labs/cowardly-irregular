@@ -257,6 +257,21 @@ func _add_prop(kind: int, base_cell: Vector2i) -> VillageProp:
 	return p
 
 
+## A tree or bush of a named kind (prop_art "<plant>_<village>"); without its art it is the world's usual tree or planter.
+func _plant(plant: String, base_cell: Vector2i) -> VillageProp:
+	var kind: int = VillagePropScript.Kind.PLANTER if plant.begins_with("bush") else VillagePropScript.Kind.TREE
+	var p: VillageProp = VillagePropScript.create(kind, base_cell)
+	p.sheet_key = tile_generator._get_sheet_key()
+	p.art_path = VillagePropScript.prop_art_path(plant, p.sheet_key, VillagePropScript.village_art_key(_get_area_id()))
+	if p.art_path == "":
+		p.art_path = VillagePropScript.prop_art_path(VillagePropScript.Kind.keys()[kind].to_lower(), p.sheet_key)
+	p.set_meta("plant", plant)
+	for c in p.footprint_cells(base_cell):
+		_prop_blocked[c] = true
+	props.add_child(p)
+	return p
+
+
 ## Solid ground whose tile is an open one: something drawn stands on it, like a fountain's basin.
 func _block_cells(cells: Rect2i) -> void:
 	for y in range(cells.position.y, cells.end.y):

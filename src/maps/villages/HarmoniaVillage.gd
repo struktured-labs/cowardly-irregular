@@ -369,12 +369,8 @@ func _setup_buildings() -> void:
 	# Castle approach (tier 2): lamps flank the top path, trees soften the corners
 	_add_lamp_post(Vector2i(6, 3))
 	_add_lamp_post(Vector2i(15, 3))
-	_add_prop(VillagePropScript.Kind.TREE, Vector2i(4, 5))
-	_add_prop(VillagePropScript.Kind.TREE, Vector2i(39, 5))
 	_add_prop(VillagePropScript.Kind.PLANTER, Vector2i(25, 3))
 	# Town (tier 1): trees at the edges, barrels behind the smithy
-	_add_prop(VillagePropScript.Kind.TREE, Vector2i(4, 14))
-	_add_prop(VillagePropScript.Kind.TREE, Vector2i(39, 14))
 	_add_prop(VillagePropScript.Kind.BARREL, Vector2i(38, 10))
 	_add_prop(VillagePropScript.Kind.CRATE, Vector2i(39, 10))
 	_add_prop(VillagePropScript.Kind.FENCE, Vector2i(12, 16))
@@ -388,6 +384,8 @@ func _setup_buildings() -> void:
 	_add_prop(VillagePropScript.Kind.BARREL, Vector2i(30, 28))
 	_add_lamp_post(Vector2i(15, 29))
 	_add_lamp_post(Vector2i(28, 29))
+	for row in _PLANTS:
+		_plant(row[0], row[1])
 	# The south gate: a lamp each side of the road that runs out through hedge and wall
 	_add_lamp_post(Vector2i(18, 31))
 	_add_lamp_post(Vector2i(25, 31))
@@ -1045,6 +1043,19 @@ const _WORKING_VILLAGERS := [
 		"They want new axles for the castle carts. Paid in advance. In ADVANCE.",
 		"I bit the coin. It's a habit now."
 	]],
+]
+
+
+## Crowns are three tiles wide and three high, so each stands where nothing is behind it; one golden tree in the village.
+const _PLANTS := [
+	["tree_deep", Vector2i(4, 5)], ["tree", Vector2i(40, 7)],
+	["tree_gold", Vector2i(4, 14)], ["tree_deep", Vector2i(39, 14)],
+	["tree", Vector2i(4, 30)], ["tree_deep", Vector2i(39, 30)],
+	["poplar", Vector2i(11, 30)], ["poplar", Vector2i(33, 30)],
+	["bush", Vector2i(3, 10)], ["bush_pink", Vector2i(40, 11)],
+	["bush_pink", Vector2i(3, 18)], ["bush", Vector2i(40, 20)],
+	["bush", Vector2i(3, 23)], ["bush_pink", Vector2i(40, 26)],
+	["bush_pink", Vector2i(15, 31)], ["bush", Vector2i(28, 31)],
 ]
 
 
