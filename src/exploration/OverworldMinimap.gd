@@ -152,8 +152,7 @@ func setup(parent: Node, player: Node2D, map_w: int, map_h: int, tile_size: int,
 		var dot_type = _get_dot_type(key)
 		var color = DOT_COLORS.get(dot_type, Color(0.7, 0.7, 0.7))
 		pending.append({"map_pos": _add_dot(pos, color), "text": label_text, "color": color})
-	for e in pending:
-		_place_poi_label(e["map_pos"], e["text"], e["color"])
+	_place_poi_labels(pending)
 
 	# Player dot (on top)
 	_player_dot = ColorRect.new()
@@ -253,10 +252,63 @@ func _add_dot(world_pos: Vector2, color: Color) -> Vector2:
 	return map_pos
 
 
-## Beside its own dot, as near as it fits: right or left of it, then a line further up or down. It used to step down and wrap to
-## the panel's top, so Ironhaven's name stood in the far corner beside two other towns.
-func _place_poi_label(map_pos: Vector2, label_text: String, color: Color) -> void:
-	var lbl = Label.new()
+## Every name beside its own dot. One by one, whoever comes last in a crowd is pushed far off (Harmonia, then the cave), so a few
+## orders are tried and the one whose farthest name is nearest wins. It used to wrap Ironhaven's name into the opposite corner.
+func _place_poi_labels(pending: Array) -> void:
+	for e in pending:
+		e["label"] = _poi_label(e["text"], e["color"])
+		## Measured, not guessed per letter: a wide name ran over the map's edge.
+		e["size"] = Vector2(ceilf((e["label"] as Label).get_combined_minimum_size().x), 9.0)
+	var down := pending.duplicate()
+	down.sort_custom(func(a, b): return a["map_pos"].y < b["map_pos"].y)
+	var up := down.duplicate()
+	up.reverse()
+	var wide := pending.duplicate()
+	wide.sort_custom(func(a, b): return a["size"].x > b["size"].x)
+	var best: Array = []
+	var best_away := INF
+	for order in [down, up, wide, pending]:
+		_label_rects.clear()
+		var worst := 0.0
+		for e in order:
+			var at := _nearest_free(e["map_pos"], e["size"])
+			_label_rects.append(at)
+			worst = maxf(worst, _away(e["map_pos"], at))
+		if worst < best_away:
+			best_away = worst
+			best = []
+			for i in order.size():
+				best.append([order[i], _label_rects[i]])
+	_label_rects.clear()
+	for placed in best:
+		(placed[0]["label"] as Label).position = placed[1].position
+		_label_rects.append(placed[1])
+
+
+## The free spot nearest a dot: right of it, under or over it, or left of it, pixel by pixel up and down.
+func _nearest_free(map_pos: Vector2, size: Vector2) -> Rect2:
+	var panel := Rect2(_bg.position + Vector2(4, 4), Vector2(MAP_SIZE, MAP_SIZE))
+	var right := map_pos + Vector2(DOT_SIZE, -4)
+	var found := Rect2(Vector2(clampf(right.x, panel.position.x, panel.end.x - size.x), clampf(right.y, panel.position.y, panel.end.y - size.y)), size)
+	var best := INF
+	for dy in range(-LABEL_REACH_PX, LABEL_REACH_PX + 1):
+		for x in [right.x, clampf(map_pos.x - size.x / 2.0, panel.position.x, panel.end.x - size.x), map_pos.x - DOT_SIZE - size.x]:
+			var at := Rect2(Vector2(x, right.y + dy), size)
+			if not panel.encloses(at) or _overlaps_placed_label(at):
+				continue
+			var away: float = _away(map_pos, at) + (0.0 if x == right.x else 1.0)
+			if away < best:
+				best = away
+				found = at
+	return found
+
+
+func _away(map_pos: Vector2, at: Rect2) -> float:
+	return map_pos.distance_to(map_pos.clamp(at.position, at.end))
+
+
+func _poi_label(label_text: String, color: Color) -> Label:
+	var lbl := Label.new()
 	lbl.text = label_text
 	lbl.add_theme_font_size_override("font_size", LABEL_FONT_SIZE)
 	lbl.add_theme_color_override("font_color", color.lightened(0.3))
@@ -265,23 +317,7 @@ func _place_poi_label(map_pos: Vector2, label_text: String, color: Color) -> voi
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.add_child(lbl)
 	_labels.append(lbl)
-	## Measured, not guessed per letter: a wide name ran over the map's edge.
-	var est := Vector2(ceilf(lbl.get_combined_minimum_size().x), 9.0)
-	var panel := Rect2(_bg.position + Vector2(4, 4), Vector2(MAP_SIZE, MAP_SIZE))
-	var right := map_pos + Vector2(DOT_SIZE, -4)
-	var pos := Vector2(clampf(right.x, panel.position.x, panel.end.x - est.x), clampf(right.y, panel.position.y, panel.end.y - est.y))
-	var best := INF
-	for dy in range(-LABEL_REACH_PX, LABEL_REACH_PX + 1):
-		for x in [right.x, map_pos.x - est.x / 2.0, map_pos.x - DOT_SIZE - est.x, panel.end.x - est.x, panel.position.x]:
-			var at := Rect2(Vector2(x, right.y + dy), est)
-			if not panel.encloses(at) or _overlaps_placed_label(at):
-				continue
-			var away: float = map_pos.distance_to(map_pos.clamp(at.position, at.end)) + (0.0 if x == right.x else 1.0)
-			if away < best:
-				best = away
-				pos = at.position
-	_label_rects.append(Rect2(pos, est))
-	lbl.position = pos
+	return lbl
 
 
 ## A label must clear other labels AND every marker footprint — a name sitting on top of a dot is
