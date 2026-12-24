@@ -34,10 +34,7 @@ func _pad_in(size: Vector2i) -> Array:
 	var pad = VG.new()
 	sv.add_child(pad)
 	await get_tree().process_frame
-	pad._visible = true
-	pad._compute_scale()
-	pad._create_buttons()
-	pad._draw_dpad()
+	pad._build()
 	await get_tree().process_frame
 	return [sv, pad]
 
@@ -110,7 +107,7 @@ func test_the_buttons_survive_the_app_going_away() -> void:
 	var pad = r[1]
 	var before: int = pad._buttons.size()
 	var kids: int = pad.get_child_count()
-	assert_gt(before, 6, "CONTROL: a real pad has a d-pad, a diamond, shoulders and a centre row")
+	assert_gt(before, 6, "CONTROL: a menu needs OK, Back, X, Y, L, R, Select and Start")
 	_finger_down(pad, "ui_accept")
 
 	await _background(NOTIFICATION_APPLICATION_FOCUS_OUT)
