@@ -9,7 +9,7 @@ const MAPS := {
 	"world1_rat_king_defeat": "maps/dungeons/WhisperingCave", "world1_pyrroth_intro": "maps/dungeons/FireDragonCave",
 	"world1_glacius_intro": "maps/dungeons/IceDragonCave", "world1_frosthold_npcs": "maps/villages/FrostholdVillage",
 	"world1_sandrift_npcs": "maps/villages/SandriftVillage", "world1_curator_encounter": "maps/villages/IronhavenVillage",
-	"world1_mordaine_defeat": "maps/dungeons/CastleHarmonia",
+	"world1_throne_room_approach": "maps/dungeons/CastleHarmonia", "world1_mordaine_defeat": "maps/dungeons/CastleHarmonia",
 	"world2_prologue": "exploration/SuburbanOverworld", "demo_end": "exploration/SuburbanOverworld"}
 const SHOTS := 16
 

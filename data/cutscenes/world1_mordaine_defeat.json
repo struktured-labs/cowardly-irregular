@@ -3,7 +3,7 @@
   "title": "The Last Calculation",
   "world": 1,
   "trigger": "boss_mordaine_defeated",
-  "background": "throne_room",
+  "background": "mordaine_sanctum",
   "description": "After Mordaine's defeat. She dissolves like a thought dissolves. The throne room flickers and behind the walls, suburbs. Leads into world1_epilogue.",
   "steps": [
     {

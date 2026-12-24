@@ -43,8 +43,10 @@ func test_castle_harmonia_throne_repointed_to_existing_asset() -> void:
 	assert_true(FileAccess.file_exists(path), "world1_throne_room_approach.json must exist")
 	var parsed = JSON.parse_string(_read(path))
 	assert_true(parsed is Dictionary, "throne_room_approach must parse")
-	assert_eq(str(parsed.get("background", "")), "throne_room",
-		"world1_throne_room_approach must use the throne_room backdrop, not a made-up variant that falls back to the world gradient (was 'castle_harmonia_throne', pre-fix)")
+	var bg := str(parsed.get("background", ""))
+	assert_true(bg in ["mordaine_sanctum", "throne_room"], "the approach shows her room (2026-12-24: the overturned throne its words describe), not '%s'" % bg)
+	assert_true(ResourceLoader.exists("res://assets/cutscene_backdrops/%s.png" % bg),
+		"and the picture is really there: a made-up name falls back to the world gradient (was 'castle_harmonia_throne', pre-fix)")
 
 
 func test_every_overlay_cutscene_backdrop_resolves() -> void:
