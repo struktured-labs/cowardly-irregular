@@ -587,6 +587,8 @@ func _ready() -> void:
 	add_child(_muse_cue)
 	_muse_cue.due.connect(_on_muse_due)
 	_muse_cue.lands.connect(_on_muse_lands)
+	_muse_cue.solo_chosen.connect(SoundManager.lift_solo)
+	_muse_cue.solo_dropped.connect(SoundManager.drop_solo)
 	BattleManager.muse_booked.connect(_on_muse_booked)
 	if BattleManager.has_signal("beat_hit"):
 		BattleManager.beat_hit.connect(_on_beat_hit)  # beat-timed crit popup
