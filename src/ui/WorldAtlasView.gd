@@ -197,6 +197,8 @@ static func shown_places(world_id: int) -> Dictionary:
 	for key in seen:
 		if place_label(key) != "":
 			p[key] = seen[key]
+	if not GameState.castle_harmonia_revealed():
+		p.erase("castle_entrance")
 	if p.has("vertex_entrance") and p.has("the_question"):
 		p.erase("vertex_entrance" if GameState.game_constants.get(QUESTION_FLAG, false) else "the_question")
 	return p

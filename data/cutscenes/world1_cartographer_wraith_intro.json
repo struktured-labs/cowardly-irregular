@@ -4,6 +4,7 @@
   "world": 1,
   "trigger": "boss_cartographer_wraith",
   "background": "cave_entrance",
+  "live_backdrop": true,
   "description": "Boss intro for the cartographer wraith at the bottom of the Backwards Warren. He drew the one honest line in a dungeon nobody was supposed to build, and resents having been made to map it.",
   "steps": [
     { "type": "stop_music" },

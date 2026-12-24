@@ -5,6 +5,7 @@
   "keep_music": true,
   "trigger": "world1_grimhollow_entry",
   "background": "prologue_forest",
+  "live_backdrop": true,
   "description": "Haunted hamlet on the edge of the northeastern swamp, where the living and the dead keep the same hours. Madame Hex has foreseen a boss fight, as she does for everyone. Mort keeps the shop because being dead is good for overhead. Wednesday can see your save file.",
   "steps": [
     {

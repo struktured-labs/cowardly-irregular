@@ -23,6 +23,7 @@ extends GutTest
 ## sees it consistently across the whole game.
 
 const ACCESSIBILITY_PALETTE := "res://src/ui/AccessibilityPalette.gd"
+const BattleSceneScript := preload("res://src/battle/BattleScene.gd")
 const BATTLE_SCENE := "res://src/battle/BattleScene.gd"
 const BATTLE_UI_MANAGER := "res://src/battle/BattleUIManager.gd"
 
@@ -116,13 +117,14 @@ func test_hp_bbcode_at_threshold_boundaries() -> void:
 # ── BattleScene floating HP bar wiring ───────────────────────────────
 
 func test_battle_scene_floating_hp_uses_palette() -> void:
-	var src := _read(BATTLE_SCENE)
-	assert_true(src.contains("bar_fill.color = AccessibilityPalette.hp_high()"),
-		"BattleScene's > 0.5 branch must use AccessibilityPalette.hp_high()")
-	assert_true(src.contains("bar_fill.color = AccessibilityPalette.hp_mid()"),
-		"BattleScene's > 0.25 branch must use AccessibilityPalette.hp_mid()")
-	assert_true(src.contains("bar_fill.color = AccessibilityPalette.hp_low()"),
-		"BattleScene's else branch must use AccessibilityPalette.hp_low()")
+	var was: bool = GameState.color_blind_mode
+	for on in [false, true]:
+		GameState.color_blind_mode = on
+		assert_eq(BattleSceneScript._hp_ratio_color(0.51), AccessibilityPalette.hp_high(), "above half, color blind mode %s" % on)
+		assert_eq(BattleSceneScript._hp_ratio_color(0.5), AccessibilityPalette.hp_mid(), "at half, color blind mode %s" % on)
+		assert_eq(BattleSceneScript._hp_ratio_color(0.25), AccessibilityPalette.hp_low(), "at a quarter, color blind mode %s" % on)
+	GameState.color_blind_mode = was
+	assert_eq(_read(BATTLE_SCENE).count("bar_fill.color = _hp_ratio_color("), 2, "the bar takes it when made and at every update")
 
 
 func test_battle_scene_no_more_bare_hp_color_literals() -> void:
@@ -133,9 +135,7 @@ func test_battle_scene_no_more_bare_hp_color_literals() -> void:
 		"bare green Color(0.3, 0.8, 0.3) must be gone")
 	assert_false(src.contains("bar_fill.color = Color(0.9, 0.8, 0.2)"),
 		"bare yellow Color(0.9, 0.8, 0.2) must be gone")
-	# Note: Color(0.8, 0.2, 0.2) is preserved at line ~1063 as the
-	# initial bar fill (immediately overridden) — that's still
-	# a literal. Just check the dynamic-update site is clean.
+	assert_false(src.contains("bar_fill.color = Color("), "nor a literal at creation, which showed through a whole opening line")
 
 
 # ── BattleUIManager BBCode wiring ────────────────────────────────────

@@ -104,7 +104,8 @@ func test_both_footers_derive_every_row() -> void:
 		var src: String = entry[1]
 		for action in ["pause", "adjust_rules", "tier_cycle", "exit"]:
 			## Prefix, not the whole call: a footer may pass a device name to re-derive for a new pad.
-			assert_true(src.contains("AutogrindInputHelper.hint_for(\"%s\"" % action),
+			## footer_row is hint_for plus the label, and "" for a control the device lacks.
+			assert_true(src.contains("AutogrindInputHelper.hint_for(\"%s\"" % action) or src.contains("AutogrindInputHelper.footer_row(\"%s\"" % action),
 				"%s must derive its %s row from the dispatch table" % [path, action])
 
 
