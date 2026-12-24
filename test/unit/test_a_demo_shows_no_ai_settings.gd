@@ -22,7 +22,7 @@ func test_a_demo_offers_no_llm_on_any_platform() -> void:
 
 ## The runtime answers, through the engine: this test run is a normal build.
 func test_a_normal_build_is_not_a_demo() -> void:
-	assert_false(LLMContext.is_demo(), "the suite runs without the demo feature")
+	assert_false(Version.is_demo(), "the suite runs without the demo feature")
 	assert_eq(LLMContext.llm_possible(), LLMContext.llm_possible_for(OS.has_feature("android"), false), "so nothing changes for the full game")
 
 
@@ -33,7 +33,7 @@ func test_both_answers_ask_whether_this_is_a_demo() -> void:
 		var at := src.find(fn)
 		assert_gt(at, -1, "FLOOR: %s is found" % fn)
 		var body := src.substr(at, src.find("\n\n", at) - at)
-		assert_true(body.contains("is_demo()"), "%s does not ask is_demo()" % fn)
+		assert_true(body.contains("Version.is_demo()"), "%s does not ask is_demo()" % fn)
 
 
 func test_the_service_starts_switched_off_where_nothing_may_answer() -> void:

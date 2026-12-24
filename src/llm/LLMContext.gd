@@ -44,23 +44,18 @@ static func can_reach_a_server_for(is_web: bool, is_android: bool) -> bool:
 	return not (is_web or is_android)
 
 
-## A public demo (tools/demo_feature.py sets the feature on its export stage; `-- --demo` stands in for it). It offers no LLM and no server: a first-time player has neither.
-static func is_demo() -> bool:
-	return OS.has_feature("demo") or "--demo" in OS.get_cmdline_user_args()
-
-
 ## The answer for the platform this build runs on; the server rows in Settings and the Rule Composer read it.
 static func can_reach_a_server() -> bool:
-	return can_reach_a_server_for(OS.has_feature("web"), OS.has_feature("android")) and not is_demo()
+	return can_reach_a_server_for(OS.has_feature("web"), OS.has_feature("android")) and not Version.is_demo()
 
 
-## Whether anything could ever answer the LLM: never on Android or in a demo, so its switches hide and the service stays off; web keeps them, starting off.
+## Whether anything could ever answer the LLM: never on Android or in a demo (a first-time player has no server), so its switches hide and the service stays off; web keeps them, starting off.
 static func llm_possible_for(is_android: bool, demo: bool = false) -> bool:
 	return not (is_android or demo)
 
 
 static func llm_possible() -> bool:
-	return llm_possible_for(OS.has_feature("android"), is_demo())
+	return llm_possible_for(OS.has_feature("android"), Version.is_demo())
 
 
 ## Whether the rule editors should offer Compose; reads the composer's own field, so the offer and its refusal cannot disagree.

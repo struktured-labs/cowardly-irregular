@@ -41,6 +41,11 @@ static func semver() -> String:
 	return SEMVER
 
 
+## True in a public demo: tools/demo_feature.py sets the feature on its export stage, and `-- --demo` stands in for it. The one place that decides it.
+static func is_demo() -> bool:
+	return OS.has_feature("demo") or "--demo" in OS.get_cmdline_user_args()
+
+
 ## Git short-hash when running from a source checkout; "" in exports.
 ## Shelling out beats parsing .git by hand — this checkout is a worktree
 ## (.git is a gitdir pointer file) and refs can live in packed-refs.
