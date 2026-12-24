@@ -1047,15 +1047,16 @@ const _WORKING_VILLAGERS := [
 
 
 ## Crowns are three tiles wide and three high, so each stands where nothing is behind it; one golden tree in the village.
+## In twos and threes and at house corners, with bare hedge between: an even row along the edge reads as a park.
 const _PLANTS := [
-	["tree_deep", Vector2i(4, 5)], ["tree", Vector2i(40, 7)],
-	["tree_gold", Vector2i(4, 14)], ["tree_deep", Vector2i(39, 14)],
-	["tree", Vector2i(4, 30)], ["tree_deep", Vector2i(39, 30)],
+	["tree_deep", Vector2i(4, 5)], ["bush_pink", Vector2i(3, 5)],
+	["tree", Vector2i(40, 7)],
+	["tree_gold", Vector2i(4, 14)], ["bush", Vector2i(5, 15)],
+	["tree_deep", Vector2i(39, 14)], ["bush_pink", Vector2i(38, 15)],
+	["bush", Vector2i(17, 17)], ["bush_pink", Vector2i(6, 21)], ["bush", Vector2i(23, 23)],
+	["tree", Vector2i(37, 29)], ["tree_deep", Vector2i(39, 30)], ["bush_pink", Vector2i(38, 31)],
+	["tree", Vector2i(4, 30)], ["bush", Vector2i(6, 31)],
 	["poplar", Vector2i(11, 30)], ["poplar", Vector2i(33, 30)],
-	["bush", Vector2i(3, 10)], ["bush_pink", Vector2i(40, 11)],
-	["bush_pink", Vector2i(3, 18)], ["bush", Vector2i(40, 20)],
-	["bush", Vector2i(3, 23)], ["bush_pink", Vector2i(40, 26)],
-	["bush_pink", Vector2i(15, 31)], ["bush", Vector2i(28, 31)],
 ]
 
 
