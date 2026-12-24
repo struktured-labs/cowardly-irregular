@@ -365,6 +365,7 @@ func _spawn_building_art(art: Dictionary) -> int:
 		var spr := house.get_node_or_null("Sprite") as Sprite2D
 		if spr != null:
 			spr.position.y += 1.0
+			_light_the_windows(spr, str((entries.get(key, {}) as Dictionary).get("lights", "")))
 		var rect := Rect2i(minp, maxp - minp + Vector2i.ONE)
 		_art_blocks.append(rect)
 		_hide_what_the_art_draws(rect)
@@ -379,6 +380,23 @@ func _spawn_building_art(art: Dictionary) -> int:
 		_align_entrance(rect, house, doors[0] if not doors.is_empty() and doors[0] is Dictionary else {})
 		built += 1
 	return built
+
+
+## The manifest's `lights` picture: the house's panes alone, on the same canvas, shown from dusk to dawn.
+func _light_the_windows(house_sprite: Sprite2D, path: String) -> void:
+	if path == "" or lighting == null:
+		return
+	if not ResourceLoader.exists(path):
+		push_warning("[VILLAGE] window lights '%s' are not on disk; the house stays dark" % path)
+		return
+	var panes := Sprite2D.new()
+	panes.name = "WindowLights"
+	panes.texture = load(path)
+	panes.centered = house_sprite.centered
+	panes.offset = house_sprite.offset
+	panes.texture_filter = house_sprite.texture_filter
+	house_sprite.add_child(panes)
+	lighting.add_window_lights(panes)
 
 
 ## The stall sprite or door archway that would draw over (or double) a block now covered by art; the door keeps its signpost.
