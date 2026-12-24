@@ -82,6 +82,37 @@ func test_a_roamer_that_touches_the_player_stands_at_their_feet() -> void:
 	assert_almost_eq(bb.scale.x / bb.scale.y, r.get_node("Sprite").scale.x / r.get_node("Sprite").scale.y, 0.001, "and is not stretched")
 
 
+## A slime drawn at the ground's scale was a third as big per pixel as the hero beside it, and the roamer is what the player has to see coming.
+func test_a_roamer_is_drawn_in_the_heros_pixel_size() -> void:
+	var f := _field()
+	var near := _roamer_at(f, f["player"].global_position + RoamerScript.seen_offset())
+	var far := _roamer_at(f, f["player"].global_position + RoamerScript.seen_offset() + Vector2(0, -200))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	f["o"]._update_billboards()
+	var a: Sprite2D = f["o"]._billboard_sprites.get(near.get_instance_id())
+	var b: Sprite2D = f["o"]._billboard_sprites.get(far.get_instance_id())
+	assert_true(a != null and b != null, "both are drawn")
+	if a == null or b == null:
+		return
+	var hero_px: float = f["o"].player_display_size / Mode7Overlay.HERO_ART_PX
+	var own: float = near.get_node("Sprite").scale.y
+	assert_almost_eq(a.scale.y / own, hero_px, hero_px * 0.12, "beside the hero, one of its pixels is one of theirs")
+	assert_lt(b.scale.y, a.scale.y * 0.95, "and it is smaller farther off")
+	assert_gt(a.region_rect.size.y * a.scale.y, f["o"].player_display_size * 0.5, "so a 32 px creature is over half the hero's height")
+
+
+## The number the overlay falls back to must be the size the heroes are really drawn at.
+func test_the_heros_art_height_is_the_manifests() -> void:
+	var sheets: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/sprite_manifest.json"))["overworld_player_sheets"]
+	var judged := 0
+	for id in sheets:
+		if sheets[id] is Dictionary and sheets[id].has("frame_height"):
+			judged += 1
+			assert_eq(float(sheets[id]["frame_height"]), Mode7Overlay.HERO_ART_PX, "%s's frame" % id)
+	assert_gt(judged, 4, "control: the party's sheets were read")
+
+
 func test_only_the_upright_copy_is_seen() -> void:
 	var f := _field()
 	var r := _roamer_at(f, f["player"].global_position + Vector2(120, -260))
