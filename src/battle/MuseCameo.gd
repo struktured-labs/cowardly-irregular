@@ -62,6 +62,13 @@ var _beat_at_start: float = 0.0
 var _has_landed: bool = false
 var _is_over: bool = false
 var _menu_seen: Rect2 = Rect2()
+## The solo she came for (MusicRhythm.acts_ahead), set before setup; empty for a Muse with only the beat to follow.
+var act: Dictionary = {}
+var _pitch: float = 1.0
+var _stem: String = ""
+## Seconds from her first note to her first beat: a pick-up.
+var _pickup: float = 0.0
+var _song_left: bool = false
 
 
 ## Her idle and play frames, dressed for the world she is in: the `<id>_<suffix>` row (dolce_suburban) when there is one, else her own. Null when neither can be used.
@@ -176,7 +183,9 @@ func setup(id: String, sheet: SpriteFrames, helps_party: bool, quick: bool, left
 	add_child(figure)
 	_take_spot()
 	position = _spot
-	_keep_time(MusicRhythm.beats_now(), after)
+	if not _keep_the_solo(MusicRhythm.heard_now()):
+		act = {}
+		_keep_time(MusicRhythm.beats_now(), after)
 	advance(0.0)
 
 
@@ -194,6 +203,53 @@ func _keep_time(now: Vector2, after: float = 0.0) -> void:
 	_wait = fposmod(to_beat - _arrive, _beat_sec)  # under one beat, unless the corner is taken
 	_wait += ceilf(maxf(0.0, after - _wait) / _beat_sec) * _beat_sec
 	_play = float(_tune_beats()) * _beat_sec
+
+
+## Her arrival ends on the solo's first note and she leaves on its last. False when the song is not the one she was called for.
+func _keep_the_solo(now: Dictionary) -> bool:
+	if act.is_empty() or now.is_empty() or float(act["entry"]) < float(now["position_s"]):
+		return false
+	_stem = str(now["stem"])
+	_pitch = float(now["pitch_scale"])
+	var until := (float(act["entry"]) - float(now["position_s"])) / _pitch
+	_arrive = minf(SHORT_ARRIVE if short else ARRIVE, until)
+	_wait = until - _arrive
+	_play = (float(act["end"]) - float(act["entry"])) / _pitch
+	_leave = SHORT_LEAVE if short else LEAVE
+	_pickup = (float(act["start"]) - float(act["entry"])) / _pitch
+	var beat_sec := MusicRhythm.beats_now().y
+	_beat_sec = beat_sec if beat_sec >= BEAT_SEC_MIN and beat_sec <= BEAT_SEC_MAX else 0.0
+	return true
+
+
+## Where the song says she is. If it changed or leapt, the solo is gone: she finishes the beat and goes.
+func _with_the_solo(at: float) -> float:
+	if _song_left or t >= _wait + _arrive + _play:
+		return at
+	var now := MusicRhythm.heard_now()
+	var want: float = _wait + _arrive + (float(now["position_s"]) - float(act["entry"])) / _pitch if not now.is_empty() else INF
+	if now.is_empty() or str(now["stem"]) != _stem or absf(want - at) > MuseCue.JUMP_SEC:
+		_song_left = true
+		bow_out()
+		return at
+	return maxf(t, want)
+
+
+## Is her instrument the one sounding at second `at`? Between two solos of hers it is not, and she rests.
+func _sounding(at: float) -> bool:
+	if act.is_empty():
+		return true
+	var pos := float(act["entry"]) + (at - _wait - _arrive) * _pitch
+	for p in act["parts"]:
+		if pos >= float(p[0]) - 0.02 and pos < float(p[1]):
+			return true
+	return false
+
+
+## Those her playing touched, known only once it lands.
+func meet(audience: Array) -> void:
+	_settle_audience()
+	_audience = audience
 
 
 ## The one place that says how long a tune is; the sound is handed the same number.
@@ -237,7 +293,7 @@ func beat(at: float) -> Array:
 
 ## Beats since the tune began, whole numbers being the strikes; without music, her own 3.2 bobs a second.
 func _pulse() -> float:
-	return (t - _wait - _arrive) / (_beat_sec if _beat_sec > 0.0 else 0.3125)
+	return (t - _wait - _arrive - _pickup) / (_beat_sec if _beat_sec > 0.0 else 0.3125)
 
 
 func _process(delta: float) -> void:
@@ -245,11 +301,13 @@ func _process(delta: float) -> void:
 
 
 func advance(sec: float) -> void:
-	t = _with_the_music(t + sec)
+	t = _with_the_music(t + sec) if act.is_empty() else _with_the_solo(t + sec)
 	var now := beat(t)
-	if not _has_landed and not now[0] in ["wait", "arrive"]:
+	if now[0] == "play" and not _sounding(t):
+		now[0] = "rest"
+	if not _has_landed and not _song_left and not now[0] in ["wait", "arrive"] and t >= _wait + _arrive + _pickup:
 		_has_landed = true
-		landed.emit(roundi(_play / _beat_sec) if _beat_sec > 0.0 else 0, _beat_sec)
+		landed.emit(int(act["beats"]) if not act.is_empty() else roundi(_play / _beat_sec) if _beat_sec > 0.0 else 0, _beat_sec)
 	if now[0] in ["leave", "gone"]:
 		_end_tune()
 	if now[0] == "gone":
@@ -449,8 +507,9 @@ func _draw() -> void:
 	var gap := _beat_sec if _beat_sec > 0.0 else _play / float(2 if short else NOTES)
 	var count := 1 if muse_id == "caesura" else roundi(_play / gap)
 	for i in count:
-		var age := (t - _wait - _arrive - gap * float(i)) / NOTE_LIFE
-		if age <= 0.0 or age >= 1.0:
+		var struck := _wait + _arrive + _pickup + gap * float(i)
+		var age := (t - struck) / NOTE_LIFE
+		if age <= 0.0 or age >= 1.0 or not _sounding(struck):
 			continue
 		var at := Vector2(_facing * 22.0 + sin(age * 5.0 + i * 1.9) * 10.0 + (i % 3 - 1) * 14.0, -_box().y * 0.62 - age * 56.0)
 		var c := Color(ink, minf(1.0, (1.0 - age) * 2.0))

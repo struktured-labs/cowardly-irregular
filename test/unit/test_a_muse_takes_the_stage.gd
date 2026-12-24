@@ -325,3 +325,25 @@ func test_every_muse_sheet_in_the_manifest_can_be_used() -> void:
 		var whose: Array = MuseSystem.roster().keys().filter(func(m): return id == m or HybridSpriteLoader.WORLD_SUFFIXES.slice(1).any(func(w): return id == "%s_%s" % [m, w]))
 		assert_eq(whose.size(), 1, "%s is a Muse on the roster, or her <id>_<world suffix> costume; anything else is never drawn" % id)
 		assert_not_null(MuseCameo._sheet(id), "%s's sheet cuts into idle and play" % id)
+
+
+## The battle log runs along the bottom, between the corners the Muses stand in (struktured 2026-12-23).
+func test_she_stands_on_the_log_strip_not_in_it() -> void:
+	var usual: float = _scene._muse_floor_y()
+	var ui: Node = _scene.get_node_or_null("UI")
+	if ui == null:
+		ui = Control.new()
+		ui.name = "UI"
+		_scene.add_child(ui)
+	var strip: Control = ui.get_node_or_null("BattleLogStrip")
+	if strip == null:
+		strip = Control.new()
+		strip.name = "BattleLogStrip"
+		ui.add_child(strip)
+	strip.visible = true
+	strip.global_position = Vector2(222, usual + 20.0)
+	assert_almost_eq(_scene._muse_floor_y(), usual, 0.5, "a short strip leaves her where she was")
+	strip.global_position = Vector2(222, usual - 60.0)
+	assert_almost_eq(_scene._muse_floor_y(), usual - 60.0, 0.5, "a tall one lifts her")
+	strip.visible = false
+	assert_almost_eq(_scene._muse_floor_y(), usual, 0.5, "and a hidden one is nothing")
