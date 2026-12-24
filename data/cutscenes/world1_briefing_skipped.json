@@ -4,6 +4,7 @@
   "world": 1,
   "trigger": "harmonia_first_entry_rat_king_before_theron",
   "background": "prologue_village",
+  "live_backdrop": true,
   "description": "EASTER EGG (struktured, 2026-11-11). The party beat the Cave Rat King without ever speaking to Elder Theron. On their first return to Harmonia he is in the square rehearsing the briefing he never got to give; they are already holding the Rat King's crown. It REPLACES world1_chapter1 for that save: he concedes the lesson, hands the whole party manual control, and offers the skipped trials as optional sparring. He is put out and privately impressed; the speedrunner is teased, never scolded. 'Clearly you're an action gamer.' is struktured's own line and the beat the scene turns on.",
   "steps": [
     { "type": "letterbox_in", "duration": 0.4 },

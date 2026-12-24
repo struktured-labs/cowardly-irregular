@@ -4,6 +4,7 @@
   "world": 1,
   "trigger": "boss_cave_rat_king_defeated",
   "background": "cave_entrance",
+  "live_backdrop": true,
   "description": "After defeating the Cave Rat King. He breaks the fourth wall one final time, hinting that the real threat is deeper. The party finds the first signs of deliberate corruption.",
   "steps": [
     {

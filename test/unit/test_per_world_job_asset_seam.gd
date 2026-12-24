@@ -120,7 +120,7 @@ func test_all_four_consumers_resolve_through_the_helper() -> void:
 	# (spelling-level; upgrades to behaviour when the single visual resolver folds).
 	var sites := {
 		"res://src/exploration/OverworldPlayer.gd": ["job_asset_path", "current_world_suffix"],
-		"res://src/cutscene/CutsceneActor.gd": ["job_asset_path", "current_world_suffix"],
+		"res://src/cutscene/CutsceneActor.gd": ["job_asset_path", "world_suffix("],
 		"res://src/cutscene/CutsceneDialogue.gd": ["job_asset_path", "current_world_suffix", "cache_key := \"bust:%s:%s\""],
 		"res://src/ui/SaveScreen.gd": ["job_asset_path", "current_world_suffix", "cache_key"],
 	}

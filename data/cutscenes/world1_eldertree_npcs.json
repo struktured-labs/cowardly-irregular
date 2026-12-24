@@ -5,6 +5,7 @@
   "keep_music": true,
   "trigger": "world1_eldertree_entry",
   "background": "prologue_forest",
+  "live_backdrop": true,
   "description": "Forest-edge village with dying sacred trees. Forest Keeper Anya watches the corruption spread. A refugee from Scriptura speaks of something that measures, something that calibrates. Old Fen sells herbs that heal in the correct direction.",
   "steps": [
     {
@@ -53,25 +54,25 @@
           "speaker": "Scriptura Refugee",
           "text": "I came from Scriptura. The capital. Don't go there. Don't — listen, don't go there.",
           "theme": "mysterious",
-          "portrait": "mysterious"
+          "portrait": "traveler"
         },
         {
           "speaker": "Scriptura Refugee",
           "text": "The chancellor has something in the tower. Not a weapon. Not a monster. Something that measures. It watches the whole kingdom and it measures what it sees and it adjusts things based on what it measures.",
           "theme": "mysterious",
-          "portrait": "mysterious"
+          "portrait": "traveler"
         },
         {
           "speaker": "Scriptura Refugee",
           "text": "I worked in the filing office. I saw the reports. The cave creatures, the forest corruption, the trade routes closing — none of it is random. It's all calibrated. Someone is tuning the difficulty of this kingdom like it's a test.",
           "theme": "mysterious",
-          "portrait": "mysterious"
+          "portrait": "traveler"
         },
         {
           "speaker": "Scriptura Refugee",
           "text": "The reports were filed under a name I'd never seen. Not the chancellor's name. Something else. Something that started with C.",
           "theme": "mysterious",
-          "portrait": "mysterious"
+          "portrait": "traveler"
         }
       ]
     },

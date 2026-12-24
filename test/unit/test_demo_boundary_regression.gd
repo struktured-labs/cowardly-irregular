@@ -1,155 +1,149 @@
 extends GutTest
 
-## struktured 2026-08-26 is scoping an alpha demo of the Rat King mission. Before this there was
-## NO demo-scope concept in the codebase — beat the Rat King and the story chained straight on
-## into chapter4, the Harmonia reaction, the Bard spotlight and the Mordaine escalation. Testers
-## would have wandered into W1's back half and reported on content nobody asked them to play.
+## Where a demo build stops. It was the Rat King (2026-08-26); struktured moved it on 2026-12-23 to "the first moment of World 2":
+## the party steps through the portal, world2_prologue plays, then the card, then the title screen.
 ##
-## The boundary is OFF by default. A demo gate that leaked into normal play would be strictly
-## worse than not having one, so the default-off case is pinned first and hardest.
+## OFF by default. A demo gate that leaked into normal play would be worse than not having one, so that case is pinned first.
 ##
-## _get_pending_story_cutscene() takes NO arguments and reads GameState.game_constants — these
-## seed the autoload and restore it in after_each, because a leaked flag re-writes the story
-## queue for every later test file.
+## _get_pending_story_cutscene() takes NO arguments and reads GameState: these seed the autoload and restore it in after_each,
+## because a leaked flag rewrites the story queue for every later test file.
 
 const GameLoopScript := preload("res://src/GameLoop.gd")
+const SEEN := "cutscene_flag_demo_end_world2_complete"
 
-## Everything the story chain reads BEFORE the boundary. A real post-Rat-King save has all of
-## these; seeding only the boss flags builds a state the game cannot reach and the earlier
-## beats fire instead — which is this test failing on its own fiction, twice, before I listed them.
-const PRE_BOUNDARY_FLAGS := [
-	"cutscene_flag_prologue_complete", "cutscene_flag_chapter1_complete",
-	"cutscene_flag_chapter2_complete", "cutscene_flag_chapter3_complete",
+## A real save that has just arrived: World 1's spine is complete, and so is the crossing.
+const ARRIVED := [
+	"cutscene_flag_prologue_complete", "cutscene_flag_chapter1_complete", "cutscene_flag_chapter2_complete",
+	"cutscene_flag_chapter3_complete", "cutscene_flag_chapter4_complete", "cutscene_flag_chapter9_complete",
 	"cutscene_flag_world1_bram_shield_complete", "talked_to_theron", "talked_to_bram_smith",
 	"cutscene_flag_spotlight_unlocked_cleric", "cutscene_flag_spotlight_unlocked_fighter",
-	"cutscene_flag_spotlight_unlocked_mage", "cutscene_flag_spotlight_unlocked_rogue",
+	"cutscene_flag_spotlight_unlocked_mage", "cutscene_flag_spotlight_unlocked_rogue", "cutscene_flag_spotlight_unlocked_bard",
+	"cutscene_flag_rat_king_defeated", "cutscene_flag_world1_rat_king_defeat_complete",
+	"cutscene_flag_world1_mordaine_secondary_unlock_complete", "cutscene_flag_world1_harmonia_after_cave_complete",
+	"cutscene_flag_world1_companion_join_complete", "cutscene_flag_world1_mordaine_watch_road_complete",
+	"cutscene_flag_world1_mordaine_watch_castle_complete", "cutscene_flag_world1_mordaine_speaks_complete",
+	"cutscene_flag_king_aldric_met", "cutscene_flag_world1_mordaine_procedure_complete",
+	"cutscene_flag_world1_mordaine_defeated", "cutscene_flag_world1_mordaine_defeat_complete",
+	"cutscene_flag_world1_epilogue_complete", "cutscene_flag_world1_transition_complete",
+	"cutscene_flag_world2_prologue_complete",
 ]
-
-## Named members of the 47-cutscene set that gates AFTER the boundary, spanning W1's back half
-## through W6. Typed literals, not derived from the source — a set computed from the thing it
-## checks can only confirm the source agrees with itself.
-const POST_BOUNDARY_IDS := [
-	"world1_chapter4", "world1_harmonia_after_cave", "world1_spotlight_bard_ch7",
-	"world1_mordaine_watch_road", "world2_prologue", "world6_ending",
-]
+const WORLD2_MAPS := ["suburban_overworld", "maple_heights_village", "suburban_underground"]
 
 var _saved: Dictionary = {}
-var _have_gs: bool = false
+var _saved_story: Dictionary = {}
 
 
 func before_each() -> void:
-	_have_gs = GameState != null and "game_constants" in GameState
-	if _have_gs:
-		_saved = GameState.game_constants.duplicate(true)
+	_saved = GameState.game_constants.duplicate(true)
+	_saved_story = GameState.story_flags.duplicate(true)
+	for k in GameState.game_constants.keys():
+		if str(k).begins_with("cutscene_flag_"):
+			GameState.game_constants.erase(k)
+	GameState.story_flags.clear()
+	GameState.game_constants.erase("demo_mode")
 
 
 func after_each() -> void:
-	if _have_gs:
-		GameState.game_constants = _saved.duplicate(true)
+	GameState.game_constants = _saved
+	GameState.story_flags = _saved_story
 
 
-## Fresh loop with the flags the Rat King fight leaves behind.
-func _loop(demo: bool, extra: Dictionary = {}) -> Node:
+func _loop(demo: bool, map_id: String, extra: Dictionary = {}) -> Node:
 	var gl = GameLoopScript.new()
-	add_child_autofree(gl)
+	autofree(gl)
 	GameState.game_constants["demo_mode"] = demo
-	## A real post-Rat-King save has the whole prior spine complete. Seeding only the boss flags
-	## builds a state the game cannot reach, and the earlier gates (prologue, chapter1-3, Bram)
-	## fire instead — which is the FIRST version of this test failing on its own fiction rather
-	## than on the boundary.
-	for f in PRE_BOUNDARY_FLAGS:
+	for f in ARRIVED:
 		GameState.game_constants[f] = true
-	GameState.game_constants["cutscene_flag_rat_king_defeated"] = true
-	GameState.game_constants["cutscene_flag_world1_rat_king_defeat_complete"] = true
 	for k in extra:
 		GameState.game_constants[k] = extra[k]
+	gl._current_map_id = map_id
 	return gl
 
 
-# ── default OFF: the full game must be untouched ──────────────────────────
-
 func test_demo_mode_is_off_by_default() -> void:
-	if not _have_gs:
-		fail_test("GameState.game_constants unavailable — this file cannot test what it claims")
-		return
 	var gl = GameLoopScript.new()
-	add_child_autofree(gl)
-	GameState.game_constants.erase("demo_mode")
+	autofree(gl)
 	assert_false(gl._demo_mode(), "demo_mode must default OFF — a leaked boundary truncates the real game")
-
-
-func test_the_constant_turns_it_on() -> void:
-	# ARM+. Without this the predicate could return false unconditionally and every boundary
-	# assertion below would pass while the feature did nothing at all.
-	var gl := _loop(true)
-	assert_true(gl._demo_mode(), "game_constants['demo_mode'] must enable it")
-
-
-func test_a_non_demo_build_still_chains_past_the_rat_king() -> void:
-	var gl := _loop(false)
-	gl._current_map_id = "overworld"
-	var next: String = gl._get_pending_story_cutscene()
-	assert_ne(next, "demo_end", "a normal build must never reach the demo card")
-	assert_ne(next, "", "a normal build must still have story queued after the Rat King")
-
-
-# ── ON: the card plays once, then nothing ─────────────────────────────────
-
-func test_the_card_is_queued_once_the_defeat_beat_has_played() -> void:
-	var gl := _loop(true)
-	gl._current_map_id = "overworld"
-	assert_eq(gl._get_pending_story_cutscene(), "demo_end",
-		"with demo_mode on, the end card must be next after the Rat King defeat cutscene")
-
-
-func test_the_defeat_beat_itself_still_plays_first() -> void:
-	# The boundary sits AFTER world1_rat_king_defeat deliberately: cutting the fight's own
-	# payoff would be a worse demo than no boundary at all.
-	var gl = GameLoopScript.new()
-	add_child_autofree(gl)
 	GameState.game_constants["demo_mode"] = true
-	for f in PRE_BOUNDARY_FLAGS:
-		GameState.game_constants[f] = true
-	GameState.game_constants["cutscene_flag_rat_king_defeated"] = true
-	GameState.game_constants.erase("cutscene_flag_world1_rat_king_defeat_complete")
-	gl._current_map_id = "whispering_cave"
-	assert_eq(gl._get_pending_story_cutscene(), "world1_rat_king_defeat",
-		"the defeat beat must not be swallowed by the boundary")
+	assert_true(gl._demo_mode(), "CONTROL: the constant turns it on")
 
 
-func test_nothing_chains_after_the_card_is_seen() -> void:
-	# The load-bearing one. Returning "" short-circuits EVERY later gate rather than
-	# suppressing them individually — a beat added below must not be able to escape.
-	var gl := _loop(true, {"cutscene_flag_demo_end_complete": true})
-	for map_id in ["overworld", "harmonia_village", "whispering_cave", "castle_harmonia"]:
-		gl._current_map_id = map_id
-		var got: String = gl._get_pending_story_cutscene()
-		assert_eq(got, "", "story chained on %s after the demo ended" % map_id)
-		assert_false(got in POST_BOUNDARY_IDS,
-			"%s queued %s, which gates AFTER the boundary" % [map_id, got])
+func test_the_full_game_goes_on_into_maple_heights() -> void:
+	assert_eq(_loop(false, "maple_heights_village")._get_pending_story_cutscene(), "world2_chapter1", "a normal build never meets the card")
 
 
-func test_the_card_does_not_replay() -> void:
-	var gl := _loop(true, {"cutscene_flag_demo_end_complete": true})
-	gl._current_map_id = "overworld"
-	assert_ne(gl._get_pending_story_cutscene(), "demo_end", "the card must fire once, not every gate check")
+func test_the_demo_does_not_stop_at_the_rat_king() -> void:
+	var gl := _loop(true, "overworld", {"cutscene_flag_chapter4_complete": false, "cutscene_flag_world2_prologue_complete": false,
+		"cutscene_flag_world1_mordaine_defeated": false, "cutscene_flag_world1_mordaine_defeat_complete": false,
+		"cutscene_flag_world1_epilogue_complete": false})
+	assert_eq(gl._get_pending_story_cutscene(), "world1_chapter4", "World 1 goes on after him")
 
 
-# ── the plumbing the card needs to exist at all ───────────────────────────
+func test_the_arrival_plays_and_then_the_card() -> void:
+	var gl := _loop(true, "suburban_overworld", {"cutscene_flag_world1_transition_complete": false, "cutscene_flag_world2_prologue_complete": false})
+	var order: Array = []
+	for i in 4:
+		var id: String = gl._get_pending_story_cutscene()
+		order.append(id)
+		if id == "":
+			break
+		GameState.game_constants[str(gl._CUTSCENE_COMPLETION_FLAGS[id])] = true
+	assert_eq(order, ["world1_transition", "world2_prologue", "demo_end", ""], "the crossing, the arrival, the card, and then nothing")
 
-func test_the_completion_flag_is_registered() -> void:
-	# Unregistered cutscenes do not fail loudly — they re-fire forever (the Elder Theron loop).
-	var src := FileAccess.get_file_as_string("res://src/GameLoop.gd")
-	assert_gt(src.length(), 1000, "CONTROL: read a real file")
-	assert_true(src.contains('"demo_end":'), "demo_end must appear in _CUTSCENE_COMPLETION_FLAGS")
-	assert_true(src.contains("cutscene_flag_demo_end_complete"), "and map to its completion flag")
+
+func test_the_chain_is_long_enough_to_reach_the_card() -> void:
+	var gl := _loop(true, "suburban_overworld")
+	gl._story_chain_depth = 1  # the crossing has already chained the arrival
+	assert_eq(gl._next_chained_story_cutscene("world2_prologue"), "demo_end", "the card follows the arrival without another map entry")
 
 
-func test_the_cutscene_file_exists_and_parses() -> void:
-	var path := "res://data/cutscenes/demo_end.json"
-	assert_true(FileAccess.file_exists(path), "the end card JSON must ship")
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
-	assert_true(parsed is Dictionary, "demo_end.json must be a JSON object")
-	var d: Dictionary = parsed
+func test_no_world_two_story_starts_after_the_card() -> void:
+	for map_id in WORLD2_MAPS:
+		var gl := _loop(true, map_id, {SEEN: true})
+		assert_eq(gl._get_pending_story_cutscene(), "", "story started on %s after the demo ended" % map_id)
+	assert_ne(_loop(false, "maple_heights_village", {SEEN: true})._get_pending_story_cutscene(), "", "CONTROL: the full game has a scene waiting there")
+
+
+## The card says World 1 is still open to finish.
+func test_a_player_who_goes_back_still_gets_a_masterites_goodbye() -> void:
+	var gl := _loop(true, "sandrift_village", {SEEN: true})
+	assert_eq(gl._get_pending_story_cutscene(), "", "CONTROL: nothing waits in Sandrift")
+	GameState.set_story_flag("w1_warden_defeated", true)
+	assert_eq(gl._get_pending_story_cutscene(), "world1_warden_defeat", "beaten after the demo's end, he still says goodbye")
+	gl._current_map_id = "maple_heights_village"
+	assert_eq(gl._get_pending_story_cutscene(), "", "and that opens nothing in World 2")
+
+
+func test_a_save_that_saw_the_old_card_gets_the_new_one() -> void:
+	assert_eq(_loop(true, "suburban_overworld", {"cutscene_flag_demo_end_complete": true})._get_pending_story_cutscene(), "demo_end",
+		"the alpha's Rat King card must not swallow this one")
+
+
+func test_the_card_ships_and_promises_only_what_is_true() -> void:
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/cutscenes/demo_end.json"))
 	assert_eq(str(d.get("id", "")), "demo_end", "its id must match the gate's return value")
-	assert_gt((d.get("steps", []) as Array).size(), 3, "an end card with no steps shows the player nothing")
+	var said := JSON.stringify(d)
+	assert_false("Rat King" in said, "the demo no longer ends there")
+	assert_false("full game" in said, "whether demo saves carry over is not decided")
+	assert_eq(str((GameLoopScript as GDScript).get_script_constant_map()["_CUTSCENE_COMPLETION_FLAGS"]["demo_end"]), SEEN, "the map writes the flag the gate reads")
+
+
+## cowir-main, 2026-12-23: the changed world must be on screen for a few seconds before the card says anything.
+func test_the_street_and_the_new_clothes_are_seen_first() -> void:
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/cutscenes/demo_end.json"))
+	assert_eq(str(d.get("presentation", "")), "staged", "it plays on the live street, not over a painting")
+	assert_true(bool(d.get("keep_music", false)), "with the town's own music")
+	var jobs: Array = []
+	var held := 0.0
+	for step in d["steps"]:
+		if step["type"] == "narration":
+			break
+		if step["type"] == "spawn_actor":
+			jobs.append(step["job"])
+		if step["type"] == "wait":
+			held += float(step["duration"])
+	jobs.sort()
+	assert_eq(jobs, ["bard", "cleric", "fighter", "mage", "rogue"], "all five stand there")
+	assert_gte(held, 3.0, "for at least three seconds before the first word")
+	for job in jobs:
+		assert_true(FileAccess.file_exists("res://assets/sprites/jobs/%s/overworld_suburban.png" % job), "%s has World 2 clothes" % job)

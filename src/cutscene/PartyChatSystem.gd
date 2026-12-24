@@ -67,13 +67,6 @@ const REGISTRY := {
 		# The Scholar's reveal treats Mordaine as the living author of the journey.
 		"lock": ["world1_mordaine_defeated"],
 	},
-	"world1_chapter9": {
-		"title": "The Throne",
-		"world": 1,
-		"unlock": ["cutscene_flag_chapter4_complete"],
-		# The king is still speaking Mordaine's words.
-		"lock": ["world1_mordaine_defeated"],
-	},
 	"world1_chat_companion_stitches": {
 		"title": "The Stitches",
 		"world": 1,

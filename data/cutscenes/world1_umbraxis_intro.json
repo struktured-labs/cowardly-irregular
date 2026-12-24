@@ -4,6 +4,7 @@
   "world": 1,
   "trigger": "boss_shadow_dragon",
   "background": "cave_entrance",
+  "live_backdrop": true,
   "description": "Boss intro for Umbraxis in the Abyssal Hollow. A philosophical shadow dragon who knows what it actually is.",
   "steps": [
     {

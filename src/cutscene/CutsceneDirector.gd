@@ -49,6 +49,9 @@ var _choice_menu: Node = null
 ## Background layer (captured screenshot or solid color behind dialogue)
 var _background_texture: TextureRect
 var _background_dim: ColorRect
+## A painted still is dimmed by half; a live map keeps more of its light, since night and caves already took some.
+const STILL_DIM := 0.5
+const PLACE_DIM := 0.3
 ## Small sprites shown over the backdrop by `show_prop`, by prop id; freed with the backdrop.
 var _props: Dictionary = {}
 
@@ -123,6 +126,9 @@ var _current_world: int = 0
 ## restore below silently no-opped — leaving the cutscene's own music playing
 ## over gameplay. Verified at runtime 2026-07-26; same family as bug 2801.
 var _pre_cutscene_music: Dictionary = {}
+## `music_carries_on`: this scene's song runs into the scene chained after it, which then owes the map its bed. With none chained, the bed comes back at once.
+var _music_carries_on: bool = false
+var _bed_owed_by_the_next: Dictionary = {}
 ## #764: `music_after` names an AREA bed to crossfade into when a keep_music scene that owns its track ends (Harmonia prologue → town theme).
 var _music_after_area: String = ""
 
@@ -182,7 +188,7 @@ func _build_ui() -> void:
 	add_child(_background_texture)
 
 	_background_dim = ColorRect.new()
-	_background_dim.color = Color(0, 0, 0, 0.5)
+	_background_dim.color = Color(0, 0, 0, STILL_DIM)
 	_background_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_background_dim.visible = false
 	add_child(_background_dim)
@@ -383,7 +389,10 @@ func play_cutscene(cutscene_id: String, replay: bool = false) -> void:
 	elif _staged:
 		var cn = data.get("conscript_nearby", null)
 		_conscript_spec = cn if cn is Dictionary else ({} if cn == null else {"radius": CONSCRIPT_RADIUS_DEFAULT})
+		_flat_view = bool(data.get("flat_view", false))
 		_begin_staging(_scene_spawns_party_puppet(data))
+	elif _wants_live_backdrop(data) and _show_the_place():
+		pass
 	elif not _try_load_backdrop_image(data):
 		await _capture_background()
 
@@ -402,6 +411,9 @@ func play_cutscene(cutscene_id: String, replay: bool = false) -> void:
 		_pre_cutscene_music = _world_bed_snapshot()
 		SoundManager.fade_out_music(0.3)
 		await get_tree().create_timer(0.3).timeout
+	elif _keeps_the_place(data):
+		_pre_cutscene_music = _world_bed_snapshot()
+	_take_the_owed_bed(data)
 
 	cutscene_started.emit(cutscene_id)
 
@@ -453,7 +465,10 @@ func play_cutscene_from_data(cutscene_id: String, data: Dictionary, replay: bool
 	elif _staged:
 		var cn = data.get("conscript_nearby", null)
 		_conscript_spec = cn if cn is Dictionary else ({} if cn == null else {"radius": CONSCRIPT_RADIUS_DEFAULT})
+		_flat_view = bool(data.get("flat_view", false))
 		_begin_staging(_scene_spawns_party_puppet(data))
+	elif _wants_live_backdrop(data) and _show_the_place():
+		pass
 	elif not _try_load_backdrop_image(data):
 		await _capture_background()
 
@@ -462,6 +477,9 @@ func play_cutscene_from_data(cutscene_id: String, data: Dictionary, replay: bool
 		_pre_cutscene_music = _world_bed_snapshot()
 		SoundManager.fade_out_music(0.3)
 		await get_tree().create_timer(0.3).timeout
+	elif _keeps_the_place(data):
+		_pre_cutscene_music = _world_bed_snapshot()
+	_take_the_owed_bed(data)
 
 	cutscene_started.emit(cutscene_id)
 	_freeze_player()
@@ -523,6 +541,8 @@ func _execute_step(step: Dictionary) -> void:
 			await _step_screen_flash(step)
 		"play_music":
 			_step_play_music(step)
+		"resume_music":
+			_step_resume_music(step)
 		"stop_music":
 			_step_stop_music(step)
 		"play_sfx":
@@ -543,8 +563,13 @@ func _execute_step(step: Dictionary) -> void:
 			_step_set_background(step)
 		"show_prop":
 			_step_show_prop(step)
+		"show_figure":
+			_step_show_figure(step)
 		"hide_prop":
+			await _step_fade_prop(step)
 			_step_hide_prop(step)
+		"glimpse":
+			await _step_glimpse(step)
 		"branch":
 			await _step_branch(step)
 		"chapter_title":
@@ -559,8 +584,14 @@ func _execute_step(step: Dictionary) -> void:
 			await _step_battle(step)
 		"spawn_actor":
 			_step_spawn_actor(step)
+			await _step_appear(step)
 		"despawn_actor":
+			await _step_fade_actor(step)
 			_step_despawn_actor(step)
+		"kneel":
+			await _step_kneel(step)
+		"change_clothes":
+			await _step_change_clothes(step)
 		"move_actor":
 			await _step_move_actor(step)
 		"face_actor":
@@ -1022,7 +1053,21 @@ func _armed_bed() -> Dictionary:
 	return {}
 
 
+func _take_the_owed_bed(data: Dictionary) -> void:
+	_music_carries_on = bool(data.get("music_carries_on", false)) and not _replay
+	if not _bed_owed_by_the_next.is_empty():
+		_pre_cutscene_music = _bed_owed_by_the_next
+		_bed_owed_by_the_next = {}
+
+
+## `place_music`: people standing in a real place keep its song under them. Unlike keep_music the bed is remembered, so a scene that stops it, or fights a duel, can give it back.
+func _keeps_the_place(data: Dictionary) -> bool:
+	return bool(data.get("place_music", false)) and not _replay and SoundManager != null
+
+
 func _should_fade_music_for(data: Dictionary) -> bool:
+	if _keeps_the_place(data):
+		return false
 	# A pop is an aside on the live map: the bed keeps playing unless the scene opts in with keep_music:false.
 	if str(data.get("presentation", "")) == PartyPop.PRESENTATION and not data.has("keep_music"):
 		return false
@@ -1086,7 +1131,12 @@ func _step_play_music(step: Dictionary) -> void:
 	# track out, then warns and plays nothing, leaving the scene in silence.
 	# Keeping the map's music is the better failure — pinned by regression.
 	if SoundManager.has_method("has_music_track") and not SoundManager.has_music_track(track):
-		push_warning("[cutscene] unknown music track '%s' — keeping current music" % track)
+		# The entry fade already took the world's bed, so "keeping current music" means handing it back (as the not-in-build arm below does), not leaving the scene in dead air. A cue wired ahead of its asset (theme_snary before the manifest fold) lands here.
+		if not _music_stopped_by_step and not _pre_cutscene_music.is_empty() and SoundManager.has_method("restore_music_state"):
+			push_warning("[cutscene] unknown music track '%s' — restoring the world's bed the entry fade took" % track)
+			SoundManager.restore_music_state(_pre_cutscene_music)
+		else:
+			push_warning("[cutscene] unknown music track '%s' — keeping current music" % track)
 		return
 	# Web: the manifest lists the id but the preset dropped the OGG (21 authored cues, 2026-09-11). play_music would crossfade the bed out and then play nothing.
 	if not _cue_is_available(track):
@@ -1111,8 +1161,19 @@ func _step_stop_music(_step: Dictionary) -> void:
 	_music_stopped_by_step = true
 	_own_music_track = ""
 	if SoundManager:
+		if SoundManager.has_method("drop_armed_area_bed"):
+			SoundManager.drop_armed_area_bed()  # a duel hands back a rebuilt map whose bed is armed
 		# Same length as the entry fade: a mid-scene stop_music was a click.
 		SoundManager.fade_out_music(0.3)
+
+
+## {"type":"resume_music","fade":2.5}: the place's own song, as it was when the scene began, comes back slowly after a silence.
+func _step_resume_music(step: Dictionary) -> void:
+	if _pre_cutscene_music.is_empty() or not SoundManager or _replay:
+		return
+	SoundManager.enter_slowly(float(step.get("fade", 2.0)))
+	SoundManager.restore_music_state(_pre_cutscene_music)
+	_music_stopped_by_step = false
 
 
 func _step_play_sfx(step: Dictionary) -> void:
@@ -1436,6 +1497,37 @@ func _begin_staging(hide_player: bool = true) -> void:
 	var stage := _get_live_stage()
 	if stage == null:
 		return
+	_see_it_from_above(stage, true)
+	_hide_field_hud(stage)
+	for n in stage.find_children("*", "Area2D", true, false):
+		if n is AreaTransition and n._indicator_label != null and is_instance_valid(n._indicator_label) and n._indicator_label.visible:
+			n._indicator_label.visible = false  # "Exit" over somebody's farewell
+			_stage_hidden.append(n._indicator_label)
+	# Live-playtest 2026-07-11 (msg 2388): ambient villagers/wanderers loitered inside the puppet blocking — puppets play EVERYONE, so hide live character NPCs (npc_name-bearing PROPS like BulletinBoard/TallyWall stay on stage).
+	var live_npcs: Array = []
+	for n in stage.find_children("*", "Area2D", true, false):
+		if (n is OverworldNPC or n is WanderingNPC) and n.visible:
+			n.visible = false
+			_stage_hidden.append(n)
+			live_npcs.append(n)
+	_conscript_nearby_npcs(stage, live_npcs)
+
+
+var _flat_view: bool = false
+var _flat_stage: Node = null
+
+
+## `flat_view`: a staged scene on a tilted overworld is seen from above, or its people are smeared across the ground.
+func _see_it_from_above(stage: Node, on: bool) -> void:
+	if on and not _flat_view:
+		return
+	if not is_instance_valid(stage) or not ("_mode7" in stage) or stage._mode7 == null:
+		return
+	stage._mode7.set_flat(on)
+	_flat_stage = stage if on else null
+
+
+func _hide_field_hud(stage: Node2D) -> void:
 	# Field-HUD widgets are Nodes wrapping a _canvas CanvasLayer (not CanvasItems) — resolve like GameLoop._set_field_hud_hidden or the hide silently no-ops.
 	for prop in ["_minimap", "_threat_meter", "_quest_tracker", "_objective_arrow", "_border_indicator", "_danger_zone"]:
 		if not (prop in stage):
@@ -1451,14 +1543,6 @@ func _begin_staging(hide_player: bool = true) -> void:
 		if target and is_instance_valid(target) and target.visible:
 			target.visible = false
 			_stage_hidden.append(target)
-	# Live-playtest 2026-07-11 (msg 2388): ambient villagers/wanderers loitered inside the puppet blocking — puppets play EVERYONE, so hide live character NPCs (npc_name-bearing PROPS like BulletinBoard/TallyWall stay on stage).
-	var live_npcs: Array = []
-	for n in stage.find_children("*", "Area2D", true, false):
-		if (n is OverworldNPC or n is WanderingNPC) and n.visible:
-			n.visible = false
-			_stage_hidden.append(n)
-			live_npcs.append(n)
-	_conscript_nearby_npcs(stage, live_npcs)
 
 
 ## Turn the in-radius hidden NPCs into background puppets instead of leaving the frame empty (struktured msg 2392). Each keeps its own look and position; authors drive them with nearby_face / nearby_scatter without knowing who is there.
@@ -1530,6 +1614,7 @@ func _end_staging() -> void:
 		if cam:
 			cam.offset = _stage_cam_base_offset
 	_stage_cam_base_offset = Vector2.INF
+	_see_it_from_above(_flat_stage, false)
 	_conscripted.clear()
 	_conscript_spec = {}
 	_staged = false
@@ -1600,16 +1685,80 @@ func _step_despawn_actor(step: Dictionary) -> void:
 	_actors.erase(id)
 
 
+## `fade` seconds on despawn_actor: the figure goes out slowly instead of blinking away. A skip ends it.
+func _step_fade_actor(step: Dictionary) -> void:
+	var a := _get_actor(str(step.get("id", "")))
+	var duration: float = float(step.get("fade", 0.0))
+	if a == null or duration <= 0.0 or _skipping or not a.is_inside_tree():
+		return
+	var tween := a.create_tween()
+	tween.tween_property(a, "modulate:a", 0.0, duration)
+	await _await_tween_hold(tween)
+
+
+## `appear` seconds on spawn_actor: the figure comes out of nothing instead of being there. A skip has them there.
+func _step_appear(step: Dictionary) -> void:
+	var a := _get_actor(str(step.get("id", "")))
+	var duration: float = float(step.get("appear", 0.0))
+	if a == null or duration <= 0.0 or _skipping or not a.is_inside_tree():
+		return
+	a.modulate.a = 0.0
+	var tween := a.create_tween()
+	tween.tween_property(a, "modulate:a", 1.0, duration)
+	await _await_tween_hold(tween)
+	if is_instance_valid(a):
+		a.modulate.a = 1.0
+
+
+## {"type":"change_clothes","id":"fighter","world":2,"duration":0.7}: whitens, changes at the brightest, comes back. No `world`: the one they stand in. A skip has them changed.
+func _step_change_clothes(step: Dictionary) -> void:
+	var a := _get_actor(str(step.get("id", "")))
+	if a == null:
+		return
+	var half: float = float(step.get("duration", 0.7)) * 0.5
+	var show: bool = half > 0.0 and not _skipping and a.is_inside_tree()
+	if show:
+		var up := a.create_tween()
+		up.tween_method(a.set_glare, 0.0, 1.0, half)
+		await _await_tween_hold(up)
+	if not is_instance_valid(a):
+		return
+	if not a.wear(int(step.get("world", -1))):
+		push_warning("CutsceneDirector change_clothes: '%s' has nothing to change into" % str(step.get("id", "")))
+	if show and not _skipping:
+		var down := a.create_tween()
+		down.tween_method(a.set_glare, 1.0, 0.0, half)
+		await _await_tween_hold(down)
+	if is_instance_valid(a):
+		a.set_glare(0.0)
+
+
+## {"type":"kneel","id":"warden","down":true,"duration":0.5}; `down:false` rises. A skip lands on the pose.
+func _step_kneel(step: Dictionary) -> void:
+	var a := _get_actor(str(step.get("id", "")))
+	if a == null:
+		return
+	var to: float = 1.0 if bool(step.get("down", true)) else 0.0
+	var duration: float = float(step.get("duration", 0.5))
+	if duration > 0.0 and not _skipping and a.is_inside_tree():
+		var tween := a.create_tween()
+		tween.tween_method(a.set_kneel, a._kneel, to, duration)
+		await _await_tween_hold(tween)
+	if is_instance_valid(a):
+		a.set_kneel(to)
+
+
 ## Awaited walk; skip/headless snaps to the target instantly (skip contract).
 func _step_move_actor(step: Dictionary) -> void:
 	var a := _get_actor(str(step.get("id", "")))
 	if a == null:
 		return
 	var to = step.get("to", null)
-	if not (to is Array and to.size() >= 2):
-		push_warning("CutsceneDirector move_actor: missing 'to' [x,y]")
+	var by = step.get("by", null)  # from where they stand, for a stage placed on the player
+	if not (to is Array and to.size() >= 2) and not (by is Array and by.size() >= 2):
+		push_warning("CutsceneDirector move_actor: missing 'to' [x,y] or 'by' [dx,dy]")
 		return
-	var target := Vector2(float(to[0]), float(to[1]))
+	var target := Vector2(float(to[0]), float(to[1])) if to is Array else a.global_position + Vector2(float(by[0]), float(by[1]))
 	if _skipping:
 		a.global_position = target
 		a.stand()
@@ -2158,7 +2307,7 @@ static func timer_rect(px: int, base_px: int, text: String, viewport_w: float,
 
 func _step_chapter_title(step: Dictionary) -> void:
 	"""Show a cinematic chapter title card that fades in, holds, then fades out.
-	Usage: {"type": "chapter_title", "title": "Chapter 3", "subtitle": "The Whispering Cave"}"""
+	Usage: {"type": "chapter_title", "title": "Chapter 3", "subtitle": "The Whispering Cave"}; "high": true puts it in the upper third, clear of people on stage."""
 	var title_text = step.get("title", "")
 	var subtitle_text = step.get("subtitle", "")
 	var hold_duration = step.get("duration", 2.5)
@@ -2174,6 +2323,8 @@ func _step_chapter_title(step: Dictionary) -> void:
 	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	container.modulate.a = 0.0
 	add_child(container)
+	if bool(step.get("high", false)):
+		container.position.y = -screen_size.y * 0.28
 
 	# Semi-transparent backdrop bar
 	var bar = ColorRect.new()
@@ -2494,6 +2645,50 @@ func _has_exploited_systems() -> bool:
 ## BACKGROUND MANAGEMENT
 ## =====================
 
+## `live_backdrop`: the map the player stands on stays in view, dimmed and moving, its HUD put away. A Theater replay stands in no such place, so it shows the authored still.
+## `speaks_of_daylight`: the words name the sun, so after dark the still is shown instead of a night map.
+func _wants_live_backdrop(data: Dictionary) -> bool:
+	if _replay or not bool(data.get("live_backdrop", false)):
+		return false
+	return not (bool(data.get("speaks_of_daylight", false)) and GameState != null and GameState.is_night())
+
+
+const BACKDROP := "res://assets/cutscene_backdrops/%s.png"
+## Paintings that show Castle Harmonia, and the twin without it: nobody sees the castle before Theron's scene (world1_harmonia_after_cave).
+const BEFORE_THE_CASTLE := {"harmonia_square": "harmonia_square_early"}
+
+
+func _still_for_now(bg: String) -> String:
+	var early: String = str(BEFORE_THE_CASTLE.get(bg, ""))
+	if early == "" or _castle_revealed() or not ResourceLoader.exists(BACKDROP % early):
+		return bg
+	return early
+
+
+func _castle_revealed() -> bool:
+	if GameState == null:
+		return true
+	if GameState.has_method("castle_harmonia_revealed"):
+		return bool(GameState.call("castle_harmonia_revealed"))
+	return GameState.is_story_flag_set("world1_harmonia_after_cave_complete") or GameState.is_world_unlocked(2)
+
+
+var _in_the_place: bool = false
+
+
+func _show_the_place() -> bool:
+	var stage := _get_live_stage()
+	if stage == null:
+		return false
+	_in_the_place = true
+	_stage_hidden.clear()
+	_hide_field_hud(stage)
+	_background_texture.visible = false
+	_background_dim.color.a = PLACE_DIM
+	_background_dim.visible = true
+	return true
+
+
 func _try_load_backdrop_image(data: Dictionary) -> bool:
 	"""Load the cutscene's backdrop still, assets/cutscene_backdrops/<background>.png.
 	Returns true if a backdrop was loaded, false to fall through to capture/gradient.
@@ -2502,7 +2697,7 @@ func _try_load_backdrop_image(data: Dictionary) -> bool:
 	if bg == "":
 		return false
 
-	var path = "res://assets/cutscene_backdrops/%s.png" % bg
+	var path = BACKDROP % _still_for_now(str(bg))
 	if not ResourceLoader.exists(path):
 		push_warning("CutsceneDirector: Backdrop not found: %s" % bg)
 		return false
@@ -2511,6 +2706,7 @@ func _try_load_backdrop_image(data: Dictionary) -> bool:
 	if tex:
 		_background_texture.texture = tex
 		_background_texture.visible = true
+		_background_dim.color.a = clampf(float(data.get("dim", STILL_DIM)), 0.0, 1.0)  # a painting that is dark already asks for less
 		_background_dim.visible = true
 		return true
 
@@ -2583,7 +2779,10 @@ func _apply_world_gradient() -> void:
 func _step_set_background(step: Dictionary) -> void:
 	"""Set a custom backdrop color/gradient mid-cutscene.
 	Usage: {"type": "set_background", "color": "#1a2030"}
-	   or: {"type": "set_background", "top": "#1a2030", "bottom": "#2a3040"}"""
+	   or: {"type": "set_background", "top": "#1a2030", "bottom": "#2a3040"}
+	   or: {"type": "set_background", "still": "kings_small_room"}, a cutscene_backdrops picture; the colours beside it are its fallback."""
+	if step.has("still") and _try_load_backdrop_image({"background": step["still"]}):
+		return
 	if step.has("color"):
 		var c = Color(step["color"])
 		var img = Image.create(2, 2, false, Image.FORMAT_RGBA8)
@@ -2664,6 +2863,77 @@ func _step_hide_prop(step: Dictionary) -> void:
 	_props.erase(id)
 
 
+## {"type":"show_figure","monster":"chancellor_mordaine","at":[0.5,0.7],"scale":4}: a monster's battle sheet, idling over a panel scene's painting. `at` is its cell's bottom-centre; hide_prop takes it away by the same id.
+func _step_show_figure(step: Dictionary) -> void:
+	var id := str(step.get("monster", ""))
+	var manifest = SpriteList.at("res://data/sprite_manifest.json")
+	var row: Dictionary = manifest.get("monster_sheets", {}).get(id, {}) if manifest is Dictionary else {}
+	var path := str(row.get("path", ""))
+	if path == "" or not ResourceLoader.exists(path):
+		push_warning("[CutsceneDirector] show_figure: no monster sheet '%s'" % id)
+		return
+	_step_hide_prop({"prop": id})
+	var tex: Texture2D = load(path)
+	var cell := Vector2(float(row.get("frame_width", 256)), float(row.get("frame_height", 256)))
+	var idle: Dictionary = row.get("animations", {}).get("idle", {})
+	var frames := SpriteFrames.new()
+	frames.add_animation(&"idle")
+	frames.set_animation_speed(&"idle", float(row.get("fps", 8)) * 0.5)
+	for i in range(int(idle.get("start", 0)), int(idle.get("end", 0)) + 1):
+		var atlas := AtlasTexture.new()
+		atlas.atlas = tex
+		atlas.region = Rect2(Vector2(cell.x * float(i), 0.0), cell)
+		frames.add_frame(&"idle", atlas)
+	var spr := AnimatedSprite2D.new()
+	spr.name = "Figure_" + id
+	spr.sprite_frames = frames
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.centered = false
+	spr.offset = Vector2(-cell.x / 2.0, -cell.y)
+	spr.scale = Vector2.ONE * float(maxi(1, int(step.get("scale", 4))))
+	var at = step.get("at", [0.5, 0.7])
+	var share := Vector2(float(at[0]), float(at[1])) if at is Array and at.size() >= 2 else Vector2(0.5, 0.7)
+	spr.position = (get_viewport().get_visible_rect().size * share).round()
+	add_child(spr)
+	move_child(spr, _background_dim.get_index() + 1)
+	spr.play(&"idle")
+	_props[id] = spr
+
+
+## `fade` seconds on hide_prop: it goes out slowly instead of blinking away. A skip ends it.
+func _step_fade_prop(step: Dictionary) -> void:
+	var spr = _props.get(str(step.get("prop", "")), null)
+	var duration: float = float(step.get("fade", 0.0))
+	if spr == null or not is_instance_valid(spr) or duration <= 0.0 or _skipping:
+		return
+	var tween := create_tween()
+	tween.tween_property(spr, "modulate:a", 0.0, duration)
+	await _await_tween_hold(tween)
+
+
+const GLIMPSE_SEC := 0.14
+const GLIMPSE_GAP_SEC := 0.45
+
+
+## {"type":"glimpse","still":"maple_heights_street","times":2}: another place shows through the walls for an instant, then the scene is as it was. Reduce Flashes gets one long look instead of a flicker.
+func _step_glimpse(step: Dictionary) -> void:
+	var path: String = BACKDROP % str(step.get("still", ""))
+	if _skipping or not ResourceLoader.exists(path):
+		return
+	var was := [_background_texture.texture, _background_texture.visible, _background_dim.visible]
+	var calm: bool = flashes_reduced()
+	for i in (1 if calm else clampi(int(step.get("times", 2)), 1, 3)):
+		if i > 0:
+			await _sleep(GLIMPSE_GAP_SEC)
+		_background_texture.texture = load(path)
+		_background_texture.visible = true
+		_background_dim.visible = false
+		await _sleep(1.0 if calm else GLIMPSE_SEC)
+		_background_texture.texture = was[0]
+		_background_texture.visible = was[1]
+		_background_dim.visible = was[2]
+
+
 static func prop_art(id: String) -> Dictionary:
 	var manifest = SpriteList.at("res://data/sprite_manifest.json")
 	var rows = (manifest as Dictionary).get("prop_art", {}) if manifest is Dictionary else {}
@@ -2679,6 +2949,7 @@ func _clear_background() -> void:
 	_props.clear()
 	_background_texture.visible = false
 	_background_dim.visible = false
+	_background_dim.color.a = STILL_DIM
 	_background_texture.texture = null
 
 
@@ -2815,7 +3086,7 @@ const SKIP_DIP_IN_SEC: float = 0.25
 ## Set while a finished scene's black waits for the scene chained after it: its first visible step either fades (keeps it) or clears it.
 var _black_held_for_chain: bool = false
 ## Steps that put nothing on screen, so a held black stays up through them.
-const STEPS_THAT_SHOW_NOTHING := ["stop_music", "play_music", "play_sfx", "set_flag"]
+const STEPS_THAT_SHOW_NOTHING := ["stop_music", "resume_music", "play_music", "play_sfx", "set_flag"]
 ## A scene that ends on black lifts it at this pace once nothing chains, instead of snapping to the map.
 const END_ON_BLACK_FADE_IN_SEC: float = 0.5
 
@@ -2846,6 +3117,7 @@ func _end_cutscene() -> void:
 		_effects_rect.visible = false
 		_effects_rect.color = Color(0, 0, 0, 0)
 	_clear_background()
+	_in_the_place = false
 
 	# Destroy dialogue
 	if _dialogue and is_instance_valid(_dialogue):
@@ -2859,7 +3131,9 @@ func _end_cutscene() -> void:
 	# Goes through restore_music_state so an AREA bed comes back via
 	# play_area_music (which re-derives world/interior variants) rather than a
 	# raw track name, and so a map-set bed restores at all.
-	if not _pre_cutscene_music.is_empty() and SoundManager:
+	if _music_carries_on and not _aborted:
+		_bed_owed_by_the_next = _pre_cutscene_music
+	elif not _pre_cutscene_music.is_empty() and SoundManager:
 		SoundManager.restore_music_state(_pre_cutscene_music)
 	elif _music_after_area != "" and not _music_stopped_by_step and not _replay:
 		_crossfade_to_area_after(_music_after_area)
@@ -2898,6 +3172,9 @@ func _end_cutscene() -> void:
 	_aborted = false
 	_black_held_for_chain = hold_black  # set BEFORE the emit, so a chained scene's first step sees it
 	cutscene_finished.emit(finished_id)
+	if not _active and not _bed_owed_by_the_next.is_empty():  # nothing was chained to carry the song into
+		SoundManager.restore_music_state(_bed_owed_by_the_next)
+		_bed_owed_by_the_next = {}
 	if hold_black:
 		if not _active:
 			_black_held_for_chain = false
@@ -3006,6 +3283,8 @@ func _step_battle(step: Dictionary) -> void:
 		if _dialogue != null and is_instance_valid(_dialogue):
 			_dialogue.visible = dialogue_was_visible
 		if result == "victory":
+			if _in_the_place and _get_live_stage() != null:
+				_hide_field_hud(_get_live_stage())  # the duel handed back a rebuilt map
 			return
 		if result != "defeat":
 			# not retryable and must not complete-flag, or the duel gate never re-fires
