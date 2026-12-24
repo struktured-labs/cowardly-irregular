@@ -79,10 +79,10 @@
       "drawn_facing": "front"
     },
     "cursed_armor": {
-      "start": 3,
-      "end": 4,
-      "battle_sha256": "b696c32eee307c5c5d8d8e4ad584de505db35c7fbbc25e089996ecb0141df147",
-      "drawn_facing": "front"
+      "start": 0,
+      "end": 3,
+      "battle_sha256": "3e0b49bd19a495de886a22796b283013d335173351ba87ca83663aa3b4de9560",
+      "drawn_facing": "right"
     },
     "data_wraith": {
       "start": 0,

@@ -76,6 +76,11 @@ func test_a_planted_wedge_returns_before_the_piano_commit() -> void:
 	assert_ne(planted_pitch, 1.0, "SCOPE control: the plant did not take, so a skipped reset is invisible")
 	## A real stall may already be latched. Planting over it is fine; clearing it afterwards is not.
 	if not SoundManager.mixer_is_wedged():
+		## A bed left playing by an earlier file would move and clear the plant: hold its playhead still.
+		var bed: AudioStreamPlayer = SoundManager._live_bed()
+		if bed != null:
+			SoundManager._mixer_pos_override = bed.get_playback_position()
+			SoundManager.note_mixer_progress()
 		SoundManager._audio_mixer_wedged = true
 		_planted = true
 	var started: int = Time.get_ticks_msec()
