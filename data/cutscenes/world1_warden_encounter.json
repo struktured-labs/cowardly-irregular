@@ -26,7 +26,7 @@
                 "speaker": "Warden",
                 "text": "You are strong. Stronger than expected. The record does not account for this. It doesn't change anything. Step forward.",
                 "theme": "enemy",
-                "portrait": "mysterious"
+                "portrait": "masterite_warden_medieval"
               }
             ]
           }
@@ -39,7 +39,7 @@
                 "speaker": "Warden",
                 "text": "There is food in the guardhouse. I cannot leave the post. But you may rest before we begin, if you wish.",
                 "theme": "enemy",
-                "portrait": "mysterious"
+                "portrait": "masterite_warden_medieval"
               }
             ]
           }

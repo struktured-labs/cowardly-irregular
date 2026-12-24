@@ -27,13 +27,13 @@
                 "speaker": "Curator",
                 "text": "Tea? I have tea. It's a restorative, technically. Also it's good tea.",
                 "theme": "enemy",
-                "portrait": "mysterious"
+                "portrait": "masterite_curator_medieval"
               },
               {
                 "speaker": "Curator",
                 "text": "Since you're not in a hurry — let me tell you about the guardian order. All four of us. What we were made for. What we became instead.",
                 "theme": "enemy",
-                "portrait": "mysterious"
+                "portrait": "masterite_curator_medieval"
               }
             ]
           }

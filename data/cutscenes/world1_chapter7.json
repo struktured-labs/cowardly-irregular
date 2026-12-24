@@ -103,13 +103,13 @@
           "speaker": "Scholar",
           "text": "I've been studying this chart for weeks. Every significant location in the kingdom. Every notable threat. Routes between them. I thought it was a political map.",
           "theme": "scholar",
-          "portrait": "mysterious"
+          "portrait": "scholarly"
         },
         {
           "speaker": "Scholar",
           "text": "It isn't. It's a map of your journey. Every place you've been. Every enemy you've fought. Written before you arrived.",
           "theme": "scholar",
-          "portrait": "mysterious"
+          "portrait": "scholarly"
         },
         {
           "speaker": "Mage",
@@ -121,7 +121,7 @@
           "speaker": "Scholar",
           "text": "Yes.",
           "theme": "scholar",
-          "portrait": "mysterious"
+          "portrait": "scholarly"
         }
       ]
     },
@@ -142,7 +142,7 @@
           "speaker": "Scholar",
           "text": "I was certain. I am less certain now.",
           "theme": "scholar",
-          "portrait": "mysterious"
+          "portrait": "scholarly"
         },
         {
           "speaker": "Bard",
