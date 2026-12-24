@@ -565,6 +565,7 @@ func _execute_step(step: Dictionary) -> void:
 			_step_show_prop(step)
 		"show_figure":
 			_step_show_figure(step)
+			await _step_appear_prop(step)
 		"hide_prop":
 			await _step_fade_prop(step)
 			_step_hide_prop(step)
@@ -2900,6 +2901,20 @@ func _step_show_figure(step: Dictionary) -> void:
 	move_child(spr, _background_dim.get_index() + 1)
 	spr.play(&"idle")
 	_props[id] = spr
+
+
+## `appear` seconds on show_figure: it comes out of nothing instead of being there. A skip has it there.
+func _step_appear_prop(step: Dictionary) -> void:
+	var spr = _props.get(str(step.get("monster", "")), null)
+	var duration: float = float(step.get("appear", 0.0))
+	if spr == null or not is_instance_valid(spr) or duration <= 0.0 or _skipping:
+		return
+	spr.modulate.a = 0.0
+	var tween := create_tween()
+	tween.tween_property(spr, "modulate:a", 1.0, duration)
+	await _await_tween_hold(tween)
+	if is_instance_valid(spr):
+		spr.modulate.a = 1.0
 
 
 ## `fade` seconds on hide_prop: it goes out slowly instead of blinking away. A skip ends it.
