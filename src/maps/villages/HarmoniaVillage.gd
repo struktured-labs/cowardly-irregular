@@ -1024,7 +1024,7 @@ const _WORKING_VILLAGERS := [
 		"The castle sent its sheets down. Four hundred years of sheets.",
 		"They asked nicely. Nobody up there has ever asked nicely."
 	]],
-	["Market Seller Odette", "merchant", "young_woman", Vector2(19.5, 25), [
+	["Market Seller Odette", "merchant", "young_woman", Vector2(20, 25), [
 		"Turnips and onions. The rest is a list of things I don't have.",
 		"The carts stopped coming three weeks ago. I still set out the empty baskets. It looks like optimism."
 	], [
