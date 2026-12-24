@@ -11,12 +11,16 @@
       "type": "stop_music"
     },
     {
+      "type": "play_music",
+      "track": "cutscene_w1_warden_farewell"
+    },
+    {
       "type": "spawn_actor",
       "id": "warden",
       "kind": "monster",
       "monster": "masterite_warden_medieval",
       "at": [
-        448,
+        508,
         512
       ],
       "facing": "down"
@@ -27,8 +31,8 @@
       "kind": "party",
       "job": "fighter",
       "at": [
-        448,
-        432
+        508,
+        436
       ],
       "facing": "down"
     },
@@ -38,8 +42,8 @@
       "kind": "party",
       "job": "cleric",
       "at": [
-        416,
-        432
+        480,
+        436
       ],
       "facing": "down"
     },
@@ -49,8 +53,8 @@
       "kind": "party",
       "job": "mage",
       "at": [
-        480,
-        432
+        536,
+        436
       ],
       "facing": "down"
     },
@@ -60,8 +64,8 @@
       "kind": "party",
       "job": "rogue",
       "at": [
-        384,
-        432
+        452,
+        436
       ],
       "facing": "down"
     },
@@ -71,26 +75,22 @@
       "kind": "party",
       "job": "bard",
       "at": [
-        512,
-        432
+        564,
+        436
       ],
       "facing": "down"
     },
     {
       "type": "camera_focus",
       "target": [
-        448,
-        496
+        508,
+        504
       ],
       "duration": 0.1
     },
     {
       "type": "letterbox_in",
       "duration": 0.5
-    },
-    {
-      "type": "play_music",
-      "track": "cutscene_w1_warden_farewell"
     },
     {
       "type": "wait",

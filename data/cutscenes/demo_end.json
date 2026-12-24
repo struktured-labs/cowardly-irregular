@@ -4,6 +4,7 @@
   "world": 2,
   "trigger": "demo_end",
   "presentation": "staged",
+  "flat_view": true,
   "keep_music": true,
   "background": "suburban_neighborhood",
   "description": "Demo builds only. Plays once, straight after world2_prologue, on the LIVE street: the five stand there in their World 2 clothes, with the town's own music, for about four seconds before a word is said (cowir-main 38508). No World 2 story starts after it; World 1 stays playable.",
@@ -114,6 +115,7 @@
     },
     {
       "type": "chapter_title",
+      "high": true,
       "title": "COWARDLY IRREGULAR",
       "subtitle": "The rest of it is on the other side of that lawn"
     },

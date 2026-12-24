@@ -11,14 +11,14 @@ const MAPS := {
 	"world1_sandrift_npcs": "maps/villages/SandriftVillage", "world1_curator_encounter": "maps/villages/IronhavenVillage",
 	"world1_throne_room_approach": "maps/dungeons/CastleHarmonia", "world1_mordaine_defeat": "maps/dungeons/CastleHarmonia",
 	"world2_prologue": "exploration/SuburbanOverworld", "demo_end": "exploration/SuburbanOverworld"}
-const SHOTS := 16
+const SHOTS := 30
 
 
 func _init() -> void:
 	var out := ProjectSettings.globalize_path("res://tmp/farewell_shots")
 	DirAccess.make_dir_recursive_absolute(out)
 	var asked := OS.get_cmdline_user_args()
-	create_timer(580.0).timeout.connect(func(): print("[shot] out of time"); quit(1))
+	create_timer(900.0).timeout.connect(func(): print("[shot] out of time"); quit(1))
 	await process_frame
 	await process_frame
 	var gs := root.get_node("GameState")

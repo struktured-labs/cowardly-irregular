@@ -4,6 +4,7 @@
   "world": 2,
   "trigger": "world2_portal_entry",
   "presentation": "staged",
+  "flat_view": true,
   "background": "suburban_neighborhood",
   "description": "The party steps through the portal into Maple Heights. Medieval gear transforms into suburban equivalents.",
   "steps": [

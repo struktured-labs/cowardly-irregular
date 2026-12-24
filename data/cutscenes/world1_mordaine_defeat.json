@@ -4,6 +4,7 @@
   "world": 1,
   "trigger": "boss_mordaine_defeated",
   "background": "mordaine_sanctum",
+  "dim": 0.25,
   "description": "After Mordaine's defeat. She dissolves like a thought dissolves. The throne room flickers and behind the walls, suburbs. Leads into world1_epilogue.",
   "steps": [
     {
@@ -12,16 +13,19 @@
     {
       "type": "show_figure",
       "monster": "chancellor_mordaine",
-      "at": [0.5, 0.8],
+      "at": [
+        0.5,
+        0.8
+      ],
       "scale": 4
-    },
-    {
-      "type": "letterbox_in",
-      "duration": 0.5
     },
     {
       "type": "play_music",
       "track": "cutscene_w1_mordaine_dissolution"
+    },
+    {
+      "type": "letterbox_in",
+      "duration": 0.5
     },
     {
       "type": "wait",

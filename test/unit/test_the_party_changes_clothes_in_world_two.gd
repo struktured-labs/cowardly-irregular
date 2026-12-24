@@ -53,7 +53,7 @@ func test_each_hero_arrives_in_armour_and_changes_once() -> void:
 
 
 func test_the_change_comes_right_before_the_words_about_it() -> void:
-	var said := {"fighter": "gauntlets", "cleric": "Cleric's robes", "mage": "The Mage came through", "rogue": "I know how this works", "bard": "lute"}
+	var said := {"fighter": "gauntlets", "cleric": "robes had become scrubs", "mage": "The Mage came through", "rogue": "I know how this works", "bard": "lute"}
 	var steps := _steps()
 	for hero in HEROES:
 		var at := -1

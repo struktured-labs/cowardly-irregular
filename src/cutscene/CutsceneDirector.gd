@@ -389,6 +389,7 @@ func play_cutscene(cutscene_id: String, replay: bool = false) -> void:
 	elif _staged:
 		var cn = data.get("conscript_nearby", null)
 		_conscript_spec = cn if cn is Dictionary else ({} if cn == null else {"radius": CONSCRIPT_RADIUS_DEFAULT})
+		_flat_view = bool(data.get("flat_view", false))
 		_begin_staging(_scene_spawns_party_puppet(data))
 	elif _wants_live_backdrop(data) and _show_the_place():
 		pass
@@ -464,6 +465,7 @@ func play_cutscene_from_data(cutscene_id: String, data: Dictionary, replay: bool
 	elif _staged:
 		var cn = data.get("conscript_nearby", null)
 		_conscript_spec = cn if cn is Dictionary else ({} if cn == null else {"radius": CONSCRIPT_RADIUS_DEFAULT})
+		_flat_view = bool(data.get("flat_view", false))
 		_begin_staging(_scene_spawns_party_puppet(data))
 	elif _wants_live_backdrop(data) and _show_the_place():
 		pass
@@ -1495,7 +1497,12 @@ func _begin_staging(hide_player: bool = true) -> void:
 	var stage := _get_live_stage()
 	if stage == null:
 		return
+	_see_it_from_above(stage, true)
 	_hide_field_hud(stage)
+	for n in stage.find_children("*", "Area2D", true, false):
+		if n is AreaTransition and n._indicator_label != null and is_instance_valid(n._indicator_label) and n._indicator_label.visible:
+			n._indicator_label.visible = false  # "Exit" over somebody's farewell
+			_stage_hidden.append(n._indicator_label)
 	# Live-playtest 2026-07-11 (msg 2388): ambient villagers/wanderers loitered inside the puppet blocking — puppets play EVERYONE, so hide live character NPCs (npc_name-bearing PROPS like BulletinBoard/TallyWall stay on stage).
 	var live_npcs: Array = []
 	for n in stage.find_children("*", "Area2D", true, false):
@@ -1504,6 +1511,20 @@ func _begin_staging(hide_player: bool = true) -> void:
 			_stage_hidden.append(n)
 			live_npcs.append(n)
 	_conscript_nearby_npcs(stage, live_npcs)
+
+
+var _flat_view: bool = false
+var _flat_stage: Node = null
+
+
+## `flat_view`: a staged scene on a tilted overworld is seen from above, or its people are smeared across the ground.
+func _see_it_from_above(stage: Node, on: bool) -> void:
+	if on and not _flat_view:
+		return
+	if not is_instance_valid(stage) or not ("_mode7" in stage) or stage._mode7 == null:
+		return
+	stage._mode7.set_flat(on)
+	_flat_stage = stage if on else null
 
 
 func _hide_field_hud(stage: Node2D) -> void:
@@ -1593,6 +1614,7 @@ func _end_staging() -> void:
 		if cam:
 			cam.offset = _stage_cam_base_offset
 	_stage_cam_base_offset = Vector2.INF
+	_see_it_from_above(_flat_stage, false)
 	_conscripted.clear()
 	_conscript_spec = {}
 	_staged = false
@@ -2285,7 +2307,7 @@ static func timer_rect(px: int, base_px: int, text: String, viewport_w: float,
 
 func _step_chapter_title(step: Dictionary) -> void:
 	"""Show a cinematic chapter title card that fades in, holds, then fades out.
-	Usage: {"type": "chapter_title", "title": "Chapter 3", "subtitle": "The Whispering Cave"}"""
+	Usage: {"type": "chapter_title", "title": "Chapter 3", "subtitle": "The Whispering Cave"}; "high": true puts it in the upper third, clear of people on stage."""
 	var title_text = step.get("title", "")
 	var subtitle_text = step.get("subtitle", "")
 	var hold_duration = step.get("duration", 2.5)
@@ -2301,6 +2323,8 @@ func _step_chapter_title(step: Dictionary) -> void:
 	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	container.modulate.a = 0.0
 	add_child(container)
+	if bool(step.get("high", false)):
+		container.position.y = -screen_size.y * 0.28
 
 	# Semi-transparent backdrop bar
 	var bar = ColorRect.new()
@@ -2682,6 +2706,7 @@ func _try_load_backdrop_image(data: Dictionary) -> bool:
 	if tex:
 		_background_texture.texture = tex
 		_background_texture.visible = true
+		_background_dim.color.a = clampf(float(data.get("dim", STILL_DIM)), 0.0, 1.0)  # a painting that is dark already asks for less
 		_background_dim.visible = true
 		return true
 

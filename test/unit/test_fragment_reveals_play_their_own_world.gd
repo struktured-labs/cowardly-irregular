@@ -29,6 +29,10 @@ const PLACE_BACKDROP := {
 
 
 ## Each world's backdrops, derived from what its non-fragment overlay scenes actually show.
+## Songs written for one fragment, whose names carry no world.
+const OWN_SONG := {"world1_fragment_warden": "cutscene_alt_witness_lament"}
+
+
 func _world_backdrops() -> Dictionary:
 	var out: Dictionary = {}
 	var dir := DirAccess.open(CUTSCENE_DIR)
@@ -101,7 +105,7 @@ func test_every_fragment_bed_belongs_to_its_own_world() -> void:
 		var w := _world_of(scenes_once[id])
 		var bed := _bed(scenes_once[id])
 		assert_ne(bed, "", "%s must name a music bed" % id)
-		if not bed.begins_with("cutscene_w%d_" % w):
+		if not bed.begins_with("cutscene_w%d_" % w) and OWN_SONG.get(id, "") != bed:
 			offenders.append("%s (world %d) plays %s, expected a cutscene_w%d_* bed" % [id, w, bed, w])
 	offenders.sort()
 	assert_eq(offenders, [],

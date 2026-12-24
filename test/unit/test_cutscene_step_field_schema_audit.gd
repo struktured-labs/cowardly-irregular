@@ -39,7 +39,7 @@ const STEP_SCHEMA := {
 	# Dialogue / narration
 	"dialogue":      {"required": ["lines"], "optional": []},
 	"narration":     {"required": [], "optional": ["text", "lines"]},  # text OR lines
-	"chapter_title": {"required": ["title"], "optional": ["subtitle", "duration"]},
+	"chapter_title": {"required": ["title"], "optional": ["subtitle", "duration", "high"]},
 	"boss_intro":    {"required": ["name"], "optional": ["title"]},
 	"roll_credits":  {"required": ["world"], "optional": ["music"]},
 

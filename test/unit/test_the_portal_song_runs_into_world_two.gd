@@ -45,8 +45,9 @@ func _play(d: Node, first: Dictionary, second: Dictionary) -> void:
 			break
 		await get_tree().process_frame
 	assert_true(over[0], "CONTROL: both scenes ran to their end")
-	_heard.append(str(SoundManager._current_music) if SoundManager._music_playing else "")
-
+	var last := str(SoundManager._current_music) if SoundManager._music_playing else ""
+	if _heard[-1] != last:
+		_heard.append(last)
 
 func _a(carries: bool) -> Dictionary:
 	return {"background": "throne_room", "music_carries_on": carries, "steps": [{"type": "stop_music"}, {"type": "wait", "duration": 0.02}, {"type": "play_music", "track": SONG}, {"type": "wait", "duration": 0.05}]}

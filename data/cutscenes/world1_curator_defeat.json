@@ -27,8 +27,8 @@
       "kind": "party",
       "job": "fighter",
       "at": [
-        528,
-        272
+        512,
+        258
       ],
       "facing": "left"
     },
@@ -38,8 +38,8 @@
       "kind": "party",
       "job": "cleric",
       "at": [
-        560,
-        264
+        542,
+        258
       ],
       "facing": "left"
     },
@@ -49,8 +49,8 @@
       "kind": "party",
       "job": "mage",
       "at": [
-        560,
-        304
+        572,
+        258
       ],
       "facing": "left"
     },
@@ -60,8 +60,8 @@
       "kind": "party",
       "job": "rogue",
       "at": [
-        600,
-        272
+        602,
+        258
       ],
       "facing": "left"
     },
@@ -71,15 +71,15 @@
       "kind": "party",
       "job": "bard",
       "at": [
-        600,
-        312
+        632,
+        258
       ],
       "facing": "left"
     },
     {
       "type": "camera_focus",
       "target": [
-        512,
+        528,
         304
       ],
       "duration": 0.1

@@ -39,7 +39,7 @@ func test_each_one_kneels_where_the_fight_was_as_who_was_fought() -> void:
 		assert_eq(boss.size(), 1, "%s is on stage once" % arch)
 		if boss.size() == 1:
 			assert_eq(str(boss[0].get("monster", "")), str(foe.monster_id), "%s is the figure from the fight" % arch)
-			assert_eq(Vector2(boss[0]["at"][0], boss[0]["at"][1]), foe.global_position, "%s kneels on the spot" % arch)
+			assert_lt(Vector2(boss[0]["at"][0], boss[0]["at"][1]).distance_to(foe.global_position), 64.0, "%s kneels within a step or two of the fight (the Arbiter: beside the cart, not in it)" % arch)
 		assert_eq(spawns.filter(func(s): return s["kind"] == "party").size(), 5, "%s: the whole party is there" % arch)
 
 

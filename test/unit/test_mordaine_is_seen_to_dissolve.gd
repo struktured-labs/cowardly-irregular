@@ -96,3 +96,10 @@ func test_she_is_there_when_the_doors_open_and_she_is_looking_at_you() -> void:
 	assert_gt(told, -1, "CONTROL: the line is in the scene")
 	assert_gt(shown, -1, "she is on screen")
 	assert_lt(shown, told, "before the line that says so")
+
+
+func test_her_dark_room_is_dimmed_less_and_the_next_painting_as_ever() -> void:
+	assert_true(_d._try_load_backdrop_image(JSON.parse_string(FileAccess.get_file_as_string(SCENE))))
+	assert_almost_eq(_d._background_dim.color.a, 0.25, 0.001)
+	assert_true(_d._try_load_backdrop_image({"background": "harmonia_inn"}))
+	assert_almost_eq(_d._background_dim.color.a, float(_d.STILL_DIM), 0.001)

@@ -138,6 +138,13 @@ func _named_backgrounds() -> Dictionary:
 		var bg := str(parsed.get("background", "")).strip_edges()
 		if bg != "":
 			out[bg] = int(out.get(bg, 0)) + 1
+		for step in parsed.get("steps", []):  # a picture a scene switches to
+			if step is Dictionary and str(step.get("still", "")) != "":
+				out[str(step["still"])] = int(out.get(str(step["still"]), 0)) + 1
+	var twins: Dictionary = load("res://src/cutscene/CutsceneDirector.gd").BEFORE_THE_CASTLE
+	for with_castle in twins:
+		if out.has(with_castle):
+			out[twins[with_castle]] = 1  # shown in its place until the castle is revealed
 	return out
 
 

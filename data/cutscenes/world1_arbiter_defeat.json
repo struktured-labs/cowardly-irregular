@@ -16,7 +16,7 @@
       "kind": "monster",
       "monster": "masterite_arbiter_medieval",
       "at": [
-        496,
+        448,
         368
       ],
       "facing": "down"
@@ -27,7 +27,7 @@
       "kind": "party",
       "job": "fighter",
       "at": [
-        496,
+        464,
         448
       ],
       "facing": "up"
@@ -38,7 +38,7 @@
       "kind": "party",
       "job": "cleric",
       "at": [
-        464,
+        432,
         448
       ],
       "facing": "up"
@@ -49,7 +49,7 @@
       "kind": "party",
       "job": "mage",
       "at": [
-        528,
+        496,
         448
       ],
       "facing": "up"
@@ -60,7 +60,7 @@
       "kind": "party",
       "job": "rogue",
       "at": [
-        432,
+        400,
         448
       ],
       "facing": "up"
@@ -71,7 +71,7 @@
       "kind": "party",
       "job": "bard",
       "at": [
-        560,
+        528,
         448
       ],
       "facing": "up"
@@ -79,7 +79,7 @@
     {
       "type": "camera_focus",
       "target": [
-        496,
+        456,
         432
       ],
       "duration": 0.1
@@ -187,7 +187,7 @@
       "type": "move_actor",
       "id": "fighter",
       "to": [
-        496,
+        464,
         424
       ],
       "speed": 60
@@ -253,7 +253,7 @@
       "type": "move_actor",
       "id": "arbiter",
       "to": [
-        432,
+        400,
         368
       ],
       "speed": 60
