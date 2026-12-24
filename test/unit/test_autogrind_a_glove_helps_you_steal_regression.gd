@@ -45,6 +45,7 @@ func _landed(caster: Combatant, target: Combatant, base_rate: float, n: int) -> 
 	_res._enemy_party = [target]
 	_res._battle_log.clear()
 	for i in n:
+		target.remove_meta("_robbed")  # a fresh pocket each try: this counts the rate, not the once-a-battle rule
 		_res._roll_steal(caster, {}, [target], base_rate)
 	var hits: int = 0
 	for line in _res._battle_log:

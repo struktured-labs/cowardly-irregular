@@ -13,12 +13,6 @@
    "fps": 1.0
   },
   {
-   "texture": "trunks.png"
-  },
-  {
-   "texture": "floor.png"
-  },
-  {
    "texture": "fringe.png",
    "frames": 3,
    "fps": 1.5

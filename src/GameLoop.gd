@@ -2422,7 +2422,7 @@ func _on_title_new_game() -> void:
 	# Skip character creation — use default party (fighter/cleric/rogue/mage)
 	_create_party()
 	# Quit to Title keeps the last door, the battle-return tile, and the cave floor; exploration would place the new party there.
-	_spawn_point = "default"
+	_spawn_point = "new_game"
 	_player_position = Vector2.ZERO
 	_position_floor = 0
 	_pending_facing = -1
@@ -3922,6 +3922,9 @@ func _restore_party_from_save_data() -> bool:
 	GameState.migrate_companion_for_old_saves()
 	# Doorstep latch is not in the save. Drop it on every restore, including a party-less one, so the loaded room exits at the village gate.
 	_clear_interior_doorstep()
+	## A save with no position keeps its old fallback, even when loaded right after a New Game.
+	if _spawn_point == "new_game":
+		_spawn_point = "default"
 	if not GameState or GameState.player_party.is_empty():
 		return false
 
@@ -5234,7 +5237,7 @@ func _show_game_over_screen() -> void:
 			if GameState:
 				GameState.battles_won = 0
 			_set_current_map_id("overworld")
-			_spawn_point = "default"
+			_spawn_point = "new_game"
 			await _start_exploration()
 	else:
 		await _continue_from_most_recent_save()
@@ -7756,7 +7759,14 @@ func _resolve_headless_battle(enemy_data: Array) -> void:
 	# Route resolver-rolled drops the same way BattleManager does live: equipment
 	# → shared pool, consumables → party leader. Rare drops flip the same Glow
 	# flag + interrupt-condition flag the live path fires.
-	if victory:
+	## Stolen goods are in the bag the moment they are taken, so a lost fight keeps them, as it keeps stolen gold.
+	var stolen: Dictionary = result.get("stolen_items", {})
+	if not victory:
+		headless_item_drops = {}
+	headless_item_drops = headless_item_drops.duplicate()
+	for item_id in stolen:
+		headless_item_drops[item_id] = int(headless_item_drops.get(item_id, 0)) + int(stolen[item_id])
+	if victory or not stolen.is_empty():
 		for item_id in headless_item_drops:
 			var qty: int = int(headless_item_drops[item_id])
 			## Equipment appends ONE id per call, so a stack needs qty calls. Live calls
@@ -8029,7 +8039,7 @@ func _on_autogrind_battle_ended(victory: bool) -> void:
 		# BattleManager already routed these drops to inventory; without this merge
 		# the live path reported 0 items in total_items_gained while headless (drop
 		# parity fix) reported correctly — dashboard/summary counts diverged by tier.
-		for drop_entry in BattleManager.get_battle_results().get("item_drops", []):
+		for drop_entry in BattleManager.get_battle_results().get("item_drops", []) + BattleManager.get_battle_results().get("stolen_items", []):
 			var drop_id: String = str(drop_entry.get("item", ""))
 			if drop_id != "":
 				items_gained[drop_id] = int(items_gained.get(drop_id, 0)) + int(drop_entry.get("qty", 1))

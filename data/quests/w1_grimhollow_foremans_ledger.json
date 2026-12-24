@@ -16,6 +16,7 @@
     "story",
     "combat"
   ],
+  "settled_flag": "w1_arbiter_defeated",
   "dialogue": {
     "offer": [
       {
@@ -26,6 +27,18 @@
       {
         "speaker": "Trude",
         "text": "The mine has been closed since. There is a man at the gate in judgment robes. I have never seen judgment robes at a mine. Neither has anyone here.",
+        "theme": "villager"
+      }
+    ],
+    "offer_settled": [
+      {
+        "speaker": "Trude",
+        "text": "My husband is missing three days. The foreman's ledger says he was 'reallocated.' The foreman does not know what that word means. He is still using it.",
+        "theme": "villager"
+      },
+      {
+        "speaker": "Trude",
+        "text": "There was a judge at the mine gate, robes and all. Now there isn't, and people say that was you. It doesn't tell me what the word means.",
         "theme": "villager"
       }
     ],

@@ -13,6 +13,8 @@ class ProbeScene extends "res://src/battle/BattleScene.gd":
 	var logged: Array = []
 	func log_message(message: String) -> void:
 		logged.append(message)
+	func log_aside(message: String) -> void:
+		logged.append(message)
 	func _close_win98_menu() -> void:
 		pass
 
