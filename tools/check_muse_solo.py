@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Did the song's own solos step forward in a recorded fight, on time and only then?
+
+usage: uv run --with numpy tools/check_muse_solo.py tmp/muse_solo/fight.wav [stem]     (after tools/muse_solo_listen.sh)
+       uv run --with numpy tools/check_muse_solo.py --selftest
+
+The bed and its lifted copy are the same take, so every moment of the recording is a*bed + b*lifted. Solving for a and b
+says which one was playing: b/(a+b) is 0 on the bed and 1 on the lifted copy, whatever the volume or a duck did. Outside a
+solo the two are alike and the answer means nothing, so only the solos of music_rhythm.json are judged, plus the level
+before, between and after them. Exit 0 when each solo was up and the song never jumped, 1 when not, 2 when unreadable."""
+import json, subprocess, sys
+from pathlib import Path
+import numpy as np
+RATE = 48000
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def load(path):
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-ac", "1", "-ar", str(RATE), "-f", "f32le", "-"], capture_output=True)
+    if raw.returncode or not raw.stdout:
+        sys.exit(2)
+    return np.frombuffer(raw.stdout, "<f4").astype(float)
+
+
+def lag_of(rec, bed, at):
+    """Where in `rec` the second of bed starting at `at` s sits, in samples."""
+    bit = bed[int(at * RATE):int((at + 2) * RATE)]
+    n = 1 << int(np.ceil(np.log2(len(rec) + len(bit))))
+    c = np.fft.irfft(np.fft.rfft(rec, n) * np.conj(np.fft.rfft(bit, n)), n)[:len(rec)]
+    return int(np.argmax(np.abs(c)))
+
+
+def share(rec, bed, lifted):
+    """(b/(a+b), a+b, how much of the recording the pair explains) for one stretch."""
+    A = np.stack([bed, lifted], 1)
+    (a, b), *_ = np.linalg.lstsq(A, rec, rcond=None)
+    left = rec - A @ np.array([a, b])
+    return b / (a + b) if abs(a + b) > 1e-9 else 0.0, a + b, 1 - (left ** 2).sum() / max((rec ** 2).sum(), 1e-12)
+
+
+def judge(rec, bed, lifted, solos):
+    start = lag_of(rec, bed, 10.0) - int(10.0 * RATE)
+    out, bad, gains = [], 0, []
+    for s in solos:
+        p, q = min(s["start"], s.get("pickup", s["start"])), s["end"]
+        rows = []
+        t = p
+        while t + 0.25 <= q:
+            i = int(t * RATE); j = i + int(0.25 * RATE)
+            if 0 <= i + start and j + start <= len(rec):
+                rows.append(share(rec[i + start:j + start], bed[i:j], lifted[i:j]))
+            t += 0.25
+        if not rows:
+            out.append(f"FAIL {s['instrument']} {p:.2f}-{q:.2f}: not in the recording"); bad += 1; continue
+        m, first, fit = float(np.median([r[0] for r in rows])), rows[0][0], float(np.median([r[2] for r in rows]))
+        ok = m > 0.9 and first > 0.8 and fit > 0.9
+        bad += 0 if ok else 1
+        out.append(f"{'ok  ' if ok else 'FAIL'} {s['instrument']} {p:.2f}-{q:.2f}: lifted share {m:.2f}, in its first 0.25 s {first:.2f}, explained {fit:.3f}")
+        gains += [r[1] for r in rows]
+    for t in np.arange(12.0, 40.5, 0.25):
+        i = int(t * RATE); j = i + int(0.25 * RATE)
+        if j + start <= len(rec):
+            _m, g, fit = share(rec[i + start:j + start], bed[i:j], lifted[i:j]); gains.append(g)
+    g = 20 * np.log10(np.clip(np.array(gains) / np.median(gains), 1e-6, None))
+    out.append(f"level of the song through it all: {g.min():+.1f} to {g.max():+.1f} dB around its median (a duck shows here)")
+    return bad, out
+
+
+def selftest():
+    r = np.random.default_rng(1); n = 42 * RATE
+    k = np.ones(8) / 8
+    bed = np.convolve(r.normal(size=n), k, "same"); solo = np.convolve(r.normal(size=n), k, "same")
+    w = np.zeros(n); S = [{"start": 20.0, "end": 22.0, "instrument": "flute"}, {"start": 30.0, "end": 33.0, "pickup": 29.5, "instrument": "guitar"}]
+    for s in S:
+        w[int((s.get("pickup", s["start"]) - 0.1) * RATE):int((s["end"] + 0.1) * RATE)] = 1
+    bed = bed + solo * w * 0.5; lifted = bed + solo * w * 0.4
+    good = np.concatenate([np.zeros(12345), 0.3 * (bed * (1 - w) + lifted * w)])
+    never = np.concatenate([np.zeros(12345), 0.3 * bed])
+    late = w.copy(); late[int(29.0 * RATE):int(30.5 * RATE)] = 0
+    lately = np.concatenate([np.zeros(12345), 0.3 * (bed * (1 - late) + lifted * late)])
+    got = [judge(x, bed, lifted, S)[0] for x in (good, never, lately)]
+    print("selftest", got, "want [0, 2, 1]")
+    return 0 if got == [0, 2, 1] else 1
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    stem = sys.argv[2] if len(sys.argv) > 2 else "battle_slime"
+    table = json.loads((ROOT / "assets/audio/music_rhythm.json").read_text())["tracks"][stem]["solos"]
+    bad, lines = judge(load(sys.argv[1]), load(ROOT / f"assets/audio/music/{stem}.ogg"), load(ROOT / f"assets/audio/music_solo/{stem}.ogg"), table)
+    print("\n".join(lines)); print("VERDICT", "every solo stepped forward on time" if not bad else f"{bad} FAILED")
+    sys.exit(1 if bad else 0)

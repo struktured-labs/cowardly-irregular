@@ -1,0 +1,86 @@
+extends SceneTree
+
+## A real slime fight on its own music from the first note, a Muse booked, recorded off the music bus until her solos are over (#502).
+## Run via tools/muse_solo_listen.sh. -> tmp/muse_solo/fight.wav + a [LISTEN] log; tools/check_muse_solo.py says whether the solos stepped forward on time.
+
+const OUT := "res://tmp/muse_solo"
+const FOES := ["slime", "slime", "slime"]
+const SPEED := 0.375  # shown as 1.5x
+const UNTIL := 41.5
+const CAP_MS := 120000
+
+var _began := Time.get_ticks_msec()
+
+
+func _init() -> void:
+	await process_frame
+	await process_frame
+	var gs = root.get_node("GameState")
+	var bm = root.get_node("BattleManager")
+	var sm = root.get_node("SoundManager")
+	for id in load("res://src/ui/TutorialHints.gd").HINTS.keys():
+		gs.game_constants["tutorial_" + str(id)] = true
+	DirAccess.make_dir_recursive_absolute(OUT)
+	var gl: Node = (load("res://src/GameLoop.tscn") as PackedScene).instantiate()
+	root.add_child(gl)
+	for i in 4:
+		await process_frame
+	gl._close_title_screen()
+	await process_frame
+	gl._create_party()
+	var bus := AudioServer.get_bus_index("MusicDuck")
+	var tape := AudioEffectRecord.new()
+	AudioServer.add_bus_effect(bus, tape)
+	tape.set_recording_active(true)
+	await gl._start_battle_async(FOES, true)
+	var scene := _find(root)
+	if scene == null or bus < 0:
+		print("[LISTEN] FAIL: no battle or no music bus")
+		quit(1)
+		return
+	bm.muse_answered.connect(func(id, touched): print("[LISTEN] LANDS %s at %.2f touched=%d" % [id, sm.playing_track_position(), touched.size()]))
+	## Nobody may fall: the fight has to outlast the song, and a low party speeds the music up.
+	for c in bm.player_party + bm.enemy_party:
+		c.max_hp = 99999
+		c.current_hp = 99999
+	scene._enable_all_autobattle()
+	scene._set_battle_time_scale(SPEED)
+	bm._book_muse("cameo")
+	print("[LISTEN] SONG %s at %.2f, stream %s" % [sm.playing_track_stem(), sm.playing_track_position(), sm._music_player.stream.get_class()])
+	var last := -1
+	while Time.get_ticks_msec() - _began < CAP_MS:
+		await process_frame
+		var pos: float = sm.playing_track_position()
+		if int(pos) != last:
+			last = int(pos)
+			var pair = sm._music_player.stream
+			print("[LISTEN] %.2f round=%d speed=%.3f pitch=%.3f lifted=%.1f dB" % [pos, bm.current_round, Engine.time_scale, sm._music_player.pitch_scale, pair.get_sync_stream_volume(1) if pair is AudioStreamSynchronized else -99.0])
+		if pos >= UNTIL or pos < 0.0:
+			break
+	tape.set_recording_active(false)
+	var wav: AudioStreamWAV = tape.get_recording()
+	if wav == null:
+		print("[LISTEN] FAIL: nothing was recorded")
+		quit(1)
+		return
+	wav.save_to_wav(ProjectSettings.globalize_path(OUT + "/fight.wav"))
+	print("[LISTEN] SAVED %.1f s, round %d, still fighting=%s" % [wav.get_length(), bm.current_round, str(is_instance_valid(scene) and scene.is_inside_tree())])
+	quit(0)
+
+
+## A script error in _init leaves the engine running; this ends the run instead of holding the box.
+func _process(_delta: float) -> bool:
+	if Time.get_ticks_msec() - _began > CAP_MS + 30000:
+		print("[LISTEN] FAIL: took too long")
+		return true
+	return false
+
+
+func _find(node: Node) -> Node:
+	if node.has_method("_on_muse_answered"):
+		return node
+	for child in node.get_children():
+		var hit := _find(child)
+		if hit:
+			return hit
+	return null
