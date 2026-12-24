@@ -511,6 +511,7 @@ func _update_billboards() -> void:
 	if cam:
 		settled_y = 0.5 - (cam.offset.y * cam.zoom.y) / vp.y
 	var shift_y: float = settled_y - flat_row_for(feet_uv_y, near_scale, ground_y, horizon)
+	var feet_mag: float = ground_to_screen(Vector2(0.5, flat_row_for(feet_uv_y, near_scale, ground_y, horizon)), near_scale, ground_y, horizon, curvature).z
 	var active_ids: Dictionary = {}
 	var entries: Array = []
 	var members: Array = _player_ref.get_tree().get_nodes_in_group(BILLBOARD_GROUP)
@@ -563,6 +564,9 @@ func _update_billboards() -> void:
 			## The roamer owns `visible` (fades, respawns), so its warped copy is hidden through self_modulate instead.
 			src.self_modulate.a = 0.0
 			bb.scale *= src.scale
+			## A person is as tall as the player would be on that spot; their field size was made to read lying flat.
+			if obj is WanderingNPC:
+				bb.scale = Vector2.ONE * (player_display_size / maxf(tex_h, 1.0)) * (g.z / feet_mag)
 			bb.offset.x = src.offset.x
 			bb.modulate = src.modulate
 			bb.modulate.a *= smoothstep(horizon_band, horizon_band + 0.1, g.y)

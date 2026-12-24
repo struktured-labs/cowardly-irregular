@@ -156,3 +156,10 @@ func test_a_traveller_on_the_road_stands_up_too() -> void:
 		return
 	assert_true(bb.visible, "and shown")
 	assert_eq(t.get_node("Sprite").self_modulate.a, 0.0, "the flat one is hidden")
+	var tall: float = (bb.region_rect.size.y if bb.region_enabled else float(bb.texture.get_height())) * bb.scale.y
+	assert_lt(tall, f["o"].player_display_size, "farther off than the player, so not taller")
+	assert_gt(tall, f["o"].player_display_size * 0.3, "but a person, not a doll")
+	t.position = f["player"].global_position + RoamerScript.seen_offset()
+	f["o"]._update_billboards()
+	tall = (bb.region_rect.size.y if bb.region_enabled else float(bb.texture.get_height())) * bb.scale.y
+	assert_almost_eq(tall, f["o"].player_display_size, 14.0, "beside the player, a person's height")
