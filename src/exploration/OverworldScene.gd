@@ -426,6 +426,8 @@ const SPINE_SEAL_NAMES := {
 func _spine_telegraph_text(gs: Node) -> String:
 	if gs == null:
 		return "The castle showed itself on the northern ridge, then sealed itself just as fast."
+	if not gs.castle_harmonia_revealed():
+		return "You beat it? Then don't tell me, tell Harmonia. Nobody there has slept."
 	var left: Array[String] = w1_spine_remaining(gs)
 	left.erase("rat_king_defeated")
 	if left.is_empty():
@@ -1131,6 +1133,9 @@ func _get_objective_position() -> Vector2:
 		# pointed SOUTH at the W2 portal while the actual next goal was the dragon spine —
 		# route it through the spine instead: next unbroken seal, then the castle.
 		if gs.get_story_flag("rat_king_defeated") or gs.is_story_flag_set("rat_king_defeated"):
+			# Theron reveals the castle on the first return, so the marker leads home before it leads to a seal.
+			if not gs.castle_harmonia_revealed():
+				return spawn_points.get("village_entrance", Vector2.ZERO)
 			var left: Array[String] = w1_spine_remaining(gs)
 			left.erase("rat_king_defeated")
 			if left.is_empty():

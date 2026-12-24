@@ -39,8 +39,11 @@ func test_is_chapter_complete_uses_dual_check() -> void:
 	assert_gt(fn_idx, -1)
 	var next_fn: int = src.find("\nfunc ", fn_idx + 1)
 	var body: String = src.substr(fn_idx, next_fn - fn_idx) if next_fn > 0 else src.substr(fn_idx)
-	assert_true(body.contains("_is_quest_flag_set(obj[\"flag\"])"),
-		"_is_chapter_complete must use _is_quest_flag_set (dual-namespace check) instead of bare get_story_flag")
+	assert_true(body.contains("_objective_done(obj)"), "_is_chapter_complete asks the same rule the painted rows do")
+	var done_idx: int = src.find("func _objective_done")
+	assert_gt(done_idx, -1, "FLOOR: that rule is found")
+	assert_true(src.substr(done_idx, src.find("\nfunc ", done_idx + 1) - done_idx).contains("_is_quest_flag_set(str(obj[\"flag\"]))"),
+		"which must use _is_quest_flag_set (dual-namespace check) instead of bare get_story_flag")
 	assert_false(body.contains("GameState.get_story_flag(obj[\"flag\"])"),
 		"the bare get_story_flag(obj[\"flag\"]) call must be removed — it created the silent disagreement")
 
