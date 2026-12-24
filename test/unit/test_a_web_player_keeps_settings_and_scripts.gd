@@ -7,9 +7,13 @@ const TMP := "user://web_keep_probe.json"
 
 class Page extends RefCounted:
 	var stored: Array = []
+	var forgotten: Array = []
 
 	func store(id, path, text) -> void:
 		stored.append([id, path, text])
+
+	func forget(path) -> void:
+		forgotten.append(path)
 
 
 var _page: Page
@@ -48,6 +52,23 @@ func test_settings_are_handed_over() -> void:
 	assert_eq(_handed(SaveSystem.SETTINGS_PATH).size(), 1, "a changed setting survives closing the tab")
 
 
+## A grind stopped cleanly must not offer Resume on the next visit (cowir-deploy): its snapshot is stored at once now, so its removal must be too.
+func test_a_finished_grind_leaves_no_snapshot_in_the_browser() -> void:
+	var system = load("res://src/autogrind/AutogrindSystem.gd").new()
+	assert_true(system._write_json_atomic(system.SNAPSHOT_PATH, {"probe": true}, "probe"), "FLOOR: a snapshot is written")
+	assert_eq(_handed(system.SNAPSHOT_PATH).size(), 1, "FLOOR: and handed to the browser")
+	system.clear_grind_snapshot()
+	assert_eq(_page.forgotten, [ProjectSettings.globalize_path(system.SNAPSHOT_PATH)], "clearing it removes the browser's copy")
+	system.free()
+
+
+func test_an_unanswered_browser_does_not_pile_up() -> void:
+	assert_true(WebSaveStore.current._waiting.is_empty(), "CONTROL: nothing waits yet")
+	for i in 250:
+		WebSaveStore.keep(SaveSystem.SETTINGS_PATH)
+	assert_lte(WebSaveStore.current._waiting.size(), 100, "changes nobody answers for are dropped, oldest first")
+
+
 func test_a_failed_write_hands_over_nothing() -> void:
 	var system = load("res://src/autobattle/AutobattleSystem.gd").new()
 	assert_false(system._write_json_atomic("user://no_such_folder_here/x.json", {}, "probe"), "CONTROL: this write fails")
@@ -67,6 +88,29 @@ func test_a_refusal_never_logs_the_contents() -> void:
 	assert_gt(at, -1, "FLOOR: keep() is found")
 	var body := src.substr(at, src.find("\n\n\n", at) - at)
 	assert_true(body.contains("user_path.get_file(), why]"), "the warning names the file and the reason only: settings.json may hold a key")
+
+
+## The other half: a deleted file must be taken out of the browser. Removals of a staging sibling are not player data.
+const REMOVED_ON_PURPOSE := {"res://src/llm/VoiceCache.gd": "a sound cache: a returning clip is only a cache hit, and web builds have no voice server"}
+
+
+func test_every_removal_of_player_data_reaches_the_browser() -> void:
+	var files: Array = []
+	_gd_files("res://src", files)
+	var seen := 0
+	var forgot: Array = []
+	for path in files:
+		var lines: PackedStringArray = FileAccess.get_file_as_string(path).split("\n")
+		for i in lines.size():
+			var line: String = lines[i].strip_edges()
+			if line.begins_with("#") or line.contains("staged") or not (line.contains("DirAccess.remove_absolute(") or line.contains("dir.remove(")):
+				continue
+			seen += 1
+			var after: String = "\n".join(lines.slice(i, i + 4))
+			if not REMOVED_ON_PURPOSE.has(path) and not after.contains("WebSaveStore.gone(") and not after.contains("web_saves.forget("):
+				forgot.append("%s:%d %s" % [path, i + 1, line])
+	assert_gte(seen, 3, "FLOOR: the removals are found (%d)" % seen)
+	assert_eq(forgot, [], "a web player gets these back on the next visit")
 
 
 ## Every writer that moves a finished file into user:// must hand it over; a new one that forgets reds here.

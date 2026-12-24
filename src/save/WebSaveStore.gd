@@ -33,8 +33,8 @@ const JS := """
   }
   // One retry on a fresh connection: a browser can drop ours without telling (a phone's tab coming back from the background).
   function put(d, path, row, ok, fail, retried) {
+    if (latest[path] !== row) return ok();  // a newer save or a delete took over while this one waited or was retried
     function lost(why) {
-      if (latest[path] !== row) return ok();  // a newer save or a delete took over: this one must not come back
       if (retried || why === 'QuotaExceededError') return fail(why);
       try { d.close(); } catch (e) {}
       if (db === d) db = null;
@@ -107,6 +107,8 @@ static func create() -> WebSaveStore:
 func store(user_path: String, text: String, done: Callable) -> int:
 	_next_id += 1
 	var id := _next_id
+	if _waiting.size() >= 100:  # a browser that never answers must not grow this for ever
+		_waiting.erase(_waiting.keys()[0])
 	_waiting[id] = done
 	_js.store(id, ProjectSettings.globalize_path(user_path), text)
 	return id
@@ -120,6 +122,12 @@ static func keep(user_path: String) -> void:
 	current.store(user_path, FileAccess.get_file_as_string(user_path), func(ok: bool, why: String) -> void:
 		if not ok:
 			push_warning("[SAVE] the browser did not store %s: %s" % [user_path.get_file(), why]))
+
+
+## A file just deleted under user:// leaves the browser too: the engine copies on a write, not on a removal, so it would be back on the next visit.
+static func gone(user_path: String) -> void:
+	if current != null:
+		current.forget(user_path)
 
 
 ## A deleted save leaves the browser too, instead of coming back on the next visit.

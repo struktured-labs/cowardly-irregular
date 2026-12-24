@@ -3574,6 +3574,7 @@ func clear_grind_snapshot() -> void:
 	"""Delete the snapshot after clean stop or successful resume."""
 	if FileAccess.file_exists(SNAPSHOT_PATH):
 		DirAccess.remove_absolute(SNAPSHOT_PATH)
+		WebSaveStore.gone(SNAPSHOT_PATH)
 		print("[AUTOGRIND] Snapshot cleared")
 
 
