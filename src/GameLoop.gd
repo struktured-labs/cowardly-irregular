@@ -2422,7 +2422,7 @@ func _on_title_new_game() -> void:
 	# Skip character creation — use default party (fighter/cleric/rogue/mage)
 	_create_party()
 	# Quit to Title keeps the last door, the battle-return tile, and the cave floor; exploration would place the new party there.
-	_spawn_point = "default"
+	_spawn_point = "new_game"
 	_player_position = Vector2.ZERO
 	_position_floor = 0
 	_pending_facing = -1
@@ -3905,6 +3905,9 @@ func _restore_party_from_save_data() -> bool:
 	GameState.migrate_companion_for_old_saves()
 	# Doorstep latch is not in the save. Drop it on every restore, including a party-less one, so the loaded room exits at the village gate.
 	_clear_interior_doorstep()
+	## A save with no position keeps its old fallback, even when loaded right after a New Game.
+	if _spawn_point == "new_game":
+		_spawn_point = "default"
 	if not GameState or GameState.player_party.is_empty():
 		return false
 
@@ -5217,7 +5220,7 @@ func _show_game_over_screen() -> void:
 			if GameState:
 				GameState.battles_won = 0
 			_set_current_map_id("overworld")
-			_spawn_point = "default"
+			_spawn_point = "new_game"
 			await _start_exploration()
 	else:
 		await _continue_from_most_recent_save()
