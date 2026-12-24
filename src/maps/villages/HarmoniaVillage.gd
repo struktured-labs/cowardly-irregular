@@ -244,7 +244,9 @@ func _setup_transitions() -> void:
 	forge_entrance.target_spawn = "entrance"
 	forge_entrance.require_interaction = true
 	forge_entrance.indicator_text = "The Forge (rear entrance)"
-	forge_entrance.position = Vector2(38 * TILE_SIZE, 7 * TILE_SIZE)
+	# Against the smithy's east wall, not out on the lawn.
+	forge_entrance.position = Vector2(37 * TILE_SIZE, 8 * TILE_SIZE)
+	forge_entrance.cellar_hatch = true
 	_setup_transition_collision(forge_entrance, Vector2(TILE_SIZE, TILE_SIZE))
 	forge_entrance.transition_triggered.connect(_on_transition_triggered)
 	transitions.add_child(forge_entrance)
