@@ -7,6 +7,9 @@ class_name AutogrindInputHelper
 ##
 ## Returns one of: "pause", "adjust_rules", "exit", "tier_cycle", or "".
 static func classify_event(event: InputEvent) -> String:
+	var remote := remote_action(event)
+	if remote != "":
+		return "" if remote == "turbo" else remote  # turbo is GameLoop's on every device
 	if event is InputEventJoypadButton and event.pressed:
 		match event.button_index:
 			JOY_BUTTON_BACK:
@@ -31,6 +34,25 @@ static func classify_event(event: InputEvent) -> String:
 			KEY_T:
 				return "tier_cycle"
 	return ""
+
+
+## A TV remote has none of the keys below, and its arrows do nothing else while a grind runs. Left out: Rules, whose editor
+## needs more buttons, and Pause, which hands back the field, where every button a remote has is taken and none could resume.
+const REMOTE_KEYS := {"tier_cycle": KEY_RIGHT, "turbo": KEY_UP}
+const REMOTE_NAMES := {"tier_cycle": "Right", "turbo": "Up", "exit": "Back"}
+
+
+static func remote_action(event: InputEvent) -> String:
+	for action_name in REMOTE_KEYS:
+		if KeyLabel.remote_pressed(event, REMOTE_KEYS[action_name]):
+			return action_name
+	return ""
+
+
+## "<button>: <label>", or "" for a control this device does not have.
+static func footer_row(action_name: String, label: String, device_name: String = "") -> String:
+	var hint := hint_for(action_name, device_name)
+	return "%s: %s" % [hint, label] if hint != "" else ""
 
 
 ## The KEY this classifier binds for each action — the single place the fallbacks are written down,
@@ -60,6 +82,8 @@ const BRANCH_KEYS := {"turbo": "Y"}
 ## "Select" and "Start" — the SNES vocabulary — for raw indices 4 and 6, which no Xbox, PlayStation
 ## or Switch pad carries, and told a keyboard player nothing at all about P/R/T.
 static func hint_for(action_name: String, device_name: String = "") -> String:
+	if device_name == "" and KeyLabel.remote_only():
+		return str(REMOTE_NAMES.get(action_name, ""))
 	if action_name == "exit":
 		# ui_cancel is a face button: hint_for_action already names it per family AND falls back to
 		# the key, so "exit" needs no branch of its own here.
@@ -118,6 +142,11 @@ const REFERENCE_COL := 18
 ## `device_name` is the test hook the rest of this lane uses: both helpers below take the pad path
 ## when given one, so a guard can pin the Xbox/PlayStation/Switch rendering with no pad attached.
 static func grind_reference_rows(device_name: String = "") -> String:
+	if device_name == "" and KeyLabel.remote_only():
+		var remote_rows := ""
+		for row in [["tier_cycle", "Toggle the analytics dashboard"], ["turbo", "Turbo — run it faster"], ["exit", "Stop grinding and return"]]:
+			remote_rows += "%-*s%s\n" % [REFERENCE_COL, REMOTE_NAMES[row[0]], row[1]]
+		return remote_rows
 	var ipm := _profile_manager()
 	# No pad, no pad cell: naming one family's button to a player holding another IS the defect.
 	var pad_ok: bool = ipm != null and (device_name != "" or not RealPads.none())
@@ -175,6 +204,8 @@ static func grind_hud_strip(device_name: String = "") -> String:
 	# button_name_for_index returns "" with no pad BY DESIGN — naming one family's button to a
 	# keyboard player is the defect this file exists to remove, so the key is the honest answer.
 	var turbo: String = str(ipm.button_name_for_index(JOY_BUTTON_Y, device_name)) if pad_ok else str(BRANCH_KEYS["turbo"])
+	if device_name == "" and KeyLabel.remote_only():
+		return "%s: Turbo    %s: %s    %s: Exit" % [REMOTE_NAMES["turbo"], REMOTE_NAMES["tier_cycle"], tier_control_label(), REMOTE_NAMES["exit"]]
 	var pause: String = pause_hint(device_name)
 	var tier: String = hint_for("tier_cycle", device_name)
 	var exit_tok: String = hint_for("exit", device_name)

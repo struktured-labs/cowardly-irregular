@@ -1447,12 +1447,31 @@ func _input(event: InputEvent) -> void:
 	if current_state == LoopState.TITLE or _character_creation_screen:
 		return
 
+	# A paused grind has handed back the field, so the branch below never saw the press its badge asks for.
+	if _is_grind_resume_press(event):
+		_resume_paused_grind()
+		get_viewport().set_input_as_handled()
+		return
+
 	# During autogrind, block editor/menu but allow B to stop
 	if current_state == LoopState.AUTOGRIND:
 		if _autogrind_ui_open():
 			return  # UI handles its own input
 		if event.is_action_pressed("ui_cancel"):
 			_stop_autogrind("Manual stop")
+			get_viewport().set_input_as_handled()
+			return
+		# A TV remote's Right and Up: it has none of the keys below.
+		var remote := AutogrindInputHelper.remote_action(event)
+		if remote != "":
+			match remote:
+				"tier_cycle":
+					if _autogrind_controller and is_instance_valid(_autogrind_controller):
+						_autogrind_controller.cycle_tier()
+				"turbo":
+					if current_scene and "turbo_mode" in current_scene:
+						current_scene.turbo_mode = not current_scene.turbo_mode
+						BattleManager.turbo_mode = current_scene.turbo_mode
 			get_viewport().set_input_as_handled()
 			return
 		# Y button toggles turbo mode
@@ -2507,7 +2526,7 @@ func check_pending_cutscene() -> void:
 ## the full game is unaffected — a demo boundary that leaked into normal play would be worse
 ## than not having one.
 func _demo_mode() -> bool:
-	if "--demo" in OS.get_cmdline_user_args():
+	if Version.is_demo():
 		return true
 	if GameState and "game_constants" in GameState:
 		return bool(GameState.game_constants.get("demo_mode", false))
@@ -8452,6 +8471,22 @@ func _toggle_autogrind_pause() -> void:
 		_autogrind_controller.resume_grind()
 	else:
 		_autogrind_controller.pause_grind()
+
+
+## P, or the pad's battle_toggle_auto, over a field no screen or transition owns, while a grind waits.
+func _is_grind_resume_press(event: InputEvent) -> bool:
+	if current_state != LoopState.EXPLORATION or _autogrind_controller == null or not is_instance_valid(_autogrind_controller):
+		return false
+	var pressed: bool = (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_P) \
+			or (event is InputEventJoypadButton and event.is_action_pressed("battle_toggle_auto"))
+	return pressed and _autogrind_controller.is_paused() and not _in_exploration_transition() and not _a_screen_owns_the_field()
+
+
+func _resume_paused_grind() -> void:
+	current_state = LoopState.AUTOGRIND
+	if _exploration_scene and is_instance_valid(_exploration_scene) and _exploration_scene.has_method("pause"):
+		_exploration_scene.pause()  # as at the start: nobody walks into a fight in the second before the grind's own
+	_autogrind_controller.resume_grind()
 
 
 func _on_autogrind_paused() -> void:

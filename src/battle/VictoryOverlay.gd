@@ -582,9 +582,9 @@ func _tick_letter(n: int) -> void:
 ## What the letters land over, read off the LIVE stream like seconds_until_victory_downbeat: the boss stinger plays for
 ## minibosses too (BattleScene._check_for_boss), so the grade cannot say. Nothing playing: the world's victory bed.
 func _letters_under_key() -> String:
-	var mp: AudioStreamPlayer = SoundManager._music_player
-	if mp != null and mp.playing and mp.stream != null and str(mp.stream.resource_path) != "":
-		return str(mp.stream.resource_path).get_file().get_basename()
+	var stem: String = SoundManager.playing_track_stem()
+	if stem != "":
+		return stem
 	return "victory_" + SoundManager.get_current_world_suffix()
 
 

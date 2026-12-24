@@ -1235,26 +1235,44 @@ func _layout_party_ranks() -> void:
 const LOG_STRIP_FEET_GAP := 4.0
 ## Two members of one rank (every second one) never stand closer than this, even if some boot stays behind the strip.
 const SAME_RANK_MIN_Y := 178.0
+const FORMATION_MIN_KEEP := 0.4
 var _party_lift: Array[float] = []
 
 func _seat_above_the_log(n: int) -> void:
 	_party_lift.clear()
-	if _log_strip == null or not is_instance_valid(_log_strip) or not _log_strip_is_wanted():
-		return
-	if not _log_strip.keeps_its_place_under_a_menu():
-		return  # large text: a party moved up left two heroes' menus a single row, and the hint bar stood over the same boots before
+	if _log_strip != null and is_instance_valid(_log_strip) and not _log_strip.keeps_its_place_under_a_menu():
+		return  # large text: a party moved either way left two heroes' menus a single row, so it keeps its slots
 	var ys := _formation_ys(n, -1)
-	var span: float = ys.max() - ys.min()
-	var over: float = ys.max() + PARTY_FEET_BELOW_SLOT - (_log_strip.highest_top() - LOG_STRIP_FEET_GAP)
-	if over <= 0.0 or span <= 0.0:
+	if n == 0 or ys.max() <= ys.min():
 		return
-	var keep: float = 1.0 - over / span
+	var top: float = maxf(ys.min(), _highest_seat())
+	var low: float = maxf(ys.max(), top)
+	if _log_strip != null and is_instance_valid(_log_strip) and _log_strip_is_wanted():
+		low = minf(ys.max(), _log_strip.highest_top() - LOG_STRIP_FEET_GAP - PARTY_FEET_BELOW_SLOT)
+	if is_equal_approx(top, ys.min()) and low >= ys.max():
+		return
+	## Never folded flat or turned over: a pair has no one of its own rank to hold it apart (cowir-battle).
+	var keep: float = clampf((low - top) / (ys.max() - ys.min()), FORMATION_MIN_KEEP, 1.0)
 	for i in range(2, n):
 		var apart: float = absf(ys[i] - ys[i - 2])
 		if apart > 0.0:
 			keep = maxf(keep, minf(1.0, SAME_RANK_MIN_Y / apart))
+	## Room is short at both ends: the head gives way before the feet.
+	top = minf(top, low - keep * (ys.max() - ys.min())) if low < ys.max() else top
+	top = maxf(top, ys.min())
 	for y in ys:
-		_party_lift.append((y - ys.min()) * (1.0 - keep))
+		_party_lift.append(y - (top + (y - ys.min()) * keep))
+
+
+## The highest slot whose member still shows a face under the round line (Spread seated the Fighter with his head behind it, cowir-music).
+const HEAD_ROOM := 4.0
+
+func _highest_seat() -> float:
+	var banner: Rect2 = reserved_rect()
+	if not banner.has_area() or party_sprite_nodes.is_empty() or not is_instance_valid(party_sprite_nodes[0]):
+		return -INF
+	var figure: Rect2 = AdvanceAuraClass.figure_rect_in_sprite(party_sprite_nodes[0], &"idle")
+	return banner.end.y + HEAD_ROOM + figure.size.y - PARTY_FEET_BELOW_SLOT
 
 
 func _formation_ys(n: int, formation: int) -> Array:
@@ -1905,7 +1923,7 @@ func _create_enemy_hp_bar(enemy: Combatant, sprite: AnimatedSprite2D) -> void:
 	sprite.add_child(bar_trail)
 
 	var bar_fill = ColorRect.new()
-	bar_fill.color = Color(0.8, 0.2, 0.2)  # Red for enemies
+	bar_fill.color = _hp_ratio_color(float(enemy.current_hp) / float(maxi(1, enemy.max_hp)))  # the first update comes after a boss has finished talking
 	bar_fill.size = ENEMY_HP_BAR_SIZE
 	bar_fill.position = at
 	bar_fill.scale = unscale
@@ -1947,12 +1965,13 @@ func _update_enemy_hp_bars() -> void:
 				t2.tween_property(bar_trail, "size:x", target_w, 0.35)
 				bars["trail_tween"] = t2
 		# Tick 230: floating enemy HP bar via AccessibilityPalette — color-blind mode swaps green/red to cyan/magenta, matching the SaveScreen + StatusMenu HP bar palette.
-		if ratio > 0.5:
-			bar_fill.color = AccessibilityPalette.hp_high()
-		elif ratio > 0.25:
-			bar_fill.color = AccessibilityPalette.hp_mid()
-		else:
-			bar_fill.color = AccessibilityPalette.hp_low()
+		bar_fill.color = _hp_ratio_color(ratio)
+
+
+static func _hp_ratio_color(ratio: float) -> Color:
+	if ratio > 0.5:
+		return AccessibilityPalette.hp_high()
+	return AccessibilityPalette.hp_mid() if ratio > 0.25 else AccessibilityPalette.hp_low()
 
 
 ## A defeated enemy's bar fades out and goes. The modulate fallback path hides the rects for free
@@ -3029,6 +3048,8 @@ func _grind_console_controls() -> String:
 	var ipm = Engine.get_main_loop().root.get_node_or_null("InputProfileManager")
 	if ipm == null:
 		return "Y:Turbo T:Tier Z/Esc:Exit P:Pause"
+	if KeyLabel.remote_only():
+		return AutogrindInputHelper.grind_hud_strip()
 	if RealPads.none():
 		## Keyboard-only: name the keys the AUTOGRIND arms actually test.
 		return "Y:Turbo T:Tier %s/Esc:Exit P:Pause" % ipm.first_key_label("ui_cancel", "Z")
@@ -5231,6 +5252,8 @@ func retire_battle_hud() -> void:
 	var speed_panel := find_child("SpeedPanel", true, false) as CanvasItem
 	if speed_panel:
 		speed_panel.visible = false
+	if _log_overlay and is_instance_valid(_log_overlay):
+		_toggle_log_overlay()  # the results own the screen now
 
 
 func _on_battle_ended(victory: bool) -> void:
@@ -8849,6 +8872,7 @@ func _build_log_overlay() -> void:
 	var overlay := FullLogView.new()
 	overlay.name = "FullLogOverlay"
 	overlay.close_requested.connect(_toggle_log_overlay)
+	overlay.z_index = FullLogView.OVER_BATTLE_Z
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 
@@ -10797,6 +10821,7 @@ func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	var muse: Dictionary = MuseSystem.muse(muse_id)
 	if muse.is_empty():
 		return
+	_panels_soon()  # she lands on the beat, often while a move is being chosen, when nothing else repaints the panels
 	var panel := PanelContainer.new()
 	panel.name = "MusicCameoBanner"
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
