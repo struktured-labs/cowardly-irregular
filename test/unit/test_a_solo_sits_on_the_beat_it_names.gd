@@ -20,6 +20,9 @@ func _faults(row: Dictionary) -> Array[String]:
 			out.append("%.3f enters before the last solo has ended, or after its own start" % at)
 		if float(s["end"]) <= at or float(s["end"]) > float(row["length_s"]):
 			out.append("%.3f ends at %.3f, outside the file or before it starts" % [at, float(s["end"])])
+		## The lift lets go RING_S after the last note. Past the loop it never would, and next round the solo rises with nobody on.
+		elif float(s["end"]) + SoloLift.RING_S + 0.1 > float(row["length_s"]):
+			out.append("%.3f ends at %.3f, too close to the loop to ring out" % [at, float(s["end"])])
 		if absf((float(s["end"]) - at) / beat - float(s["beats"])) > 0.6:
 			out.append("%.3f does not last the %s beats it says" % [at, s["beats"]])
 		if not FAMILIES.has(str(s["instrument"])):
@@ -49,3 +52,9 @@ func test_control_a_moved_solo_is_caught() -> void:
 	assert_eq(_faults(row), [] as Array[String], "CONTROL: the shipped row is clean")
 	row["solos"][0]["start"] += 0.12
 	assert_ne(_faults(row), [] as Array[String], "a solo 120 ms late went unnoticed")
+
+
+func test_control_a_solo_against_the_loop_is_caught() -> void:
+	var row: Dictionary = (MusicRhythm.tracks()["battle_slime"] as Dictionary).duplicate(true)
+	row["length_s"] = float(row["solos"][-1]["end"]) + 0.2
+	assert_eq(_faults(row).size(), 1, "a solo ending 0.2 s before the loop went unnoticed: %s" % str(_faults(row)))

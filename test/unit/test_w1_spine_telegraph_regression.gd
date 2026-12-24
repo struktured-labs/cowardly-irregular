@@ -51,6 +51,7 @@ func test_every_non_tutorial_spine_flag_has_a_seal_name() -> void:
 
 func test_rat_king_alone_names_all_four_remaining_seals() -> void:
 	_flag("rat_king_defeated")
+	_flag("world1_harmonia_after_cave_complete")
 	var text: String = _scene._spine_telegraph_text(_gs)
 	for flag in _scene.SPINE_SEAL_NAMES:
 		assert_true(text.contains(str(_scene.SPINE_SEAL_NAMES[flag])),

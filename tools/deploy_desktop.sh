@@ -615,6 +615,14 @@ if ! python3 "$_RAW_CHECK" "$BIN" --src=src; then
     exit 2
 fi
 
+# gate 3b-demo: a normal release must never carry the `demo` feature, which ends the game after World 1.
+_DEMO_CHECK="$(cd "$(dirname "$0")" && pwd)/demo_feature.py"
+_DEMO_OUT="$(python3 "$_DEMO_CHECK" --selftest 2>&1)" || {
+  printf '%s\n' "$_DEMO_OUT" | tail -8 >&2
+  echo "[${PLAT}] BLOCKED: tools/demo_feature.py is missing or failed its own selftest." >&2; exit 2; }
+python3 "$_DEMO_CHECK" presets && python3 "$_DEMO_CHECK" check "$BIN" no || {
+  echo "[${PLAT}] BLOCKED: this is not provably a normal build — see above." >&2; exit 2; }
+
 # gate 3d: the MIRROR of 3c. 3c asks whether a raw-bytes reader has raw bytes; this asks
 # whether a load() consumer has an IMPORTED ARTIFACT. The same one-word setting decides both and
 # decides them OPPOSITELY -- importer="keep" is REQUIRED for the overworld maps and FATAL for a

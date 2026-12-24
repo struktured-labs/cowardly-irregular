@@ -320,7 +320,7 @@ func test_every_formation_stands_above_the_strip_with_its_shape_kept() -> void:
 			for j in 5:
 				if slots[i] < slots[j]:
 					assert_lt(homes[i], homes[j], "formation %d keeps its order" % f)
-		assert_almost_eq(homes.min(), slots.min(), 0.01, "formation %d: the top member does not move" % f)
+		assert_gte(homes.min(), slots.min() - 0.01, "formation %d: the top member never goes higher" % f)
 		var ground: Array = _scene._formation_ys(5, f)
 		var lift: Array = _scene._party_lift if _scene._party_lift.size() == 5 else [0.0, 0.0, 0.0, 0.0, 0.0]
 		for i in range(2, 5):
@@ -379,3 +379,30 @@ func test_seating_the_enemies_twice_changes_nothing_and_spares_a_lunger() -> voi
 	scene._seat_enemies_above_the_log()
 	assert_eq(scene.enemy_sprite_nodes.map(func(s): return s.get_meta("home_position")), rests, "the rests do not creep up")
 	assert_eq(lunger.position, mid, "an enemy mid-lunge is left to its own tween")
+
+
+## cowir-music's catch: in Spread the Fighter's head stood behind the round line, before the strip and after it.
+func test_the_top_member_shows_a_head_under_the_round_line() -> void:
+	var aura := load("res://src/battle/AdvanceAura.gd")
+	var banner: Rect2 = _scene.reserved_rect()
+	assert_true(banner.has_area(), "CONTROL: the round line is up")
+	for f in _scene.PartyFormation.size():
+		_scene.current_formation = f
+		_scene._place_party(false)
+		var head: float = _scene._party_home(0).y + aura.figure_rect_in_sprite(_scene.party_sprite_nodes[0], &"idle").position.y
+		assert_gte(head, banner.end.y - 1.0, "formation %d: the Fighter's head (%.0f) is under the round line (%.0f)" % [f, head, banner.end.y])
+
+
+func test_a_pair_squeezed_from_both_ends_keeps_its_order() -> void:
+	var banner := _scene.turn_info.get_parent() as Control
+	banner.custom_minimum_size.y = 430.0
+	banner.size.y = 430.0
+	assert_gt(_scene._highest_seat(), _scene._formation_ys(2, 0)[1], "CONTROL: the round line reaches past where the second one stands")
+	_scene.current_formation = 0
+	_scene._party_rank_x.clear()
+	_scene._seat_above_the_log(2)
+	var ys: Array = _scene._formation_ys(2, 0)
+	var lift: Array = _scene._party_lift
+	assert_eq(lift.size(), 2, "CONTROL: they were re-seated")
+	if lift.size() == 2:
+		assert_lt(ys[0] - lift[0], ys[1] - lift[1], "the first still stands above the second")
