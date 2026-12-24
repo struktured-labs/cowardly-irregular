@@ -153,6 +153,14 @@ selftest() {
     bcheck "sandboxed, no real install either" "" \
         "$(env -u PLAYWRIGHT_BROWSERS_PATH HOME="$tmp/bh_none" XDG_CACHE_HOME="$tmp/xc_empty" bash -c "$(declare -f resolve_browsers); resolve_browsers" 2>/dev/null)"
 
+    # 5c. PRIVATE-NETWORK REQUESTS: the address rules, and that the smoke really watches and really fails on one.
+    node tools/web_private_requests.mjs --selftest > "$tmp/priv.out" 2>&1 && rc=0 || rc=$?
+    command grep -q ' ok / 0 FAIL$' "$tmp/priv.out" || rc=9  # exit 0 with no verdict means it never ran
+    check "private-network address rules" 0 "$rc" "($(tail -1 "$tmp/priv.out"))"
+    command grep -q '^const strays = watchPrivateRequests(page, url);' tools/web_smoke.mjs \
+        && command grep -q '^if (strays.size) errors.push(' tools/web_smoke.mjs && rc=0 || rc=$?
+    check "the smoke watches its page and fails on a stray" 0 "$rc"
+
     # 6. THE SERVER OWNS ITS PORT. Port 0: it binds a free port and serves OUR directory (a marker file
     #    read back over HTTP, so "something answered" cannot pass for "our server answered").
     mkdir -p "$tmp/www"; echo "smoke-$$-marker" > "$tmp/www/marker.txt"

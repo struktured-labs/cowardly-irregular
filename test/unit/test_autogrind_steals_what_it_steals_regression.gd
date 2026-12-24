@@ -159,6 +159,7 @@ func test_the_amount_matches_lives_formula_and_a_missed_roll_takes_nothing() -> 
 		"a 500 HP victim yields randi_range(5,50) x %d, and the grind took %d" % [mult, _res._stolen_gold])
 
 	_res._stolen_gold = 0
+	victim.remove_meta("_robbed")
 	_res._roll_steal(rogue, {}, [victim], 0.0)
 	assert_eq(_res._stolen_gold, 0, "a rate of 0 must never pay out — otherwise the roll is decoration")
 

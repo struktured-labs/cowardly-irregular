@@ -3,6 +3,7 @@ extends RefCounted
 ## THE Muse system (#502). One roster (data/muses.json), one way to apply a Muse, one event
 ## (BattleManager.muse_answered). A Muse shows up two ways:
 ##   - PETITION: a player Bard's petition (Lullaby, Battle Hymn, Discord, Riff) may be answered (answer()).
+##     The song playing picks who answers; the spell only calls (struktured 2026-12-23).
 ##   - CAMEO: the battle music's lead instrument may bring its Muse on its own (MusicMechanics.roll_cameo()).
 ## Both go through apply(), so a Muse's effect is never applied by two code paths.
 ##
@@ -18,6 +19,7 @@ static var enabled_override: int = -1
 ## Tests pin the roll here; a negative value means roll for real.
 static var forced_roll: float = -1.0
 static var _roster: Dictionary = {}
+static var _petition: Dictionary = {}
 
 ## Statuses that are really stat changes, applied as buffs/debuffs so they do something.
 const PARTY_BUFFS := {"attack_up": "attack", "magic_up": "magic"}
@@ -35,6 +37,7 @@ static func roster() -> Dictionary:
 		var parsed = JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH))
 		if parsed is Dictionary and parsed.get("muses") is Dictionary:
 			_roster = parsed["muses"]
+			_petition = parsed.get("petition", {})
 	return _roster
 
 
@@ -48,31 +51,24 @@ static func muse(muse_id: String) -> Dictionary:
 	return out
 
 
-## The live Muse this song petitions, or "" when no live Muse hears it.
-static func muse_for_song(ability_id: String) -> String:
-	var all := roster()
-	for id in all:
-		var m = all[id]
-		if m is Dictionary and bool(m.get("live", false)) and ability_id in m.get("petitions", []):
-			return str(id)
-	return ""
+## The petition row: which Bard songs call a Muse, and how often one answers.
+static func petition() -> Dictionary:
+	roster()
+	return _petition
 
 
 static func next_roll() -> float:
 	return forced_roll if forced_roll >= 0.0 else randf()
 
 
-## The Muse row answering this cast: empty when off, the singer is no Bard, nobody hears it, or the roll misses.
+## The Muse row answering this cast: the one the song playing brings, whichever Bard song called.
+## Empty when off, the singer is no Bard, one has already come this battle, the song has no Muse, or the roll misses.
 static func answer(caster: Combatant, ability: Dictionary, roll: float, autobattle: bool = false) -> Dictionary:
 	if not is_enabled(autobattle) or caster == null or not is_instance_valid(caster) or caster.job_id_key() != "bard":
 		return {}
-	var muse_id := muse_for_song(str(ability.get("id", "")))
-	if muse_id == "":
+	if not str(ability.get("id", "")) in petition().get("songs", []) or roll >= float(petition().get("chance", 0.0)):
 		return {}
-	var m := muse(muse_id)
-	if roll >= float(m.get("answer_chance", 0.0)):
-		return {}
-	return m
+	return {} if MusicMechanics.a_muse_has_come() else MusicMechanics.muse_of_the_song()
 
 
 ## Text for the battle log, with any [PLACEHOLDER] marker stripped.
@@ -109,3 +105,4 @@ static func reset_for_tests() -> void:
 	enabled_override = -1
 	forced_roll = -1.0
 	_roster = {}
+	_petition = {}
