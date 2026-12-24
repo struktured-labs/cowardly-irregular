@@ -2863,7 +2863,7 @@ func _step_hide_prop(step: Dictionary) -> void:
 	_props.erase(id)
 
 
-## {"type":"show_figure","monster":"chancellor_mordaine","at":[0.5,0.7],"scale":4}: a monster's battle sheet, idling over a panel scene's painting. `at` is its cell's bottom-centre; hide_prop takes it away by the same id.
+## {"type":"show_figure","monster":"chancellor_mordaine","at":[0.5,0.7],"scale":4}: a monster's battle sheet, idling over a panel scene's painting. `at` is its cell's bottom-centre; `pose` plays another of its animations once and holds the end (a beaten boss: "dead"); hide_prop takes it away by the same id.
 func _step_show_figure(step: Dictionary) -> void:
 	var id := str(step.get("monster", ""))
 	var manifest = SpriteList.at("res://data/sprite_manifest.json")
@@ -2875,10 +2875,12 @@ func _step_show_figure(step: Dictionary) -> void:
 	_step_hide_prop({"prop": id})
 	var tex: Texture2D = load(path)
 	var cell := Vector2(float(row.get("frame_width", 256)), float(row.get("frame_height", 256)))
-	var idle: Dictionary = row.get("animations", {}).get("idle", {})
+	var pose := str(step.get("pose", "idle"))
+	var idle: Dictionary = row.get("animations", {}).get(pose, row.get("animations", {}).get("idle", {}))
 	var frames := SpriteFrames.new()
 	frames.add_animation(&"idle")
 	frames.set_animation_speed(&"idle", float(row.get("fps", 8)) * 0.5)
+	frames.set_animation_loop(&"idle", pose == "idle")
 	for i in range(int(idle.get("start", 0)), int(idle.get("end", 0)) + 1):
 		var atlas := AtlasTexture.new()
 		atlas.atlas = tex

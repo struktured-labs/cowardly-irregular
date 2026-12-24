@@ -69,7 +69,7 @@ const STEP_SCHEMA := {
 	# A small animated strip over the backdrop (the tiny crown), with its landing cue on a named frame.
 	"show_prop":    {"required": ["prop"], "optional": ["at", "scale", "sfx", "sfx_at_frame"]},
 	"hide_prop":    {"required": [], "optional": ["prop", "fade"]},
-	"show_figure":  {"required": ["monster"], "optional": ["at", "scale"]},
+	"show_figure":  {"required": ["monster"], "optional": ["at", "scale", "pose"]},
 	"glimpse":      {"required": ["still"], "optional": ["times"]},
 
 	# Control flow
