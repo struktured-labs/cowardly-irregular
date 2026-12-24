@@ -40,7 +40,8 @@ func _open_from_the_overworld() -> Node:
 
 
 func _playing() -> String:
-	var s: AudioStream = SoundManager._music_player.stream
+	## A song with solos plays wrapped, and the wrapper has no path of its own.
+	var s: AudioStream = SoundManager.bed_of(SoundManager._music_player.stream)
 	return s.resource_path if s else ""
 
 
