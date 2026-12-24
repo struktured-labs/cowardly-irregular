@@ -52,6 +52,8 @@ func _spawn_steps() -> Array:
 func _sheet_path_for(spec: Dictionary) -> String:
 	if str(spec.get("kind", "npc")) == "party":
 		return JOB_SHEET % str(spec.get("job", "fighter"))
+	if str(spec.get("kind", "npc")) == "monster":
+		return CutsceneActor.MONSTER_SHEET % str(spec.get("monster", ""))
 	return NPC_SHEET % str(spec.get("archetype", "young_man"))
 
 

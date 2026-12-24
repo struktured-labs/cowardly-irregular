@@ -172,6 +172,11 @@ selftest() {
         && command grep -q '^if (strays.size) errors.push(' tools/web_smoke.mjs && rc=0 || rc=$?
     check "the smoke watches its page and fails on a stray" 0 "$rc"
 
+    # 5e. THE GAME'S OWN WEB SAVE CODE, run against a stand-in for the browser's storage.
+    node tools/web_save_store_check.mjs --selftest > "$tmp/store.out" 2>&1 && rc=0 || rc=$?
+    command grep -q ' ok / 0 FAIL$' "$tmp/store.out" || rc=9
+    check "a web save is stored before it is called saved" 0 "$rc" "($(tail -1 "$tmp/store.out"))"
+
     # 5d. THE SAVE CHECK CANNOT BE LEFT OFF: an inherited value is cleared, only the argument sets one.
     out="$(WEB_SMOKE_BLIND_SAVE_WAIT_MS=4000 bash -c "$(declare -f blind_wait); blind_wait; echo \"[\${WEB_SMOKE_BLIND_SAVE_WAIT_MS-unset}]\"")"
     bcheck "blind save wait inherited from the environment" "[unset]" "$out"

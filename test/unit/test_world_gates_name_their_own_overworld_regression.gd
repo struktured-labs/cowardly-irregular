@@ -155,6 +155,17 @@ func test_the_check_answers_both_ways() -> void:
 		"CONTROL: the shipped bug (world5_* gated on abstract_overworld) must be judged wrong by this rule, or the rule cannot catch it")
 
 
+## worldN_transition is the crossing OUT of world N: it plays on arrival, so its map is world N+1's.
+func _world_a_beat_plays_in(cid: String) -> int:
+	return int(cid.substr(5, 1)) + (1 if cid.ends_with("_transition") else 0)
+
+
+func test_a_crossing_belongs_to_the_world_it_arrives_in() -> void:
+	assert_eq(_world_a_beat_plays_in("world1_transition"), 2, "the step through the portal plays in World 2")
+	assert_eq(_world_a_beat_plays_in("world2_prologue"), 2, "CONTROL: any other beat plays in its own world")
+	assert_eq(str(_gate_maps().get("world1_transition", "")), "suburban_overworld", "and that is where its gate stands")
+
+
 ## THE RATCHET. Any worldN gate that names an overworld must name world N's.
 func test_no_world_gate_names_another_worlds_overworld() -> void:
 	var owner := _overworld_owner()
@@ -171,7 +182,7 @@ func test_no_world_gate_names_another_worlds_overworld() -> void:
 		if not owner.has(map_id):
 			continue  # a village or dungeon — this rule says nothing about those
 		checked += 1
-		var declared: int = int(digits)
+		var declared: int = _world_a_beat_plays_in(cid)
 		var actual: int = int(owner[map_id])
 		if declared != actual:
 			wrong.append("%s is world %d's beat but is gated on %s, which is world %d's" % [cid, declared, map_id, actual])

@@ -3,9 +3,10 @@
   "title": "Fragment: The Record",
   "world": 1,
   "trigger": "warden_medieval_defeated",
-  "background": "cave_entrance",
-  "location": "whispering_cave_guardpost",
-  "description": "Found at the empty guardpost in the deepest chamber of the Whispering Cave after defeating the Warden. A memory crystallized in stone — the Warden's final private thought, preserved in the silence he kept for three hundred years.",
+  "background": "prologue_village",
+  "live_backdrop": true,
+  "location": "sandrift_road_post",
+  "description": "Found at the Warden's empty post on the Sandrift road after defeating him. A memory crystallized in stone — the Warden's final private thought, preserved in the silence he kept for three hundred years.",
   "steps": [
     {
       "type": "letterbox_in",
@@ -13,7 +14,7 @@
     },
     {
       "type": "play_music",
-      "track": "cutscene_w1_warden_farewell"
+      "track": "cutscene_alt_witness_lament"
     },
     {
       "type": "wait",
@@ -22,9 +23,9 @@
     {
       "type": "narration",
       "lines": [
-        "The guardpost was empty. The Warden's armor was gone — no trace of it, no fragments, not even an impression in the stone where he had stood for so long.",
-        "But the stone itself had changed. A faint warmth ran through the rock here, in the deepest chamber of the Whispering Cave, as if something had been held in place long enough to leave its temperature behind.",
-        "In the wall — barely visible in the low light — a shallow impression, like a handprint but not a hand. Something pressed there in a final, deliberate moment."
+        "The post was empty. The Warden's armor was gone — no trace of it, no fragments, not even an impression in the stone where he had stood for so long.",
+        "But the stone itself had changed. A faint warmth ran through the rock here at the roadside, and it was not the desert's warmth. It was as if something had been held in place long enough to leave its temperature behind.",
+        "In the face of the waystone — barely visible in the glare — a shallow impression, like a handprint but not a hand. Something pressed there in a final, deliberate moment."
       ]
     },
     {
@@ -98,7 +99,7 @@
     },
     {
       "type": "narration",
-      "text": "The warmth faded. In the impression in the wall, where the Warden had pressed something at the last moment, a small piece of stone had come loose — a fragment, flat and unremarkable, except that it was warm, and it stayed warm."
+      "text": "The warmth faded. In the impression in the waystone, where the Warden had pressed something at the last moment, a small piece of stone had come loose — a fragment, flat and unremarkable, except that it was warm, and it stayed warm."
     },
     {
       "type": "wait",

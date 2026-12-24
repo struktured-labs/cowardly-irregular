@@ -72,18 +72,14 @@ func test_autobattle_handlers_still_call_helper() -> void:
 	# helper usage elsewhere.
 	var input_idx: int = src.find("func _input(event: InputEvent)")
 	assert_gt(input_idx, -1, "_input must exist")
-	# Look forward through the F5/F6/Select region (~6000 chars from
-	# func _input to past the JOY_BUTTON_BACK handler).
-	var window: String = src.substr(input_idx, 7000)
-	# F5 block
-	assert_true(window.contains("KEY_F5") and window.find("_in_exploration_transition()") > window.find("KEY_F5"),
-		"F5 autobattle-editor handler must guard with _in_exploration_transition()")
-	# F6 block
-	assert_true(window.contains("KEY_F6") and window.find("_in_exploration_transition()", window.find("KEY_F6")) > 0,
-		"F6 toggle-all-autobattle handler must guard with _in_exploration_transition()")
-	# Gamepad autobattle toggle — located by ACTION, not by JOY_BUTTON_BACK, so a
-	# Controls rebind reaches the handler and this pin survives that correct change.
-	assert_true(window.contains('is_action_pressed("battle_toggle_auto")'),
-		"gamepad autobattle-toggle handler must exist")
-	assert_gt(window.find("_in_exploration_transition()", window.find('is_action_pressed("battle_toggle_auto")')), -1,
-		"gamepad autobattle-toggle handler must guard with _in_exploration_transition()")
+	var window: String = src.substr(input_idx, src.find("\nfunc ", input_idx + 1) - input_idx)
+	# Each handler is judged on its OWN block, so a neighbour's guard cannot stand in for a missing one. The pad's is found by
+	# ACTION, not by JOY_BUTTON_BACK (a Controls rebind reaches it); the LAST one, because a running grind reads it earlier.
+	var f5: int = window.find("event.keycode == KEY_F5")
+	var f6: int = window.find("event.keycode == KEY_F6")
+	var pad: int = window.rfind('is_action_pressed("battle_toggle_auto")')
+	var menu: int = window.find('if event.is_action_pressed("ui_menu"):', pad)
+	assert_true(f5 > -1 and f5 < f6 and f6 < pad and pad < menu, "FLOOR: the three handlers are found in order: %s" % [[f5, f6, pad, menu]])
+	for block in [["F5 autobattle-editor", f5, f6], ["F6 toggle-all-autobattle", f6, pad], ["gamepad autobattle-toggle", pad, menu]]:
+		assert_true(window.substr(block[1], block[2] - block[1]).contains("_in_exploration_transition()"),
+			"%s handler must guard with _in_exploration_transition()" % block[0])

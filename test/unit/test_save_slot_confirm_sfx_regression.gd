@@ -128,7 +128,7 @@ func test_autosave_and_hotkey_quick_save_do_not_call_the_menu_payoff() -> void:
 	var screen := FileAccess.get_file_as_string(SAVE_SCREEN)
 	var savesystem := FileAccess.get_file_as_string("res://src/save/SaveSystem.gd")
 	var gameloop := FileAccess.get_file_as_string("res://src/GameLoop.gd")
-	assert_true(screen.contains("play_ui_payoff(\"%s\")" % SUCCESS_KEY),
+	assert_true(screen.contains("play_ui_payoff.bind(\"%s\")" % SUCCESS_KEY),
 		"the menu success path must stay on play_ui_payoff so menu_close cannot eat the chime")
 	assert_false(savesystem.contains("play_ui_payoff"),
 		"autosave / SaveSystem must not start playing the menu confirm chime")

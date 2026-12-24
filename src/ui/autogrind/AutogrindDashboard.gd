@@ -128,8 +128,8 @@ func _refresh_input_hints(device_name: String = "") -> void:
 ## Derived from AutogrindInputHelper, which owns the bindings these rows describe.
 static func footer_rows(device_name: String = "") -> Array:
 	return [
-		"%s: Pause" % AutogrindInputHelper.hint_for("pause", device_name),
-		"%s: Rules" % AutogrindInputHelper.hint_for("adjust_rules", device_name),
+		AutogrindInputHelper.footer_row("pause", "Pause", device_name),
+		AutogrindInputHelper.footer_row("adjust_rules", "Rules", device_name),
 		"%s: %s" % [AutogrindInputHelper.hint_for("tier_cycle", device_name), AutogrindInputHelper.tier_control_label()],
 		"%s: Exit" % AutogrindInputHelper.hint_for("exit", device_name),
 	]

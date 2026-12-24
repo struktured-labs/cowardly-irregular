@@ -1200,6 +1200,8 @@ func reveal_enemy_stats(enemy: Combatant) -> void:
 
 func update_action_buttons() -> void:
 	"""Enable/disable action buttons based on battle state"""
+	if _scene.btn_attack == null:
+		return  # a scene built without its .tscn has no buttons, as _ready already allows
 	var is_player_selecting = BattleManager.current_state == BattleManager.BattleState.PLAYER_SELECTING
 	var current = BattleManager.current_combatant
 

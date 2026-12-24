@@ -3,11 +3,86 @@
   "title": "Arbiter of Steel — Aftermath",
   "world": 1,
   "trigger": "boss_arbiter_medieval_defeated",
-  "background": "prologue_forest",
-  "description": "The Arbiter kneels with deliberate dignity. Her assessment of the party is blunt, precise, and carries unexpected warmth. She points them to the sealed passage. The sword knows they are real.",
+  "presentation": "staged",
+  "background": "cave_entrance",
+  "description": "The Arbiter kneels with deliberate dignity. Her assessment of the party is blunt, precise, and carries unexpected warmth. She shows them what was cut into the stone beneath her. The sword knows they are real.",
   "steps": [
     {
       "type": "stop_music"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "arbiter",
+      "kind": "monster",
+      "monster": "masterite_arbiter_medieval",
+      "at": [
+        448,
+        368
+      ],
+      "facing": "down"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "fighter",
+      "kind": "party",
+      "job": "fighter",
+      "at": [
+        464,
+        448
+      ],
+      "facing": "up"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "cleric",
+      "kind": "party",
+      "job": "cleric",
+      "at": [
+        432,
+        448
+      ],
+      "facing": "up"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "mage",
+      "kind": "party",
+      "job": "mage",
+      "at": [
+        496,
+        448
+      ],
+      "facing": "up"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "rogue",
+      "kind": "party",
+      "job": "rogue",
+      "at": [
+        400,
+        448
+      ],
+      "facing": "up"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "bard",
+      "kind": "party",
+      "job": "bard",
+      "at": [
+        528,
+        448
+      ],
+      "facing": "up"
+    },
+    {
+      "type": "camera_focus",
+      "target": [
+        456,
+        432
+      ],
+      "duration": 0.1
     },
     {
       "type": "letterbox_in",
@@ -22,10 +97,20 @@
       "duration": 1.0
     },
     {
+      "type": "kneel",
+      "id": "arbiter",
+      "down": true,
+      "duration": 0.6
+    },
+    {
+      "type": "play_music",
+      "track": "cutscene_w1_warden_farewell"
+    },
+    {
       "type": "narration",
       "lines": [
         "The Arbiter fell, and the kneeling was deliberate — the motion of something that has chosen its posture.",
-        "The forest clearing was very still. The corruption around its edges seemed to wait."
+        "The mine gate was very still. Even the winch had stopped."
       ]
     },
     {
@@ -99,6 +184,20 @@
       "duration": 0.6
     },
     {
+      "type": "move_actor",
+      "id": "fighter",
+      "to": [
+        464,
+        424
+      ],
+      "speed": 60
+    },
+    {
+      "type": "face_actor",
+      "id": "fighter",
+      "toward": "arbiter"
+    },
+    {
       "type": "narration",
       "text": "The Arbiter was quiet for a moment, and the quiet had weight. She looked at the Fighter's sword."
     },
@@ -128,13 +227,13 @@
       "lines": [
         {
           "speaker": "Arbiter",
-          "text": "Behind the sealed passage to the north. The court magic there was not intended to be found.",
+          "text": "The court magic in this valley was not intended to be found.",
           "theme": "enemy",
           "portrait": "masterite_arbiter_medieval"
         },
         {
           "speaker": "Arbiter",
-          "text": "Find it.",
+          "text": "You found it. Keep finding it.",
           "theme": "enemy",
           "portrait": "masterite_arbiter_medieval"
         }
@@ -145,8 +244,28 @@
       "duration": 0.8
     },
     {
+      "type": "kneel",
+      "id": "arbiter",
+      "down": false,
+      "duration": 0.6
+    },
+    {
+      "type": "move_actor",
+      "id": "arbiter",
+      "to": [
+        400,
+        368
+      ],
+      "speed": 60
+    },
+    {
       "type": "narration",
-      "text": "She rose. Behind her, a sealed passage. Carved into the seal, in the same precise hand as the cave: The crown is not what it seems."
+      "text": "She rose. Where she had knelt, cut into the stone in the same precise hand as the cave: The crown is not what it seems."
+    },
+    {
+      "type": "despawn_actor",
+      "id": "arbiter",
+      "fade": 1.2
     },
     {
       "type": "wait",

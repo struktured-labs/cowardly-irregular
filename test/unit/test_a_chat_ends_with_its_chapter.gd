@@ -9,7 +9,6 @@ const GAME_STATE := preload("res://src/meta/GameState.gd")
 ## chat -> each flag that ends it. Chats left open on purpose (jokes, prices, moods) are not here.
 const ENDS := {
 	"world1_chapter5_forest": ["w1_tempo_defeated"],
-	"world1_chapter9": ["world1_mordaine_defeated"],
 	"world1_guidance_cave": ["rat_king_defeated"],
 	"world1_guidance_forest": ["w1_tempo_defeated", "world1_mordaine_defeated"],
 	"world1_guidance_capital": ["world1_mordaine_defeated"],

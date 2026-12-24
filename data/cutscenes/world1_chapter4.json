@@ -5,6 +5,8 @@
   "trigger": "overworld_after_rat_king",
   "keep_music": true,
   "background": "cave_entrance",
+  "live_backdrop": true,
+  "speaks_of_daylight": true,
   "description": "First steps back into daylight after the Rat King. The party agrees that somebody at court put him there. The Sandrift Warden's farewell is NOT here: he is still standing (world1_warden_defeat holds it).",
   "steps": [
     {
