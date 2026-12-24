@@ -73,7 +73,7 @@ func test_ending_entry_present() -> void:
 
 func test_rat_king_falls_between_cave_and_warden() -> void:
 	# Pin: rat_king_defeat entry comes AFTER chapter3 (Whispering Cave)
-	# AND BEFORE chapter4 (Warden's Chain). Order matters because
+	# AND BEFORE chapter4 (Out of the Cave). Order matters because
 	# derive() walks the array and the LAST matching flag wins.
 	var src := _read(CHAPTER_TITLES)
 	var cave_idx: int = src.find("\"cutscene_flag_chapter3_complete\"")
@@ -85,7 +85,7 @@ func test_rat_king_falls_between_cave_and_warden() -> void:
 	assert_lt(cave_idx, rat_idx,
 		"rat_king_defeat entry must come AFTER chapter3 (Whispering Cave) entry")
 	assert_lt(rat_idx, warden_idx,
-		"rat_king_defeat entry must come BEFORE chapter4 (Warden's Chain) entry")
+		"rat_king_defeat entry must come BEFORE chapter4 (Out of the Cave) entry")
 
 
 func test_calibrant_falls_between_answer_and_ending() -> void:
