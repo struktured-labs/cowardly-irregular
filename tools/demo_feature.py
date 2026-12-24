@@ -2,7 +2,7 @@
 """:"
 echo "$0 is a Python script: run it with python3, not bash" >&2; exit 2
 ":"""
-"""A demo build is the normal build plus the export feature `demo`, which GameLoop._demo_mode() reads.
+"""A demo build is the normal build plus the export feature `demo`, which Version.is_demo() reads.
 
     demo_feature.py set STAGE              add `demo` to every preset of a STAGED export_presets.cfg
     demo_feature.py check ARTIFACT yes|no  does this .pck, executable or .apk carry the feature?
