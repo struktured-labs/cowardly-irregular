@@ -174,6 +174,35 @@ const scenarios = {
     await g.ctx.close();
     return `waited ${ms}ms for the copy, then said saved; still there 25s later, never removed`;
   },
+  // Settings, scripts and rules take the same way as a save: change one, close the tab half a second later.
+  async settings_kept() {
+    const g = await start();
+    await g.newGame();
+    const rate = async (page) => page.evaluate(() => new Promise((done) => {
+      const open = indexedDB.open('/userfs');
+      open.onsuccess = () => {
+        const rq = open.result.transaction('FILE_DATA', 'readonly').objectStore('FILE_DATA').openCursor();
+        let found = null;
+        rq.onsuccess = () => {
+          const c = rq.result;
+          if (!c) { open.result.close(); done(found); return; }
+          if (/\/settings\.json$/.test(String(c.key))) found = JSON.parse(new TextDecoder().decode(c.value.contents)).encounter_rate_multiplier;
+          c.continue();
+        };
+      };
+    }));
+    const before = await rate(g.page);
+    await g.press('ArrowDown', SETTINGS); await g.press('Enter', 1, 2000);
+    await g.press('ArrowRight', 1, 500);           // Encounter Rate, the first row: one step up
+    await g.page.close();
+    const p = await g.ctx.newPage();
+    await p.route('**/rows.html', (r) => r.fulfill({ contentType: 'text/html', body: '<p>rows</p>' }));
+    await p.goto(url + '/rows.html');
+    const now = await rate(p);
+    need(now !== null && now !== before, `the change is lost: ${before} before, ${now} after closing the tab`);
+    await g.ctx.close();
+    return `encounter rate ${before} -> ${now}, still there after closing the tab 0.5s later`;
+  },
   async storage_full() {
     const g = await start();
     await g.newGame(); await g.toSaveScreen();

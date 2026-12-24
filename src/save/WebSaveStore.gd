@@ -76,6 +76,9 @@ const JS := """
 })();
 """
 
+## The running game's store, for the writers of settings, rules and controls; null on a real disk.
+static var current: WebSaveStore = null
+
 var _js = null  ## window.cowirSaves; a test puts a stand-in here
 var _callback = null  ## held: the page's only reference to it does not keep it alive
 var _waiting: Dictionary = {}  ## {id: Callable(ok: bool, why: String)}
@@ -107,6 +110,16 @@ func store(user_path: String, text: String, done: Callable) -> int:
 	_waiting[id] = done
 	_js.store(id, ProjectSettings.globalize_path(user_path), text)
 	return id
+
+
+## Hands a file just written under user:// to the browser as well, so closing the tab right after a change does not undo it.
+## Quiet: the player is told about a refused SAVE; this one only leaves a line in the log, naming the file and never its contents.
+static func keep(user_path: String) -> void:
+	if current == null:
+		return
+	current.store(user_path, FileAccess.get_file_as_string(user_path), func(ok: bool, why: String) -> void:
+		if not ok:
+			push_warning("[SAVE] the browser did not store %s: %s" % [user_path.get_file(), why]))
 
 
 ## A deleted save leaves the browser too, instead of coming back on the next visit.

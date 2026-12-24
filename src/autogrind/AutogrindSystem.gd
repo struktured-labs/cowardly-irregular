@@ -1855,6 +1855,7 @@ func _write_json_atomic(path: String, payload: Variant, what: String) -> bool:
 			push_warning("[AUTOGRIND] %s: rename failed AND %s could not be removed — stale sibling left on disk" % [what, staged])
 		push_warning("[AUTOGRIND] %s: could not rename %s into place — previous file left intact" % [what, staged])
 		return false
+	WebSaveStore.keep(path)
 	return true
 
 
