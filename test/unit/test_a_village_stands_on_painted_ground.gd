@@ -102,6 +102,10 @@ func test_the_fountain_square_can_be_crossed() -> void:
 		for x in range(16, 24):
 			var basin: bool = x >= 18 and x <= 21 and (y == 12 or y == 13)
 			assert_eq(v._is_cell_walkable(Vector2i(x, y)), not basin, "square cell %d,%d" % [x, y])
+	var query := PhysicsPointQueryParameters2D.new()
+	query.position = Vector2(20, 13) * 32.0
+	await get_tree().physics_frame
+	assert_gt(v.get_world_2d().direct_space_state.intersect_point(query).size(), 0, "the basin stops the body, not only the rule")
 	var fountain: Node2D = null
 	for b in v.buildings.get_children():
 		if "fountain_name" in b:

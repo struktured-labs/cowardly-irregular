@@ -194,7 +194,7 @@ func _char_to_tile_type(char: String) -> int:
 		"d": return TileGeneratorScript.TileType.VILLAGE_DIRT
 		"f": return TileGeneratorScript.TileType.VILLAGE_FLOWER
 		"e": return TileGeneratorScript.TileType.VILLAGE_HEDGE
-		"F": return TileGeneratorScript.TileType.WATER
+		"F": return TileGeneratorScript.TileType.VILLAGE_PATH  # under the fountain's basin, which blocks it (_block_cells)
 		"X": return TileGeneratorScript.TileType.VILLAGE_PATH  # Exit is also cobblestone
 		"^", "/": return TileGeneratorScript.TileType.VILLAGE_PATH  # stair/ramp ground; elevation lives in height_data
 		_: return TileGeneratorScript.TileType.VILLAGE_GRASS
@@ -348,6 +348,7 @@ func _setup_buildings() -> void:
 	fountain.position = Vector2(20 * TILE_SIZE, 12 * TILE_SIZE)
 	fountain.reach_tiles = Vector2(6, 6)
 	buildings.add_child(fountain)
+	_block_cells(Rect2i(18, 12, 4, 2))
 
 	# === TIER DRESSING (CrossCode pass 2026-08-21) ===
 	# Castle approach (tier 2): lamps flank the top path, trees soften the corners

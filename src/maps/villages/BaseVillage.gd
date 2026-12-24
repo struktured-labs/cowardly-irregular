@@ -257,6 +257,22 @@ func _add_prop(kind: int, base_cell: Vector2i) -> VillageProp:
 	return p
 
 
+## Solid ground whose tile is an open one: something drawn stands on it, like a fountain's basin.
+func _block_cells(cells: Rect2i) -> void:
+	for y in range(cells.position.y, cells.end.y):
+		for x in range(cells.position.x, cells.end.x):
+			_prop_blocked[Vector2i(x, y)] = true
+	var body := StaticBody2D.new()
+	body.name = "BlockedCells"
+	var shape := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = Vector2(cells.size * TILE_SIZE)
+	shape.shape = box
+	body.position = Vector2(cells.position * TILE_SIZE) + box.size / 2.0
+	body.add_child(shape)
+	add_child(body)
+
+
 ## Give every solid block of `glyphs` a drawn face. The block keeps its WALL tiles and so keeps
 ## its collision; this adds the elevation above them, Y-sorted so the player walks behind the roof.
 ## Struktured, 2026-10-30, on a SNES town: "I want some of that feel at least" -- the feel is the

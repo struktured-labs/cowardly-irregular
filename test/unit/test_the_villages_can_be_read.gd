@@ -295,6 +295,11 @@ func test_every_village_actually_builds_its_examines() -> void:
 			assert_almost_eq(prop.position, centre, Vector2.ONE,
 				"%s: '%s' is not cell-centred; a 28px prop on a corner is 24px off every axis-aligned probe" % [
 					scene, examine_id])
+			## One with a cell of its own stands exactly there; the rest are measured from the arrival spot.
+			var own_cell: Vector2i = v._examine_anchor_cell(str(examine_id))
+			if own_cell != Vector2i(-1, -1):
+				assert_eq(cell, own_cell, "%s: '%s' stands on its own cell" % [scene, examine_id])
+				continue
 			var want_cell: Vector2i = spawn_cell + v._examine_offset_for(str(examine_id))
 			var drift: int = max(abs(cell.x - want_cell.x), abs(cell.y - want_cell.y))
 			# An examine anchored to a drawn prop or door is judged beside it (test_an_examine_stands_beside_the_prop_it_describes), not by drift.
