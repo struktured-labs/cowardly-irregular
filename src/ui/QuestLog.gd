@@ -32,14 +32,16 @@ const CHAPTERS: Array = [
 			{"flag": "spotlight_unlocked_mage", "text": "Read the Prismatic Construct — the Mage's trial (floor 3)"},
 			{"flag": "spotlight_unlocked_fighter", "text": "Face the antechamber skeleton — the Fighter's trial (floor 5)"},
 			{"flag": "rat_king_defeated", "text": "Defeat the Cave Rat King"},
-			{"flag": "world1_rat_king_defeat_complete", "text": "The castle appears on the ridge — sealed behind four dragon sigils"},
+			# "castle": "news" = done once the castle is revealed · "reveal" = hidden, then done · "secret" = hidden until then
+			{"flag": "world1_harmonia_after_cave_complete", "castle": "news", "text": "Tell Harmonia what came out of the cave"},
+			{"flag": "world1_harmonia_after_cave_complete", "castle": "reveal", "text": "The castle appears on the ridge — sealed behind four dragon sigils"},
 			{"flag": "spotlight_unlocked_bard", "text": "Hear the Bard's voice in Harmonia"},
 			{"flag": "fire_dragon_defeated", "text": "Slay Pyrroth, the Ember Wyrm"},
 			{"flag": "ice_dragon_defeated", "text": "Slay Glacius, the Frozen Sovereign"},
 			{"flag": "lightning_dragon_defeated", "text": "Slay Voltharion, the Storm's Edge"},
 			{"flag": "shadow_dragon_defeated", "text": "Slay Umbraxis, the Void Render"},
-			{"flag": "castle_warden_defeated", "text": "Defeat the Chancellor's Warden"},
-			{"flag": "world1_mordaine_defeated", "text": "Confront Chancellor Mordaine in Castle Harmonia"},
+			{"flag": "castle_warden_defeated", "castle": "secret", "text": "Defeat the Chancellor's Warden"},
+			{"flag": "world1_mordaine_defeated", "castle": "secret", "text": "Confront Chancellor Mordaine in Castle Harmonia"},
 			{"flag": "world2_prologue_complete", "text": "Enter the Mundane Sprawl"},
 		],
 		"optional": []
@@ -374,8 +376,9 @@ func _build_quest_lines() -> Array:
 
 			# Objectives
 			for obj in chapter["objectives"]:
-				var flag = obj["flag"]
-				var is_complete = (flag == "" and ch_idx == 0) or _is_quest_flag_set(flag)
+				if _objective_hidden(obj):
+					continue
+				var is_complete = (obj["flag"] == "" and ch_idx == 0) or _objective_done(obj)
 
 				if is_complete:
 					lines.append({
@@ -487,7 +490,7 @@ func _is_chapter_complete(chapter: Dictionary) -> bool:
 	# written via _apply_pending_boss_defeat before tick 220 mirrored
 	# them. Now the two paths share the same authority.
 	for obj in chapter["objectives"]:
-		if obj["flag"] != "" and not _is_quest_flag_set(obj["flag"]):
+		if obj["flag"] != "" and not _objective_done(obj):
 			return false
 	return true
 
@@ -523,9 +526,20 @@ func _find_active_objective_text() -> String:
 			# (it's the implicit starting state), so skip it here.
 			if flag == "":
 				continue
-			if not _is_quest_flag_set(flag):
+			if not _objective_hidden(obj) and not _objective_done(obj):
 				return str(obj["text"])
 	return ""
+
+
+## A row that names the castle stays off the log until Theron has shown it.
+func _objective_hidden(obj: Dictionary) -> bool:
+	return str(obj.get("castle", "")) in ["reveal", "secret"] and not GameState.castle_harmonia_revealed()
+
+
+func _objective_done(obj: Dictionary) -> bool:
+	if _is_quest_flag_set(str(obj["flag"])):
+		return true
+	return str(obj.get("castle", "")) in ["news", "reveal"] and GameState.castle_harmonia_revealed()
 
 
 ## Triple-bucket completion check — story_flags, game_constants[cutscene_flag_X], game_constants[X].
