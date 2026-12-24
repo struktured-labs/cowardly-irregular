@@ -168,7 +168,7 @@ func test_harmonia_draws_its_own_layers() -> void:
 		if root == null:
 			continue
 		var folder := BB.layered_folder_for(BB.TerrainType.VILLAGE, source)
-		assert_eq(root.get_child_count(), BB.load_layer_spec(folder).get("layers", []).size(), "one sprite per town layer (%s)" % source)
+		assert_eq(root.get_child_count(), BB.load_layer_spec(folder).get("layers", []).filter(BB.layer_is_revealed).size(), "one sprite per town layer the story has revealed (%s)" % source)
 		assert_true((root.get_child(0) as Sprite2D).texture.resource_path.contains("w1_harmonia"), "and they are Harmonia's (%s)" % source)
 
 

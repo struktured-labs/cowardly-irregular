@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cd8kwu2n3gue0"
-path="res://.godot/imported/floor.png-b5bcaf0389dc4bfec3a9a76040766646.ctex"
+uid="uid://iwctje8orwmi"
+path="res://.godot/imported/rubato.png-baa8c1e4aae5a75b4b10107b84af1f37.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/battle_backdrops/layered/w1_forest/floor.png"
-dest_files=["res://.godot/imported/floor.png-b5bcaf0389dc4bfec3a9a76040766646.ctex"]
+source_file="res://assets/sprites/muses/rubato.png"
+dest_files=["res://.godot/imported/rubato.png-baa8c1e4aae5a75b4b10107b84af1f37.ctex"]
 
 [params]
 

@@ -28,6 +28,39 @@ const BATTLE_MGR := "res://src/battle/BattleManager.gd"
 
 ## "Defer … gain/grant/give N AP" — a specific amount attributed to the action.
 const GRANT_CLAIM := "(defer|deferring)[^.]{0,60}(gain|grant|give|award)[a-z]*[^.]{0,20}\\+?[0-9]+[^.]{0,10}ap"
+## The forms it missed until 2026-12-23: "Defer (skip, +1 AP)" in the battle log, and "Defer: Skip your turn. Gain +1 AP" on
+## the How to Play page. Read over the text those screens show, where a full stop does not end the claim.
+const SHORT_CLAIM := "defer[^|\n]{0,60}(skip|turn)[^|\n(]{0,12}(gain )?\\+[0-9]+ ap"
+const BATTLE_SCENE := "res://src/battle/BattleScene.gd"
+
+
+## Every string the battle scene hands to _show_hint about Defer, plus both versions of the How to Play page.
+func _other_surfaces() -> Dictionary:
+	var tips: Array = []
+	for line in FileAccess.get_file_as_string(BATTLE_SCENE).split("\n"):
+		if line.contains("_show_hint(\"controls\""):
+			tips.append(line.strip_edges())
+	var was := KeyLabel.tv_remote
+	KeyLabel.tv_remote = false
+	var page := HowToPlayOverlay.build_text()
+	KeyLabel.tv_remote = true
+	var remote_page := HowToPlayOverlay.build_text()
+	KeyLabel.tv_remote = was
+	return {"tips": tips, "How to Play": page, "How to Play (TV remote)": remote_page}
+
+
+func test_the_battle_tip_and_how_to_play_do_not_claim_it_either() -> void:
+	var re := RegEx.create_from_string(SHORT_CLAIM)
+	for lie in ["l = defer (skip, +1 ap) | r = advance", "defer (q): skip your turn. gain +1 ap, take less damage."]:
+		assert_not_null(re.search(lie), "CONTROL: the pattern sees the old text: %s" % lie)
+	var surfaces := _other_surfaces()
+	assert_eq((surfaces["tips"] as Array).size(), 2, "CONTROL: both battle tips are read, the pad's and the TV remote's")
+	for tip in surfaces["tips"]:
+		assert_null(re.search(str(tip).to_lower()), "Defer grants no AP: %s" % tip)
+		assert_string_contains(str(tip), "half damage")
+	for page in ["How to Play", "How to Play (TV remote)"]:
+		assert_true(str(surfaces[page]).contains("Defer"), "CONTROL: %s explains Defer" % page)
+		assert_null(re.search(str(surfaces[page]).to_lower()), "%s says Defer grants AP" % page)
 
 
 func test_control_hint_corpus_loads_and_mentions_defer() -> void:

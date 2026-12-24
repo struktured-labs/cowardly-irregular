@@ -106,7 +106,7 @@ func test_five_of_the_worst_end_above_the_turn_order_card_at_every_text_size() -
 		await _open()
 		await _show(_worst_roster())
 		var enemy: Control = _scene.get_node("UI/EnemyStatusPanel")
-		var log_panel: Control = _scene.get_node("UI/BattleLogPanel")
+		var log_panel: Control = _scene.get_node("UI/BattleLogStrip")
 		var card_top: float = _scene.get_viewport_rect().size.y - BattleUIManager.CTB_REST_TOP
 		var bottom: float = enemy.get_global_rect().end.y
 		report.append("%sx bottom %.0f card %.0f log %s" % [str(s), bottom, card_top, str(log_panel.visible)])
@@ -160,5 +160,6 @@ func test_the_card_sits_where_the_cap_assumes() -> void:
 	var card: Control = _scene._ui_manager._ctb_panel
 	assert_not_null(card, "CONTROL: the turn-order card was built")
 	var vp_h: float = _scene.get_viewport_rect().size.y
-	assert_almost_eq(card.get_global_rect().position.y, vp_h - BattleUIManager.CTB_REST_TOP, 0.5,
-		"the turn-order card no longer rests CTB_REST_TOP above the bottom, so the enemy cap measures to the wrong edge")
+	var enemies := (_scene.get_node("UI/EnemyStatusPanel") as Control).get_global_rect()
+	assert_almost_eq(card.get_global_rect().position.y, enemies.end.y + _scene.LOG_PANEL_GAP, 1.0, "the turn-order card sits right under the enemy list")
+	assert_lte(card.get_global_rect().end.y, vp_h + 0.5, "and the cap leaves it room on the screen")
