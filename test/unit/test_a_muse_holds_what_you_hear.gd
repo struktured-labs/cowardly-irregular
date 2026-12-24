@@ -1,21 +1,17 @@
 extends GutTest
 
-## struktured, 2026-12-23: "if its a guitar solo muse then a guitar should be riffing hard in the song". The lead comes from cowir-music's measurement of the track;
-## battle_moods' label was right on 13 of 100. No measured lead, an unsure one, or one no Muse holds brings nobody.
+## struktured, 2026-12-23: "the song decides", and "guitar solo in the slime song". Who comes, and when, is a solo in the track playing (music_rhythm.json solos).
 
-const HELD := {"bells": "dolce", "drums": "stacc", "brass": "brava", "bass": "basso", "piano": "rubato", "choir": "tutti", "flute": "glissy"}
-const NOT_HELD := ["synth", "guitar", "strings", "organ", "reed"]
+const HELD := {"bells": "dolce", "drums": "stacc", "brass": "brava", "bass": "basso", "piano": "rubato", "choir": "tutti", "flute": "glissy", "guitar": "sforza"}
+const NOT_HELD := ["synth", "strings", "organ", "reed"]
 const STEM := "battle_slime"
-const NEXT := "boss_rat_king"
 
 
 func before_each() -> void:
 	MusicMechanics.reset_for_tests()
 	MusicRhythm.reset_for_tests()
 	MusicMechanics.enabled_override = 1
-	MusicMechanics.force_cameo_override = 1
-	MusicMechanics.forced_stem = STEM
-	MusicMechanics.latch_round()
+	MusicRhythm.set_clock_for_tests(func(): return {"stem": STEM, "position_s": 3.19, "pitch_scale": 1.0, "length_s": 50.976})
 
 
 func after_each() -> void:
@@ -23,49 +19,38 @@ func after_each() -> void:
 	MusicRhythm.reset_for_tests()
 
 
-func _measured(stem: String, lead: Variant) -> void:
-	var row: Dictionary = (MusicRhythm.tracks().get(stem, {}) as Dictionary).duplicate()
-	row.erase("lead")
-	if lead != null:
-		row["lead"] = lead
-	MusicRhythm._tracks[stem] = row
+func _solos(rows: Array) -> void:
+	var row: Dictionary = (MusicRhythm.tracks().get(STEM, {}) as Dictionary).duplicate()
+	row["solos"] = rows
+	MusicRhythm._tracks[STEM] = row
 
 
-func _who() -> String:
-	return str(MusicMechanics.roll_cameo(5, false, 0.0).get("id", ""))
-
-
-func test_the_map_is_the_seven_who_hold_something() -> void:
+func test_the_map_is_those_who_hold_something() -> void:
 	assert_eq(MusicMechanics.table()["instrument_muse"], HELD, "a new family needs a Muse who really holds it")
 	assert_eq(MusicMechanics.table()["no_muse_holds"], NOT_HELD, "and these bring nobody until one does")
 
 
-func test_every_measured_lead_is_decided() -> void:
+func test_every_solo_in_the_table_is_decided() -> void:
 	var undecided: Dictionary = {}
 	for stem in MusicRhythm.tracks():
-		var lead: Dictionary = MusicRhythm.tracks()[stem].get("lead", {})
-		var family := str(lead.get("instrument", ""))
-		if not family in HELD and not family in NOT_HELD and not family in ["", "unclear"]:
-			undecided[family] = stem
-	assert_eq(undecided, {}, "a new lead in the table needs a Muse who holds it, or a line in no_muse_holds")
+		for s in MusicRhythm.tracks()[stem].get("solos", []):
+			if not s["instrument"] in HELD and not s["instrument"] in NOT_HELD:
+				undecided[s["instrument"]] = stem
+	assert_eq(undecided, {}, "a new instrument in the table needs a Muse who holds it, or a line in no_muse_holds")
 
 
-func test_the_measured_lead_brings_its_player() -> void:
-	for family in HELD:
-		_measured(STEM, {"instrument": family, "confidence": 0.9})
-		assert_eq(_who(), HELD[family], "%s brings its player, whatever battle_moods calls the track" % family)
+func test_a_song_brings_on_only_who_plays_in_it() -> void:
+	for instrument in HELD:
+		_solos([{"start": 5.0, "end": 9.0, "beats": 8, "instrument": "synth"}, {"start": 10.0, "end": 14.0, "beats": 8, "instrument": instrument}])
+		assert_eq(MusicMechanics.muse_of_the_song().get("id"), HELD[instrument], "a %s solo is hers; the synth before it is nobody's" % instrument)
 
 
-func test_nobody_comes_unless_the_lead_is_sure_and_held() -> void:
-	for lead in [null, {}, {"instrument": "flute", "confidence": 0.59}, {"instrument": "flute"}, {"instrument": "synth", "confidence": 1.0}, {"instrument": "", "confidence": 1.0}]:
-		_measured(STEM, lead)
-		assert_eq(_who(), "", "nobody for %s" % str(lead))
-
-
-func test_a_new_bed_counts_at_once_and_a_stinger_does_not() -> void:
-	_measured(STEM, {"instrument": "flute", "confidence": 0.9})
-	_measured(NEXT, {"instrument": "drums", "confidence": 0.9})
-	MusicMechanics.forced_stem = NEXT
-	assert_eq(_who(), "stacc", "the song you hear now, not the one the round began on")
-	MusicMechanics.forced_stem = "victory_medieval_stinger_or_silence"
-	assert_eq(_who(), "glissy", "a stinger leaves the round's song standing")
+func test_nobody_comes_without_a_solo_a_muse_holds() -> void:
+	MusicMechanics.force_cameo_override = 1
+	MusicMechanics.forced_stem = STEM
+	MusicMechanics.latch_round()
+	_solos([{"start": 10.0, "end": 14.0, "beats": 8, "instrument": "flute"}])
+	assert_eq(MusicMechanics.roll_cameo(5, true, 0.0).get("id"), "glissy", "CONTROL: the roll is open")
+	for rows in [[], [{"start": 10.0, "end": 14.0, "beats": 8, "instrument": "synth"}]]:
+		_solos(rows)
+		assert_eq(MusicMechanics.roll_cameo(5, true, 0.0), {}, "nobody for %s" % str(rows))

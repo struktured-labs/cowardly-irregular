@@ -23,7 +23,7 @@ static var _petition: Dictionary = {}
 
 ## Statuses that are really stat changes, applied as buffs/debuffs so they do something.
 const PARTY_BUFFS := {"attack_up": "attack", "magic_up": "magic"}
-const FOE_DEBUFFS := {"defense_down": "defense", "speed_down": "speed"}
+const FOE_DEBUFFS := {"defense_down": "defense", "attack_down": "attack", "speed_down": "speed"}
 
 
 static func is_enabled(autobattle: bool = false) -> bool:
@@ -61,8 +61,8 @@ static func next_roll() -> float:
 	return forced_roll if forced_roll >= 0.0 else randf()
 
 
-## The Muse row answering this cast: the one the song playing brings, whichever Bard song called.
-## Empty when off, the singer is no Bard, one has already come this battle, the song has no Muse, or the roll misses.
+## The Muse row answering this cast: non-empty when the song playing has a solo a Muse holds, whichever Bard song called. She comes on for it (BattleManager.muse_lands).
+## Empty when off, the singer is no Bard, one has already come this battle, the song has no solo a Muse holds, or the roll misses.
 static func answer(caster: Combatant, ability: Dictionary, roll: float, autobattle: bool = false) -> Dictionary:
 	if not is_enabled(autobattle) or caster == null or not is_instance_valid(caster) or caster.job_id_key() != "bard":
 		return {}
