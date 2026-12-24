@@ -29,6 +29,7 @@ const NON_FACT := {
 	"bp_gain": "the BP bank is unbuilt, so the game grants nothing (BattleManager default_stance)",
 	"counter_verb": "the battle log's verb for a counter, not a number the player weighs",
 	"impact_weight": "presentation: how heavy the hit lands on screen, not what it does",
+	"grind_success_share": "said in the prose: Steal's description reads \"Half as likely in an autogrind\"",
 }
 
 

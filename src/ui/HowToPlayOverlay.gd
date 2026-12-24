@@ -104,7 +104,7 @@ R3 Stick Click    F1                —                [color=lime]This screen �
 Each turn you choose: [color=lime]Attack[/color], use [color=cyan]Magic[/color], or strategize with AP.
 
 [color=white]AP (Action Points)[/color] range from -4 to +4.
-  [color=lime]Defer (""" + _keys("battle_defer", "Q") + """)[/color]: Skip your turn. Gain +1 AP, take less damage.
+  [color=lime]Defer (""" + _keys("battle_defer", "Q") + """)[/color]: Skip your turn, take half damage and keep your AP. (You gain +1 AP every turn either way.)
   [color=cyan]Advance (""" + _keys("battle_advance", "W") + """)[/color]: Queue extra actions. Each costs 1 AP.
     Queue up to """ + str(BattleManager.ADVANCE_CAP) + """ actions, or """ + str(BattleManager.FULL_BANK_ACTIONS) + """ at a full bank (+""" + str(BattleManager.FULL_BANK_AP) + """ AP) — the last one is free.
     Press Confirm to commit the queue; they all execute at once!
@@ -121,7 +121,7 @@ Press [color=lime]L[/color] during exploration when the indicator appears to acc
 optional story conversations. These are flavor, not required.
 
 [b][color=yellow]TIPS[/color][/b]
-- Deferring builds AP for powerful multi-action turns later
+- Deferring saves AP for powerful multi-action turns later
 - Queue multiple heals or attacks with Advance for burst plays
 - Autobattle scripts run automatically — master them to win!
 - Visit inns to heal and save your progress
@@ -148,7 +148,7 @@ To run without holding a button: Settings, then Dash: Always On.
 
 [b][color=yellow]BATTLE SYSTEM (CTB)[/color][/b]
 [color=white]AP (Action Points)[/color] range from -4 to +4.
-  [color=lime]Defer[/color]: skip your turn. Gain +1 AP, take less damage.
+  [color=lime]Defer[/color]: skip your turn, take half damage and keep your AP. (You gain +1 AP every turn either way.)
   [color=cyan]Advance[/color]: queue extra actions. Each costs 1 AP.
     Queue up to %d actions, or %d at a full bank (+%d AP): the last one is free.
 

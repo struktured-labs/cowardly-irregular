@@ -179,6 +179,7 @@ text = "AP: 0"
 horizontal_alignment = 1
 
 [node name="BattleLogPanel" type="PanelContainer" parent="UI"]
+visible = false
 layout_mode = 1
 anchors_preset = 0
 anchor_left = 0.0

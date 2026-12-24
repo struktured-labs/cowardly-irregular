@@ -20,6 +20,7 @@ var _guard
 var _saved_scale := 1.0
 var _saved_text := 1.0
 var _saved_formation := 0
+var _saved_remote := false
 
 
 func before_each() -> void:
@@ -29,11 +30,13 @@ func before_each() -> void:
 	_saved_scale = Engine.time_scale
 	_saved_text = GameState.text_size_scale
 	_saved_formation = BS.current_formation
+	_saved_remote = KeyLabel.tv_remote
 
 
 func after_each() -> void:
 	## current_formation is STATIC and the headless resolver applies it: a cycled formation left behind buffed the next file's grind party.
 	BS.current_formation = _saved_formation
+	KeyLabel.tv_remote = _saved_remote
 	GameState.set_text_size_scale(_saved_text)
 	Engine.time_scale = _saved_scale
 	_guard.restore()
@@ -78,7 +81,11 @@ func test_the_live_menu_never_covers_the_one_choosing() -> void:
 	var bad: Array = []
 	var cut: Array = []
 	var judged := 0
-	for ts in [1.0, 2.0]:
+	## A TV remote's menu carries extra rows (cowir-controller 38674), so 200% is judged with one too.
+	for setup in [[1.0, false], [2.0, false], [2.0, true]]:
+		var ts: float = setup[0]
+		KeyLabel.tv_remote = setup[1]
+		var rows_seen := 0
 		GameState.set_text_size_scale(ts)
 		var scene = SCENE.instantiate()
 		scene.encounter_enemies = ["goblin", "goblin", "goblin"]
@@ -111,6 +118,7 @@ func test_the_live_menu_never_covers_the_one_choosing() -> void:
 				var body := Rect2(sprite.global_position + fig.position, fig.size)
 				var mr: Rect2 = (menu as Control).get_global_rect()
 				judged += 1
+				rows_seen = maxi(rows_seen, (menu.menu_items as Array).size())
 				## A narrowed menu must still read: no row label wider than the box it is drawn in.
 				for l in (menu as Node).find_children("Label", "Label", true, false):
 					var lab := l as Label
@@ -125,8 +133,9 @@ func test_the_live_menu_never_covers_the_one_choosing() -> void:
 				scene._command_menu.close_win98_menu()
 				scene._step_active_pc(member, false)
 				await get_tree().create_timer(0.25).timeout
+		assert_eq(KeyLabel.remote_only(), setup[1], "CONTROL: the remote is on only where it is judged (menus up to %d rows)" % rows_seen)
 		scene.queue_free()
 		await get_tree().process_frame
-	assert_eq(judged, 2 * BS.FORMATION_NAMES.size() * 5, "CONTROL: a menu opened for every member, every formation, both sizes")
+	assert_eq(judged, 3 * BS.FORMATION_NAMES.size() * 5, "CONTROL: a menu opened for every member, every formation, both sizes and a remote")
 	assert_eq(bad, [], "%d covered:\n%s" % [bad.size(), "\n".join(bad.slice(0, 8))])
 	assert_eq(cut, [], "%d row labels cut by their own menu:\n%s" % [cut.size(), "\n".join(cut.slice(0, 8))])

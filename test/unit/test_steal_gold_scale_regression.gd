@@ -114,8 +114,9 @@ func test_no_steal_site_hardcodes_the_old_divisor() -> void:
 	var owner_end: int = src.find("\nfunc ", owner_at + 1)
 	assert_true(src.substr(owner_at, owner_end - owner_at).contains("STEAL_GOLD_HP_DIVISOR"),
 		"and the scale is applied inside it, where both sites inherit it")
-	assert_eq(src.count("_award_stolen_gold("), 3,
+	assert_eq(src.count("_award_steal("), 3,
 		"one declaration plus BOTH steal sites — below 3 means a site computes its own payout again")
+	assert_eq(src.count("_award_stolen_gold("), 2, "gold is paid from that one owner, when there is no item to take")
 
 
 # ── positive control ────────────────────────────────────────────────
