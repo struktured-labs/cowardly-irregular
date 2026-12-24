@@ -50,7 +50,7 @@ func test_no_layer_draws_its_clear_rows() -> void:
 			assert_eq(sp.region_rect.position.y, used.position.y, "%s starts at its first drawn row" % sp.texture.resource_path)
 			assert_eq(sp.region_rect.size.y, used.size.y, "%s stops at its last drawn row" % sp.texture.resource_path)
 			judged += 1
-	assert_gte(judged, 20, "CONTROL: every W1 layered backdrop's layers were judged (%d)" % judged)
+	assert_gte(judged, 19, "CONTROL: every W1 layered backdrop's layers were judged (%d)" % judged)
 
 
 func test_the_crop_loses_no_pixel_and_keeps_its_place() -> void:

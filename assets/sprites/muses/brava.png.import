@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://q2rf6gtvecqf"
-path="res://.godot/imported/trunks.png-65e8218a2c65a07621df018e5eb77b4e.ctex"
+uid="uid://bfcpacw7yu715"
+path="res://.godot/imported/brava.png-b67a6a402c59cee738c8f483b38be5f7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/battle_backdrops/layered/w1_forest/trunks.png"
-dest_files=["res://.godot/imported/trunks.png-65e8218a2c65a07621df018e5eb77b4e.ctex"]
+source_file="res://assets/sprites/muses/brava.png"
+dest_files=["res://.godot/imported/brava.png-b67a6a402c59cee738c8f483b38be5f7.ctex"]
 
 [params]
 

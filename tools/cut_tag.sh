@@ -116,7 +116,7 @@ selftest() {
         && printf 'const SEMVER := "9.9.1-alpha"\n' > src/meta/Version.gd \
         && mkdir -p test/unit && printf 'extends GutTest\n' > test/unit/test_one.gd \
         && cp "$root/tools/check_version_matches_tag.sh" "$root/tools/tag_gate_evidence.sh" \
-              "$root/tools/cut_tag.sh" tools/ \
+              "$root/tools/cut_tag.sh" "$root/tools/authored_scripts.sh" tools/ \
         && git add -A && git commit -qm base) || { echo "selftest: setup failed" >&2; return 1; }
     local sha; sha="$(cd "$sb/repo" && git rev-parse HEAD)"
 

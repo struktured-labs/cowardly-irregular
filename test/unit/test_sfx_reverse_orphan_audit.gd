@@ -99,6 +99,7 @@ const DYNAMIC_PREFIXES := {
 const KNOWN_PENDING_CONSUMER := {
 	# Unwired 2026-10-30 with its music twin (a song): a 5 s loop, which his 09-16 ruling chose the composed bed over.
 	"ambient_village": "cowir-music: W1 village layer is off until a non-tonal 60s+ settlement bed exists (needs ELEVENLABS_API_KEY); struktured may instead rule this 5 s loop back in",
+	"muse_cameo": "cowir-sfx: struktured 2026-12-23 had the Muse arrival chime taken out; delete the ogg, its .import, the manifest row and the generator entry in .934 unless he wants it elsewhere",
 	# cowir-battle: contact-frame seam (their cycle, confirmed msg 2910)
 	"thump_light": "cowir-battle contact-frame seam",
 	"thump_med": "cowir-battle contact-frame seam",

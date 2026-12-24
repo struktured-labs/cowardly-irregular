@@ -59,8 +59,8 @@ func _results_wait_for(s: Node, flash_name: String) -> void:
 
 func test_the_results_wait_for_the_autobattle_banner_which_plays_full_size() -> void:
 	var s: Node = await _scene()
-	var log_panel := s.find_child("BattleLogPanel", true, false) as Control
-	assert_true(log_panel != null and log_panel.is_visible_in_tree(), "CONTROL: the real left column walls the band, as in a played battle")
+	var enemies := s.find_child("EnemyStatusPanel", true, false) as Control
+	assert_true(enemies != null and enemies.is_visible_in_tree(), "CONTROL: the real left column walls the band, as in a played battle")
 	s._on_autobattle_victory(2.5, 10)
 	await get_tree().process_frame
 	var head: Label = null
