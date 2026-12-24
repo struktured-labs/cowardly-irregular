@@ -103,7 +103,7 @@ func test_the_stone_well_is_read_at_the_drawn_well() -> void:
 	assert_true(_reach(v).has(_cell(examine)), "and that cell is one a player can walk to")
 	assert_false(foot.has(_cell(examine)), "never ON the well: the village's own sweep moves a readable off a solid cell (the first run's red)")
 	var statue := _named(v, "Examine_harmonia_statue")
-	assert_not_null(statue, "CONTROL: an examine with no drawn thing is still placed by its offset")
+	assert_not_null(statue, "CONTROL: the other plaque is placed too")
 	if statue != null:
 		assert_true(v._is_cell_walkable(_cell(statue)), "CONTROL: and that one still lands on a walkable cell")
 

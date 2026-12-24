@@ -48,6 +48,6 @@ func test_poi_labels_carry_the_legibility_outline() -> void:
 	# The legend got outlines at tick 219 for the same illegible-in-smoke-shot
 	# reason; POI labels must carry the identical scheme.
 	var src := FileAccess.get_file_as_string("res://src/exploration/OverworldMinimap.gd")
-	var placer := src.substr(src.find("_place_poi_label"))
+	var placer := src.substr(src.find("func _poi_label"))
 	assert_true("outline_size" in placer and "font_outline_color" in placer,
 		"POI labels must be outlined for smoke-shot legibility")

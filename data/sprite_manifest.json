@@ -7985,6 +7985,7 @@
   "building_art": {
     "harmonia_library": {
       "path": "res://assets/sprites/buildings/medieval/harmonia_library.png",
+      "lights": "res://assets/sprites/buildings/medieval/lights_harmonia_library.png",
       "tier": "T1",
       "source": "gpt-image-2, straight-on village facade at the Harmonia pilot's bigger footprint (5-6 tiles wide, standing ~3x the party's height; struktured 2026-11-01: \"houses look small\") -- tools/gen_village_buildings.py --harmonia; T1, artist veto applies.",
       "door": {
@@ -8001,6 +8002,7 @@
     },
     "harmonia_arcana": {
       "path": "res://assets/sprites/buildings/medieval/harmonia_arcana.png",
+      "lights": "res://assets/sprites/buildings/medieval/lights_harmonia_arcana.png",
       "tier": "T1",
       "source": "gpt-image-2, straight-on village facade at the Harmonia pilot's bigger footprint (5-6 tiles wide, standing ~3x the party's height; struktured 2026-11-01: \"houses look small\") -- tools/gen_village_buildings.py --harmonia; T1, artist veto applies.",
       "door": {
@@ -8017,6 +8019,7 @@
     },
     "harmonia_arms": {
       "path": "res://assets/sprites/buildings/medieval/harmonia_arms.png",
+      "lights": "res://assets/sprites/buildings/medieval/lights_harmonia_arms.png",
       "tier": "T1",
       "source": "gpt-image-2, straight-on village facade at the Harmonia pilot's bigger footprint (5-6 tiles wide, standing ~3x the party's height; struktured 2026-11-01: \"houses look small\") -- tools/gen_village_buildings.py --harmonia; T1, artist veto applies.",
       "door": {
@@ -8033,6 +8036,7 @@
     },
     "harmonia_inn": {
       "path": "res://assets/sprites/buildings/medieval/harmonia_inn.png",
+      "lights": "res://assets/sprites/buildings/medieval/lights_harmonia_inn.png",
       "tier": "T1",
       "source": "gpt-image-2, straight-on village facade at the Harmonia pilot's bigger footprint (5-6 tiles wide, standing ~3x the party's height; struktured 2026-11-01: \"houses look small\") -- tools/gen_village_buildings.py --harmonia; T1, artist veto applies.",
       "door": {
@@ -8049,6 +8053,7 @@
     },
     "harmonia_remedies": {
       "path": "res://assets/sprites/buildings/medieval/harmonia_remedies.png",
+      "lights": "res://assets/sprites/buildings/medieval/lights_harmonia_remedies.png",
       "tier": "T1",
       "source": "gpt-image-2, straight-on village facade at the Harmonia pilot's bigger footprint (5-6 tiles wide, standing ~3x the party's height; struktured 2026-11-01: \"houses look small\") -- tools/gen_village_buildings.py --harmonia; T1, artist veto applies.",
       "door": {
@@ -8065,6 +8070,7 @@
     },
     "harmonia_chapel": {
       "path": "res://assets/sprites/buildings/medieval/harmonia_chapel.png",
+      "lights": "res://assets/sprites/buildings/medieval/lights_harmonia_chapel.png",
       "tier": "T1",
       "source": "gpt-image-2, straight-on village facade at the Harmonia pilot's bigger footprint (5-6 tiles wide, standing ~3x the party's height; struktured 2026-11-01: \"houses look small\") -- tools/gen_village_buildings.py --harmonia; T1, artist veto applies.",
       "door": {
@@ -8081,6 +8087,7 @@
     },
     "harmonia_tavern": {
       "path": "res://assets/sprites/buildings/medieval/harmonia_tavern.png",
+      "lights": "res://assets/sprites/buildings/medieval/lights_harmonia_tavern.png",
       "tier": "T1",
       "source": "gpt-image-2, straight-on village facade at the Harmonia pilot's bigger footprint (5-6 tiles wide, standing ~3x the party's height; struktured 2026-11-01: \"houses look small\") -- tools/gen_village_buildings.py --harmonia; T1, artist veto applies.",
       "door": {
@@ -8097,6 +8104,7 @@
     },
     "harmonia_house": {
       "path": "res://assets/sprites/buildings/medieval/harmonia_house.png",
+      "lights": "res://assets/sprites/buildings/medieval/lights_harmonia_house.png",
       "tier": "T1",
       "source": "gpt-image-2, straight-on village facade at the Harmonia pilot's bigger footprint (5-6 tiles wide, standing ~3x the party's height; struktured 2026-11-01: \"houses look small\") -- tools/gen_village_buildings.py --harmonia; T1, artist veto applies.",
       "door": {

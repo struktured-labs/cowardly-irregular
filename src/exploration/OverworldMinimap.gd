@@ -7,6 +7,8 @@ class_name OverworldMinimap
 
 const MAP_SIZE: float = 120.0  # Minimap display size in pixels
 const LEGEND_FONT_SIZE := 14
+const LABEL_FONT_SIZE := 7
+const LABEL_REACH_PX := 27  ## how far above or below its dot a name may stand; tried pixel by pixel, the gaps are that tight
 const LEGEND_PITCH := 14  ## the authored row pitch; it grows with the legend's font so rows never overlap
 var _legend_rows: Array = []  ## [dot, label] per row, re-laid-out on a Text Size change
 var _legend_origin := Vector2.ZERO
@@ -29,6 +31,9 @@ var _label_rects: Array[Rect2] = []
 ## Marker footprints, reserved BEFORE any label is placed so a label never lands on a dot.
 var _marker_rects: Array[Rect2] = []
 var _labels: Array[Label] = []
+## The named places, kept so their names can be laid out again when the objective marker moves onto one.
+var _places: Array = []
+var _objective_rect := Rect2()
 var _player_ref: Node2D
 var _transitions: Dictionary = {}
 var _tile_size: int = 32
@@ -151,7 +156,11 @@ func setup(parent: Node, player: Node2D, map_w: int, map_h: int, tile_size: int,
 		var color = DOT_COLORS.get(dot_type, Color(0.7, 0.7, 0.7))
 		pending.append({"map_pos": _add_dot(pos, color), "text": label_text, "color": color})
 	for e in pending:
-		_place_poi_label(e["map_pos"], e["text"], e["color"])
+		e["label"] = _poi_label(e["text"], e["color"])
+		## Measured, not guessed per letter: a wide name ran over the map's edge.
+		e["size"] = Vector2(ceilf((e["label"] as Label).get_combined_minimum_size().x), 9.0)
+	_places = pending
+	_place_poi_labels(_places)
 
 	# Player dot (on top)
 	_player_dot = ColorRect.new()
@@ -252,30 +261,74 @@ func _add_dot(world_pos: Vector2, color: Color) -> Vector2:
 	return map_pos
 
 
-func _place_poi_label(map_pos: Vector2, label_text: String, color: Color) -> void:
-	# Clamp inside the panel + stack below colliding neighbors — right-edge labels (Shadow/Fire) bled past the border and cave+village pairs overlapped in the v3.33.94 web-smoke shot.
-	var est := Vector2(label_text.length() * 4.5 + 2.0, 9.0)
+## Every name beside its own dot. One by one, whoever comes last in a crowd is pushed far off (Harmonia, then the cave), so a few
+## orders are tried and the one whose farthest name is nearest wins. It used to wrap Ironhaven's name into the opposite corner.
+func _place_poi_labels(pending: Array) -> void:
+	var down := pending.duplicate()
+	down.sort_custom(func(a, b): return a["map_pos"].y < b["map_pos"].y)
+	var up := down.duplicate()
+	up.reverse()
+	var wide := pending.duplicate()
+	wide.sort_custom(func(a, b): return a["size"].x > b["size"].x)
+	## The most crowded first: whoever has the most other dots within a name's length has the fewest places to go.
+	var tight := pending.duplicate()
+	var crowd := func(e): return pending.filter(func(o): return o["map_pos"].distance_to(e["map_pos"]) < 30.0).size()
+	tight.sort_custom(func(a, b): return crowd.call(a) > crowd.call(b))
+	var best: Array = []
+	var best_away := INF
+	for order in [down, up, wide, pending, tight]:
+		_label_rects.clear()
+		var worst := 0.0
+		for e in order:
+			var at := _nearest_free(e["map_pos"], e["size"])
+			## No free spot in reach: it lies on something, which is worse than any distance.
+			worst = maxf(worst, MAP_SIZE * 2.0 if _overlaps_placed_label(at) else _away(e["map_pos"], at))
+			_label_rects.append(at)
+		if worst < best_away:
+			best_away = worst
+			best = []
+			for i in order.size():
+				best.append([order[i], _label_rects[i]])
+	_label_rects.clear()
+	_labels.clear()
+	for placed in best:
+		(placed[0]["label"] as Label).position = placed[1].position
+		_label_rects.append(placed[1])
+		_labels.append(placed[0]["label"])
+
+
+## The free spot nearest a dot: right of it, under or over it, or left of it, pixel by pixel up and down.
+func _nearest_free(map_pos: Vector2, size: Vector2) -> Rect2:
 	var panel := Rect2(_bg.position + Vector2(4, 4), Vector2(MAP_SIZE, MAP_SIZE))
-	var pos := map_pos + Vector2(DOT_SIZE, -4)
-	pos.x = clampf(pos.x, panel.position.x, panel.end.x - est.x)
-	pos.y = clampf(pos.y, panel.position.y, panel.end.y - est.y)
-	var guard := 0
-	while guard < 8 and _overlaps_placed_label(Rect2(pos, est)):
-		pos.y += est.y
-		if pos.y + est.y > panel.end.y:
-			pos.y = panel.position.y
-		guard += 1
-	_label_rects.append(Rect2(pos, est))
-	var lbl = Label.new()
+	var right := map_pos + Vector2(DOT_SIZE, -4)
+	var found := Rect2(Vector2(clampf(right.x, panel.position.x, panel.end.x - size.x), clampf(right.y, panel.position.y, panel.end.y - size.y)), size)
+	var best := INF
+	for dy in range(-LABEL_REACH_PX, LABEL_REACH_PX + 1):
+		for x in [right.x, clampf(map_pos.x - size.x / 2.0, panel.position.x, panel.end.x - size.x), map_pos.x - DOT_SIZE - size.x]:
+			var at := Rect2(Vector2(x, right.y + dy), size)
+			if not panel.encloses(at) or _overlaps_placed_label(at):
+				continue
+			var away: float = _away(map_pos, at) + (0.0 if x == right.x else 1.0)
+			if away < best:
+				best = away
+				found = at
+	return found
+
+
+func _away(map_pos: Vector2, at: Rect2) -> float:
+	return map_pos.distance_to(map_pos.clamp(at.position, at.end))
+
+
+func _poi_label(label_text: String, color: Color) -> Label:
+	var lbl := Label.new()
 	lbl.text = label_text
-	lbl.add_theme_font_size_override("font_size", 7)
+	lbl.add_theme_font_size_override("font_size", LABEL_FONT_SIZE)
 	lbl.add_theme_color_override("font_color", color.lightened(0.3))
 	lbl.add_theme_constant_override("outline_size", 1)
 	lbl.add_theme_color_override("font_outline_color", Color.BLACK)
-	lbl.position = pos
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.add_child(lbl)
-	_labels.append(lbl)
+	return lbl
 
 
 ## A label must clear other labels AND every marker footprint — a name sitting on top of a dot is
@@ -287,6 +340,8 @@ func _overlaps_placed_label(r: Rect2) -> bool:
 	for m in _marker_rects:
 		if m.intersects(r):
 			return true
+	if _objective_rect.has_area() and _objective_rect.intersects(r):
+		return true
 	return false
 
 
@@ -309,38 +364,9 @@ func set_objective(world_pos: Vector2) -> void:
 		_canvas.add_child(_objective_dot)
 	var map_pos = _world_to_minimap(_objective_pos)
 	_objective_dot.position = map_pos - Vector2(OBJECTIVE_DOT_SIZE / 2, OBJECTIVE_DOT_SIZE / 2)
-	_nudge_labels_off(Rect2(_objective_dot.position, _objective_dot.size))
-
-
-## The objective marker arrives AFTER the labels are placed and moves as the objective changes, so it
-## cannot be reserved up front like the fixed dots. Push any name it lands on out from under it
-## instead — it is the biggest marker on the panel and it was covering "Rivet" on W4.
-func _nudge_labels_off(marker: Rect2) -> void:
-	for i in range(_labels.size()):
-		if i >= _label_rects.size():
-			break
-		var r: Rect2 = _label_rects[i]
-		if not r.intersects(marker):
-			continue
-		var panel := Rect2(_bg.position + Vector2(4, 4), Vector2(MAP_SIZE, MAP_SIZE))
-		var moved := r
-		var guard := 0
-		while guard < 8 and (moved.intersects(marker) or _overlaps_other_label(moved, i)):
-			moved.position.y += r.size.y
-			if moved.position.y + moved.size.y > panel.end.y:
-				moved.position.y = panel.position.y
-			guard += 1
-		if guard >= 8:
-			continue  # nowhere clear to put it; leave it where the author placed it
-		_label_rects[i] = moved
-		_labels[i].position = moved.position
-
-
-func _overlaps_other_label(r: Rect2, skip: int) -> bool:
-	for j in range(_label_rects.size()):
-		if j != skip and _label_rects[j].intersects(r):
-			return true
-	return false
+	## The biggest marker on the panel arrives after the names and moves with the goal: lay them out again around it.
+	_objective_rect = Rect2(_objective_dot.position, _objective_dot.size)
+	_place_poi_labels(_places)
 
 
 func update(player_pos: Vector2) -> void:

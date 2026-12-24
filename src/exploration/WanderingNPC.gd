@@ -85,6 +85,8 @@ const HEAVY_TOP_SPRITE_Y_OFFSET: float = 4.0
 
 func _ready() -> void:
 	add_to_group(Mode7Prompt.INFO_GROUP)
+	## Drawn on the painted ground like the roamers, and like them the tilt laid them flat.
+	add_to_group(Mode7Overlay.PAINTED_BILLBOARD_GROUP)
 	_setup_sprite()
 	_setup_collision()
 	_setup_label()
