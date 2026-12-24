@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ny1bvkte6bqk"
-path="res://.godot/imported/banners.png-6a71133102a7c12e0c00f4e737a2a850.ctex"
+uid="uid://dxl1cl411h1tp"
+path="res://.godot/imported/tutti_suburban.png-b7e8e19904d6bf45ddd458967340de72.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/battle_backdrops/layered/w1_harmonia/banners.png"
-dest_files=["res://.godot/imported/banners.png-6a71133102a7c12e0c00f4e737a2a850.ctex"]
+source_file="res://assets/sprites/muses/tutti_suburban.png"
+dest_files=["res://.godot/imported/tutti_suburban.png-b7e8e19904d6bf45ddd458967340de72.ctex"]
 
 [params]
 

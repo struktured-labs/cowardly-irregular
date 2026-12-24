@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dm8r4fup1iluv"
-path="res://.godot/imported/stalactites.png-fba002395e8e36e41f50b6d778209094.ctex"
+uid="uid://da3xp1bdl5ypx"
+path="res://.godot/imported/rubato_suburban.png-856dd1c880ac6d0e1507a3dee9278378.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/battle_backdrops/layered/w1_cave/stalactites.png"
-dest_files=["res://.godot/imported/stalactites.png-fba002395e8e36e41f50b6d778209094.ctex"]
+source_file="res://assets/sprites/muses/rubato_suburban.png"
+dest_files=["res://.godot/imported/rubato_suburban.png-856dd1c880ac6d0e1507a3dee9278378.ctex"]
 
 [params]
 
