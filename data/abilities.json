@@ -805,7 +805,7 @@
     "type": "support",
     "animation": "buff",
     "mp_cost": 0,
-    "description": "Defer behind your shield: halve incoming damage and bank 1 AP",
+    "description": "Brace behind your shield: halve the damage you take this turn",
     "target_type": "self",
     "effect": "default_stance",
     "damage_reduction": 0.5,
