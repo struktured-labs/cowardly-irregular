@@ -7,6 +7,10 @@ struktured on 2026-12-23: "world 1 art redo is good ship it". Stills: rd_pro__de
     ... harmonia <still without the castle.png> <still with it.png>
 
 The still is raised so the ground starts near native y 104, where fighters stand; the foot is stretched to fill, mostly behind the log strip.
+
+SINCE 2026-12-24 the shipped pictures also carry GROUND FOR THE TOP SEAT (cowir-main 38895), added by hand on top of this
+script's output: a rise on the plains, a mossy boulder, a rock ledge, a raised street with steps. Rerunning this script alone
+would take it away again; the finished PNGs in git are the source.
 """
 from __future__ import annotations
 
