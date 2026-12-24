@@ -88,6 +88,9 @@ func _ready() -> void:
 	_generate_map()
 	# msg 2830: terrain colliders shifted to match the warped render.
 	Mode7Overlay.apply_terrain_collision_alignment(tile_map, mode7_enabled)
+	## After the collider copy is made: the land past the edge is only to look at.
+	if mode7_enabled:
+		_paint_past_the_edge()
 	_setup_transitions()
 	_setup_player()
 	_setup_camera()
@@ -295,6 +298,35 @@ func _generate_map() -> void:
 	## A New Game starts here; "default" stays the fallback for every other arrival, on the west edge of the central forest.
 	spawn_points[NEW_GAME_SPAWN] = Vector2(NEW_GAME_TILE * TILE_SIZE) + Vector2.ONE * (TILE_SIZE / 2.0)
 	spawn_points["default"] = Vector2(80 * TILE_SIZE + TILE_SIZE / 2, 50 * TILE_SIZE + TILE_SIZE / 2)
+
+
+## Cells painted past each side of the map: what the Mode 7 camera can see from its edge (half a screen at zoom 0.85, and a little for its lag).
+const PAST_EDGE := Vector2i(26, 16)
+## Woods, then mountains: why nobody walks further. Sea and desert simply go on.
+const PAST_EDGE_WOODS_DEPTH := 9
+
+
+## The map ended in bare sky: at Harmonia, on the west edge, that was half the first screen of a New Game.
+func _paint_past_the_edge() -> void:
+	if map_rows.is_empty():
+		return
+	for y in range(-PAST_EDGE.y, MAP_HEIGHT + PAST_EDGE.y):
+		for x in range(-PAST_EDGE.x, MAP_WIDTH + PAST_EDGE.x):
+			if x >= 0 and x < MAP_WIDTH and y >= 0 and y < MAP_HEIGHT:
+				continue
+			tile_map.set_cell(Vector2i(x, y), 0, _get_atlas_coords(_char_to_tile_type(past_edge_char(x, y))))
+
+
+## The terrain drawn at a cell outside the map, from the nearest cell inside it.
+func past_edge_char(x: int, y: int) -> String:
+	var nx := clampi(x, 0, MAP_WIDTH - 1)
+	var ny := clampi(y, 0, MAP_HEIGHT - 1)
+	var edge := biome_char_at(nx, ny)
+	if edge == "~" or edge == "s" or edge == "M":
+		return edge
+	if edge == "c":
+		return "~"
+	return "F" if maxi(absi(x - nx), absi(y - ny)) <= PAST_EDGE_WOODS_DEPTH else "M"
 
 
 ## On the road outside Harmonia: inside the monster-free box, three tiles east of the gate's door box: one nearer and a Confirm facing the village reaches the door.
