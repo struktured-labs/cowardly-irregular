@@ -1246,6 +1246,8 @@ const SHIFT_CHECK_SECONDS := 1.0
 const SHIFT_MARGIN_PX := 64.0
 ## One row per villager who keeps hours: {night: bool, make: Callable, node: the villager while they are out}.
 var _shifts: Array = []
+## Villagers who stay out but speak by the hour: [who, lines by day, lines by night].
+var _speaks_by_the_hour: Array = []
 
 
 ## A villager who is only out by night (or only by day). `make` builds them, for the first time and for every later return.
@@ -1276,6 +1278,8 @@ func _change_shift() -> void:
 	if ilm != null and ilm.is_locked():
 		return
 	var night := _night_now()
+	for row in _speaks_by_the_hour:
+		row[0].dialogue_lines = row[2] if night else row[1]
 	for row in _shifts:
 		var out: bool = is_instance_valid(row["node"])
 		if out and row["night"] != night:

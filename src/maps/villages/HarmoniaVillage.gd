@@ -777,6 +777,8 @@ func _setup_npcs() -> void:
 	var _flora_lines: Array = _flora_after_chancellor if _chancellor_gone else ((_flora_post_night if _is_night else _flora_post) if _after_cave_done else (_flora_pre_night if _is_night else _flora_pre))
 	var flower = _create_npc("Flora", "villager", Vector2(25 * TILE_SIZE, 16 * TILE_SIZE), _flora_lines)
 	npcs.add_child(flower)
+	if not _chancellor_gone:
+		_speaks_by_the_hour.append([flower, _flora_post if _after_cave_done else _flora_pre, _flora_post_night if _after_cave_done else _flora_pre_night])
 
 	# === PORTAL GUIDE ===
 

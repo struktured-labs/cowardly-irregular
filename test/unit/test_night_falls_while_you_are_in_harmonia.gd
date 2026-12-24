@@ -11,14 +11,20 @@ const ALWAYS := ["Elder Theron", "Scholar Milo", "Phil the Lost", "Bram Smith"]
 
 var _v: Node2D = null
 var _saved_phase: float = 0.0
+var _saved_constants: Dictionary = {}
+var _saved_story: Dictionary = {}
 
 
 func before_each() -> void:
 	_saved_phase = GameState.day_phase
+	_saved_constants = GameState.game_constants.duplicate(true)
+	_saved_story = GameState.story_flags.duplicate(true)
 
 
 func after_each() -> void:
 	GameState.day_phase = _saved_phase
+	GameState.game_constants = _saved_constants
+	GameState.story_flags = _saved_story
 	InputLockManager.pop_lock("shift_test")
 
 
@@ -108,3 +114,28 @@ func test_dusk_indoors_is_settled_when_you_step_out() -> void:
 	assert_eq(out.count("Lamplighter Tam"), 1, "the lamplighter is out, once")
 	await _ticks_at(Vector2i(38, 5))
 	assert_eq(_out().count("Lamplighter Tam"), 1, "and the clock does not send a second one")
+
+
+func _flora() -> Node:
+	for n in _v.npcs.get_children():
+		if str(n.get("npc_name")) == "Flora":
+			return n
+	return null
+
+
+## She stays out at night, but what she says is the hour's: the same lines a player entering then would hear.
+func test_flora_says_what_the_hour_says() -> void:
+	GameState.story_flags.erase("world1_mordaine_defeated")
+	GameState.game_constants.erase("cutscene_flag_world1_mordaine_defeated")
+	GameState.game_constants["dungeon_flags"] = {}
+	await _enter(NIGHT)
+	var entered_by_night: Array = _flora().dialogue_lines
+	await _enter(DAY)
+	var by_day: Array = _flora().dialogue_lines
+	assert_ne(by_day, entered_by_night, "control: she has lines of her own for the night")
+	GameState.day_phase = NIGHT
+	_v._change_shift()
+	assert_eq(_flora().dialogue_lines, entered_by_night, "night falls and she says the night's")
+	GameState.day_phase = DAY
+	_v._change_shift()
+	assert_eq(_flora().dialogue_lines, by_day, "and the day's in the morning")
