@@ -44,7 +44,25 @@ def lights(img, dark, lit, stained):
                         dst[x, y] = (r, g, b, 255)
                     elif kind == "stained" and b > r + 12:
                         dst[x, y] = GLASS[(x // 3 + y // 4) % 3] + (255,)
+    for rects in (dark,):
+        for rect in rects:
+            whole_panes(dst, rect)
     return out
+
+
+def whole_panes(dst, rect):
+    """Dark wood is close to dark glass in colour, so a raw cut is ragged: redraw it as whole panes between straight bars.
+
+    A row or column belongs to the glass when enough of it was found; the bars are the gaps left between those."""
+    x0, y0, w, h = rect
+    cols = [sum(1 for y in range(y0, y0 + h) if dst[x, y][3]) for x in range(x0, x0 + w)]
+    rows = [sum(1 for x in range(x0, x0 + w) if dst[x, y][3]) for y in range(y0, y0 + h)]
+    keep_x = [c >= 0.5 * max(cols) for c in cols]
+    keep_y = [r >= 0.5 * max(rows) for r in rows]
+    for j in range(h):
+        for i in range(w):
+            on = keep_x[i] and keep_y[j]
+            dst[x0 + i, y0 + j] = ((TOP if j < h * 0.55 else LOW) + (255,)) if on else (0, 0, 0, 0)
 
 
 if __name__ == "__main__":
