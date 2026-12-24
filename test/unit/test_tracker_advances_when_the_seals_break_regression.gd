@@ -50,6 +50,7 @@ func _banner(dragon_count: int, warden: bool, mordaine: bool) -> String:
 	for flag in _LATER:
 		_clear_flag(story, flag)
 	story["rat_king_defeated"] = true
+	story["world1_harmonia_after_cave_complete"] = true  # Theron has shown them the castle
 	story["castle_warden_defeated"] = warden
 	story["world1_mordaine_defeated"] = mordaine
 	GameState.story_flags = story
@@ -68,7 +69,7 @@ func _banner(dragon_count: int, warden: bool, mordaine: bool) -> String:
 
 func test_rat_king_alone_still_names_the_seals() -> void:
 	assert_eq(_banner(0, false, false), "> Break the four dragon seals to open Castle Harmonia",
-		"post-Rat-King, before the dragons, the banner must still name the seals")
+		"after the reveal, before the dragons, the banner must still name the seals")
 
 
 func test_three_dragons_still_names_the_seals() -> void:

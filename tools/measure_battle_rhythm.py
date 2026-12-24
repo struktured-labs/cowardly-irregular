@@ -309,6 +309,12 @@ def main() -> int:
         print("%-40s %s" % (stem, json.dumps(row)), flush=True)
     if only:
         return 0
+    # Solos are confirmed by ear, not measured here: a re-measure must carry them over. If the audio itself was cut,
+    # test_a_solo_sits_on_the_beat_it_names reds and they need setting again.
+    if OUT.exists():
+        for stem, old in json.loads(OUT.read_text())["tracks"].items():
+            if "solos" in old and stem in out:
+                out[stem]["solos"] = old["solos"]
     doc = {
         "_comment": "Per-bed rhythm for music-driven combat intensity, keyed by audio file stem (same key as battle_moods.json). MEASURED from the oggs by tools/measure_battle_rhythm.py (per-20s-window beat-grid comb; method in its docstring). steady: bpm is exact and offset_ms is the downbeat phase from 0, so beat = (pos_ms - offset_ms) / (60000 / bpm). Not steady: bpm is the median, tempo_map lists [window_start_s, bpm], offset_ms is the first downbeat. The file loops to 0, so the clock jumps by loop_beats' fraction at the wrap. Danger raises music pitch_scale up to 1.15, so a real-time beat lasts beat_ms / pitch_scale. beats_per_bar is 3 only where the prompt says waltz/3-4/6-8. grid_strength, downbeat_confidence, tempo_spread_pct, prompt_bpm and check are diagnostics; a row with check wants a listen. PROVISIONAL. Kept out of data/ so its tracks block is not read as bed consumers.",
         "tracks": out,

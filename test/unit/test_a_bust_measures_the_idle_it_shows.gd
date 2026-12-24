@@ -29,8 +29,6 @@ func _used_rect_of(path: String, index: int) -> Rect2i:
 
 func test_a_monster_whose_idle_moved_is_measured_on_its_idle() -> void:
 	var sheets := _sheets()
-	var moved := 0
-	var differs := 0
 	var wrong: Array = []
 	var first_owner := {}
 	var second_faces := 0
@@ -50,17 +48,28 @@ func test_a_monster_whose_idle_moved_is_measured_on_its_idle() -> void:
 					or maxi(absi(shown.size.x - measured.size.x), absi(shown.size.y - measured.size.y)) > SECOND_FACE_SLACK:
 				wrong.append("%s: a second face of %s, but its idle frame %d holds %s against the measured %s (give it its own PNG)" % [id, first_owner[str(e["path"])], start, shown, measured])
 			continue
-		moved += 1
 		var want := _used_rect_of(str(e["path"]), start)
-		if want != _used_rect_of(str(e["path"]), 0):
-			differs += 1
 		var got := HybridSpriteLoader.figure_rect(str(e["path"]))
 		if got != want:
 			wrong.append("%s: measured %s, its idle frame %d holds %s" % [id, got, start, want])
-	assert_gt(moved, 0, "CONTROL: monsters whose idle does not start at frame 0 were found (%d)" % moved)
-	assert_gt(differs, 0, "CONTROL: at least one has a frame 0 unlike its idle, so a frame-0 measure would be wrong")
 	assert_gt(second_faces, 0, "CONTROL: a second face of a shared PNG with its own idle was judged (%d)" % second_faces)
 	assert_eq(wrong, [], "a bust is measured on a frame the monster never idles on: %s" % [wrong])
+
+
+func test_an_idle_moved_off_frame_0_moves_the_measure() -> void:
+	## CONTROL for the arm above: the ghost's redraw (2026-12-23) left no sheet idling off frame 0, so one is moved here and put back.
+	var path := str(_sheets()["cursed_armor"]["path"])
+	HybridSpriteLoader._load_manifest()
+	var idle: Dictionary = HybridSpriteLoader._monster_manifest["cursed_armor"]["animations"]["idle"]
+	var was: Variant = idle["start"]
+	idle["start"] = 13
+	HybridSpriteLoader._figure_rect_cache.erase(path)
+	var got := HybridSpriteLoader.figure_rect(path)
+	idle["start"] = was
+	HybridSpriteLoader._figure_rect_cache.erase(path)
+	assert_ne(_used_rect_of(path, 13), _used_rect_of(path, 0), "CONTROL: the fallen armor fills another box than the standing one")
+	assert_eq(got, _used_rect_of(path, 13), "the bust is measured on the frame the idle starts on")
+	assert_eq(HybridSpriteLoader.figure_rect(path), _used_rect_of(path, 0), "and the sheet is put back")
 
 
 func test_a_monster_idling_on_frame_0_and_a_job_sheet_are_unchanged() -> void:

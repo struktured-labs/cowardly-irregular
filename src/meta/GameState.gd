@@ -408,6 +408,21 @@ func is_story_flag_set(flag_name: String) -> bool:
 	var dflags: Variant = game_constants.get("dungeon_flags", {})
 	return dflags is Dictionary and bool((dflags as Dictionary).get(flag_name, false))
 
+## True once the player may know Castle Harmonia exists: Theron's reveal has played, or a save is already past it (a dragon seal broken, the castle fought in, World 2 open).
+func castle_harmonia_revealed() -> bool:
+	if is_world_unlocked(2):
+		return true
+	for flag in ["world1_harmonia_after_cave_complete", "castle_warden_defeated", "world1_mordaine_defeated"]:
+		if is_story_flag_set(flag):
+			return true
+	if not is_story_flag_set("rat_king_defeated"):
+		return false
+	for flag in ["fire_dragon_defeated", "ice_dragon_defeated", "lightning_dragon_defeated", "shadow_dragon_defeated"]:
+		if is_story_flag_set(flag):
+			return true
+	return false
+
+
 func unlock_next_world() -> void:
 	if worlds_unlocked < 6:
 		worlds_unlocked += 1
