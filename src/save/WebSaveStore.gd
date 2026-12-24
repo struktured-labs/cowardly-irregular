@@ -9,6 +9,7 @@ extends RefCounted
 
 ## Seconds without an answer before the player is told to keep the tab open.
 const ANSWER_SEC := 15.0
+const NO_ANSWER := "no answer"
 
 ## window.cowirSaves. `keep` guards a slot's FIRST save: an engine copy that listed the files before it existed would remove the row.
 const JS := """
@@ -30,16 +31,25 @@ const JS := """
       ok(db);
     };
   }
-  function put(d, path, row, ok, fail) {
+  // One retry on a fresh connection: a browser can drop ours without telling (a phone's tab coming back from the background).
+  function put(d, path, row, ok, fail, retried) {
+    function lost(why) {
+      if (kept[path] !== row) return ok();  // a newer save or a delete took over: this one must not come back
+      if (retried || why === 'QuotaExceededError') return fail(why);
+      try { d.close(); } catch (e) {}
+      if (db === d) db = null;
+      open(function (d2) { put(d2, path, row, ok, fail, true); }, fail);
+    }
     try {
       var tx = d.transaction(STORE, 'readwrite'), st = tx.objectStore(STORE), parts = path.split('/');
       tx.oncomplete = ok;
-      tx.onabort = function () { fail(tx.error ? tx.error.name : 'aborted'); };
+      tx.onabort = function () { lost(tx.error ? tx.error.name : 'aborted'); };
       for (var i = 3; i < parts.length; i++) st.put({ timestamp: row.timestamp, mode: DIR }, parts.slice(0, i).join('/'));
       st.put(row, path);
       if (tx.commit) tx.commit();
-    } catch (e) { db = null; fail(e.name || String(e)); }
+    } catch (e) { lost(e.name || String(e)); }
   }
+  // Known gap: after such a removal the row is missing for up to KEEP_EVERY ms, on a slot's first save only.
   function keep(path, row, until) {
     if (kept[path] !== row || Date.now() > until) { if (kept[path] === row) delete kept[path]; return; }
     open(function (d) {
@@ -78,6 +88,7 @@ const JS := """
 var _js = null  ## window.cowirSaves; a test puts a stand-in here
 var _callback = null  ## held: the page's only reference to it does not keep it alive
 var _waiting: Dictionary = {}  ## {id: Callable(ok: bool, why: String)}
+var _overdue: Dictionary = {}  ## those already told "no answer": a late yes is still passed on, or they would save for ever
 var _next_id: int = 0
 
 
@@ -98,7 +109,7 @@ static func create() -> WebSaveStore:
 	return s
 
 
-## Stores `text` as the file at `user_path`; `done` is called exactly once, with (true, "") when the browser has it.
+## Stores `text` as the file at `user_path`; `done` gets (true, "") when the browser has it, or (false, why). Only "no answer" can be followed by a late (true, "").
 func store(user_path: String, text: String, done: Callable) -> int:
 	_next_id += 1
 	var id := _next_id
@@ -114,7 +125,12 @@ func forget(user_path: String) -> void:
 
 ## No answer in time: the save may still land, but the player must not be told it has.
 func expire(id: int) -> void:
-	_finish(id, false, "no answer")
+	if not _waiting.has(id):
+		return
+	var done: Callable = _waiting[id]
+	_waiting.erase(id)
+	_overdue[id] = done
+	done.call(false, NO_ANSWER)
 
 
 func _on_answer(args: Array) -> void:
@@ -124,18 +140,20 @@ func _on_answer(args: Array) -> void:
 
 
 func _finish(id: int, ok: bool, why: String) -> void:
-	if not _waiting.has(id):
+	var late := _overdue.has(id)
+	var from: Dictionary = _overdue if late else _waiting
+	if not from.has(id):
 		return
-	var done: Callable = _waiting[id]
-	_waiting.erase(id)
-	if done.is_valid():
+	var done: Callable = from[id]
+	from.erase(id)
+	if ok or not late:
 		done.call(ok, why)
 
 
 ## What the player reads when the browser did not store the save.
 static func refusal_text(why: String) -> String:
-	if why == "no answer":
+	if why == NO_ANSWER:
 		return "The browser has not confirmed your save yet — keep this tab open and save again"
 	if why == "QuotaExceededError":
-		return "The browser's storage is full, so this save lasts only until you close the tab"
-	return "The browser did not store your save (%s) — it lasts only until you close the tab" % why
+		return "The browser's storage is full, so this save may be lost when you close the tab"
+	return "The browser did not store your save (%s) — it may be lost when you close the tab" % why

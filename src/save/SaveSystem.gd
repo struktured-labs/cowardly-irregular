@@ -266,15 +266,33 @@ func _announce_saved(slot: int) -> void:
 		save_completed.emit(slot)
 		print("Game saved to slot %d" % slot)
 		return
+	_storing[slot] = Callable()
 	var path := _get_save_path(slot)
 	var id := web_saves.store(path, FileAccess.get_file_as_string(path), _on_browser_answer.bind(slot))
 	get_tree().create_timer(WebSaveStore.ANSWER_SEC, true, false, true).timeout.connect(web_saves.expire.bind(id))
 
 
+## Slots the browser has not answered for: {slot: what to do once it is really saved}.
+var _storing: Dictionary = {}
+
+
+## Runs `then` when the save just made is safe: now, or on the browser's answer. Never if it is refused.
+func after_saved(slot: int, then: Callable) -> void:
+	if _storing.has(slot):
+		_storing[slot] = then
+	else:
+		then.call()
+
+
 func _on_browser_answer(ok: bool, why: String, slot: int) -> void:
+	var then: Callable = _storing.get(slot, Callable())
+	if ok or why != WebSaveStore.NO_ANSWER:
+		_storing.erase(slot)
 	if ok:
 		save_completed.emit(slot)
 		print("Game saved to slot %d" % slot)
+		if then.is_valid():
+			then.call()
 		return
 	push_warning("[SAVE] the browser did not store slot %d: %s" % [slot, why])
 	save_failed.emit(WebSaveStore.refusal_text(why))

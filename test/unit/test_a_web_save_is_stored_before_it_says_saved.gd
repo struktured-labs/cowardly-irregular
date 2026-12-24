@@ -68,7 +68,7 @@ func test_a_refusal_is_told_to_the_player() -> void:
 		_ss.web_saves._on_answer([_page.stored[0][0], false, why])
 		assert_eq(_said.size(), 1, "one message for %s" % why)
 		assert_eq(_said[0][0], "failed", "and it is not 'saved'")
-		assert_true(str(_said[0][1]).contains("until you close the tab"), "it says what the player loses: %s" % str(_said[0][1]))
+		assert_true(str(_said[0][1]).contains("when you close the tab"), "it says what the player loses: %s" % str(_said[0][1]))
 
 
 func test_silence_is_not_success() -> void:
@@ -77,7 +77,33 @@ func test_silence_is_not_success() -> void:
 	assert_eq(_said.size(), 1, "the player hears about it")
 	assert_eq(_said[0][0], "failed", "an unanswered save is not called saved")
 	_ss.web_saves._on_answer([_page.stored[0][0], true, ""])
-	assert_eq(_said.size(), 1, "and a late answer does not contradict it")
+	assert_eq(_said.size(), 2, "a late yes is still told, or the player would save for ever")
+	assert_eq(_said[1], ["saved", SLOT])
+
+
+func test_a_late_no_is_not_told_twice() -> void:
+	_write("c")
+	_ss.web_saves.expire(int(_page.stored[0][0]))
+	_ss.web_saves._on_answer([_page.stored[0][0], false, "AbortError"])
+	assert_eq(_said.size(), 1, "one warning is enough")
+
+
+func test_the_jingle_waits_for_the_browser() -> void:
+	var rung: Array = []
+	_write("j")
+	_ss.after_saved(SLOT, func(): rung.append("refused"))
+	assert_eq(rung, [], "no jingle before the answer")
+	_ss.web_saves._on_answer([_page.stored[0][0], false, "QuotaExceededError"])
+	assert_eq(rung, [], "none for a refused save")
+	_write("k")
+	_ss.after_saved(SLOT, func(): rung.append("stored"))
+	_ss.web_saves._on_answer([_page.stored[1][0], true, ""])
+	assert_eq(rung, ["stored"], "one when it is safe")
+	_ss.web_saves = null
+	_write("l")
+	_ss.after_saved(SLOT, func(): rung.append("disk"))
+	assert_eq(rung, ["stored", "disk"], "at once on a real disk")
+	assert_true(FileAccess.get_file_as_string("res://src/ui/SaveScreen.gd").contains("SaveSystem.after_saved(slot, SoundManager.play_ui_payoff"), "and the save screen asks for it that way")
 
 
 func test_two_saves_get_their_own_answers() -> void:
