@@ -71,7 +71,18 @@ class Game {
     for (let i = 0; i < times; i++) { await this.page.keyboard.press(key); await this.page.waitForTimeout(gap); }
   }
   async must(test, ms, what) { if (!await this.until(test, ms)) throw new Error(`setup: ${what}; last lines: ${this.lines.slice(-4).join(' | ').slice(0, 400)}`); }
-  async title() { await this.page.goto(url); await this.must(() => this.has('Showing title screen'), 90000, 'the title never came'); }
+  // itch shows the game in a frame from another site; localhost framing 127.0.0.1 is that, and the browser keeps its storage apart.
+  async frame() {
+    const outer = url.replace('127.0.0.1', 'localhost') + '/frame.html';
+    await this.page.route('**/frame.html', (r) => r.fulfill({ contentType: 'text/html',
+      headers: { 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Opener-Policy': 'same-origin' },
+      body: `<body style="margin:0"><iframe id="g" src="${url}/" allow="autoplay; fullscreen; gamepad; cross-origin-isolated" style="border:0;width:1280px;height:720px"></iframe>` }));
+    await this.page.goto(outer);
+    await this.page.waitForSelector('#g');
+    await this.page.focus('#g');
+    this.framed = true;
+  }
+  async title() { await (this.framed ? this.frame() : this.page.goto(url)); await this.must(() => this.has('Showing title screen'), 90000, 'the title never came'); }
   async newGame() {
     await this.title();
     for (let i = 0; i < 20 && !this.has('New Game selected'); i++) await this.press('Enter', 1, 2000);
@@ -180,6 +191,21 @@ const scenarios = {
     need(row && row.party > 0 && removed === 0, `a later copy removed the save (removed ${removed}x)`);
     await g.ctx.close();
     return `waited ${ms}ms for the copy, then said saved; still there 25s later, never removed`;
+  },
+  // Inside another site's page, as on itch: does the save survive the closed tab, and what does the browser say to our request?
+  async framed() {
+    const g = await start();
+    g.framed = true;
+    await g.newGame(); await g.toSaveScreen(); await g.save();
+    need(g.has('Game saved to slot'), `never said saved: ${(g.lines.find((l) => l.includes('did not store')) || 'no answer').trim()}`);
+    await g.until(() => g.has('[SAVE] the browser will'), 3000);
+    const kept = (g.lines.find((l) => l.includes('[SAVE] the browser will')) || 'the browser was not asked, or gave no answer').trim();
+    await g.page.close();
+    const again = new Game(g.ctx, await g.ctx.newPage());
+    again.framed = true;
+    need(await again.resumes(), 'the save is gone after closing the tab');
+    await g.ctx.close();
+    return `kept inside another site's page; ${kept}`;
   },
   // Settings, scripts and rules take the same way as a save: change one, close the tab half a second later.
   async settings_kept() {
