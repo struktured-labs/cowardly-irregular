@@ -88,11 +88,11 @@ func _generate_map() -> void:
 		"W............................W",
 		"W............^^.....^^.......W",
 		"W............................W",
-		"W..........XXXXXX............W",
-		"W..........XXXXXX............W",
-		"W............................W",
-		"W............................W",
-		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+		"W..........pppppp............W",
+		"W..........pppppp............W",
+		"W...........pppp.............W",
+		"W...........pppp.............W",
+		"WWWWWWWWWWWWXXXXWWWWWWWWWWWWWW",
 	]
 	# Three stepped work levels (struktured 2026-09-06): upper forge terrace (2) / mid mining terrace (1) / lower yard (0)
 	var height_data: Array[String] = [
@@ -148,6 +148,7 @@ func _char_to_tile_type(char: String) -> int:
 		"F": return TileGeneratorScript.TileType.WALL  # master forge
 		"S": return TileGeneratorScript.TileType.WALL  # steamworks
 		"M": return TileGeneratorScript.TileType.WALL  # miner's tavern
+		"p": return TileGeneratorScript.TileType.VILLAGE_PATH  # the road out to the gate
 		"X": return TileGeneratorScript.TileType.VILLAGE_PATH  # exit
 		_: return TileGeneratorScript.TileType.FLOOR
 
@@ -164,7 +165,7 @@ func _setup_transitions() -> void:
 	exit_trans.target_spawn = "ironhaven_entrance"
 	exit_trans.require_interaction = false
 	exit_trans.position = spawn_points.get("exit", Vector2(448, 640))
-	_setup_transition_collision(exit_trans, Vector2(TILE_SIZE * 6, TILE_SIZE))
+	_setup_transition_collision(exit_trans, Vector2(TILE_SIZE * 4, TILE_SIZE))
 	exit_trans.transition_triggered.connect(_on_transition_triggered)
 	transitions.add_child(exit_trans)
 

@@ -55,6 +55,10 @@ func _get_save_point_position() -> Vector2:
 	return Vector2(16 * TILE_SIZE, 15 * TILE_SIZE)
 
 
+## On the road just inside the south gate.
+const ENTRANCE_CELL := Vector2i(22, 30)
+
+
 ## Harmonia's well: Phil the Lost (28, 21) and his notebook (27, 21) are at its south-east kerb.
 const WELL_CELL := Vector2i(25, 20)
 
@@ -90,12 +94,12 @@ func _generate_map() -> void:
 		"We..gfHHHHHHgdppgggAAAAAggdppgPPPPPPgfgg..eW",
 		"We..ggHHHHHHgdppggfAAAAAggdppgPPPPPPgfgg..eW",
 		"We..ggggggggddppppppppppppppppppggggfggg..eW",
-		"We..gfggggggdd^^FFFFFFFFggd^^gggfffgfggg..eW",
-		"We..ggIIIIIIgdppFFFFFFFFggdppGGGGGGgfggg..eW",
-		"We..ggIIIIIIgdppFFFFFFFFggdppGGGGGGggfgg..eW",
-		"We..ggIIIIIIgdppFFFFFFFFggdppGGGGGGggfgg..eW",
-		"We..gfIIIIIIgdppFFFFFFFFggdppGGGGGGgfgfg..eW",
-		"We..ggggggggddppFFFFFFFFggdppggggggggfgg..eW",
+		"We..gfggggggdd^^ppppppppggd^^gggfffgfggg..eW",
+		"We..ggIIIIIIgdppppppppppggdppGGGGGGgfggg..eW",
+		"We..ggIIIIIIgdppppppppppggdppGGGGGGggfgg..eW",
+		"We..ggIIIIIIgdppppFFFFppggdppGGGGGGggfgg..eW",
+		"We..gfIIIIIIgdppppFFFFppggdppGGGGGGgfgfg..eW",
+		"We..ggggggggddppppppppppggdppggggggggfgg..eW",
 		"We..gfggggggddppppppppppppppppppgggfgfgg..eW",
 		"We..gggggggggdppggggfffggggggdpppppggfgg..eW",
 		"We..gfHHHHHHgdppgfgfggggfggdppggBBBBBfgg..eW",
@@ -108,13 +112,13 @@ func _generate_map() -> void:
 		"We..gfggHHHHHgdppggggggggfggfgggfffgfgfg..eW",
 		"We..ggggHHHHHgdppgfgggggggggggggfffggfgg..eW",
 		"We..ggffggggggddpppppppppppggfggggggfggg..eW",
-		"We..ggggffggggddppXXXXXXXXdppgggggggfggg..eW",
-		"We..ggggggffggddppXXXXXXXXdppgffgggfgggg..eW",
-		"We..gfggggggggdddddddddddddppggggggfgggg..eW",
-		"We........................................eW",
-		"We........................................eW",
-		"WeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeW",
-		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+		"We..ggggffggggddppppppppppdppgggggggfggg..eW",
+		"We..ggggggffggddppppppppppdppgffgggfgggg..eW",
+		"We..gfggggggggddddddppppdddppggggggfgggg..eW",
+		"We.................dppppd.................eW",
+		"We.................dppppd.................eW",
+		"WeeeeeeeeeeeeeeeeeeWppppWeeeeeeeeeeeeeeeeeeW",
+		"WWWWWWWWWWWWWWWWWWWWXXXXWWWWWWWWWWWWWWWWWWWW",
 	]
 	# Elevation: castle approach (2) / town (1) / market + gate (0); cliffs are DERIVED, stairs are the '^' cells above
 	var height_data: Array[String] = [
@@ -168,8 +172,8 @@ func _generate_map() -> void:
 
 	_build_derived_layers(map_data, height_data)
 
-	# Entrance spawn, CENTRED in cell (23,24): a cell corner would touch the row-22 cliff faces (spawn-overlap ratchet)
-	spawn_points["entrance"] = Vector2(23 * TILE_SIZE + TILE_SIZE / 2, 24 * TILE_SIZE + TILE_SIZE / 2)
+	# You arrive just inside the south gate, on the road, three tiles clear of the exit.
+	spawn_points["entrance"] = Vector2(ENTRANCE_CELL * TILE_SIZE) + Vector2(TILE_SIZE / 2.0, TILE_SIZE / 2.0)
 	spawn_points["default"] = spawn_points["entrance"]
 	# Bar exit spawn (in front of The Dancing Lantern)
 	spawn_points["bar_exit"] = Vector2(37 * TILE_SIZE + TILE_SIZE / 2, 21 * TILE_SIZE + TILE_SIZE / 2)
@@ -190,7 +194,7 @@ func _char_to_tile_type(char: String) -> int:
 		"d": return TileGeneratorScript.TileType.VILLAGE_DIRT
 		"f": return TileGeneratorScript.TileType.VILLAGE_FLOWER
 		"e": return TileGeneratorScript.TileType.VILLAGE_HEDGE
-		"F": return TileGeneratorScript.TileType.WATER
+		"F": return TileGeneratorScript.TileType.VILLAGE_PATH  # under the fountain's basin, which blocks it (_block_cells)
 		"X": return TileGeneratorScript.TileType.VILLAGE_PATH  # Exit is also cobblestone
 		"^", "/": return TileGeneratorScript.TileType.VILLAGE_PATH  # stair/ramp ground; elevation lives in height_data
 		_: return TileGeneratorScript.TileType.VILLAGE_GRASS
@@ -202,6 +206,11 @@ func _get_atlas_coords(tile_type: int) -> Vector2i:
 	return Vector2i(tile_id % 5, tile_id / 5)
 
 
+## The town wall and the hedge. F is the fountain's basin, which the fountain's own art covers.
+func _get_ground_art_tile_letters() -> String:
+	return "We"
+
+
 func _setup_transitions() -> void:
 	# Exit back to overworld
 	var exit_trans = AreaTransitionScript.new()
@@ -209,8 +218,8 @@ func _setup_transitions() -> void:
 	exit_trans.target_map = "overworld"
 	exit_trans.target_spawn = "village_entrance"
 	exit_trans.require_interaction = false  # Auto-exit on touch
-	exit_trans.position = spawn_points.get("exit", Vector2(736, 896))
-	_setup_transition_collision(exit_trans, Vector2(TILE_SIZE * 8, TILE_SIZE))
+	exit_trans.position = spawn_points.get("exit", Vector2(704, 1072))
+	_setup_transition_collision(exit_trans, Vector2(TILE_SIZE * 4, TILE_SIZE))
 	exit_trans.transition_triggered.connect(_on_transition_triggered)
 	transitions.add_child(exit_trans)
 
@@ -335,10 +344,11 @@ func _setup_buildings() -> void:
 	fountain.tree_type = "cherry"
 	fountain.art_world = tile_generator._get_sheet_key()
 	fountain.art_village = VillageProp.village_art_key(_get_area_id())
-	## Centred in the 8x6 pond (cols 16-23, rows 9-14); its press area is the pond plus half a tile, so any shore cell reaches it.
+	## Its basin is the solid F block (cols 18-21, rows 12-13) in the paved square; the press area reaches every cell around that block.
 	fountain.position = Vector2(20 * TILE_SIZE, 12 * TILE_SIZE)
-	fountain.reach_tiles = Vector2(9, 7)
+	fountain.reach_tiles = Vector2(6, 6)
 	buildings.add_child(fountain)
+	_block_cells(Rect2i(18, 12, 4, 2))
 
 	# === TIER DRESSING (CrossCode pass 2026-08-21) ===
 	# Castle approach (tier 2): lamps flank the top path, trees soften the corners
@@ -363,6 +373,9 @@ func _setup_buildings() -> void:
 	_add_prop(VillagePropScript.Kind.BARREL, Vector2i(30, 28))
 	_add_lamp_post(Vector2i(15, 29))
 	_add_lamp_post(Vector2i(28, 29))
+	# The south gate: a lamp each side of the road that runs out through hedge and wall
+	_add_lamp_post(Vector2i(18, 31))
+	_add_lamp_post(Vector2i(25, 31))
 	## LAST, so every door and building node it must defer to already exists. Roofs alternate so a
 	## row of identical blocks reads as separate houses -- the cheapest variety a SNES town buys.
 	_spawn_building_art(BUILDING_ART)

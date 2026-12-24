@@ -65,9 +65,9 @@ func test_no_fixed_villager_stands_on_unwalkable_ground() -> void:
 	assert_eq(offenders, [], "a villager is authored with a foot on unwalkable ground: %s" % [offenders])
 
 
-## CONTROL: the check sees the defect it exists for. Milo's OLD spot straddles the pond's edge.
+## CONTROL: the check sees the defect it exists for: a foot half on the fountain's basin, as Milo's old spot was on the pond.
 func test_the_old_spot_is_caught() -> void:
 	var v := _village(VILLAGES + "/HarmoniaVillage.tscn")
-	var foot := Vector2(24 * 32, 10 * 32) + Vector2(0, 8)
+	var foot := Vector2(22 * 32, 12 * 32) + Vector2(0, 8)
 	assert_false(v._is_cell_walkable(Vector2i(floori((foot.x - HALF) / 32.0), floori(foot.y / 32.0))),
-		"CONTROL: the old spot's left half is on the pond")
+		"CONTROL: the spot's left half is on the basin")
