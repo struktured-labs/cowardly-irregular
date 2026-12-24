@@ -71,10 +71,10 @@ func test_a_slime_battle_opens_past_the_fold_on_one_player() -> void:
 		"slime battle opened at %.2f s, inside the %.1f s fold where the ending plays over the opening" % [pos, BLEND])
 	assert_lt(pos, BLEND + 1.0,
 		"slime battle opened at %.2f s — past the fold, but not a leaked field-bed position" % pos)
-	var path: String = str(SoundManager._music_player.stream.resource_path) if SoundManager._music_player.stream else ""
+	var path: String = SoundManager.bed_of(SoundManager._music_player.stream).resource_path if SoundManager._music_player.stream else ""
 	assert_true(path.ends_with("battle_slime.ogg"), "the live stream is %s, not the slime bed" % path)
 	if SoundManager._music_player_b.playing and SoundManager._music_player_b.stream:
-		var other: String = str(SoundManager._music_player_b.stream.resource_path)
+		var other: String = SoundManager.bed_of(SoundManager._music_player_b.stream).resource_path
 		assert_false(other.ends_with("battle_slime.ogg"),
 			"a second player is also on battle_slime (%s) — two segments of the same bed" % other)
 
@@ -87,7 +87,7 @@ func test_a_slime_battle_opens_past_the_fold_on_one_player() -> void:
 	assert_false(SoundManager._ambient_player.playing, "ambient is still playing under the slime theme")
 	assert_gte(SoundManager._music_player.get_playback_position(), BLEND - 0.05,
 		"the slime bed fell back into the fold")
-	var stream: AudioStream = SoundManager._music_player.stream
+	var stream: AudioStream = SoundManager.bed_of(SoundManager._music_player.stream)
 	assert_true(stream is AudioStreamOggVorbis and (stream as AudioStreamOggVorbis).loop,
 		"the bed must keep looping")
 	assert_almost_eq((stream as AudioStreamOggVorbis).loop_offset, 0.0, 0.001,
@@ -170,7 +170,7 @@ func test_each_rebuilt_bed_opens_past_its_fold() -> void:
 			"%s opened at %.2f s, inside the %.1f s fold" % [key, pos, BLEND])
 		assert_lt(pos, BLEND + 1.0,
 			"%s opened at %.2f s — past the fold, or a leaked position" % [key, pos])
-		var stream: AudioStream = SoundManager._music_player.stream
+		var stream: AudioStream = SoundManager.bed_of(SoundManager._music_player.stream)
 		assert_true(stream is AudioStreamOggVorbis and (stream as AudioStreamOggVorbis).loop,
 			"%s must keep looping so the wrap can use the blend" % key)
 		assert_almost_eq((stream as AudioStreamOggVorbis).loop_offset, 0.0, 0.001,
