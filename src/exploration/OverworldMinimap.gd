@@ -279,10 +279,13 @@ func _place_poi_labels(pending: Array) -> void:
 			best = []
 			for i in order.size():
 				best.append([order[i], _label_rects[i]])
+	## Both lists in one order: the nudge away from the player pairs them by index.
 	_label_rects.clear()
+	_labels.clear()
 	for placed in best:
 		(placed[0]["label"] as Label).position = placed[1].position
 		_label_rects.append(placed[1])
+		_labels.append(placed[0]["label"])
 
 
 ## The free spot nearest a dot: right of it, under or over it, or left of it, pixel by pixel up and down.
@@ -316,7 +319,6 @@ func _poi_label(label_text: String, color: Color) -> Label:
 	lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.add_child(lbl)
-	_labels.append(lbl)
 	return lbl
 
 
