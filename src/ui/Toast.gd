@@ -13,6 +13,7 @@ const DANGER_COLOR := Color(1.0, 0.4, 0.4)
 const STACK_ROW_HEIGHT := 48.0
 const BASE_Y := 80.0
 const FONT_SIZE := 20
+const PLATE_COLOR := Color(0.05, 0.05, 0.09, 0.82)
 # The band a single-line toast occupies. STACK_ROW_HEIGHT - LINE_BAND is the gap between rows.
 const LINE_BAND := 40.0
 # Tick 206: hard cap on visible stack so a burst of events (corruption cascade, status proc storm) can't fill the screen. Newer events are usually more relevant — evict oldest.
@@ -247,10 +248,24 @@ static func show(parent: Node, text: String, color: Color = DEFAULT_COLOR, hold_
 	parent.add_child(layer)
 	_active_layers.append(layer)
 
+	## Without a plate the words ran straight across HP bars and menu rows (cowir-ai's web shots, 2026-12-24). It fills the toast's own rect, so nothing seats differently.
+	var plate := Panel.new()
+	plate.name = "Plate"
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var face := StyleBoxFlat.new()
+	face.bg_color = PLATE_COLOR
+	face.set_corner_radius_all(3)
+	plate.add_theme_stylebox_override("panel", face)
+	plate.position = Vector2(x, y)
+	plate.size = Vector2(w, band_h)
+	plate.modulate.a = 0.0
+	layer.add_child(plate)
+
 	var shadow := Label.new()
 	shadow.name = "Shadow"
 	shadow.text = text
 	shadow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	shadow.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	shadow.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	shadow.position = Vector2(x + 2, y + 2)
 	shadow.add_theme_font_size_override("font_size", px)
@@ -277,6 +292,7 @@ static func show(parent: Node, text: String, color: Color = DEFAULT_COLOR, hold_
 	label.name = "Text"
 	label.text = text
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.position = Vector2(x, y)
 	label.size = Vector2(w, band_h)
@@ -291,9 +307,11 @@ static func show(parent: Node, text: String, color: Color = DEFAULT_COLOR, hold_
 	layer.set_meta("toast_tween", tween)
 	tween.tween_property(label, "modulate:a", 1.0, 0.3)
 	tween.parallel().tween_property(shadow, "modulate:a", 1.0, 0.3)
+	tween.parallel().tween_property(plate, "modulate:a", 1.0, 0.3)
 	tween.tween_interval(hold_s)
 	tween.tween_property(label, "modulate:a", 0.0, 0.5)
 	tween.parallel().tween_property(shadow, "modulate:a", 0.0, 0.5)
+	tween.parallel().tween_property(plate, "modulate:a", 0.0, 0.5)
 	# Tick 205: drop layer from active list as it fades — next toast won't inherit a stale slot.
 	tween.tween_callback(func(): _active_layers.erase(layer))
 	tween.tween_callback(func(): resume_waiting(layer.get_viewport()) if layer.is_inside_tree() else null)
