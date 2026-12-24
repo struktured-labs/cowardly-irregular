@@ -494,6 +494,10 @@ func button_name_for_action(action: String, device_name: String = "") -> String:
 ## pad were connected. Without it the pad branch is unreachable headless, and a mutation deleting the
 ## whole non-face lookup stayed GREEN — measured, which is why the parameter exists.
 func hint_for_action(action: String, device_name: String = "") -> String:
+	if device_name == "" and RealPads.touch_only():
+		var spoken: Array = _pad_indices_for(action)
+		if not spoken.is_empty() and RealPads.touch_words.has(int(spoken[0])):
+			return str(RealPads.touch_words[int(spoken[0])])
 	if device_name != "" or not RealPads.none():
 		var g := glyph_for_action(action, device_name)
 		if g != "?" and g != "":

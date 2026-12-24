@@ -1121,6 +1121,22 @@ func _speed_button(pressed: bool) -> void:
 		_toggle_battle_speed()
 
 
+## On a phone the hint bar has nothing to add, so it goes and the log strip takes its room; a queue readout brings it back.
+var _hint_bar_yields := false
+
+func _let_the_touch_buttons_speak() -> void:
+	if not RealPads.touch_pad and not _hint_bar_yields:
+		return
+	var bar := get_node_or_null("UI/InputHintBar") as CanvasItem
+	var label := bar.get_node_or_null("HintLabel") as Label if bar else null
+	if label == null or _hud_retired:
+		return
+	var yields := RealPads.touch_only() and label.text == ""
+	if yields != _hint_bar_yields:
+		_hint_bar_yields = yields
+		bar.visible = not yields
+
+
 func _tick_speed_hold() -> void:
 	if _speed_hold_start_ms < 0 or _speed_hold_fired:
 		return
@@ -5456,6 +5472,8 @@ func _process(delta: float) -> void:
 
 	_tick_speed_hold()
 
+	_let_the_touch_buttons_speak()
+
 	_process_weather_layer(delta)
 
 	if _battle_ended and not managed_by_game_loop:
@@ -5999,7 +6017,7 @@ func _on_selection_turn_started(combatant: Combatant) -> void:
 		# Play da-ding sound for player turn
 		SoundManager.play_ui("player_turn")
 		if combatant.current_ap > 0:
-			_show_hint("advance", "You have %d AP! Press %s to queue extra actions." % [combatant.current_ap, Win98Menu.REMOTE_ADVANCE if Win98Menu.remote_only() else InputProfileManager.hint_for_action("battle_advance")])
+			_show_hint("advance", "You have %d AP! Press %s to queue extra actions." % [combatant.current_ap, Win98Menu.REMOTE_ADVANCE if Win98Menu.remote_only() else ("Advance" if RealPads.touch_only() else InputProfileManager.hint_for_action("battle_advance"))])
 			TutorialHints.show(self, "advance_defer")
 		# BDFFHD signature step-out toward the enemies — clear who's-up cue.
 		_step_active_pc(combatant, true)

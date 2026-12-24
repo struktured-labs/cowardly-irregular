@@ -14,6 +14,15 @@ class_name TextScale
 ## change applies on next menu rebuild.
 
 # Tick 223: floor at 1 so a tiny base × 0 scale doesn't crash font rendering. Rounds to int because font sizes are integers. Autoload is looked up via the scene-tree root (Engine.has_singleton matches NATIVE singletons only — see test_no_engine_has_singleton.gd lint).
+## A phone draws the whole picture small, so while its buttons show text is at least this large, whatever Text Size says:
+## a factor, and a smallest size in picture pixels. VirtualGamepad sets both from the screen; 0 is off, everywhere else.
+static var touch_factor := 0.0
+static var touch_min_px := 0
+## Below this a base is no font size: a damage number's glyph pixel is 3, and the floor made it 20 (phone run, 2026-12-24).
+const SMALLEST_FONT := 7
+## A row a thumb can hit, in picture pixels.
+static var touch_row_px := 0
+
 static func scaled(base: int) -> int:
 	var scale: float = 1.0
 	var tree := Engine.get_main_loop() as SceneTree
@@ -21,7 +30,8 @@ static func scaled(base: int) -> int:
 		var gs = tree.root.get_node_or_null("GameState")
 		if gs and "text_size_scale" in gs:
 			scale = float(gs.text_size_scale)
-	return max(1, int(round(float(base) * scale)))
+	var smallest: int = touch_min_px if base >= SMALLEST_FONT else 1
+	return maxi(maxi(1, smallest), int(round(float(base) * maxf(scale, touch_factor))))
 
 ## Apply the current scale to a node's font, from a base captured ONCE on the node itself.
 ## Lifted out of BattleScene so every persistent surface shares one implementation.

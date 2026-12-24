@@ -2741,7 +2741,7 @@ func _capture_background() -> void:
 	# Wait one frame for the viewport to be fully rendered
 	await get_tree().process_frame
 
-	var img = viewport.get_texture().get_image()
+	var img = VirtualGamepadClass.crop_to_picture(viewport.get_texture().get_image())
 	if img:
 		# Check if the captured image is mostly black/blank (pre-overworld)
 		var sample_colors: Array[Color] = []

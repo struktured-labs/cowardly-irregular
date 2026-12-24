@@ -6925,7 +6925,7 @@ func _screenshot_cue(landed: bool) -> void:
 func _take_screenshot() -> void:
 	"""Save a screenshot to user://screenshots/ with timestamp"""
 	var tex: ViewportTexture = get_viewport().get_texture() if get_viewport() else null
-	var img: Image = tex.get_image() if tex else null
+	var img: Image = VirtualGamepadClass.crop_to_picture(tex.get_image()) if tex else null
 	if not img:
 		print("[SCREENSHOT] Failed to capture viewport")
 		if Toast:
