@@ -8,7 +8,7 @@ class_name OverworldMinimap
 const MAP_SIZE: float = 120.0  # Minimap display size in pixels
 const LEGEND_FONT_SIZE := 14
 const LABEL_FONT_SIZE := 7
-const LABEL_LINES_AWAY := 6  ## half lines a name may stand above or below its dot
+const LABEL_REACH_PX := 27  ## how far above or below its dot a name may stand; tried pixel by pixel, the gaps are that tight
 const LEGEND_PITCH := 14  ## the authored row pitch; it grows with the legend's font so rows never overlap
 var _legend_rows: Array = []  ## [dot, label] per row, re-laid-out on a Text Size change
 var _legend_origin := Vector2.ZERO
@@ -271,9 +271,9 @@ func _place_poi_label(map_pos: Vector2, label_text: String, color: Color) -> voi
 	var right := map_pos + Vector2(DOT_SIZE, -4)
 	var pos := Vector2(clampf(right.x, panel.position.x, panel.end.x - est.x), clampf(right.y, panel.position.y, panel.end.y - est.y))
 	var best := INF
-	for line in range(-LABEL_LINES_AWAY, LABEL_LINES_AWAY + 1):
+	for dy in range(-LABEL_REACH_PX, LABEL_REACH_PX + 1):
 		for x in [right.x, map_pos.x - est.x / 2.0, map_pos.x - DOT_SIZE - est.x, panel.end.x - est.x, panel.position.x]:
-			var at := Rect2(Vector2(x, right.y + line * est.y / 2.0), est)
+			var at := Rect2(Vector2(x, right.y + dy), est)
 			if not panel.encloses(at) or _overlaps_placed_label(at):
 				continue
 			var away: float = map_pos.distance_to(map_pos.clamp(at.position, at.end)) + (0.0 if x == right.x else 1.0)
