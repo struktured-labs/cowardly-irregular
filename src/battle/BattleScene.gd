@@ -5000,11 +5000,11 @@ func _on_battle_started() -> void:
 	# Back/LB/RB and Share/L1/R1. Same defect as the hint bar these two sit beneath.
 	if Win98Menu.remote_only():
 		_show_hint("autobattle", "Choose Auto in the menu and that character's rules play the turn.")
-		_show_hint("controls", "Defer is in the menu (skip, +1 AP) | %s = Advance (queue extra actions)" % Win98Menu.REMOTE_ADVANCE)
+		_show_hint("controls", "Defer is in the menu (skip, half damage, keeps AP) | %s = Advance (queue extra actions)" % Win98Menu.REMOTE_ADVANCE)
 	else:
 		_show_hint("autobattle", "Press %s or F6 to enable Autobattle for all characters!"
 			% InputProfileManager.hint_for_action("battle_toggle_auto"))
-		_show_hint("controls", "%s = Defer (skip, +1 AP) | %s = Advance (queue extra actions)"
+		_show_hint("controls", "%s = Defer (skip, half damage, keeps AP) | %s = Advance (queue extra actions)"
 			% [InputProfileManager.hint_for_action("battle_defer"),
 				InputProfileManager.hint_for_action("battle_advance")])
 
