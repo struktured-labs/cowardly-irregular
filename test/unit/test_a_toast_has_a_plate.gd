@@ -40,6 +40,7 @@ func test_every_toast_stands_on_a_plate_as_big_as_its_words() -> void:
 				return
 			assert_lt(plate.get_index(), words.get_index(), "drawn under the words")
 			assert_true(plate.get_global_rect().grow(0.5).encloses(words.get_global_rect()), "at %.0f%% the plate %s holds the words %s" % [scale * 100.0, str(plate.get_global_rect()), str(words.get_global_rect())])
+			assert_true(plate.get_global_rect().grow(0.5).encloses((live.get_node("Shadow") as Label).get_global_rect()), "and their shadow, which stuck out by 2 px")
 			assert_true(Toast._rect_of(live).grow(0.5).encloses(plate.get_global_rect()), "and takes no more room than the toast already claims")
 			assert_eq(plate.mouse_filter, Control.MOUSE_FILTER_IGNORE, "a click goes through it")
 			assert_gt((plate.get_theme_stylebox("panel") as StyleBoxFlat).bg_color.a, 0.7, "dark enough to read on")
