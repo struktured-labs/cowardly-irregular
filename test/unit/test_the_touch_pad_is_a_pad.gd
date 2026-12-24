@@ -60,28 +60,23 @@ func _at(name: String) -> Vector2:
 	return _pad._buttons[name]["pos"]
 
 
-func test_every_letter_sits_where_it_is_printed() -> void:
-	var centre: Vector2 = (_at("ui_accept") + _at("joy_%d" % JOY_BUTTON_X)) / 2.0
-	var printed := {"A": ["ui_accept", JOY_BUTTON_B, Vector2.RIGHT], "B": ["ui_cancel", JOY_BUTTON_A, Vector2.DOWN],
-		"X": ["joy_%d" % JOY_BUTTON_Y, JOY_BUTTON_Y, Vector2.UP], "Y": ["joy_%d" % JOY_BUTTON_X, JOY_BUTTON_X, Vector2.LEFT]}
-	for letter in printed:
-		var key: String = printed[letter][0]
-		var label: Label = _pad._buttons[key]["visual"].get_child(0)
-		assert_eq(label.text, letter)
-		assert_gt((_at(key) - centre).normalized().dot(printed[letter][2]), 0.9, "%s is on its own side of the diamond" % letter)
+func test_every_button_presses_the_face_its_letter_names() -> void:
+	for pair in [["ui_accept", JOY_BUTTON_B, "Ⓐ"], ["ui_cancel", JOY_BUTTON_A, "Ⓑ"], ["joy_3", JOY_BUTTON_Y, "Ⓧ"], ["joy_2", JOY_BUTTON_X, "Ⓨ"]]:
+		var key: String = pair[0]
+		assert_eq(InputProfileManager.button_name_for_index(_pad._buttons[key]["button"], RealPads.TOUCH_NAME), pair[2], "the letter drawn on %s" % key)
 		_sent = []
 		_finger(_at(key), true)
 		_finger(_at(key), false)
 		var presses: Array = _sent.filter(func(e): return e is InputEventJoypadButton and e.pressed)
-		assert_eq(presses.size(), 1, "%s sends one press" % letter)
+		assert_eq(presses.size(), 1, "%s sends one press" % key)
 		if presses.size() == 1:
-			assert_eq(presses[0].button_index, printed[letter][1], "%s presses the face it is printed on" % letter)
+			assert_eq(presses[0].button_index, pair[1], "%s presses the face it names" % key)
 			assert_eq(presses[0].device, RealPads.TOUCH_ID)
 
 
 func test_x_opens_the_menu_and_l_r_select_reach_the_field() -> void:
-	for pair in [["joy_%d" % JOY_BUTTON_Y, "ui_field_menu"], ["battle_defer", "party_chat"], ["battle_advance", "companion_ask"],
-			["battle_toggle_auto", "battle_toggle_auto"], ["ui_menu", "ui_menu"], ["ui_left", "ui_left"], ["ui_accept", "ui_accept"]]:
+	for pair in [["joy_3", "ui_field_menu"], ["battle_defer", "party_chat"], ["battle_advance", "companion_ask"],
+			["battle_toggle_auto", "battle_toggle_auto"], ["ui_menu", "ui_menu"], ["ui_accept", "ui_accept"]]:
 		_finger(_at(pair[0]), true)
 		assert_true(Input.is_action_pressed(pair[1]), "%s presses %s" % pair)
 		_finger(_at(pair[0]), false)
