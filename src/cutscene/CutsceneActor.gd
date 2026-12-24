@@ -11,6 +11,9 @@ enum Dir { DOWN = 0, LEFT = 1, RIGHT = 2, UP = 3 }
 const FRAME_SIZE: int = 32
 const MONSTER_SHEET: String = "res://assets/sprites/monsters/overworld/%s.png"
 const MONSTER_HEIGHT_PX: float = 64.0
+## Mode7Overlay.player_display_size, and the zoom apply_camera gives a tilted map.
+const TILT_HEIGHT_PX: float = 120.0
+const TILT_ZOOM: float = 0.85
 ## A drawn kneeling pose at map size (one frame, facing as the standing figure looks down-screen). Whoever has none sinks as before.
 const KNEEL_SHEET: String = "res://assets/sprites/monsters/overworld/kneel/%s.png"
 const BUBBLE_MAX_WIDTH: float = 128.0
@@ -103,7 +106,15 @@ static func build(id: String, spec: Dictionary) -> CutsceneActor:
 			a._kneel_mirrored_when = Dir.RIGHT if str(row.get("drawn_facing", "right")) == "left" else Dir.LEFT
 	a.set_facing_name(str(spec.get("facing", "down")))
 	a.z_index = 5
+	if Mode7Overlay.is_active:
+		a.stand_up_on_the_tilt()
 	return a
+
+
+## On a tilted overworld the shader smears a flat figure across the ground: be drawn upright, as tall as the drawn player.
+func stand_up_on_the_tilt() -> void:
+	set_meta(Mode7Overlay.BILLBOARD_SCALE_META, TILT_HEIGHT_PX / (float(_frame_px) * TILT_ZOOM))
+	add_to_group(Mode7Overlay.BILLBOARD_GROUP)
 
 
 ## A party member's walk sheet as worn in `world` (-1: the world the player is in).
