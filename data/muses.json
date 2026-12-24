@@ -1,5 +1,5 @@
 {
-	"_comment": "THE Muse roster (issue #502), shared by both ways a Muse shows up: a Bard's petition (MuseSystem.answer, after a petition song/Riff resolves) and the music cameo (MusicMechanics.roll_cameo, picked from the battle track's lead instrument via data/music_mechanics.json instrument_muse). Names and the Dolce/Brava lines are cowir-story's. Every number is PROVISIONAL. petition: the Bard songs that can call a Muse, and the chance per cast. WHO answers is the song playing, never the spell (struktured 2026-12-23). status is applied by MuseSystem.apply: regen/blind/silence as statuses, attack_up/magic_up as party buffs, defense_down/speed_down as debuffs, heal as a % max-HP heal; a status on a boss becomes defense_down.",
+	"_comment": "THE Muse roster (issue #502), shared by both ways a Muse shows up: a Bard's petition (MuseSystem.answer, after a petition song/Riff resolves) and the music cameo (MusicMechanics.roll_cameo, picked from the battle track's lead instrument via data/music_mechanics.json instrument_muse). Names and the Dolce/Brava lines are cowir-story's. Every number is PROVISIONAL. petition: the Bard songs that can call a Muse, and the chance per cast. WHO answers is the song playing, never the spell (struktured 2026-12-23). status is applied by MuseSystem.apply: regen/blind/silence as statuses, attack_up/magic_up as party buffs, defense_down/attack_down/speed_down as debuffs, heal as a % max-HP heal; a status on a boss becomes defense_down.",
 	"petition": {"songs": ["lullaby", "battle_hymn", "riff", "discord"], "chance": 0.25},
 	"muses": {
 		"dolce": {
@@ -26,7 +26,7 @@
 			"target": "enemies",
 			"status": "blind",
 			"duration": 2,
-			"instrument": "slide_whistle",
+			"instrument": "flute",
 			"line": "Glissy plays one wrong note. Nobody sees it coming."
 		},
 		"basso": {
@@ -73,6 +73,15 @@
 			"duration": 2,
 			"instrument": "triangle",
 			"line": "Caesura strikes the triangle once. The foes forget their lines."
+		},
+		"sforza": {
+			"name": "Sforza",
+			"creature": "shaggy goat",
+			"target": "enemies",
+			"status": "attack_down",
+			"duration": 2,
+			"instrument": "guitar",
+			"line": "Sforza kicks the door in. The foes lose their nerve."
 		}
 	}
 }

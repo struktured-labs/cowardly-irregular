@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://nptpj1ermqnv"
-path="res://.godot/imported/far.png-a5d9fabebc4358aff8bf472443d1bda9.ctex"
+uid="uid://852ekrvjrccu"
+path="res://.godot/imported/sforza.png-78063e661fe71cb15fe3974265778619.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/battle_backdrops/layered/w1_plains/far.png"
-dest_files=["res://.godot/imported/far.png-a5d9fabebc4358aff8bf472443d1bda9.ctex"]
+source_file="res://assets/sprites/muses/sforza.png"
+dest_files=["res://.godot/imported/sforza.png-78063e661fe71cb15fe3974265778619.ctex"]
 
 [params]
 

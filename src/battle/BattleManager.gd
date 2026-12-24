@@ -27,6 +27,8 @@ signal round_started(round_num: int)
 signal round_ended(round_num: int)
 ## #502 Muses: a Muse appeared (a Bard's petition answered, or a music cameo); the cameo banner and staging listen here.
 signal muse_answered(muse_id: String, targets: Array)
+## A Muse is coming: the scene brings her on at the song's next solo and calls muse_lands on its first beat.
+signal muse_booked
 signal damage_dealt(target: Combatant, amount: int, is_crit: bool, element: String, elemental_mod: float)
 signal attack_missed(target: Combatant)
 ## A basic attack's strike `index` (0-based) of `count` is about to resolve; the scene times each strike's number to its own beat.
@@ -664,6 +666,7 @@ func start_battle(players: Array[Combatant], enemies: Array[Combatant]) -> void:
 	current_round = 0
 	_stolen_items = []
 	MusicMechanics.begin_battle()  # #502: forget the last fight's mood and cameo
+	_booked_how = ""
 	_beat_bonus.clear()
 	autogrind_retreat = false
 	_retreat_escape_round = -1
@@ -1583,6 +1586,7 @@ func _cleanup_battle() -> void:
 	selection_index = 0
 	current_combatant = null
 	_filling_repeat = false
+	_booked_how = ""
 	volatility = null
 	# state stuck at VICTORY/DEFEAT forever without this — every != INACTIVE gate (toasts, spotlight reconcile) read "in battle" for the rest of the session
 	current_state = BattleState.INACTIVE
@@ -7006,13 +7010,39 @@ func _muse_answer(caster: Combatant, ability: Dictionary) -> void:
 	var ans: Dictionary = MuseSystem.answer(caster, ability, MuseSystem.next_roll(), is_autobattle_enabled)
 	if ans.is_empty():
 		return
-	battle_log_message.emit("[color=violet]♪ %s answers the petition. %s[/color]" % [str(ans.get("name", "?")), MuseSystem.line_of(ans)])
-	_muse_appear(ans, "petition")
+	_book_muse("petition")
+
+
+var _booked_how: String = ""
+var _landed_muses: Array = []
+
+
+## Promises one Muse to the song's next solo. The battle's one is spent here, since solos back to back land more than once.
+## Turbo and a grind bring nobody: she plays for someone who listens (struktured 2026-12-23, "classic vs automated gaming tension").
+func _book_muse(how: String) -> void:
+	if _booked_how != "" or turbo_mode or AutogrindSystem.is_grinding:
+		return
+	_booked_how = how
+	_landed_muses.clear()
+	MusicMechanics.note_muse_appeared()
+	muse_booked.emit()
+
+
+## The scene, on the first beat of a booked solo. Nothing happens unbooked or once the battle is over; one who plays two solos of a run brings her effect once.
+func muse_lands(m: Dictionary) -> void:
+	var id := str(m.get("id", ""))
+	if _booked_how == "" or id == "" or id in _landed_muses or current_state in [BattleState.INACTIVE, BattleState.VICTORY, BattleState.DEFEAT]:
+		return
+	_landed_muses.append(id)
+	if _booked_how == "petition":
+		battle_log_message.emit("[color=violet]♪ %s answers the petition. %s[/color]" % [str(m.get("name", "?")), MuseSystem.line_of(m)])
+		_muse_appear(m, _booked_how)
+	else:
+		apply_music_cameo(m)
 
 
 ## The one place a Muse's effect lands, for a petition and a cameo alike.
 func _muse_appear(m: Dictionary, how: String) -> void:
-	MusicMechanics.note_muse_appeared()
 	var touched: Array = MuseSystem.apply(m, player_party, enemy_party, float(MusicMechanics.balance("cameo_heal_pct", 0.10)))
 	for c in touched:
 		if str(m.get("status", "")) == "heal":
@@ -8083,13 +8113,12 @@ func _music_mechanics_round_start() -> void:
 	if MusicMechanics.latch_round():
 		var i: float = MusicMechanics.intensity(is_autobattle_enabled)
 		var crit_pts: int = int(round(MusicMechanics.crit_shift(is_autobattle_enabled) * 100.0))
-		var heard: String = MusicMechanics.lead_of_the_song()
 		var what: String = "foes press the attack" if i > 0.0 else ("foes hang back" if i < 0.0 else "no sway")
-		battle_log_message.emit("[color=#d7b8ff]Music: %s%s - %s, crit %+d%%.[/color]" % [MusicMechanics.mood_label(i), " (%s)" % heard if heard != "" else "", what, crit_pts])
+		battle_log_message.emit("[color=#d7b8ff]Music: %s - %s, crit %+d%%.[/color]" % [MusicMechanics.mood_label(i), what, crit_pts])
 		print("[MUSIC-MECH] round %d mood stem=%s intensity=%.2f instrument=%s crit_shift=%.3f" % [current_round, MusicMechanics.latched_stem(), i, MusicMechanics.latched_instrument(), MusicMechanics.crit_shift(is_autobattle_enabled)])
 	var muse: Dictionary = MusicMechanics.roll_cameo(current_round, _party_has_bard(), randf(), is_autobattle_enabled)
 	if not muse.is_empty():
-		apply_music_cameo(muse)
+		_book_muse("cameo")
 
 
 ## A music cameo: the lead instrument's Muse turns up on its own. Public so tests and debug can fire one.

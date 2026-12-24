@@ -6,7 +6,7 @@
 // install is needed — ESM ignores NODE_PATH, so the runner passes a file:// URL.
 const pwModule = process.env.PW_MODULE || 'playwright';
 const { chromium } = await import(pwModule);
-const { readFileSync } = await import('node:fs');
+const { readFileSync, writeFileSync } = await import('node:fs');
 const { watchPrivateRequests } = await import('./web_private_requests.mjs');
 
 // Save's row index is DERIVED from OverworldMenu.gd, not hardcoded. It was 15,
@@ -79,12 +79,21 @@ let saved = false;
 let loaded = false;
 let menuOpened = false;
 const errors = [];
+// Every console line with its time. .933's web publish stopped on "no Game loaded from slot" and the log could not say
+// whether the title had offered Continue: the lines that said so ("New Game selected") were never kept.
+const T0 = Date.now();
+const consoleLines = [];
+const stamp = () => ((Date.now() - T0) / 1000).toFixed(1).padStart(6) + 's';
+const mark = (text) => consoleLines.push(stamp() + ' ---- ' + text);
+let newGames = 0;
 // Non-fatal error budget: godot ERROR/SCRIPT ERROR lines that reach the JS
 // console without matching FATAL. Not gating (variance), but the summary
 // makes web-only error spam visible in every deploy log.
 const softErrors = new Map();
 page.on('console', (msg) => {
   const t = msg.text();
+  consoleLines.push(stamp() + ' ' + t);
+  if (t.includes('[GAME] New Game selected')) newGames++;
   if (t.includes('Godot Engine v')) booted = true;
   if (t.includes('Game saved to slot')) saved = true;
   if (t.includes('Game loaded from slot')) loaded = true;
@@ -194,6 +203,30 @@ if (booted && errors.length === 0) {
   else console.log(`[WEB-SMOKE] stage3: menu opened after ${taps} Escape tap(s), no hold needed`);
 }
 
+// Save files as the BROWSER holds them: { path: time written } from the engine's IndexedDB store. The game printing
+// "Game saved" only means its in-memory file system has it; a tab closed before it lands here loses the save.
+const storedSaves = () => page.evaluate(async () => {
+  if (!(await indexedDB.databases()).some((d) => d.name === '/userfs')) return {};
+  return new Promise((resolve) => {
+    const open = indexedDB.open('/userfs');
+    open.onerror = () => resolve({});
+    open.onsuccess = () => {
+      const db = open.result;
+      if (!db.objectStoreNames.contains('FILE_DATA')) { db.close(); resolve({}); return; }
+      const out = {};
+      const cur = db.transaction('FILE_DATA', 'readonly').objectStore('FILE_DATA').openCursor();
+      cur.onerror = () => { db.close(); resolve(out); };
+      cur.onsuccess = () => {
+        const c = cur.result;
+        if (!c) { db.close(); resolve(out); return; }
+        if (/\/saves\/save_\d+\.json$/.test(String(c.key))) out[c.key] = +new Date(c.value.timestamp);
+        c.continue();
+      };
+    };
+  });
+});
+const SAVE_STORE_BUDGET_MS = Number(process.env.WEB_SMOKE_SAVE_STORE_BUDGET_MS || 30000);
+
 // Stage 4: save → reload → Continue. THE web-only stakes path: user:// on
 // web is IndexedDB with async flush — if the flush never lands, players
 // lose their saves on tab close and no desktop test can catch it.
@@ -206,8 +239,27 @@ if (booted && errors.length === 0) {
   }
   await page.keyboard.press('Enter');        // open the save screen
   await page.waitForTimeout(1500);
+  const storedBefore = await storedSaves();
+  const tSave = Date.now();
+  mark('Enter on the save slot');
   await page.keyboard.press('Enter');        // save to slot 1 (empty, no confirm)
-  await page.waitForTimeout(4000);           // write + IndexedDB syncfs window
+  let stored = '';
+  // WEB_SMOKE_BLIND_SAVE_WAIT_MS=N reloads N ms after the press without looking: the control that brings the old failure back.
+  const blind = process.env.WEB_SMOKE_BLIND_SAVE_WAIT_MS;
+  if (blind !== undefined) await page.waitForTimeout(Number(blind));
+  // Wait for the file itself: this was a flat 4 s, a guess about the browser's write that a loaded box can outlast.
+  while (blind === undefined && !stored && Date.now() - tSave < SAVE_STORE_BUDGET_MS) {
+    await page.waitForTimeout(100);
+    const now = await storedSaves();
+    stored = Object.keys(now).find((k) => now[k] !== storedBefore[k]) || '';
+    if (!saved && Date.now() - tSave > 10000) break;
+  }
+  const storeMs = Date.now() - tSave;
+  mark(stored ? `${stored} is in IndexedDB` : 'no save file reached IndexedDB');
+  if (stored) console.log(`[WEB-SMOKE] the save reached the browser's storage ${storeMs}ms after the press (${stored})`);
+  else if (blind !== undefined) console.log(`[WEB-SMOKE] blind reload ${blind}ms after the press`);
+  else if (saved) errors.push(`stage4: the game printed "Game saved" but no save file reached IndexedDB in ${storeMs}ms -- `
+    + 'a player who closes the tab loses the save');
   await page.screenshot({ path: 'tmp/web_smoke_save.png' });
   if (!saved) errors.push(`stage4: no "Game saved to slot" console line after ${SAVE_ROW} ArrowDowns `
     + `(row derived from OverworldMenu.gd) — check tmp/web_smoke_save.png for which screen it landed on; `
@@ -280,6 +332,12 @@ if (booted && errors.length === 0 && saved) {
       + 'index.service.worker.js.');
   }
   if (booted) {
+    // The title before anything is pressed: whether it offers CONTINUE is what every other picture here cannot show.
+    await page.waitForTimeout(3000);
+    await page.screenshot({ path: 'tmp/web_smoke_title.png' });
+    console.log('[WEB-SMOKE] saves in the browser after the reload: ' + (Object.keys(await storedSaves()).join(', ') || 'none'));
+    const newGamesBefore = newGames;
+    mark('first Enter after the reload');
     // RETRY THE PRESSES, don't time them. These were two flat sleeps (5 s, then 2 s) and
     // the sequence is press-start THEN continue -- so if the title is not interactive at
     // 5 s, the first Enter is swallowed, the second one merely dismisses Press Start, and
@@ -318,7 +376,9 @@ if (booted && errors.length === 0 && saved) {
       console.log('[WEB-SMOKE] save resumed after ' + loadWaitMs + 'ms (budget ' + LOAD_BUDGET_MS + 'ms)');
     } else {
       errors.push('stage4: no "Game loaded from slot" after ' + presses + ' Enter press(es) over '
-        + LOAD_BUDGET_MS + 'ms. Check tmp/web_smoke_resume.png: if it shows CONTINUE with a slot '
+        + LOAD_BUDGET_MS + 'ms. ' + (newGames > newGamesBefore ? 'The title started a NEW GAME, so it offered no Continue '
+        + '(tmp/web_smoke_title.png): the save was not there to resume. ' : '')
+        + 'Console: tmp/web_smoke_console.log. Check tmp/web_smoke_resume.png: if it shows CONTINUE with a slot '
         + 'subtitle then the save DID persist and this is an input/transition problem, not '
         + 'IndexedDB.');
     }
@@ -394,6 +454,7 @@ if (errors.length === 0 && booted && loaded) {
   }
 }
 await browser.close();
+writeFileSync('tmp/web_smoke_console.log', consoleLines.join('\n') + '\n');
 
 // Chrome 142+ asks a player's permission before a public page may reach their own machine, so nothing here may try to.
 if (strays.size) errors.push('the page called the player\'s own machine or network: ' + [...strays].join(', '));
