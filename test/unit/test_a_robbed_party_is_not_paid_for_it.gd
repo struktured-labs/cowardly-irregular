@@ -119,7 +119,7 @@ func test_mug_is_gated_the_same_way() -> void:
 		var body: String = code.substr(at, 1400)
 		assert_false(body.contains("GameState.add_gold"),
 			"the %s site must not credit gold itself — that is how the two drifted apart" % site)
-		assert_true(body.contains("_award_stolen_gold("),
+		assert_true(body.contains("_award_steal("),
 			"the %s site routes through the one owner" % site)
 
 

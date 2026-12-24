@@ -664,6 +664,24 @@ else
     exit 4
 fi
 
+# ── 0a-1. no pipe into a quiet grep under pipefail ───────────────────────────
+# It can report NOT FOUND about a match; that blocked the first .930 publish (2026-12-23).
+if [ -f tools/check_quiet_grep.py ]; then
+    if ! _ST=$(python3 tools/check_quiet_grep.py --selftest 2>&1); then
+        _st_dump "$_ST"
+        echo "[pub] BLOCKED: tools/check_quiet_grep.py FAILED ITS OWN SELFTEST." >&2
+        exit 4
+    fi
+    echo "[pub] selftest ok: tools/check_quiet_grep.py (pipe-into-quiet-grep detector) — arms ran and passed"
+    if ! python3 tools/check_quiet_grep.py; then
+        echo "[pub] BLOCKED: a script here can read a match as missing — see above." >&2
+        exit 4
+    fi
+else
+    echo "[pub] BLOCKED: tools/check_quiet_grep.py missing. A missing guard is not a passing one." >&2
+    exit 4
+fi
+
 # ── 0a-2. every invocation that can write user:// redirects it ───────────────
 # 2026-09-16: struktured's live profile took five log rotations from this chain in one day, each
 # three seconds before this lane's own archived boot log for .355 · .356 · .357 · .358. Godot

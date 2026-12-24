@@ -15,6 +15,8 @@ class ProbeScene extends "res://src/battle/BattleScene.gd":
 		bubbles.append(line)
 	func log_message(message: String) -> void:
 		logged.append(message)
+	func log_aside(message: String) -> void:
+		logged.append(message)
 	func _gloat_speaker_name(_is_victory: bool) -> String:
 		return "Pyrroth, the Ember Wyrm"
 

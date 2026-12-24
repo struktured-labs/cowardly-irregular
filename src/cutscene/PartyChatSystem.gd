@@ -50,6 +50,8 @@ const REGISTRY := {
 		"title": "Tempo's Chase",
 		"world": 1,
 		"unlock": ["cutscene_flag_chapter4_complete"],
+		# The note's hunter is the Tempo, and the party has "only just entered" their woods.
+		"lock": ["w1_tempo_defeated"],
 	},
 	"world1_chapter7": {
 		"title": "The Capital",
@@ -69,6 +71,8 @@ const REGISTRY := {
 		"title": "The Throne",
 		"world": 1,
 		"unlock": ["cutscene_flag_chapter4_complete"],
+		# The king is still speaking Mordaine's words.
+		"lock": ["world1_mordaine_defeated"],
 	},
 	"world1_chat_companion_stitches": {
 		"title": "The Stitches",
@@ -86,11 +90,15 @@ const REGISTRY := {
 		"title": "Where Next? (Cave)",
 		"world": 1,
 		"unlock": ["cutscene_flag_chapter1_complete"],
+		# Theron sends you to the Rat King's cave.
+		"lock": ["cutscene_flag_rat_king_defeated"],
 	},
 	"world1_guidance_forest": {
 		"title": "Where Next? (Forest)",
 		"world": 1,
 		"unlock": ["cutscene_flag_rat_king_defeated"],
+		# Theron sends you to the Tempo's forest.
+		"lock": ["w1_tempo_defeated", "world1_mordaine_defeated"],
 	},
 	"world1_guidance_capital": {
 		"title": "Where Next? (Capital)",
@@ -105,6 +113,8 @@ const REGISTRY := {
 		"title": "Explore the Neighborhood",
 		"world": 2,
 		"unlock": ["cutscene_flag_world2_chapter1_complete"],
+		# A newcomer's tour, with the memos still coming.
+		"lock": ["cutscene_flag_world2_complete"],
 	},
 
 	# ===== WORLD 3 =====
@@ -112,16 +122,22 @@ const REGISTRY := {
 		"title": "Head to the Mechanism",
 		"world": 3,
 		"unlock": ["cutscene_flag_world3_chapter1_complete"],
+		# Directions to a Mechanism that is already stopped.
+		"lock": ["cutscene_flag_world3_complete"],
 	},
 	"world3_chat_teatime_brasston": {
 		"title": "The 4:07 Event",
 		"world": 3,
 		"unlock": ["cutscene_flag_world3_chapter1_complete"],
+		# The whole town still stops for tea on the Schedule.
+		"lock": ["cutscene_flag_world3_complete"],
 	},
 	"world3_chat_sprocket_drift": {
 		"title": "The Discrepancy Book",
 		"world": 3,
 		"unlock": ["cutscene_flag_world3_chapter2_complete"],
+		# Sprocket is waiting on an audience with the Regulator.
+		"lock": ["cutscene_flag_world3_complete"],
 	},
 	"world3_chat_clockwork_bard": {
 		"title": "A Song for the Schedule",
@@ -134,6 +150,8 @@ const REGISTRY := {
 		"title": "Find the Director",
 		"world": 4,
 		"unlock": ["cutscene_flag_world4_chapter1_complete"],
+		# Directions to a Director who is already beaten.
+		"lock": ["cutscene_flag_world4_complete"],
 	},
 	"world4_chat_manifest_denial": {
 		"title": "Not on the Manifest",
@@ -156,6 +174,8 @@ const REGISTRY := {
 		"title": "Navigate to the Core",
 		"world": 5,
 		"unlock": ["cutscene_flag_world5_chapter1_complete"],
+		# Directions to a core you have already reached.
+		"lock": ["cutscene_flag_world5_complete"],
 	},
 	"world5_chat_root_access": {
 		"title": "root@localhost",
@@ -178,6 +198,8 @@ const REGISTRY := {
 		"title": "The Question Awaits",
 		"world": 6,
 		"unlock": ["cutscene_flag_world6_chapter1_complete"],
+		# The party sets out to find the question.
+		"lock": ["cutscene_flag_world6_calibrant_defeated"],
 	},
 	"world6_chat_the_remainder": {
 		"title": "A Small Fraction",
