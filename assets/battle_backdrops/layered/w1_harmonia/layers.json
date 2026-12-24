@@ -12,7 +12,8 @@
    "drift": -1.5
   },
   {
-   "texture": "castle.png"
+   "texture": "castle.png",
+   "after": "cutscene_flag_world1_harmonia_after_cave_complete"
   },
   {
    "texture": "smoke.png",

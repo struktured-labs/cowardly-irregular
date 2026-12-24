@@ -915,11 +915,6 @@
               "type": "turn",
               "op": "==",
               "value": 1
-            },
-            {
-              "type": "mp_percent",
-              "op": ">=",
-              "value": 10
             }
           ],
           "actions": [
@@ -998,11 +993,6 @@
               "type": "turn",
               "op": "==",
               "value": 1
-            },
-            {
-              "type": "mp_percent",
-              "op": ">=",
-              "value": 10
             }
           ],
           "actions": [

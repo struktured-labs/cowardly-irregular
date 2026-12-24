@@ -5,6 +5,24 @@ extends GutTest
 ## heal only when it beats the single casts, lowest HP% first when MP is short, never below 0 MP,
 ## KO'd members skipped. plan() is pure, so most of this file is plain numbers.
 
+## Cues have world versions (w2_ability_heal), and SoundManager remembers the world of the last area music: pinned, so the arms hear World 1
+## whatever ran before (two of them failed behind a later world's file, cowir-overworld .932).
+var _area: String
+var _world: String
+
+
+func before_each() -> void:
+	_area = SoundManager._current_area
+	_world = SoundManager._current_world_suffix
+	SoundManager._current_area = ""
+	SoundManager._current_world_suffix = "medieval"
+
+
+func after_each() -> void:
+	SoundManager._current_area = _area
+	SoundManager._current_world_suffix = _world
+
+
 ## Shaped like today's Cure (6 MP) / Cura (12 MP); the amounts are illustrative, the costs are the point.
 func _cure(n: int, amt: int = 80) -> Dictionary:
 	return {"id": "cure", "cost": 6, "mode": "one", "amounts": _fill(n, amt)}
@@ -650,6 +668,14 @@ func test_a_successful_heal_requests_the_battle_cure_sound() -> void:
 	assert_false(_stamp("menu_error"))
 	assert_false(_stamp("menu_cancel"))
 	assert_false(_stamp("cast_fizzle"))
+
+
+func test_a_later_world_heals_with_its_own_cue() -> void:
+	SoundManager._sfx_cooldowns.clear()
+	SoundManager._current_world_suffix = "suburban"
+	AutoHeal.play_feedback({"ok": true, "healed": {"a": 1}})
+	assert_true(_stamp("w2_ability_heal"), "World 2 has its own heal cue")
+	assert_false(_stamp("ability_heal"), "which is why the arms around this one pin World 1")
 
 
 func test_healing_two_members_adds_the_soft_chime() -> void:
