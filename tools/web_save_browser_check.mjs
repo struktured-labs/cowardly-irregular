@@ -1,0 +1,240 @@
+// Proves the web save path (src/save/WebSaveStore.gd) on a REAL web build in headless chromium.
+// Usage: PW_MODULE=file:///.../playwright/index.mjs node tools/web_save_browser_check.mjs URL [close=10] [only=name,name]
+// Exit 0 = every scenario held · 1 = one did not · 3 = one could not be judged (its control never happened).
+import { readFileSync, mkdirSync } from 'node:fs';
+
+const { chromium } = await import(process.env.PW_MODULE || 'playwright');
+const url = process.argv[2];
+const opt = Object.fromEntries(process.argv.slice(3).map((a) => a.split('=')));
+const CLOSES = Number(opt.close || 10);
+const ONLY = opt.only ? opt.only.split(',') : null;
+const SHOTS = 'tmp/web_save_check';
+mkdirSync(SHOTS, { recursive: true });
+const ROWS = [...readFileSync(new URL('../src/ui/OverworldMenu.gd', import.meta.url), 'utf8')
+  .matchAll(/\{"id":\s*"([a-z_0-9]+)",\s*"label":/g)].map((m) => m[1]);
+const SAVE = ROWS.indexOf('save');
+const SETTINGS = ROWS.indexOf('settings');
+if (SAVE < 0 || SETTINGS < 0) throw new Error('the menu rows could not be read from OverworldMenu.gd');
+
+const browser = await chromium.launch();
+
+// A blank page of the same origin reads what the BROWSER holds, with no engine running.
+async function stored(ctx) {
+  const p = await ctx.newPage();
+  await p.route('**/rows.html', (r) => r.fulfill({ contentType: 'text/html', body: '<p>rows</p>' }));
+  await p.goto(url + '/rows.html');
+  const row = await p.evaluate(readRow);
+  await p.close();
+  return row;
+}
+
+// Runs in the page: the save row and its exact types, or null.
+async function readRow() {
+  if (!(await indexedDB.databases()).some((d) => d.name === '/userfs')) return null;
+  return new Promise((done) => {
+    const open = indexedDB.open('/userfs');
+    open.onsuccess = () => {
+      const db = open.result;
+      const rq = db.transaction('FILE_DATA', 'readonly').objectStore('FILE_DATA').openCursor();
+      let found = null;
+      rq.onsuccess = () => {
+        const c = rq.result;
+        if (!c) { db.close(); done(found); return; }
+        if (/\/saves\/save_\d+\.json$/.test(String(c.key))) {
+          const v = c.value;
+          let party = -1;
+          try { party = JSON.parse(new TextDecoder().decode(v.contents)).game_state.player_party.length; } catch (e) { party = -1; }
+          found = { key: c.key, fields: Object.keys(v).sort().join(), mode: v.mode, time: +v.timestamp, party,
+            types: [v.timestamp, v.contents].map((x) => Object.prototype.toString.call(x)).join(), bytes: v.contents.length };
+        }
+        c.continue();
+      };
+    };
+    open.onerror = () => done(null);
+  });
+}
+
+class Game {
+  constructor(ctx, page) { this.ctx = ctx; this.page = page; this.lines = []; page.on('console', (m) => this.lines.push(m.text())); }
+  has(text) { return this.lines.some((l) => l.includes(text)); }
+  async until(test, ms) {
+    const t = Date.now();
+    while (!test() && Date.now() - t < ms) await this.page.waitForTimeout(10);
+    return test();
+  }
+  async press(key, times = 1, gap = 250) {
+    for (let i = 0; i < times; i++) { await this.page.keyboard.press(key); await this.page.waitForTimeout(gap); }
+  }
+  async must(test, ms, what) { if (!await this.until(test, ms)) throw new Error(`setup: ${what}; last lines: ${this.lines.slice(-4).join(' | ').slice(0, 400)}`); }
+  async title() { await this.page.goto(url); await this.must(() => this.has('Showing title screen'), 90000, 'the title never came'); }
+  async newGame() {
+    await this.title();
+    for (let i = 0; i < 20 && !this.has('New Game selected'); i++) await this.press('Enter', 1, 2000);
+    await this.must(() => this.has('New Game selected'), 1000, 'New Game never started');
+    await this.page.waitForTimeout(12000);
+    for (let i = 0; i < 15 && !this.has('[MENU] Overworld menu opened'); i++) await this.press('Escape', 1, 2000);
+    await this.must(() => this.has('[MENU] Overworld menu opened'), 1000, 'the menu never opened');
+  }
+  async toSaveScreen(from = 0) {
+    await this.press(from > SAVE ? 'ArrowUp' : 'ArrowDown', Math.abs(SAVE - from));
+    await this.press('Enter', 1, 2500);
+  }
+  async save(ms = 40000) {
+    const t = Date.now();
+    await this.page.keyboard.press('Enter');
+    await this.until(() => this.has('Game saved to slot') || this.has('the browser did not store slot'), ms);
+    return Date.now() - t;
+  }
+  async resumes() {
+    await this.title();
+    for (let i = 0; i < 20 && !this.has('Continue selected') && !this.has('New Game selected'); i++) await this.press('Enter', 1, 1500);
+    return this.until(() => this.has('Game loaded from slot'), 20000);
+  }
+}
+
+async function start(init, arg) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  await ctx.addInitScript(() => {
+    window.addEventListener('gamepadconnected', (e) => e.stopImmediatePropagation(), true);
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [] });
+  });
+  if (init) await ctx.addInitScript(init, arg);
+  return new Game(ctx, await ctx.newPage());
+}
+
+class NotJudged extends Error {}
+const need = (ok, what) => { if (!ok) throw new Error(what); };
+
+const scenarios = {
+  // The one that matters: the tab goes the instant the game says "saved".
+  async close() {
+    const took = [];
+    for (let i = 1; i <= CLOSES; i++) {
+      const g = await start();
+      await g.newGame(); await g.toSaveScreen();
+      took.push(await g.save());
+      need(g.has('Game saved to slot'), `close ${i}: never said saved`);
+      await g.page.close();
+      const row = await stored(g.ctx);
+      need(row && row.party > 0, `close ${i} of ${CLOSES}: the save is NOT in the browser (${JSON.stringify(row)})`);
+      if (i <= 2) need(await new Game(g.ctx, await g.ctx.newPage()).resumes(), `close ${i}: stored, but Continue did not resume it`);
+      console.log(`    close ${i}/${CLOSES}: kept, said "saved" after ${took[i - 1]}ms`);
+      await g.ctx.close();
+    }
+    return `${CLOSES} of ${CLOSES} kept; "saved" came ${Math.min(...took)}-${Math.max(...took)}ms after the press`;
+  },
+  // Our row against the engine's own, which replaces it later; then a reload that only the engine reads.
+  async engine_row() {
+    const g = await start();
+    await g.newGame(); await g.toSaveScreen(); await g.save();
+    const ours = await g.page.evaluate(readRow);
+    let theirs = ours;
+    for (let i = 0; i < 120 && theirs && theirs.time === ours.time; i++) { await g.page.waitForTimeout(500); theirs = await g.page.evaluate(readRow); }
+    need(ours && theirs, 'no row to compare');
+    if (theirs.time === ours.time) throw new NotJudged('the engine never replaced our row in 60s');
+    for (const f of ['key', 'fields', 'mode', 'types', 'bytes', 'party']) need(ours[f] === theirs[f], `${f}: ours ${ours[f]}, the engine's ${theirs[f]}`);
+    await g.page.close();
+    need(await new Game(g.ctx, await g.ctx.newPage()).resumes(), 'Continue did not resume after the engine replaced the row');
+    await g.ctx.close();
+    return `same key, fields, types, mode ${ours.mode}, ${ours.bytes} bytes; the engine's copy resumes`;
+  },
+  // An engine copy that listed the files BEFORE the first save exists removes our row; it must come back.
+  async first_save_race() {
+    const g = await start(() => {
+      window.__removed = 0; window.__slow = 0;
+      const cursor = IDBIndex.prototype.openKeyCursor;
+      IDBIndex.prototype.openKeyCursor = function (...a) {
+        const rq = cursor.apply(this, a);
+        if (window.__slow && this.objectStore.transaction.db.name === '/userfs') {
+          const store = this.objectStore; const until = performance.now() + window.__slow; window.__slow = 0; window.__held = 1;
+          const spin = () => { if (performance.now() < until) store.count().onsuccess = spin; else window.__held = 0; };
+          spin();
+          let handler = null;
+          Object.defineProperty(rq, 'onsuccess', { set(f) { handler = f; }, get() { return handler; } });
+          rq.addEventListener('success', (e) => { const go = () => (window.__held ? store.count().addEventListener('success', go) : handler.call(rq, e)); go(); });
+        }
+        return rq;
+      };
+      const del = IDBObjectStore.prototype.delete;
+      IDBObjectStore.prototype.delete = function (k) { if (/\/saves\/save_\d+\.json$/.test(String(k))) window.__removed++; return del.call(this, k); };
+    });
+    await g.newGame();
+    await g.press('ArrowDown', SETTINGS); await g.press('Enter', 1, 2000);
+    await g.page.evaluate(() => { window.__slow = 25000; });
+    await g.press('ArrowRight', 1, 500);           // a setting is written: the engine starts a copy, held open for 25 s
+    await g.press('Escape', 1, 1500);
+    await g.toSaveScreen(SETTINGS);
+    const held = await g.page.evaluate(() => window.__held);
+    await g.save();
+    need(g.has('Game saved to slot'), 'never said saved');
+    let gone = 0;
+    for (let i = 0; i < 700 && !gone; i++) { await g.page.waitForTimeout(100); gone = await g.page.evaluate(() => window.__removed); }
+    if (!gone) throw new NotJudged(`the engine never removed our row (copy held when saving: ${held})`);
+    await g.page.waitForTimeout(3000);
+    const row = await g.page.evaluate(readRow);
+    need(row && row.party > 0, 'the row the engine removed did not come back');
+    await g.ctx.close();
+    return `the engine removed the row ${gone}x; it was back within 3s`;
+  },
+  async storage_full() {
+    const g = await start();
+    await g.newGame(); await g.toSaveScreen();
+    const cdp = await g.ctx.newCDPSession(g.page);
+    await cdp.send('Storage.overrideQuotaForOrigin', { origin: new URL(url).origin, quotaSize: 1 });
+    await g.save();
+    await g.page.waitForTimeout(700);
+    await g.page.screenshot({ path: `${SHOTS}/full.png` });
+    need(!g.has('Game saved to slot'), 'said "saved" with the storage full');
+    need(g.has('the browser did not store slot'), 'said nothing at all');
+    const why = g.lines.find((l) => l.includes('the browser did not store slot'));
+    await g.ctx.close();
+    return why.trim();
+  },
+  async no_storage() {
+    const g = await start(() => {
+      Object.defineProperty(window, 'indexedDB', { value: { open() { throw new DOMException('no', 'SecurityError'); }, databases: async () => [] } });
+    });
+    await g.newGame(); await g.toSaveScreen(); await g.save();
+    await g.page.waitForTimeout(700);
+    await g.page.screenshot({ path: `${SHOTS}/none.png` });
+    need(!g.has('Game saved to slot'), 'said "saved" with no storage');
+    need(g.has('the browser did not store slot'), 'said nothing at all');
+    await g.ctx.close();
+    return 'refused, and the game plays on';
+  },
+  // A phone can drop our connection while the tab is in the background.
+  async connection_lost() {
+    const g = await start(() => {
+      window.__ours = [];
+      const open = IDBFactory.prototype.open;
+      IDBFactory.prototype.open = function (name, ...v) {
+        const rq = open.call(this, name, ...v);
+        if (name === '/userfs' && !v.length) rq.addEventListener('success', () => window.__ours.push(rq.result));
+        return rq;
+      };
+    });
+    await g.newGame(); await g.toSaveScreen();
+    const n = await g.page.evaluate(() => { window.__ours.forEach((d) => d.close()); return window.__ours.length; });
+    if (!n) throw new NotJudged('the store had opened no connection to close');
+    await g.save();
+    need(g.has('Game saved to slot'), 'the save was refused instead of retried');
+    await g.page.close();
+    const row = await stored(g.ctx);
+    need(row && row.party > 0, 'said saved, but the row is not there');
+    await g.ctx.close();
+    return `closed ${n} connection(s) by hand; the save was stored on a new one`;
+  },
+};
+
+let failed = 0; let open = 0;
+for (const [name, run] of Object.entries(scenarios)) {
+  if (ONLY && !ONLY.includes(name)) continue;
+  try { console.log(`  ok    ${name}: ${await run()}`); }
+  catch (e) {
+    if (e instanceof NotJudged) { open++; console.log(`  ????  ${name}: NOT JUDGED, ${e.message}`); }
+    else { failed++; console.log(`  FAIL  ${name}: ${e.message}`); }
+  }
+}
+await browser.close();
+console.log(`[web-save-check] ${failed} failed, ${open} not judged`);
+process.exit(failed ? 1 : open ? 3 : 0);
