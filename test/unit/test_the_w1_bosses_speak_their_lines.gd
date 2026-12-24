@@ -105,6 +105,8 @@ func test_every_authored_boss_line_has_a_recording_on_disk() -> void:
 		assert_gt(lines.size(), 30, "PREMISE: the derivation must find %s's lines, found %d" % [canon, lines.size()])
 		var missing: Array = []
 		for l in lines:
+			if SoundManager.is_ellipsis_only_line(l):
+				continue  # a silence: the panel never plays it (test_a_silence_has_no_recording)
 			var key := SoundManager.voiced_line_clip(canon, l)
 			if key == "" or not FileAccess.file_exists(str(SoundManager._sfx_manifest[key]["file"])):
 				missing.append(l)
