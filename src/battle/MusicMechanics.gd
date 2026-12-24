@@ -49,6 +49,8 @@ static var forced_stem: String = ""
 static var enabled_override: int = -1
 ## -1 follow env, 0 never force, 1 force a cameo on the first eligible round.
 static var force_cameo_override: int = -1
+## Tests pin the measured lead here.
+static var forced_lead: String = ""
 static var _latched_stem: String = ""
 static var _latched: Dictionary = {}
 static var _cameos_this_battle: int = 0
@@ -264,6 +266,29 @@ static func muse_for_instrument(family: String) -> Dictionary:
 	return out
 
 
+## The Muse of the song playing, for a cameo and a Bard's call alike, or {}. A new bed counts at once; a stinger or silence keeps the round's.
+## struktured: a Muse must be the instrument you hear, so nobody comes for one that no Muse holds, or when no lead was measured.
+static func muse_of_the_song() -> Dictionary:
+	return muse_for_instrument(lead_of_the_song())
+
+
+## The lead instrument measured in the song playing (music_rhythm.json), or "" when none is sure. Not battle_moods' label: that was right on 13 of 100 tracks.
+static func lead_of_the_song() -> String:
+	if forced_lead != "":
+		return forced_lead
+	var stem := audible_stem()
+	var row: Variant = MusicRhythm.tracks().get(stem if not mood_for_stem(stem).is_empty() else latched_stem(), {})
+	var lead: Variant = (row as Dictionary).get("lead", {}) if row is Dictionary else {}
+	if not (lead is Dictionary) or float((lead as Dictionary).get("confidence", 0.0)) < float(balance("lead_min_confidence", 0.6)):
+		return ""
+	return str(lead.get("instrument", ""))
+
+
+## One a battle, cameos and answered petitions together, so a Bard cannot chain them.
+static func a_muse_has_come() -> bool:
+	return _cameos_this_battle >= int(balance("cameo_max_per_battle", 1))
+
+
 ## Any Muse appearance (a petition answer too) uses up this battle's cameo, so a Muse never doubles up.
 static func note_muse_appeared() -> void:
 	_cameos_this_battle += 1
@@ -281,7 +306,7 @@ static func roll_cameo(round_num: int, has_bard: bool, roll: float, autobattle: 
 		return {}
 	if round_num < int(balance("cameo_min_round", 2)):
 		return {}
-	if _cameos_this_battle >= int(balance("cameo_max_per_battle", 1)):
+	if a_muse_has_come():
 		return {}
 	var chance := float(balance("cameo_chance_per_round", 0.12))
 	if has_bard:
@@ -289,7 +314,7 @@ static func roll_cameo(round_num: int, has_bard: bool, roll: float, autobattle: 
 	if not _force_cameo() and roll >= chance:
 		return {}
 	## The caller applies it through BattleManager._muse_appear, which counts it (note_muse_appeared).
-	return muse_for_instrument(latched_instrument())
+	return muse_of_the_song()
 
 
 ## Test helper: drop the cached table and all state.
@@ -299,4 +324,5 @@ static func reset_for_tests() -> void:
 	forced_stem = ""
 	enabled_override = -1
 	force_cameo_override = -1
+	forced_lead = ""
 	begin_battle()

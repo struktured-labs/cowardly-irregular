@@ -48,6 +48,9 @@ class QuipScene:
 	func log_message(message: String) -> void:
 		logged.append(message)
 
+	func log_aside(message: String) -> void:
+		logged.append(message)
+
 	func _get_combatant_sprite(_combatant: Combatant) -> Node2D:
 		return null
 

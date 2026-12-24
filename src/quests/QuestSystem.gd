@@ -603,12 +603,12 @@ func run_giver_dialogue(npc_id: String, npc: Node) -> void:
 		var other_qid := notify_talk(npc_id)
 		if other_qid != "":
 			await run_completion_dialogue(other_qid, npc)
-		var held: Node = await _play_lines(npc, dlg.get("offer", []), true)
+		var held: Node = await _play_lines(npc, giver_lines(q, "offer"), true)
 		var accepted := await _prompt_accept(npc, q)
 		_dismiss_held_dialogue(held)
 		if accepted:
 			accept(qid)
-			await _play_lines(npc, dlg.get("accept", []))
+			await _play_lines(npc, giver_lines(q, "accept"))
 		else:
 			await _play_lines(npc, dlg.get("decline", []))
 		return
@@ -633,7 +633,16 @@ func run_giver_dialogue(npc_id: String, npc: Node) -> void:
 	if completed_qid != "":
 		await run_completion_dialogue(completed_qid, npc)
 	# Otherwise still mid-quest — flavor line.
-	await _play_lines(npc, dlg.get("in_progress", []))
+	await _play_lines(npc, giver_lines(q, "in_progress"))
+
+
+## A fight can be won before its quest is taken: once `settled_flag` is set, "<key>_settled" speaks where the quest has one.
+func giver_lines(q: Dictionary, key: String) -> Array:
+	var dlg: Dictionary = q.get("dialogue", {})
+	var settled := str(q.get("settled_flag", ""))
+	if settled != "" and dlg.has(key + "_settled") and _flag(settled):
+		return dlg[key + "_settled"]
+	return dlg.get(key, [])
 
 
 ## A path's own ending: dialogue "complete_<path>" plays when quest_<id>_<path> is set, else "complete".

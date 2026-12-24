@@ -209,6 +209,24 @@ signal remote_back
 
 var profile_chosen_by_user: bool = false
 
+## Android pads that send their printed letter (ControllerMappings.ANDROID_MAPPINGS), by the name they report.
+const LABEL_ORDER_PADS := ["8bitdo snes30"]
+var _label_pad_settled: bool = false
+
+
+## Before its mapping existed, such a pad's A sat on south, and turning Nintendo Mode off was the only way to make A confirm.
+## With the mapping that setting would swap A and B again, so it is undone ONCE; a later choice stands, and saves the flag.
+func _settle_label_pad() -> void:
+	if _label_pad_settled or not KeyLabel.tv_remote:
+		return
+	for id in RealPads.ids():
+		var pad := RealPads.name_of(id).to_lower()
+		if LABEL_ORDER_PADS.any(func(p): return pad.begins_with(p)):
+			_label_pad_settled = true
+			if not nintendo_mode:
+				set_nintendo_mode(true)
+			return
+
 
 # Android DPAD_CENTER arrives as Enter. Both Enter and Escape also bind
 # Start on desktop, which would open Settings behind field interactions.
@@ -252,6 +270,9 @@ func _ready() -> void:
 ## An unmapped pad proves itself on its first button: re-announce it as the plug it is, so every listening screen redraws.
 ## window_input, not _input: a menu that handles the press would hide it from an autoload. Deferred past that press.
 func _on_window_input(event: InputEvent) -> void:
+	# On the first press rather than at boot, where nothing may save over a config that failed to load; the press itself lands right.
+	if event is InputEventJoypadButton:
+		_settle_label_pad()
 	if RealPads.saw(event):
 		Input.joy_connection_changed.emit.call_deferred(event.device, true)
 
@@ -262,6 +283,8 @@ func _on_joy_connection_changed(device: int, connected: bool) -> void:
 		return
 	if connected and not profile_chosen_by_user:
 		_autodetect_and_apply()
+	if connected:
+		_settle_label_pad()
 	_announce_pad_change(connected)
 	# Every derived caption in the game resolves at BUILD time. Four systems listened for the
 	# connection change and none of them re-rendered text, so a wireless pad that sleeps mid-battle
@@ -869,6 +892,7 @@ func save_config() -> void:
 		# Persisted because a SAVED profile is not a CHOSEN one — see load_config.
 		"profile_chosen_by_user": profile_chosen_by_user,
 		"nintendo_mode": nintendo_mode,
+		"label_pad_settled": _label_pad_settled,
 		"custom_bindings": {},
 	}
 
@@ -1035,6 +1059,7 @@ func load_config() -> void:
 	# convention on upgrade — v2 configs predate this flag and must not read as "off".
 	if data.has("nintendo_mode"):
 		nintendo_mode = bool(data["nintendo_mode"])
+	_label_pad_settled = bool(data.get("label_pad_settled", false))
 
 	if data.has("custom_bindings") and data["custom_bindings"] is Dictionary:
 		for action in data["custom_bindings"]:

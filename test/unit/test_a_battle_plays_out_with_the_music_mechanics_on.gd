@@ -58,6 +58,7 @@ func _fight(enemies: Array, stem: String, cameo: bool) -> Dictionary:
 	MuseSystem.enabled_override = 1
 	MusicMechanics.forced_stem = stem
 	MusicMechanics.force_cameo_override = 1 if cameo else 0
+	MusicMechanics.forced_lead = "brass" if cameo else ""
 	var scene = SCENE.instantiate()
 	scene.encounter_enemies = enemies
 	add_child_autofree(scene)
