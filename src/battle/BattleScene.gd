@@ -10786,6 +10786,7 @@ func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	var muse: Dictionary = MuseSystem.muse(muse_id)
 	if muse.is_empty():
 		return
+	_panels_soon()  # she lands on the beat, often while a move is being chosen, when nothing else repaints the panels
 	var panel := PanelContainer.new()
 	panel.name = "MusicCameoBanner"
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
