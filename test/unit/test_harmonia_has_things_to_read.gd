@@ -229,6 +229,29 @@ func test_night_falls_on_a_player_who_is_already_there() -> void:
 	assert_eq(_names_of(v).count("Berit"), 1, "once")
 
 
+func test_flora_says_what_the_hour_says() -> void:
+	for f in ["world1_harmonia_after_cave_complete", "world1_mordaine_defeated"]:
+		GameState.story_flags.erase(f)
+		GameState.game_constants.erase("cutscene_flag_" + f)
+	GameState.game_constants["dungeon_flags"] = {}
+	var v: Node = await _watched_village(Vector2i(5, 3))
+	var flora: Node = null
+	for n in v.npcs.get_children():
+		if str(n.get("npc_name")) == "Flora":
+			flora = n
+	assert_not_null(flora, "CONTROL: Flora is there")
+	var by_day: Array = flora.dialogue_lines
+	GameState.day_phase = 0.8
+	v._keep_hours()
+	var by_night: Array = flora.dialogue_lines
+	assert_ne(by_night, by_day, "her night lines come with the night")
+	var entered_at_night: Dictionary = await _people(true)
+	assert_eq(by_night, entered_at_night["Flora"].dialogue_lines, "the same ones a player entering at night hears")
+	GameState.day_phase = 0.3
+	v._keep_hours()
+	assert_eq(flora.dialogue_lines, by_day, "and the day's in the morning")
+
+
 func test_nobody_vanishes_while_the_player_looks() -> void:
 	var v: Node = await _watched_village(Vector2i(23, 18))
 	GameState.day_phase = 0.8

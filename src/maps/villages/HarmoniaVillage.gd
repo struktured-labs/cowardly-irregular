@@ -776,6 +776,8 @@ func _setup_npcs() -> void:
 	var _flora_lines: Array = _flora_after_chancellor if _chancellor_gone else ((_flora_post_night if _is_night else _flora_post) if _after_cave_done else (_flora_pre_night if _is_night else _flora_pre))
 	var flower = _create_npc("Flora", "villager", Vector2(25 * TILE_SIZE, 16 * TILE_SIZE), _flora_lines)
 	npcs.add_child(flower)
+	if not _chancellor_gone:
+		_speaks_by_the_hour = [[flower, _flora_post if _after_cave_done else _flora_pre, _flora_post_night if _after_cave_done else _flora_pre_night]]
 
 	# === PORTAL GUIDE ===
 
@@ -1054,6 +1056,8 @@ const _WORKING_VILLAGERS := [
 var _day_people: Array[Callable] = []
 var _night_people: Array[Callable] = []
 var _out_at_night: bool = false
+## [who, lines by day, lines by night]: they stay, and what they say turns with the clock.
+var _speaks_by_the_hour: Array = []
 var _arriving: Array = []
 const _SIGHT_MARGIN := 48.0
 
@@ -1104,6 +1108,8 @@ func _keep_hours() -> void:
 		return
 	if GameState.is_night() != _out_at_night:
 		_out_at_night = not _out_at_night
+		for row in _speaks_by_the_hour:
+			row[0].dialogue_lines = row[2] if _out_at_night else row[1]
 		_send_home_the_waiting()
 		var still_here: Array = []
 		for n in npcs.get_children():
