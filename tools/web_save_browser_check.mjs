@@ -40,7 +40,7 @@ async function readRow() {
       rq.onsuccess = () => {
         const c = rq.result;
         if (!c) { db.close(); done(found); return; }
-        if (/\/saves\/save_\d+\.json$/.test(String(c.key))) {
+        if (/\/saves\/save_00\.json$/.test(String(c.key))) {  // slot 1, the one saved here; an autosave has its own row
           const v = c.value;
           let party = -1;
           try { party = JSON.parse(new TextDecoder().decode(v.contents)).game_state.player_party.length; } catch (e) { party = -1; }
@@ -138,53 +138,56 @@ const scenarios = {
     await g.ctx.close();
     return `same key, fields, types, mode ${ours.mode}, ${ours.bytes} bytes; the engine's copy resumes`;
   },
-  // An engine copy that listed the files BEFORE the first save exists removes our row; it must come back.
-  async first_save_race() {
+  // A save made while the engine is copying: it waits for the copy's read, is called saved only then, and no copy removes it.
+  async during_engine_copy() {
     const g = await start(() => {
-      window.__removed = 0; window.__slow = 0;
+      window.__removed = 0; window.__hold = 0; window.__held = 0;
       const cursor = IDBIndex.prototype.openKeyCursor;
       IDBIndex.prototype.openKeyCursor = function (...a) {
-        const rq = cursor.apply(this, a);
-        if (window.__slow && this.objectStore.transaction.db.name === '/userfs') {
-          const store = this.objectStore; const until = performance.now() + window.__slow; window.__slow = 0; window.__held = 1;
-          const spin = () => { if (performance.now() < until) store.count().onsuccess = spin; else window.__held = 0; };
+        if (window.__hold && this.objectStore.transaction.db.name === '/userfs') {
+          const store = this.objectStore; const until = performance.now() + window.__hold; window.__hold = 0; window.__held = until;
+          const spin = () => { if (performance.now() < until) store.count().onsuccess = spin; };
           spin();
-          let handler = null;
-          Object.defineProperty(rq, 'onsuccess', { set(f) { handler = f; }, get() { return handler; } });
-          rq.addEventListener('success', (e) => { const go = () => (window.__held ? store.count().addEventListener('success', go) : handler.call(rq, e)); go(); });
         }
-        return rq;
+        return cursor.apply(this, a);
       };
       const del = IDBObjectStore.prototype.delete;
       IDBObjectStore.prototype.delete = function (k) { if (/\/saves\/save_\d+\.json$/.test(String(k))) window.__removed++; return del.call(this, k); };
     });
     await g.newGame();
     await g.press('ArrowDown', SETTINGS); await g.press('Enter', 1, 2000);
-    await g.page.evaluate(() => { window.__slow = 25000; });
-    await g.press('ArrowRight', 1, 500);           // a setting is written: the engine starts a copy, held open for 25 s
-    await g.press('Escape', 1, 1500);
+    await g.page.evaluate(() => { window.__hold = 12000; });
+    await g.press('ArrowRight', 1, 500);           // a setting is written: the engine starts a copy, its read held open for 12 s
+    await g.press('Escape', 1, 1000);
     await g.toSaveScreen(SETTINGS);
-    const held = await g.page.evaluate(() => window.__held);
-    await g.save();
+    const left = await g.page.evaluate(() => window.__held - performance.now());
+    const ms = await g.save();
+    if (left < 1000) throw new NotJudged(`the copy was not running when saving (${Math.round(left)}ms left)`);
     need(g.has('Game saved to slot'), 'never said saved');
-    let gone = 0;
-    for (let i = 0; i < 700 && !gone; i++) { await g.page.waitForTimeout(100); gone = await g.page.evaluate(() => window.__removed); }
-    if (!gone) throw new NotJudged(`the engine never removed our row (copy held when saving: ${held})`);
-    await g.page.waitForTimeout(3000);
-    const row = await g.page.evaluate(readRow);
-    need(row && row.party > 0, 'the row the engine removed did not come back');
+    need(ms >= left - 200, `said saved after ${ms}ms while the copy still had ${Math.round(left)}ms to go`);
+    let row = await g.page.evaluate(readRow);
+    need(row && row.party > 0, 'said saved, but the row is not there');
+    await g.page.waitForTimeout(25000);            // the held copy ends and the next one runs
+    row = await g.page.evaluate(readRow);
+    const removed = await g.page.evaluate(() => window.__removed);
+    need(row && row.party > 0 && removed === 0, `a later copy removed the save (removed ${removed}x)`);
     await g.ctx.close();
-    return `the engine removed the row ${gone}x; it was back within 3s`;
+    return `waited ${ms}ms for the copy, then said saved; still there 25s later, never removed`;
   },
   async storage_full() {
     const g = await start();
     await g.newGame(); await g.toSaveScreen();
     const cdp = await g.ctx.newCDPSession(g.page);
     await cdp.send('Storage.overrideQuotaForOrigin', { origin: new URL(url).origin, quotaSize: 1 });
+    await g.page.waitForTimeout(8000);             // the browser remembers its free space for a while
     await g.save();
     await g.page.waitForTimeout(700);
     await g.page.screenshot({ path: `${SHOTS}/full.png` });
-    need(!g.has('Game saved to slot'), 'said "saved" with the storage full');
+    if (g.has('Game saved to slot')) {
+      const row = await stored(g.ctx);
+      need(row && row.party > 0, 'said "saved" with the storage full, and the save is NOT there');
+      throw new NotJudged('the browser took the save in spite of the quota, so "saved" was true');
+    }
     need(g.has('the browser did not store slot'), 'said nothing at all');
     const why = g.lines.find((l) => l.includes('the browser did not store slot'));
     await g.ctx.close();

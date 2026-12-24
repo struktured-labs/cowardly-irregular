@@ -29,14 +29,14 @@ func test_save_system_calls_helper_on_success() -> void:
 	var body: String = src.substr(fn_idx, next_fn - fn_idx) if next_fn > 0 else src.substr(fn_idx)
 	assert_true(body.contains("record_history_checkpoint(false)"),
 		"save_game success path must call GameState.record_history_checkpoint(false)")
-	# Pin ordering: call must happen BEFORE save_completed.emit so the
+	# Pin ordering: call must happen BEFORE _announce_saved (which emits save_completed) so the
 	# checkpoint reflects the just-saved state.
 	var call_idx: int = body.find("record_history_checkpoint(false)")
-	var emit_idx: int = body.find("save_completed.emit")
+	var emit_idx: int = body.find("_announce_saved(")
 	assert_gt(call_idx, -1)
 	assert_gt(emit_idx, -1)
 	assert_lt(call_idx, emit_idx,
-		"checkpoint call must happen before save_completed.emit so the snapshot reflects the persisted state")
+		"checkpoint call must happen before the save is announced so the snapshot reflects the persisted state")
 
 
 func test_battle_manager_calls_helper_at_start() -> void:

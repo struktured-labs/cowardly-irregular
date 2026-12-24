@@ -49,7 +49,7 @@ const cases = {
     const p = page(); p.save(1, '{"a":1}'); const early = p.said.length; await wait(30);
     const r = p.rows.get(PATH);
     return early === 0 && String(p.said) === '1,true,' && p.text() === '{"a":1}' && r.timestamp instanceof Date
-      && r.mode === 33206 && r.contents instanceof Uint8Array && p.rows.get('/userfs/godot/app_userdata/Game/saves').mode === 16895 && !p.rows.has('/userfs');
+      && r.mode === 33206 && r.contents instanceof Int8Array && p.rows.get('/userfs/godot/app_userdata/Game/saves').mode === 16895 && !p.rows.has('/userfs');
   },
   async 'a file row that cannot be put is never called saved'() {
     const p = page((k, key) => k === 'put' && key === PATH); p.save(1, 'x'); await wait(60);
@@ -79,15 +79,6 @@ const cases = {
   async 'an old save retried late does not replace a newer one'() {
     const p = page((k, n, no) => (k === 'end' && no === 1 ? 'UnknownError' : '')); p.save(1, 'old'); await wait(3); p.save(2, 'new'); await wait(80);
     return p.text() === 'new';
-  },
-  async 'a first save removed by an engine copy is put back'() {
-    const p = page(); p.save(1, 'x'); await wait(30); p.rows.delete(PATH); await wait(600);
-    return p.text() === 'x';
-  },
-  async 'the engine row that replaces ours is left alone'() {
-    const p = page(); p.save(1, 'x'); await wait(30); p.rows.set(PATH, { timestamp: new Date(5), contents: new TextEncoder().encode('engine') });
-    await wait(600); p.rows.delete(PATH); await wait(600);
-    return p.text() === null;
   },
   async 'a deleted save stays deleted'() {
     const p = page(); p.save(1, 'x'); await wait(30); p.win.cowirSaves.forget(PATH); await wait(600);

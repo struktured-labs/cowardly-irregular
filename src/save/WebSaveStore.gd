@@ -11,13 +11,13 @@ extends RefCounted
 const ANSWER_SEC := 15.0
 const NO_ANSWER := "no answer"
 
-## window.cowirSaves. `keep` guards a slot's FIRST save: an engine copy that listed the files before it existed would remove the row.
+## window.cowirSaves. An engine copy already running cannot remove a new row: it lists memory and opens its read of the store in one task,
+## and the browser runs our write after that read, so the copy never sees a row its own list lacks. Our write waits for it instead.
 const JS := """
 (function () {
   if (window.cowirSaves) return;
   var NAME = '/userfs', STORE = 'FILE_DATA', FILE = 33206, DIR = 16895;
-  var KEEP_EVERY = 250, KEEP_FOR = 30000;
-  var db = null, kept = {};
+  var db = null, latest = {};
   function open(ok, fail) {
     if (db) return ok(db);
     var rq;
@@ -34,7 +34,7 @@ const JS := """
   // One retry on a fresh connection: a browser can drop ours without telling (a phone's tab coming back from the background).
   function put(d, path, row, ok, fail, retried) {
     function lost(why) {
-      if (kept[path] !== row) return ok();  // a newer save or a delete took over: this one must not come back
+      if (latest[path] !== row) return ok();  // a newer save or a delete took over: this one must not come back
       if (retried || why === 'QuotaExceededError') return fail(why);
       try { d.close(); } catch (e) {}
       if (db === d) db = null;
@@ -55,36 +55,20 @@ const JS := """
       lost(e.name || String(e));
     }
   }
-  // Known gap: after such a removal the row is missing for up to KEEP_EVERY ms, on a slot's first save only.
-  function keep(path, row, until) {
-    if (kept[path] !== row || Date.now() > until) { if (kept[path] === row) delete kept[path]; return; }
-    open(function (d) {
-      var rq;
-      try { rq = d.transaction(STORE, 'readonly').objectStore(STORE).get(path); } catch (e) { db = null; return; }
-      rq.onsuccess = function () {
-        if (kept[path] !== row) return;
-        var now = rq.result;
-        if (now && +now.timestamp !== +row.timestamp) { delete kept[path]; return; }
-        var again = function () { setTimeout(function () { keep(path, row, until); }, KEEP_EVERY); };
-        if (now) again(); else put(d, path, row, again, again);
-      };
-    }, function () {});
-  }
   window.cowirSaves = {
     done: null,
     warm: function () { open(function () {}, function () {}); },
     store: function (id, path, text) {
       var self = this, said = false;
       function say(ok, why) { if (!said) { said = true; if (self.done) self.done(id, ok, why || ''); } }
-      var row = { timestamp: new Date(), mode: FILE, contents: new TextEncoder().encode(text) };
-      kept[path] = row;
+      var row = { timestamp: new Date(), mode: FILE, contents: new Int8Array(new TextEncoder().encode(text).buffer) };
+      latest[path] = row;
       open(function (d) {
-        put(d, path, row, function () { say(true); setTimeout(function () { keep(path, row, Date.now() + KEEP_FOR); }, KEEP_EVERY); },
-          function (why) { if (kept[path] === row) delete kept[path]; say(false, why); });
-      }, function (why) { delete kept[path]; say(false, why); });
+        put(d, path, row, function () { say(true); }, function (why) { say(false, why); });
+      }, function (why) { say(false, why); });
     },
     forget: function (path) {
-      delete kept[path];
+      delete latest[path];
       open(function (d) { try { d.transaction(STORE, 'readwrite').objectStore(STORE).delete(path); } catch (e) { db = null; } }, function () {});
     }
   };
@@ -161,5 +145,5 @@ static func refusal_text(why: String) -> String:
 	if why == NO_ANSWER:
 		return "The browser has not confirmed your save yet — keep this tab open and save again"
 	if why == "QuotaExceededError":
-		return "The browser's storage is full, so this save may be lost when you close the tab"
-	return "The browser did not store your save (%s) — it may be lost when you close the tab" % why
+		return "The browser's storage is full, so your save may be lost when you close the tab"
+	return "This browser is not keeping your save — it may be lost when you close the tab"
