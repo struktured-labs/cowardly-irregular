@@ -360,7 +360,7 @@ static func context_for(gl: Node) -> String:
 func _draw_face() -> void:
 	for bar in _bars:
 		_face.draw_rect(bar.grow(1.0), COVER)
-	var font := ThemeDB.fallback_font
+	var font := UiFont.of(_face)
 	var solid := 1.0 if not _bars.is_empty() else 0.72
 	for key in _buttons:
 		var b: Dictionary = _buttons[key]
