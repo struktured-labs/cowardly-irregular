@@ -60,6 +60,8 @@ const REPLACEMENTS := {
 const EXPIRIES := {
 	"world1_chapter9": {"flag": "world1_mordaine_defeated",
 		"reason": "King Aldric asks for Mordaine to be stopped: a save that has already beaten her is past that request"},
+	"world1_transition": {"flag": "world2_prologue_complete",
+		"reason": "the step through the portal plays just ahead of the arrival: a save already in World 2 never crosses again"},
 }
 
 var _src_blob: String = ""
