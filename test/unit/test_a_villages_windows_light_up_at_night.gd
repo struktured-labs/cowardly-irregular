@@ -68,3 +68,12 @@ func test_the_lit_pixels_are_on_the_house_and_few() -> void:
 		assert_between(lit, 40, house.get_width() * house.get_height() / 8, "%s: its lit panes" % key)
 		checked += 1
 	assert_gte(checked, 8, "control: Harmonia's houses were checked")
+
+
+## Deliberate, not a missed house: somebody hums inside and nobody answers the door, so one upstairs window is lit and the rest stay dark.
+func test_the_humming_house_shows_one_window() -> void:
+	var lights: Image = (load("res://assets/sprites/buildings/medieval/lights_harmonia_house.png") as Texture2D).get_image()
+	var box := lights.get_used_rect()
+	assert_gt(box.size.x, 5, "control: one window is lit")
+	assert_lt(box.size.x, 20, "and only one, not a row of them: %s" % str(box))
+	assert_lt(box.end.y, lights.get_height() * 2 / 3, "upstairs")
