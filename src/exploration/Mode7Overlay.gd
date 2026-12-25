@@ -126,6 +126,8 @@ var _shader_mat: ShaderMaterial
 var _billboard_sprites: Dictionary = {}  # instance_id -> Sprite2D on overlay
 ## Members draw upright where the shader puts their ground; the warp alone hid every sign and chest on the map.
 const BILLBOARD_GROUP := &"mode7_billboard"
+## A member with this mark is a person, drawn on the player's scale: at ground scale, one beside him is a doll.
+const BILLBOARD_PERSON := &"mode7_person"
 const BILLBOARD_MAX_DIST: float = 400.0
 ## Height of a hero's frame on the map; the drawn hero's own picture wins once there is one.
 const HERO_ART_PX := 48.0
@@ -389,6 +391,9 @@ func process_frame() -> void:
 		_cloud_time += delta * 0.5
 		_shader_mat.set_shader_parameter("cloud_scroll", _cloud_time)
 
+	if _shader_mat:
+		_shader_mat.set_shader_parameter("picture", VirtualGamepadClass.picture_uv)
+
 	# Horizon follows the shared clock. W1's fullscreen overlay already paints that curve,
 	# so the shader stays white there and night is not multiplied twice.
 	if _shader_mat:
@@ -563,6 +568,9 @@ func _update_billboards() -> void:
 		bb.offset = Vector2(0.0, -tex_h * 0.5)
 		bb.position = Vector2(g.x * vp.x, g.y * vp.y)
 		var s: float = e["zoom"] * g.z
+		if obj.has_meta(BILLBOARD_PERSON):  # as tall as the drawn player beside him, smaller with distance
+			s = player_display_size / tex_h * g.z / maxf(ground_to_screen(Vector2(0.5, flat_row_for(feet_uv_y, near_scale, ground_y, horizon)), near_scale, ground_y, horizon, curvature).z, 0.001)
+		bb.modulate = obj.modulate
 		bb.scale = Vector2(s, s)
 		if e["painted"]:
 			## The roamer owns `visible` (fades, respawns), so its warped copy is hidden through self_modulate instead.
@@ -623,7 +631,7 @@ func _mirror_mark(obj_id: int, mark: Label, bb: Sprite2D, tex_h: float, z: int) 
 
 ## A staged scene's actors are flat sprites this view cannot stand up. While `on`, the map is seen from above, as in a village; the tilt comes back after.
 func set_flat(on: bool) -> void:
-	if on == not enabled or _mode7_layer == null or not is_instance_valid(_player_ref):
+	if on != enabled or _mode7_layer == null or not is_instance_valid(_player_ref):
 		return
 	enabled = not on
 	_mode7_layer.visible = not on

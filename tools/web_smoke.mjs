@@ -214,13 +214,15 @@ const storedSaves = () => page.evaluate(async () => {
       const db = open.result;
       if (!db.objectStoreNames.contains('FILE_DATA')) { db.close(); resolve({}); return; }
       const out = {};
-      const cur = db.transaction('FILE_DATA', 'readonly').objectStore('FILE_DATA').openCursor();
-      cur.onerror = () => { db.close(); resolve(out); };
-      cur.onsuccess = () => {
-        const c = cur.result;
-        if (!c) { db.close(); resolve(out); return; }
-        if (/\/saves\/save_\d+\.json$/.test(String(c.key))) out[c.key] = +new Date(c.value.timestamp);
-        c.continue();
+      const st = db.transaction('FILE_DATA', 'readonly').objectStore('FILE_DATA');
+      // Keys in one answer, not a cursor: a cursor takes a turn per file, seconds of its own in a slow browser.
+      const keys = st.getAllKeys();
+      keys.onerror = () => { db.close(); resolve(out); };
+      keys.onsuccess = () => {
+        for (const k of keys.result) {
+          if (/\/saves\/save_\d+\.json$/.test(String(k))) st.get(k).onsuccess = (e) => { out[k] = +new Date(e.target.result.timestamp); };
+        }
+        st.transaction.oncomplete = () => { db.close(); resolve(out); };
       };
     };
   });

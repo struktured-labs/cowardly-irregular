@@ -222,6 +222,7 @@ func _layout_legend() -> void:
 func _on_text_size_changed(_scale: float) -> void:
 	for row in _legend_rows:
 		TextScale.apply(row[1])
+		(row[1] as Label).update_minimum_size()  # or a shrinking row keeps the pitch of the larger one
 	_layout_legend()
 
 func _exit_tree() -> void:

@@ -1855,6 +1855,7 @@ func _write_json_atomic(path: String, payload: Variant, what: String) -> bool:
 			push_warning("[AUTOGRIND] %s: rename failed AND %s could not be removed — stale sibling left on disk" % [what, staged])
 		push_warning("[AUTOGRIND] %s: could not rename %s into place — previous file left intact" % [what, staged])
 		return false
+	WebSaveStore.keep(path)
 	return true
 
 
@@ -3573,6 +3574,7 @@ func clear_grind_snapshot() -> void:
 	"""Delete the snapshot after clean stop or successful resume."""
 	if FileAccess.file_exists(SNAPSHOT_PATH):
 		DirAccess.remove_absolute(SNAPSHOT_PATH)
+		WebSaveStore.gone(SNAPSHOT_PATH)
 		print("[AUTOGRIND] Snapshot cleared")
 
 

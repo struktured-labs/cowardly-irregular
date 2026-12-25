@@ -52,7 +52,7 @@ func _init() -> void:
 		2: [
 			"MMMMMMMMMMMMMMMMMMMM",
 			"MMMMMMMMMMMMMMMMMMMM",
-			"MM.............U..MM",
+			"MM.............D..MM",
 			"MM.MMMMMMM....MMMMMM",
 			"MM.MMMMMMMMMMMMMMMMM",
 			"MM......MMMMMMMMMMMM",

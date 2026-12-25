@@ -494,6 +494,10 @@ func button_name_for_action(action: String, device_name: String = "") -> String:
 ## pad were connected. Without it the pad branch is unreachable headless, and a mutation deleting the
 ## whole non-face lookup stayed GREEN — measured, which is why the parameter exists.
 func hint_for_action(action: String, device_name: String = "") -> String:
+	if device_name == "" and RealPads.touch_only():
+		var spoken: Array = _pad_indices_for(action)
+		if not spoken.is_empty() and RealPads.touch_words.has(int(spoken[0])):
+			return str(RealPads.touch_words[int(spoken[0])])
 	if device_name != "" or not RealPads.none():
 		var g := glyph_for_action(action, device_name)
 		if g != "?" and g != "":
@@ -941,6 +945,7 @@ func save_config() -> void:
 		push_warning("[InputProfileManager] Could not move %s into place (error %d) — the previous config is intact and this change applies to this session only." % [staged, err])
 		DirAccess.remove_absolute(staged)
 		return
+	WebSaveStore.keep(CONFIG_PATH)
 	print("[InputProfileManager] Config saved")
 
 
