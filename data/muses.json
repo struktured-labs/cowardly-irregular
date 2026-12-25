@@ -8,7 +8,7 @@
 			"target": "party",
 			"status": "regen",
 			"duration": 2,
-			"instrument": "celesta",
+			"instrument": "bells",
 			"line": "Dolce yawns. Everyone feels oddly well-fed."
 		},
 		"brava": {
@@ -35,7 +35,7 @@
 			"target": "enemies",
 			"status": "defense_down",
 			"duration": 2,
-			"instrument": "tuba",
+			"instrument": "bass",
 			"line": "Basso is still annoyed. The foes' guard sags."
 		},
 		"stacc": {
@@ -44,7 +44,7 @@
 			"target": "enemies",
 			"status": "speed_down",
 			"duration": 2,
-			"instrument": "snare",
+			"instrument": "drums",
 			"line": "Stacc finishes the foes' sentence. They trip over the rest."
 		},
 		"rubato": {
