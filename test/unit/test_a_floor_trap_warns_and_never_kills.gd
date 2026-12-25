@@ -203,3 +203,16 @@ func test_an_open_menu_or_dialogue_holds_every_trap() -> void:
 	rig._process(0.0)
 	assert_eq(held, 100, "a locked player is never hurt")
 	assert_eq(rig.members[0].current_hp, 92, "CONTROL: the same spot hurts once the lock is gone")
+
+
+func test_every_drawn_frame_exists_in_its_strip() -> void:
+	for kind in DungeonTraps.ART_KINDS:
+		var e: Dictionary = VillageProp.prop_art_entry(kind, "dungeon")
+		assert_false(e.is_empty(), "%s has a drawn strip" % kind)
+		var seen := {}
+		for state in ["down", "warn", "up"]:
+			for into in range(0, 1200, 60):
+				var f := DungeonTraps.art_frame(kind, state, into)
+				seen[f] = true
+				assert_lt(f, int(e.get("frames", 1)), "%s: frame %d while %s is past the strip" % [kind, f, state])
+		assert_eq(seen.size(), int(e.get("frames", 1)), "%s: every drawn frame gets shown" % kind)
