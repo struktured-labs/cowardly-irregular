@@ -85,12 +85,19 @@ func test_a_staged_scene_still_shows_them() -> void:
 	var statue := _landmark(f, Landmark.Type.STATUE, Vector2(60, -200))
 	await get_tree().process_frame
 	await get_tree().process_frame
+	var monster: Node2D = load("res://src/exploration/RoamingMonster.gd").new()
+	monster.monster_id = "goblin"
+	monster.position = f["player"].global_position + Vector2(-60, -200)
+	f["vp"].add_child(monster)
+	monster.set_process(false)
+	monster.set_physics_process(false)
 	f["o"]._update_billboards()
 	assert_eq(statue.get_node("Sprite").self_modulate.a, 0.0, "control: hidden while its copy stands")
 	f["o"].enabled = true
 	f["o"]._mode7_layer = f["o"]._player_overlay_layer
 	f["o"].set_flat(true)
 	assert_eq(statue.get_node("Sprite").self_modulate.a, 1.0, "seen from above, it is on the ground again")
+	assert_eq(monster.get_node("Sprite").self_modulate.a, 0.0, "a monster stays out of the scene")
 	f["o"].set_flat(false)
 	f["o"]._update_billboards()
 	assert_eq(statue.get_node("Sprite").self_modulate.a, 0.0, "and stands up when the tilt is back")

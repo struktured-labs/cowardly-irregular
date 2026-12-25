@@ -636,12 +636,12 @@ func set_flat(on: bool) -> void:
 		var src = obj.get_node_or_null("Sprite")
 		if on and src is CanvasItem:
 			src.visible = true  # process_frame hides them again
-	# The painted ones were hidden through self_modulate, their own `visible` being theirs.
+	# The painted ones were hidden through self_modulate, their own `visible` being theirs. Monsters stay out of a scene: nobody can fight there.
 	for obj in _player_ref.get_tree().get_nodes_in_group(PAINTED_BILLBOARD_GROUP):
 		for part in ["Sprite", "MoodTell"]:
 			var flat = obj.get_node_or_null(part)
 			if on and flat is CanvasItem:
-				flat.self_modulate.a = 1.0
+				flat.self_modulate.a = 0.0 if obj is RoamingMonster else 1.0
 
 
 func cleanup() -> void:
