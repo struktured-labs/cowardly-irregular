@@ -721,7 +721,15 @@
 			"downbeat_agreement": 1.0,
 			"prompt_bpm": 135,
 			"length_s": 159.89,
-			"loop_beats": 359.75
+			"loop_beats": 359.75,
+			"solos": [
+				{
+					"start": 14.468,
+					"end": 18.468,
+					"beats": 9,
+					"instrument": "flute"
+				}
+			]
 		},
 		"battle_spiteful_crow": {
 			"bpm": 168.0,

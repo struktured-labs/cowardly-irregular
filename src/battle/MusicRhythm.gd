@@ -239,7 +239,8 @@ const SOLO_RUN_GAP_S := 3.0
 ## Where the next fight should pick a song up, given where the last one left it (both in stream seconds, so danger's speed-up
 ## doesn't matter). On a beat. A passage that was cut off, or is less than lead_in_s away, is given back whole with lead_in_s
 ## before it: time for a Muse booked as the fight opens to come on. One more than reach_s away is brought as near, or a song
-## with one late solo (battle_ghost's is at 1:43) would need five fights to get there. 0.0 = from the top: no solos, a drifting tempo, or too near the end.
+## with one late solo (battle_ghost's is at 1:43) would need five fights to get there. Past the last one, only an ending
+## shorter than reach_s is played out: battle_snake's solo is at 0:14, with 2:21 behind it. 0.0 = from the top: no solos, a drifting tempo, or too near the end.
 static func resume_point(row: Dictionary, left_at_s: float, length_s: float, lead_in_s: float = 4.0, reach_s: float = 30.0) -> float:
 	var solos: Array = row.get("solos", [])
 	var bpm := float(row.get("bpm", 0.0))
@@ -263,6 +264,8 @@ static func resume_point(row: Dictionary, left_at_s: float, length_s: float, lea
 				break
 			run_start = -1.0
 		if solo.is_empty():
+			if length_s - at > reach_s:
+				return 0.0
 			break
 		if run_start < 0.0:
 			run_start = float(solo["start"])

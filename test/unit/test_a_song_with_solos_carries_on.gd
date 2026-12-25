@@ -79,6 +79,16 @@ func test_a_far_solo_is_brought_near() -> void:
 	assert_almost_eq(MusicRhythm.resume_point(row, 118.0, float(row["length_s"])), 118.0, beat + 0.001, "the choir is over: the fight after it hears the rest, so she doesn't come every time")
 
 
+## The snakes' only solo is 14 s in, with 141 s of song after it: carrying on would keep her away for seven fights.
+func test_a_long_ending_after_the_last_solo_is_not_played_out() -> void:
+	var row: Dictionary = MusicRhythm.tracks()["battle_snake"]
+	var length := float(row["length_s"])
+	for left in [19.0, 60.0, 125.0]:
+		assert_eq(MusicRhythm.resume_point(row, left, length), 0.0, "left at %.0f, more than 30 s from the end: from the top" % left)
+	assert_almost_eq(MusicRhythm.resume_point(row, 140.0, length), 140.0, 60.0 / float(row["bpm"]) + 0.001, "CONTROL: a short ending is played out")
+	assert_almost_eq(MusicRhythm.resume_point(row, 8.0, length), 8.0, 60.0 / float(row["bpm"]) + 0.001, "CONTROL: before the solo it carries on")
+
+
 func _leave_at(track: String, seconds: float) -> void:
 	SoundManager.play_music(track, false, seconds)
 	assert_almost_eq(SoundManager._last_start_position, seconds, 0.01, "CONTROL: %s was seeked" % track)
