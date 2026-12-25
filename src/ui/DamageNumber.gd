@@ -133,6 +133,20 @@ static func pixel_scale_for(px: int) -> int:
 	return maxi(1, TextScale.scaled(px))
 
 
+## A number floats this far before it falls back (60 px/s against 80).
+const FLOAT_PX := 23.0
+
+
+## The highest its ink will ever be: half its height at the pop's extra pixel, a pixel of shake, and the float.
+func highest_y() -> float:
+	return _start_pos.y - float(PixelText.measure("0").y * (_px + 1)) / 2.0 - float(_px) - FLOAT_PX
+
+
+## The lowest: it is gone before it has fallen back to where it started. Two rows more than measure(): the shadow hangs one below it.
+func lowest_y() -> float:
+	return _start_pos.y + ceilf(float((PixelText.measure("0").y + 2) * (_px + 1)) / 2.0) + float(_px)
+
+
 var _px: int = BASE_PX
 var _glow: Array[PixelText] = []
 
