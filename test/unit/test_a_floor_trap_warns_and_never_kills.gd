@@ -167,3 +167,39 @@ func test_poison_ticks_as_you_walk_and_wears_off() -> void:
 	for i in 30:
 		rig._on_step(i)
 	assert_eq(rig.members[0].current_hp, left, "and then it is over")
+
+
+## Signs, chests, crystals and stairs are placed while the floor builds, so they are read off the built floor, not the map rows.
+func test_no_trap_lies_under_anything_the_floor_places() -> void:
+	var judged := 0
+	for row in _specs():
+		var vp := SubViewport.new()
+		vp.size = Vector2i(64, 64)
+		add_child_autofree(vp)
+		var cave: DragonCave = load(DIR + str(row[0])).new()
+		cave.current_floor = row[1]
+		cave.set_meta("restoring_floor", true)
+		vp.add_child(cave)
+		for prop in cave.transitions.get_children():
+			if prop.is_queued_for_deletion() or not prop is Node2D:
+				continue
+			judged += 1
+			var at := Vector2i((prop as Node2D).position / 32.0)
+			assert_false(at in _cells(row[2]), "%s floor %d: %s stands on the %s" % [row[0], row[1], prop.name, row[2]["kind"]])
+		assert_false(Vector2i(cave.spawn_points["default"] / 32.0) in _cells(row[2]), "%s floor %d: nobody arrives on a trap" % [row[0], row[1]])
+	assert_gt(judged, 20, "CONTROL: the built floors had signs, stairs and chests to judge")
+
+
+func test_an_open_menu_or_dialogue_holds_every_trap() -> void:
+	var r := _rig()
+	var cave: DragonCave = r[0]
+	var rig: Rig = r[1]
+	cave.player.teleport(Vector2(4, 1) * 32.0 + Vector2(16, 16))
+	rig._clock_ms = 1800.0
+	InputLockManager.push_lock("trap_test")
+	rig._process(0.0)
+	var held: int = rig.members[0].current_hp
+	InputLockManager.pop_lock("trap_test")
+	rig._process(0.0)
+	assert_eq(held, 100, "a locked player is never hurt")
+	assert_eq(rig.members[0].current_hp, 92, "CONTROL: the same spot hurts once the lock is gone")
