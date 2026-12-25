@@ -1,17 +1,17 @@
 extends GutTest
 
 ## "Downbeat!" (+15% crit) needs a song whose bar is known. Until 2026-12-25 the measured confidence was a lead in percent,
-## 3 of 100 songs passed the bar and none was a World 1 fight, so the demo could never pay it. Mordaine's bar also sat
-## two beats off. Bar times below come from the measured table; the separated stems (chord, bass note, kick) pick the same beat.
+## 3 of 100 songs passed the bar and none was a World 1 fight, so the demo could never pay it.
+## Bar times below come from the measured table; the separated stems (chord, bass note, kick) pick the same beat.
 
 ## song: [a bar line well into the song (s), one beat of it (s)]
 const BARS := {
 	"battle_slime": [8.770, 0.531],
 	"battle_wolf": [16.078, 0.400],
-	"boss_mordaine": [14.440, 0.438],
+	"boss_arbiter_medieval": [15.137, 0.368],
 	"boss_warden_medieval": [16.634, 0.411],
 }
-const UNSURE: Array[String] = ["battle_goblin", "boss_dragon_lightning", "boss_medieval", "boss_tempo_steampunk"]
+const UNSURE: Array[String] = ["battle_goblin", "boss_dragon_lightning", "boss_medieval", "boss_tempo_steampunk", "boss_mordaine"]
 
 
 func test_the_bar_line_pays_the_downbeat() -> void:

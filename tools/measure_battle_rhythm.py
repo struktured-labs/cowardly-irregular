@@ -265,7 +265,8 @@ def bar_line(y, beats, bpb):
     both = sum(z)
     line = best(both)
     sec = AGREE_BARS * bpb
-    votes = [best(both, a, a + sec) == line for a in range(0, len(beats) - sec // 2, sec)]
+    # Sections start on the bar line found and overlap by half, so the answer does not hang on where the file's count began.
+    votes = [best(both, a, a + sec) == line for a in range(line, max(line + 1, len(beats) - sec + 1), sec // 2)]
     return line, float(np.mean(votes)) if votes else 0.0, all(best(v) == line for v in z)
 
 
