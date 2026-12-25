@@ -18,7 +18,9 @@ const POISON_STEPS := 20
 const POISON_EVERY := 4
 const POISON_SHARE := 0.02
 const HIT_TEXT := {"spikes": "Spikes! The party is hurt.", "dart": "A dart! The party is hurt.", "vent": "Poison! It wears off as you walk."}
-const HIT_CUE := {"spikes": "damage_taken", "dart": "damage_taken", "vent": "status_poison"}
+const HIT_CUE := {"spikes": "trap_hurt", "dart": "trap_hurt", "vent": "status_poison"}
+## What entering a state sounds like. A vent's hiss starts with its warning and runs on into the gas.
+const STATE_CUE := {"spikes": {"warn": "spike_warn", "up": "spike_up"}, "dart": {"warn": "spike_warn", "up": "dart_fire"}, "vent": {"warn": "vent_hiss"}}
 const HURT_TINT := {"spikes": Color(1.8, 0.5, 0.5), "dart": Color(1.8, 0.5, 0.5), "vent": Color(0.6, 1.5, 0.5)}
 
 var _cave: Node = null
@@ -108,6 +110,7 @@ func _party() -> Array:
 
 
 func _process(delta: float) -> void:
+	var before := _clock_ms
 	_clock_ms += delta * 1000.0
 	if _cave == null or not is_instance_valid(_cave) or bool(_cave._transitioning):
 		return
@@ -117,14 +120,39 @@ func _process(delta: float) -> void:
 	if player != _walker:
 		_walker = player
 		player.moved.connect(_on_step)
-	if _clock_ms < _grace_until_ms or not player._can_move():
+	if not player._can_move():
 		return
 	var tile := float(_cave.TILE_SIZE)
+	_hear(player.position / tile, before, _clock_ms)
+	if _clock_ms < _grace_until_ms:
+		return
 	var cell := Vector2i(int(player.position.x / tile), int(player.position.y / tile))
 	for spec in _traps:
 		if bites(spec, cell, _clock_ms):
 			spring(str(spec["kind"]))
 			return
+
+
+## Each trap speaks once per change of state, from its cell nearest the player, so a staggered row does not rattle.
+func _hear(from: Vector2, before: float, now: float) -> void:
+	for spec in _traps:
+		var cells: Array = spec["cells"]
+		var best := 0
+		var away := INF
+		for i in cells.size():
+			var d := from.distance_to(Vector2(int(cells[i][0]) + 0.5, int(cells[i][1]) + 0.5))
+			if d < away:
+				best = i
+				away = d
+		var state := str(state_at(spec, best, now)[0])
+		if state != str(state_at(spec, best, before)[0]) and (STATE_CUE[str(spec["kind"])] as Dictionary).has(state):
+			_sound(STATE_CUE[str(spec["kind"])][state], away)
+
+
+func _sound(key: String, tiles_away: float) -> void:
+	var sm := get_node_or_null("/root/SoundManager")
+	if sm:
+		sm.play_trap_cue(key, tiles_away)
 
 
 func spring(kind: String) -> void:
@@ -136,7 +164,10 @@ func spring(kind: String) -> void:
 	_flash(HURT_TINT[kind])
 	var sm := get_node_or_null("/root/SoundManager")
 	if sm:
-		sm.play_ui(HIT_CUE[kind])
+		if kind == "vent":
+			sm.play_ui(HIT_CUE[kind])
+		else:
+			sm.play_trap_cue(HIT_CUE[kind])
 	Toast.show_warning(_cave, HIT_TEXT[kind])
 
 

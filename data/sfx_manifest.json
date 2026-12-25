@@ -1907,6 +1907,36 @@
       "duration_seconds": 1.0,
       "prompt_influence": 0.7
     },
+    "spike_warn": {
+      "file": "assets/audio/sfx/spike_warn.ogg",
+      "prompt": "Dragon cave floor traps (cowir-overworld 39267): a stone plate gives and a ratchet climbs three teeth through the 0.45 s warning; also right for a dart's wall mouth. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 0.42,
+      "source": "tools/gen_trap_cues.py spike_warn"
+    },
+    "spike_up": {
+      "file": "assets/audio/sfx/spike_up.ogg",
+      "prompt": "Dragon cave floor traps (cowir-overworld 39267): steel scraping out of stone and stopping dead. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 0.34,
+      "source": "tools/gen_trap_cues.py spike_up"
+    },
+    "dart_fire": {
+      "file": "assets/audio/sfx/dart_fire.ogg",
+      "prompt": "Dragon cave floor traps (cowir-overworld 39267): a spring lets go in the wall and air tears after the dart. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 0.32,
+      "source": "tools/gen_trap_cues.py dart_fire"
+    },
+    "trap_hurt": {
+      "file": "assets/audio/sfx/trap_hurt.ogg",
+      "prompt": "Dragon cave floor traps (cowir-overworld 39267): two quick stabs and a low thud, for spikes and darts; a fight's damage_taken stays a fight's. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 0.45,
+      "source": "tools/gen_trap_cues.py trap_hurt"
+    },
+    "vent_hiss": {
+      "file": "assets/audio/sfx/vent_hiss.ogg",
+      "prompt": "Dragon cave floor traps (cowir-overworld 39267): a spitting leak through the vent's 0.6 s warning, opening into gas; start it with the warning. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 1.7,
+      "source": "tools/gen_trap_cues.py vent_hiss"
+    },
     "strike_dark": {
       "file": "assets/audio/sfx/strike_dark.ogg",
       "source": "tools/gen_chiptune_sfx.py strike_dark_hit",
@@ -46778,36 +46808,6 @@
       "whisper_heard": "I am still here, somewhere.",
       "gain_db": 3.8,
       "whisper_score": 1.0
-    },
-    "spike_warn": {
-      "file": "assets/audio/sfx/spike_warn.ogg",
-      "prompt": "Dragon cave floor traps (cowir-overworld 39267): a stone plate gives and a ratchet climbs three teeth through the 0.45 s warning; also right for a dart's wall mouth. numpy synthesis, deterministic per seed; not heard by struktured yet.",
-      "duration_seconds": 0.42,
-      "source": "tools/gen_trap_cues.py spike_warn"
-    },
-    "spike_up": {
-      "file": "assets/audio/sfx/spike_up.ogg",
-      "prompt": "Dragon cave floor traps (cowir-overworld 39267): steel scraping out of stone and stopping dead. numpy synthesis, deterministic per seed; not heard by struktured yet.",
-      "duration_seconds": 0.34,
-      "source": "tools/gen_trap_cues.py spike_up"
-    },
-    "dart_fire": {
-      "file": "assets/audio/sfx/dart_fire.ogg",
-      "prompt": "Dragon cave floor traps (cowir-overworld 39267): a spring lets go in the wall and air tears after the dart. numpy synthesis, deterministic per seed; not heard by struktured yet.",
-      "duration_seconds": 0.32,
-      "source": "tools/gen_trap_cues.py dart_fire"
-    },
-    "trap_hurt": {
-      "file": "assets/audio/sfx/trap_hurt.ogg",
-      "prompt": "Dragon cave floor traps (cowir-overworld 39267): two quick stabs and a low thud, for spikes and darts; a fight's damage_taken stays a fight's. numpy synthesis, deterministic per seed; not heard by struktured yet.",
-      "duration_seconds": 0.45,
-      "source": "tools/gen_trap_cues.py trap_hurt"
-    },
-    "vent_hiss": {
-      "file": "assets/audio/sfx/vent_hiss.ogg",
-      "prompt": "Dragon cave floor traps (cowir-overworld 39267): a spitting leak through the vent's 0.6 s warning, opening into gas; start it with the warning. numpy synthesis, deterministic per seed; not heard by struktured yet.",
-      "duration_seconds": 1.7,
-      "source": "tools/gen_trap_cues.py vent_hiss"
     }
   }
 }

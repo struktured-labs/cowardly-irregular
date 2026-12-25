@@ -39,3 +39,34 @@ func test_it_leaves_the_menu_voice_alone() -> void:
 	assert_eq(SoundManager._ui_player.stream, stream, "and the menu sound is still the menu's")
 	assert_ne(voice.stream, stream, "on a voice of its own")
 	assert_almost_eq(voice.volume_db, SoundManager.trap_cue_db(4.0), 0.01, "at the level of its distance")
+
+
+class Ear extends DungeonTraps:
+	var heard: Array = []
+	func _sound(key: String, tiles_away: float) -> void:
+		heard.append([key, tiles_away])
+
+
+func _walk_a_cycle(spec: Dictionary, from: Vector2) -> Array:
+	var ear := Ear.new()
+	autofree(ear)
+	ear._traps = [spec]
+	for t in range(0, DungeonTraps.cycle_ms(spec), 16):
+		ear._hear(from, float(t), float(t + 16))
+	return ear.heard
+
+
+func test_each_trap_speaks_once_as_it_warns_and_once_as_it_strikes() -> void:
+	var want := {"spikes": ["spike_warn", "spike_up"], "dart": ["spike_warn", "dart_fire"], "vent": ["vent_hiss"]}
+	for kind in DungeonTraps.KINDS:
+		var heard := _walk_a_cycle({"kind": kind, "cells": [[4, 1], [5, 1], [6, 1]], "stagger": 250}, Vector2(9.5, 1.5))
+		assert_eq(heard.map(func(h): return h[0]), want[kind], "%s: one sound per change, not one per cell" % kind)
+		for h in heard:
+			assert_almost_eq(float(h[1]), 3.0, 0.01, "%s: heard from its nearest cell" % kind)
+
+
+func test_the_sounds_a_trap_names_are_all_recorded() -> void:
+	SoundManager.voiced_line_clip("", "")
+	for kind in DungeonTraps.KINDS:
+		for key in [DungeonTraps.HIT_CUE[kind]] + (DungeonTraps.STATE_CUE[kind] as Dictionary).values():
+			assert_true(SoundManager._sfx_manifest.has(key), "%s names %s" % [kind, key])
