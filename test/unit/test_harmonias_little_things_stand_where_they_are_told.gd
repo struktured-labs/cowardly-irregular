@@ -58,11 +58,11 @@ func _who(v: Node2D, who: String) -> Node2D:
 func test_marta_waits_for_a_wheel_until_the_road_is_safe() -> void:
 	var before := _pieces(_build([]))
 	assert_true(before.has("cart_broken") and before.has("cart_wheel"), "a cart off its wheel, and the wheel with Corbin")
-	assert_false(before.has("cart_mended") or before.has("ribbons"), "nothing mended, nothing to celebrate")
+	assert_false(before.has("cart_mended") or before.has("bunting"), "nothing mended, nothing to celebrate")
 	var after := _pieces(_build(["rat_king_defeated"]))
 	assert_true(after.has("cart_mended"), "the Rat King falls and the cart rolls")
 	assert_false(after.has("cart_broken") or after.has("cart_wheel"), "the old one is gone")
-	assert_true(_pieces(_build(["rat_king_defeated", "world1_mordaine_defeated"])).has("ribbons"), "and the day the ledger closed there is bunting")
+	assert_true(_pieces(_build(["rat_king_defeated", "world1_mordaine_defeated"])).has("bunting"), "and the day the ledger closed there is bunting")
 
 
 func test_each_thing_is_beside_whom_it_belongs_to() -> void:
@@ -107,3 +107,18 @@ func test_nothing_is_drawn_over_the_marks_of_the_after_cave_scene() -> void:
 		for id in got:
 			var spr: Sprite2D = got[id].get_node("Sprite")
 			assert_false(Rect2(got[id].position + spr.position, spr.texture.get_size()).intersects(body), "%s covers a hero at %s" % [id, str(mark)])
+
+
+func test_the_bunting_reaches_from_stall_to_stall() -> void:
+	var v := _build(["rat_king_defeated", "world1_mordaine_defeated"])
+	var bunting: Node2D = _pieces(v).get("bunting")
+	assert_not_null(bunting, "control: it hangs")
+	if bunting == null:
+		return
+	var spr: Sprite2D = bunting.get_node("Sprite")
+	var left: float = bunting.position.x + spr.position.x
+	var stalls: Array = v.props.get_children().filter(func(p): return p is VillageProp and p.kind == VillageProp.Kind.STALL)
+	assert_eq(stalls.size(), 2, "control: two market stalls")
+	assert_eq([left, left + spr.texture.get_width()], [19 * T, 26 * T], "from the west stall's edge to the east stall's")
+	assert_false(v._is_cell_walkable(Vector2i(22, 25)), "the pole stops you")
+	assert_true(v._is_cell_walkable(Vector2i(21, 25)) and v._is_cell_walkable(Vector2i(23, 25)), "the flags do not")

@@ -1061,8 +1061,9 @@ func _set_the_little_things() -> void:
 	_set_piece("bean_rows", Rect2i(8, 30, 3, 1))
 	_set_piece("inn_notice", Rect2i(8, 13, 2, 1), false, 22.0)
 	if ReadableProp._has_happened("world1_mordaine_defeated"):
-		for x in [19, 23]:
-			_set_piece("ribbons", Rect2i(x, 25, 3, 1), false, 66.0)
+		# From stall to stall over seven cells; only the pole in the middle stops anybody.
+		if _set_piece("bunting", Rect2i(19, 25, 7, 1), false) != null:
+			_block_cells(Rect2i(22, 25, 1, 1))
 
 
 ## The hoop he runs behind.
@@ -1084,7 +1085,7 @@ const _PLANTS := [
 	["tree", Vector2i(40, 7)],
 	["tree_gold", Vector2i(4, 14)], ["bush", Vector2i(5, 15)],
 	["tree_deep", Vector2i(39, 14)], ["bush_pink", Vector2i(38, 15)],
-	["bush", Vector2i(17, 20)], ["bush_pink", Vector2i(6, 21)], ["bush", Vector2i(23, 23)],
+	["bush", Vector2i(17, 20)], ["bush_pink", Vector2i(6, 21)], ["bush", Vector2i(30, 23)],
 	["tree", Vector2i(37, 29)], ["tree_deep", Vector2i(39, 30)], ["bush_pink", Vector2i(38, 31)],
 	["tree", Vector2i(4, 30)], ["bush", Vector2i(6, 31)],
 	["poplar", Vector2i(12, 30)], ["poplar", Vector2i(31, 30)],
