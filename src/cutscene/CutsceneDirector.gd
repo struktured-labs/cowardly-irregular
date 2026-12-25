@@ -1893,6 +1893,11 @@ func _step_party_pop(step: Dictionary) -> void:
 			a.set_facing_name("down")
 		pop_trace.append("step_out:%s" % str(job))
 	await _pop_walk(forward, expand_sec * 0.5)
+	var opener := _get_actor("pop_%s" % str(speakers[0])) if not speakers.is_empty() else null
+	for job in puppets:
+		var listener := _get_actor("pop_%s" % str(job))
+		if opener != null and listener != null and not speakers.has(job):
+			listener.face_toward(opener.global_position)  # they walked outward, so the ends of the row had their backs to the talk
 	if not _skipping:
 		pop_trace.append("dialogue")
 		await _step_dialogue({"lines": lines})
