@@ -21,6 +21,9 @@ enum Type {
 
 const TILE_SIZE: int = 32
 
+## Drawn from above, so on the tilted map it stays on the ground; everything else stands up like the signs and the monsters.
+const LIES_FLAT := [Type.STONE_CIRCLE]
+
 @export var landmark_type: Type = Type.RUINS
 var _sprite: Sprite2D
 var _glow: Sprite2D  # For campfire flicker
@@ -64,6 +67,8 @@ func _ready() -> void:
 
 	_sprite.texture = ImageTexture.create_from_image(img)
 	add_child(_sprite)
+	if not LIES_FLAT.has(landmark_type):
+		add_to_group(Mode7Overlay.PAINTED_BILLBOARD_GROUP)
 
 
 func _process(delta: float) -> void:
