@@ -17,7 +17,7 @@ const MAPS := {
 	"world1_chapter7": "maps/villages/HarmoniaVillage",
 	"world1_mordaine_watch_road": "exploration/OverworldScene",
 	"world2_prologue": "exploration/SuburbanOverworld", "demo_end": "exploration/SuburbanOverworld"}
-const SHOTS := 30
+const SHOTS := 60
 
 
 func _init() -> void:
@@ -65,12 +65,30 @@ func _init() -> void:
 	quit(0)
 
 
-## The 1.5 s between two shots; while the painting is coming nearer, a frame every 0.2 s as well (<id>_zoom_<scale>.png), so a shimmer on the way in can be seen.
+## The 1.5 s between two shots; while the painting comes nearer or a figure is on the move, a frame every 0.03 s or so as well (<id>_zoom_<scale>.png, <id>_move_<ms>.png), so a shimmer or a fall can be seen.
 func _wait_and_watch_a_zoom(d: Node, stem: String) -> void:
-	var last := 1.0
-	for _i in 8:
-		await create_timer(1.5 / 8.0).timeout
-		var scale_now: float = d._background_texture.scale.x
-		if scale_now > 1.0 and scale_now != last:
-			root.get_viewport().get_texture().get_image().save_png("%s_zoom_%04d.png" % [stem, int(scale_now * 1000.0)])
-		last = scale_now
+	var began := Time.get_ticks_msec()
+	var zoom := 1.0
+	var stood := {}
+	var caught := {}  # written after the wait: a save takes long enough to miss half a fall
+	while Time.get_ticks_msec() - began < 1500:
+		await create_timer(0.03).timeout
+		var zoom_now: float = d._background_texture.scale.x
+		if zoom_now > 1.0 and zoom_now != zoom:
+			caught["%s_zoom_%04d.png" % [stem, int(zoom_now * 1000.0)]] = _picture()
+		zoom = zoom_now
+		var moved := false
+		for id in d._props:
+			if not is_instance_valid(d._props[id]):
+				continue
+			var at: Vector2 = d._props[id].position
+			moved = moved or (stood.has(id) and stood[id] != at)
+			stood[id] = at
+		if moved:
+			caught["%s_move_%08d.png" % [stem, Time.get_ticks_msec()]] = _picture()
+	for path in caught:
+		caught[path].save_png(path)
+
+
+func _picture() -> Image:
+	return root.get_viewport().get_texture().get_image()
