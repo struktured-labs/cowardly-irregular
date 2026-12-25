@@ -217,7 +217,15 @@
 			"downbeat_agreement": 0.8,
 			"prompt_bpm": 152,
 			"length_s": 133.803,
-			"loop_beats": 338.97
+			"loop_beats": 338.97,
+			"solos": [
+				{
+					"start": 102.828,
+					"end": 115.459,
+					"beats": 32,
+					"instrument": "choir"
+				}
+			]
 		},
 		"battle_ghost_v1": {
 			"bpm": 100.0,
@@ -658,7 +666,15 @@
 			"downbeat_agreement": 1.0,
 			"prompt_bpm": 135,
 			"length_s": 159.89,
-			"loop_beats": 359.75
+			"loop_beats": 359.75,
+			"solos": [
+				{
+					"start": 14.468,
+					"end": 18.468,
+					"beats": 9,
+					"instrument": "flute"
+				}
+			]
 		},
 		"battle_spiteful_crow": {
 			"bpm": 168.0,
