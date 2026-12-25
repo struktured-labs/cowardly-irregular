@@ -14,6 +14,7 @@ const MAPS := {
 	"world1_transition": "exploration/SuburbanOverworld",
 	"world1_umbraxis_intro": "maps/dungeons/ShadowDragonCave", "world1_rat_king_intro": "maps/dungeons/WhisperingCave",
 	"world1_harmonia_after_cave": "maps/villages/HarmoniaVillage",
+	"world1_chapter7": "maps/villages/HarmoniaVillage",
 	"world1_mordaine_watch_road": "exploration/OverworldScene",
 	"world2_prologue": "exploration/SuburbanOverworld", "demo_end": "exploration/SuburbanOverworld"}
 const SHOTS := 30

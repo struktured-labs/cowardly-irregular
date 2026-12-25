@@ -576,6 +576,8 @@ func _execute_step(step: Dictionary) -> void:
 		"show_figure":
 			_step_show_figure(step)
 			await _step_appear_prop(step)
+		"move_figure":
+			await _step_move_figure(step)
 		"hide_prop":
 			await _step_fade_prop(step)
 			_step_hide_prop(step)
@@ -2939,6 +2941,22 @@ func _step_appear_prop(step: Dictionary) -> void:
 	await _await_tween_hold(tween)
 	if is_instance_valid(spr):
 		spr.modulate.a = 1.0
+
+
+## {"type":"move_figure","monster":"masterite_tempo_medieval","to":[-0.25,0.76],"duration":0.5}: a figure that is up goes from where it stands to `to`, gathering speed; a share outside 0..1 is off the screen. A skip has it there.
+func _step_move_figure(step: Dictionary) -> void:
+	var spr = _props.get(str(step.get("monster", "")), null)
+	var to = step.get("to", null)
+	if spr == null or not is_instance_valid(spr) or not to is Array or to.size() < 2:
+		return
+	var goal: Vector2 = (get_viewport().get_visible_rect().size * Vector2(float(to[0]), float(to[1]))).round()
+	var duration: float = float(step.get("duration", 0.5))
+	if duration > 0.0 and not _skipping:
+		var tween := create_tween()
+		tween.tween_property(spr, "position", goal, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		await _await_tween_hold(tween)
+	if is_instance_valid(spr):
+		spr.position = goal
 
 
 ## `fade` seconds on hide_prop: it goes out slowly instead of blinking away. A skip ends it.
