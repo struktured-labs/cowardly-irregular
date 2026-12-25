@@ -6,6 +6,9 @@ class_name DungeonTraps
 ## Cells stay ordinary floor in floor_layouts, so no route and no solver changes. Every trap warns before it hurts and none can kill.
 
 const KINDS := ["spikes", "vent", "dart"]
+## Every prop_art kind this layer reads (test_a_prop_is_drawn_not_painted asks). A missing one falls back to the look drawn in code.
+const ART_KINDS := ["trap_spikes", "trap_dart_mouth", "trap_dart", "trap_vent"]
+const ART_BEAT_MS := 120.0
 ## Milliseconds down, warning, up. A dart is "up" while it flies, for as long as its corridor takes.
 const CYCLE := {"spikes": [1300, 450, 700], "vent": [1700, 600, 1100], "dart": [1500, 500, 0]}
 const DART_MS_PER_CELL := 90
@@ -67,6 +70,16 @@ static func hurt(hp: int, max_hp: int, share: float) -> int:
 	return hp if hp <= 1 else maxi(1, hp - maxi(1, int(round(max_hp * share))))
 
 
+## The strip frame each look shows; trap_vent is 0 rest, 1-2 warning, 3-6 gas.
+static func art_frame(kind: String, state: String, into: float) -> int:
+	var beat := int(into / ART_BEAT_MS)
+	match kind:
+		"trap_spikes": return {"down": 0, "warn": 1, "up": 2}[state]
+		"trap_vent": return {"down": 0, "warn": 1 + beat % 2, "up": 3 + beat % 4}[state]
+		"trap_dart_mouth": return 1 if state == "warn" and beat % 2 == 0 else 0
+	return 0
+
+
 func attach(cave: Node) -> void:
 	_cave = cave
 	_container = Node2D.new()
@@ -85,6 +98,7 @@ func rebuild_floor(floor_num: int) -> void:
 		look.spec = spec
 		look.layer = self
 		look.tile = int(_cave.TILE_SIZE)
+		look.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		_container.add_child(look)
 
 
@@ -164,6 +178,24 @@ class TrapLook extends Node2D:
 	var spec: Dictionary = {}
 	var layer: DungeonTraps = null
 	var tile: int = 32
+	var _art: Dictionary = {}
+
+	func _ready() -> void:
+		for k in DungeonTraps.ART_KINDS:
+			var tex := DungeonMechanics.drawn_art(k)
+			if tex != null:
+				_art[k] = [tex, maxi(1, int(VillageProp.prop_art_entry(k, "dungeon").get("frames", 1)))]
+
+	## Draws one frame of a strip centred on `mid`, turned to `angle`; false when the art is missing.
+	func _strip(kind: String, state: String, into: float, mid: Vector2, angle: float = 0.0) -> bool:
+		if not _art.has(kind):
+			return false
+		var tex: Texture2D = _art[kind][0]
+		var size := Vector2(tex.get_width() / int(_art[kind][1]), tex.get_height())
+		draw_set_transform(mid, angle)
+		draw_texture_rect_region(tex, Rect2(-(size / 2.0).floor(), size), Rect2(Vector2(size.x * DungeonTraps.art_frame(kind, state, into), 0), size))
+		draw_set_transform(Vector2.ZERO)
+		return true
 
 	func _process(_delta: float) -> void:
 		queue_redraw()
@@ -179,8 +211,12 @@ class TrapLook extends Node2D:
 			var at := Vector2(int(cells[i][0]), int(cells[i][1])) * tile
 			var s := DungeonTraps.state_at(spec, i, layer._clock_ms)
 			match str(spec["kind"]):
-				"spikes": _spikes(at, str(s[0]))
-				"vent": _vent(at, str(s[0]), int(float(s[1]) / 120.0))
+				"spikes":
+					if not _strip("trap_spikes", str(s[0]), float(s[1]), at + Vector2.ONE * tile * 0.5):
+						_spikes(at, str(s[0]))
+				"vent":
+					if not _strip("trap_vent", str(s[0]), float(s[1]), at + Vector2.ONE * tile * 0.5):
+						_vent(at, str(s[0]), int(float(s[1]) / DungeonTraps.ART_BEAT_MS))
 				"dart": _dart(at, i, str(s[0]), float(s[1]))
 
 	func _spikes(at: Vector2, state: String) -> void:
@@ -213,10 +249,13 @@ class TrapLook extends Node2D:
 			dir = Vector2(int(cells[1][0]) - int(cells[0][0]), int(cells[1][1]) - int(cells[0][1]))
 		if i == 0:
 			var mouth := at - dir * tile * 0.5
-			_block(mouth, 5, 5, 6, 6, DARK)
-			_block(mouth, 6, 6, 4, 4, GLINT if state == "warn" and int(into / 80.0) % 2 == 0 else STONE)
+			if not _strip("trap_dart_mouth", state, into, mouth + Vector2.ONE * tile * 0.5):
+				_block(mouth, 5, 5, 6, 6, DARK)
+				_block(mouth, 6, 6, 4, 4, GLINT if DungeonTraps.art_frame("trap_dart_mouth", state, into) == 1 else STONE)
 		if state == "up" and int(into / DungeonTraps.DART_MS_PER_CELL) == i:
 			var slide := dir * tile * (fmod(into, DungeonTraps.DART_MS_PER_CELL) / DungeonTraps.DART_MS_PER_CELL - 0.5)
+			if _strip("trap_dart", state, into, at + slide + Vector2.ONE * tile * 0.5, dir.angle()):
+				return
 			if dir.x != 0:
 				_block(at + slide, 4, 7, 8, 2, STEEL)
 			else:
