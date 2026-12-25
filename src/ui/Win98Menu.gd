@@ -1152,6 +1152,7 @@ func _build_menu() -> void:
 	_scroll_offset = 0
 	items_container.add_theme_constant_override("separation", 0)
 	item_clip.add_child(items_container)
+	_add_more_marks(menu_panel, menu_width, menu_height)
 
 	# Create menu items
 	for i in range(menu_items.size()):
@@ -1578,6 +1579,30 @@ func _auto_expand_submenu() -> void:
 
 
 ## Keep the selected row inside the capped window. No-op when the menu fits (_max_visible_rows 0).
+## A capped list says so: an arrowhead in the frame, up or down, while rows are out of sight. Without one Defer could be under the edge unseen.
+func _add_more_marks(panel: Control, menu_w: int, menu_h: int) -> void:
+	if _max_visible_rows <= 0:
+		return
+	var tall := float(MENU_PADDING + TILE_SIZE)
+	var mid := menu_w / 2.0
+	for down in [false, true]:
+		var base: float = menu_h - tall if down else tall
+		var tip: float = float(menu_h) if down else 0.0
+		var mark := Polygon2D.new()
+		mark.name = "MoreBelow" if down else "MoreAbove"
+		mark.polygon = PackedVector2Array([Vector2(mid - tall * 1.5, base), Vector2(mid + tall * 1.5, base), Vector2(mid, tip)])
+		mark.color = style.get("cursor", Color(1.0, 1.0, 0.3))
+		mark.visible = false
+		panel.add_child(mark)
+
+
+func _show_more_marks() -> void:
+	for pair in [["MoreAbove", _scroll_offset > 0], ["MoreBelow", _scroll_offset + _max_visible_rows < menu_items.size()]]:
+		var mark := find_child(pair[0], true, false) as Polygon2D
+		if mark:
+			mark.visible = pair[1]
+
+
 func _scroll_selection_into_view(container: VBoxContainer) -> void:
 	if _max_visible_rows <= 0:
 		return
@@ -1595,6 +1620,7 @@ func _scroll_selection_into_view(container: VBoxContainer) -> void:
 	var clip := container.get_parent() as Control
 	if clip:
 		clip.size.y = float(_row_top(_scroll_offset + _max_visible_rows) - _row_top(_scroll_offset))
+	_show_more_marks()
 
 
 func _get_items_container() -> VBoxContainer:

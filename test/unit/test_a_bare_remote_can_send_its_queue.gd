@@ -180,3 +180,40 @@ func test_the_switch_redraws_without_a_chime() -> void:
 	InputProfileManager._on_window_input(_key(KEY_RIGHT))
 	await wait_process_frames(2)
 	assert_signal_emit_count(InputProfileManager, "input_device_changed", 1, "only when it changes")
+
+
+func test_a_list_with_rows_out_of_sight_says_so() -> void:
+	var rows: Array = []
+	for i in 12:
+		rows.append({"id": "row_%d" % i, "label": "Row %d" % i})
+	var m := Win98Menu.new()
+	m.is_root_menu = true
+	m.battle_mode = true
+	m.screen_floor_y = 260.0
+	add_child_autofree(m)
+	m.setup("Command", rows, Vector2(10, 10), "fighter")
+	await wait_process_frames(3)
+	m._can_accept_input = true
+	assert_gt(m._max_visible_rows, 0, "PRECONDITION: the list is capped")
+	var above := m.find_child("MoreAbove", true, false) as Polygon2D
+	var below := m.find_child("MoreBelow", true, false) as Polygon2D
+	assert_eq([above.visible, below.visible], [false, true], "at the top")
+	_down_to(m, 6)
+	assert_eq([above.visible, below.visible], [true, true], "in the middle")
+	_down_to(m, 11)
+	assert_eq([above.visible, below.visible], [true, false], "at the bottom")
+	var short := _menu()
+	await wait_process_frames(2)
+	assert_null(short.find_child("MoreBelow", true, false), "CONTROL: a list that fits has none")
+
+
+## cowir-main: a pad that is on and never touched is a live suspect for "I couldnt advance or defer".
+func test_an_untouched_pad_does_not_take_the_remotes_buttons() -> void:
+	RealPads.fake_devices = {PAD_ID: {"name": "SNES30", "known": true}}
+	var m := _menu()
+	var ev := _key(KEY_RIGHT)
+	InputProfileManager._on_window_input(ev)
+	Win98Menu._last_advance_ms = -1000000
+	m._input(ev)
+	assert_eq(m.get_queue_count(), 1, "the very first Right queues")
+	assert_string_contains(Win98Menu.hint_text(), "[Right] Advance")
