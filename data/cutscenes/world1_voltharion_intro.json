@@ -31,6 +31,7 @@
       "type": "narration",
       "text": "Static fills the air. Your hair stands on end."
     },
+    {"type": "play_sfx", "sfx": "voltharion_rise"},
     {
       "type": "show_figure",
       "monster": "lightning_dragon",
