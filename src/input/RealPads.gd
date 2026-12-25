@@ -22,8 +22,38 @@ static var touch_words: Dictionary = {}
 static var fake_devices = null
 
 
+## On a TV both can be there at once, so the one pressed last is the one in hand. struktured's remote, 2026-12-25: with a pad
+## still connected the game would name L and R at a player holding neither.
+static var remote_in_hand := false
+const REMOTE_KEYS := [KEY_ENTER, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]
+const REMOTE_DPAD := [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]
+
+
+## Feed every event here on a TV; true when the other thing was picked up. Back is no evidence: Android may send it for a pad's button.
+static func changed_hands(event: InputEvent) -> bool:
+	if not KeyLabel.tv_remote:
+		return false
+	var remote := remote_in_hand
+	if event is InputEventKey and event.pressed and event.keycode in REMOTE_KEYS:
+		remote = true
+	elif event is InputEventJoypadButton and event.pressed:
+		if counts(event.device):
+			remote = false
+		elif event.button_index in REMOTE_DPAD:
+			remote = true
+	elif event is InputEventJoypadMotion and absf(event.axis_value) >= 0.5 and counts(event.device):
+		remote = false
+	if remote == remote_in_hand:
+		return false
+	var before := ids()
+	remote_in_hand = remote
+	return ids() != before
+
+
 static func ids() -> Array[int]:
 	var out: Array[int] = []
+	if KeyLabel.tv_remote and remote_in_hand:
+		return [TOUCH_ID] as Array[int] if touch_pad else out
 	for id in (fake_devices.keys() if fake_devices != null else Input.get_connected_joypads()):
 		if counts(id):
 			out.append(id)

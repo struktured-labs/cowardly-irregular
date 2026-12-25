@@ -2151,7 +2151,53 @@ func _confirm_turn_with_queue() -> void:
 		root._close_entire_tree()
 
 
+## The remote's Advance, as a row: on, OK queues what it is on; with anything queued, the row sends exactly that. (struktured 2026-12-25)
+const ADVANCE_ROW := "advance_row"
+const ADVANCE_ROW_OFF := "Advance: several actions"
+var _queueing: bool = false
+
+
+func _advance_row_label() -> String:
+	var n := _queued_actions.size()
+	if n > 0:
+		return "Send %d action%s" % [n, "" if n == 1 else "s"]
+	return "Advance: now pick one" if _queueing else ADVANCE_ROW_OFF
+
+
+func _sync_advance_row() -> void:
+	var root := _get_root_menu()
+	root.rename_item(ADVANCE_ROW, root._advance_row_label())
+
+
+func _press_advance_row() -> void:
+	if _queued_actions.size() > 0:
+		_commit_queue_exactly()
+		return
+	_play_select_sound()
+	_queueing = not _queueing
+	_sync_advance_row()
+	_update_hint_bar()
+
+
+## OK while queueing: add it, then stand on Send, so OK again ends the turn.
+func _queue_and_stand_on_send(item: Dictionary) -> void:
+	var root := _get_root_menu()
+	var had: int = root._queued_actions.size()
+	_queue_current_action(item)
+	if root._queued_actions.size() == had:
+		return
+	for i in root.menu_items.size():
+		if str(root.menu_items[i].get("id", "")) == ADVANCE_ROW:
+			root.selected_index = i
+	if self != root:
+		_close_submenu_to_root()
+	root._update_selection()
+
+
 func _activate_turnless(item: Dictionary) -> void:
+	if str(item.get("id", "")) == ADVANCE_ROW:
+		_get_root_menu()._press_advance_row()
+		return
 	_play_select_sound()
 	_get_root_menu().turnless_row_activated.emit(str(item.get("id", "")), item.get("data", null))
 
@@ -2278,6 +2324,7 @@ func _cancel_all_queued() -> void:
 ## row's `disabled` flag live — `_row_unavailable`/`_step_selection`/`_opening_index` all read it
 ## straight off menu_items, so this is the one place that needs to touch it.
 func _sync_auto_row_disabled() -> void:
+	_sync_advance_row()
 	var disabled: bool = _queued_actions.size() > 0
 	var found := false
 	var on_one := false
@@ -2406,6 +2453,10 @@ func _submit_actions() -> void:
 
 	if current_item.has("submenu"):
 		# Can't submit a submenu item directly
+		return
+
+	if root._queueing and row_kind(current_item) == "action":
+		_queue_and_stand_on_send(current_item)
 		return
 
 	# Build final action list from root's queue
@@ -2799,13 +2850,17 @@ func _update_hint_bar() -> void:
 		# HOLD/tap use battle_defer — derived, since a bare letter names one input only; Xbox calls it
 		# LB and PlayStation L1, so the bare letter was right on one family only.
 		var g_l: String = InputProfileManager.hint_for_action("battle_defer")
-		if remote_only():
+		if remote_only() and root._queueing:
+			label.text = "%s Add, or Send  ·  %s Undo  ·  queued %d/%d%s" % [g_ok, g_no, n, root._max_queue_size, " FULL" if n >= root._max_queue_size else ""]
+		elif remote_only():
 			label.text = "%s %s  ·  %s Undo  ·  queued %d/%d%s" % [g_ok, "Commit" if n >= root._max_queue_size else "Add+Commit", g_no, n, root._max_queue_size, " FULL" if n >= root._max_queue_size else ""]
 		elif n >= root._max_queue_size:
 			# FULL (work order 2026-09-14): Confirm now commits exactly the queue, so "Add" would be false.
 			label.text = "%s Commit  ·  tap %s/%s Undo  ·  queued %d/%d FULL" % [g_ok, g_l, g_no, n, root._max_queue_size]
 		else:
 			label.text = "%s Add+Commit  ·  HOLD %s Commit  ·  tap %s/%s Undo  ·  queued %d/%d" % [g_ok, g_l, g_l, g_no, n, root._max_queue_size]
+	elif root._queueing:
+		label.text = "Pick an action: %s queues it  ·  %s Stop" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
 	else:
 		label.text = hint_text()
 
@@ -3077,6 +3132,8 @@ func _input(event: InputEvent) -> void:
 			if submenu and is_instance_valid(submenu):
 				submenu.queue_free()
 				submenu = null
+		elif is_root_menu and _queueing:
+			_press_advance_row()
 		elif is_root_menu and _can_go_back:
 			# At root with no queue - go back to previous player
 			_play_cancel_sound()
