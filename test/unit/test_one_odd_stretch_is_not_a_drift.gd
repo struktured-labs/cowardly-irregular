@@ -14,3 +14,10 @@ func test_the_goblins_are_judged_on_the_beat_they_play() -> void:
 	assert_eq(str(MusicRhythm.judge("battle_goblin", late)["kind"]), "beat", "%.3f s is its 141st beat" % late)
 	assert_eq(str(MusicRhythm.judge("battle_goblin", late + beat / 2.0)["kind"]), "", "CONTROL: halfway to the next is no beat")
 
+
+## Umbraxis's song slides from 128 to 131. Its first 20 s were read as 146, which put every later beat 90 ms out, past the 80 ms window.
+## These are drum hits taken from the recording, not from the table.
+func test_umbraxis_is_judged_on_the_drums_to_the_end() -> void:
+	for hit in [63.757, 113.761, 148.572]:
+		assert_eq(str(MusicRhythm.judge("boss_dragon_shadow", hit)["kind"]), "beat", "the drums play a beat at %.3f s" % hit)
+	assert_eq(str(MusicRhythm.judge("boss_dragon_shadow", 63.757 + 0.23)["kind"]), "", "CONTROL: halfway to the next is no beat")
