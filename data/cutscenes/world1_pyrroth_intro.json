@@ -31,6 +31,7 @@
       "type": "narration",
       "text": "The ground trembles. Magma bubbles through cracks in the stone."
     },
+    {"type": "play_sfx", "sfx": "pyrroth_rise"},
     {
       "type": "show_figure",
       "monster": "fire_dragon",

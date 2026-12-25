@@ -31,6 +31,7 @@
       "type": "narration",
       "text": "The shadows coalesce. Darkness becomes form."
     },
+    {"type": "play_sfx", "sfx": "umbraxis_rise"},
     {
       "type": "show_figure",
       "monster": "shadow_dragon",

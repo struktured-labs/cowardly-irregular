@@ -31,6 +31,7 @@
       "type": "narration",
       "text": "The corridor behind you seals. Ink-stained ribbons drift in a wind that isn't there."
     },
+    {"type": "play_sfx", "sfx": "cartographer_rise"},
     {
       "type": "show_figure",
       "monster": "cartographer_wraith",
