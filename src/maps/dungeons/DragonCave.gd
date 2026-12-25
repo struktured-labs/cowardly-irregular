@@ -108,6 +108,9 @@ var _mechanics_layer: DungeonMechanics = null
 ## DungeonFire opt-in (struktured 2026-11-30): F eternal / N cold braziers and carried flame. Brazier id -> {"crust": [[x,y],...]}.
 var brazier_effects: Dictionary = {}
 var _fire_layer: DungeonFire = null
+## DungeonTraps opt-in (struktured 2026-12-24): floor number -> Array of trap specs. Empty by default.
+var floor_traps: Dictionary = {}
+var _trap_layer: DungeonTraps = null
 ## Round 2 (struktured 2026-10-07 ruling): mirror lever id (DungeonMechanics MIRROR_LEVER_CHAR scan order) -> {"a":[[x,y],...], "b":[[x,y],...]}.
 var mirror_effects: Dictionary = {}
 ## Maze-density guard exemption (struktured 2026-10-07, "more maze complexity"): floor number ->
@@ -313,6 +316,11 @@ func _setup_scene() -> void:
 	add_child(_fire_layer)
 	_fire_layer.attach(self)
 
+	_trap_layer = DungeonTraps.new()
+	_trap_layer.name = "TrapLayer"
+	add_child(_trap_layer)
+	_trap_layer.attach(self)
+
 
 ## Authored entrances stay at the tile's top-left. An unauthored floor whose fixed fallback tile is a wall or a stair sensor lands on the crystal tile instead (two tiles west of the up stair).
 func _entrance_spawn_px(floor_num: int, rows: Array) -> Vector2:
@@ -496,6 +504,8 @@ func _generate_map_for_floor(floor_num: int) -> void:
 		_mechanics_layer.rebuild_floor(floor_num)
 	if _fire_layer:
 		_fire_layer.rebuild_floor(floor_num)
+	if _trap_layer:
+		_trap_layer.rebuild_floor(floor_num)
 
 
 ## Cave ambient. Elemental caves override to tint their own dark.
