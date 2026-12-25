@@ -9103,6 +9103,51 @@
       "path": "res://assets/sprites/props/harmonia/gatehouse.png",
       "tier": "T1",
       "source": "RetroDiffusion rd_pro__default still, bridge widened by script to the south gate's 128 px road (cowir-sprites, 2026-12-24); Harmonia's look, between Storybook and Lush. T1, artist veto applies."
+    },
+    "bean_rows_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/bean_rows.png",
+      "tier": "T1",
+      "source": "RetroDiffusion rd_pro still (cowir-sprites, 2026-12-24), Harmonia's look between Storybook and Lush; T1, artist veto applies."
+    },
+    "cart_broken_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/cart_broken.png",
+      "tier": "T1",
+      "source": "RetroDiffusion rd_pro still (cowir-sprites, 2026-12-24), Harmonia's look between Storybook and Lush; T1, artist veto applies."
+    },
+    "cart_mended_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/cart_mended.png",
+      "tier": "T1",
+      "source": "RetroDiffusion rd_pro still (cowir-sprites, 2026-12-24), Harmonia's look between Storybook and Lush; T1, artist veto applies."
+    },
+    "cart_wheel_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/cart_wheel.png",
+      "tier": "T1",
+      "source": "Drawn by script (cowir-sprites, 2026-12-24), no image model, Harmonia's look; T1, artist veto applies."
+    },
+    "hoop_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/hoop.png",
+      "tier": "T1",
+      "source": "Drawn by script (cowir-sprites, 2026-12-24), no image model, Harmonia's look; T1, artist veto applies."
+    },
+    "inn_notice_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/inn_notice.png",
+      "tier": "T1",
+      "source": "Drawn by script (cowir-sprites, 2026-12-24), no image model, Harmonia's look; T1, artist veto applies."
+    },
+    "kneeling_knight_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/kneeling_knight.png",
+      "tier": "T1",
+      "source": "RetroDiffusion rd_pro still (cowir-sprites, 2026-12-24), Harmonia's look between Storybook and Lush; T1, artist veto applies."
+    },
+    "ribbons_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/ribbons.png",
+      "tier": "T1",
+      "source": "Drawn by script (cowir-sprites, 2026-12-24), no image model, Harmonia's look; T1, artist veto applies."
+    },
+    "washing_line_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/washing_line.png",
+      "tier": "T1",
+      "source": "RetroDiffusion rd_pro still (cowir-sprites, 2026-12-24), Harmonia's look between Storybook and Lush; T1, artist veto applies."
     }
   },
   "summon_art": {
