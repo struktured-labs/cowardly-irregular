@@ -340,7 +340,8 @@ When the fifth action matters, add the condition
 Targets. Values:
   lowest_hp_enemy, highest_hp_enemy, random_enemy,
   highest_speed_enemy, highest_atk_enemy, lowest_magic_defense_enemy,
-  weakest_to_ability, lowest_hp_ally, all_allies, single_ally, dead_ally, self
+  weakest_to_ability, all_enemies, lowest_hp_ally, all_allies, single_ally, dead_ally, self
+all_enemies and all_allies spread a one-or-all spell (fire, cure) at less power on each.
 weakest_to_ability aims an elemental ability at the enemy weak to its element
 (and skips immune enemies) — pair it with an elemental ability id like fire.
 dead_ally aims a revival at a fallen ally; single_ally picks one living ally.

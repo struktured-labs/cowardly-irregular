@@ -46,6 +46,8 @@ static func rows(ability_id: String, caster = null) -> Array:
 		type_word += " · %s magic" % _human(str(a["magic_school"]))
 	out.append(_row(icon, "Type", type_word, ["type", "magic_school"]))
 	out.append(_row(null, "Target", _word(TARGET_WORDS, str(a.get("target_type", ""))), ["target_type"]))
+	if GroupCast.can_be_either(a):
+		out.append(_row(null, "Or", GroupCast.terms(a), ["one_or_all"]))
 	if a.has("element") and str(a["element"]) != "" and str(a["element"]).to_lower() != "none":
 		out.append(_row(null, "Element", _human(str(a["element"])), ["element"]))
 	var mp: int = int(js.get_ability_mp_cost(caster, str(a.get("id", ability_id)))) if caster != null else int(a.get("mp_cost", 0))

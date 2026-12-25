@@ -147,6 +147,7 @@ const TARGET_TYPES = {
 	"highest_atk_enemy": "Highest ATK Enemy",
 	"lowest_magic_defense_enemy": "Lowest M.DEF Enemy",
 	"weakest_to_ability": "Exploit Weakness",
+	"all_enemies": "All Enemies",
 	"lowest_hp_ally": "Lowest HP Ally",
 	"all_allies": "All Allies",
 	"single_ally": "One Ally",
@@ -1042,6 +1043,9 @@ func _resolve_ability_targets(combatant: Combatant, ability_id: String, target_t
 				if fallen.size() > 0:
 					one.append(fallen[0])
 				return one
+			## A move that strikes one foe stays on one: "All Enemies" is only for spells that can be either.
+			if target_type == "all_enemies" and not GroupCast.can_be_either(ability):
+				target_type = "lowest_hp_enemy"
 	# A robbed enemy has nothing left; steal from the one the rule asks for, else from another who still has something.
 	if _ability_is_steal(ability_id):
 		var picked: Array[Combatant] = _get_targets_by_type(combatant, target_type)

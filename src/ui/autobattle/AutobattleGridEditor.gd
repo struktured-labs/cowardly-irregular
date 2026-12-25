@@ -1364,6 +1364,8 @@ func _short_target(target: String) -> String:
 			return "Low DEF Foe"
 		"weakest_to_ability":
 			return "Weak Foe"
+		"all_enemies":
+			return "All Foes"
 		"lowest_hp_ally":
 			return "Low HP Ally"
 		"all_allies":
