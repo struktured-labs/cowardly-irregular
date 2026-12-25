@@ -213,6 +213,8 @@ func _ready() -> void:
 	# struktured 2026-07-15: out-of-league warning — a party remark, never a block ("you should be allowed to fight it of course").
 	_maybe_warn_out_of_league()
 
+	if warped_here():
+		_hold_the_exits()
 	exploration_ready.emit()
 
 
@@ -224,6 +226,13 @@ const PUZZLE_STATE_SUFFIXES := ["_floor", "_switches", "_mechanics", "_mechanics
 func warped_here() -> bool:
 	return GameState != null and current_floor == total_floors and total_floors > 1 \
 		and bool(GameState.game_constants.get(cave_id + SKIPPED_SUFFIX, false))
+
+
+## The Warren sets a warped party down ON its portal: the way out answers only once their arrival is over, as after any stair.
+func _hold_the_exits() -> void:
+	_transitioning = true
+	await get_tree().create_timer(0.5).timeout
+	_transitioning = false
 
 
 ## What leads off the boss floor takes a warped party to the entrance, the way they came in.

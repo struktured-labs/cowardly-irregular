@@ -51,6 +51,7 @@ func _settled(cave: DragonCave) -> bool:
 func test_the_stair_down_takes_a_warped_party_to_the_entrance() -> void:
 	var cave := _enter(STAIR, true)
 	assert_eq(cave.current_floor, cave.total_floors, "CONTROL: the warp put them on the boss floor")
+	assert_true(await _settled(cave), "CONTROL: they have arrived")
 	cave._on_stairs_down_entered(cave.player)
 	assert_true(await _settled(cave), "CONTROL: the stair finishes")
 	assert_eq(cave.current_floor, 1, "out the way they came, not into floors they cannot cross")
@@ -72,6 +73,7 @@ func test_the_warrens_portal_lets_a_warped_party_out() -> void:
 	var cave := _enter(PORTAL, true)
 	assert_eq(cave.current_floor, cave.total_floors, "CONTROL: warped to its boss")
 	assert_eq(_portals(cave), 1, "for a warped party it stands open")
+	assert_true(await _settled(cave), "CONTROL: they have arrived")
 	cave._puzzle_layer._on_portal_body_entered(cave.player, "c", cave.current_floor, Vector2i(3, 8))
 	assert_true(await _settled(cave), "CONTROL: the portal finishes")
 	assert_eq(cave.current_floor, 1, "and leads to the entrance")
@@ -101,3 +103,22 @@ func test_coming_in_by_the_door_forgets_an_old_warp() -> void:
 	_stand(cave)
 	assert_eq(cave.current_floor, 1, "CONTROL: at the entrance")
 	assert_false(GameState.game_constants.has(cave.cave_id + DragonCave.SKIPPED_SUFFIX), "an old warp must not turn the boss floor's stair later")
+
+
+## The Warren's arrival point touches its portal: opening it for them must not throw them out before they have seen the boss.
+func test_arriving_on_the_portal_does_not_throw_them_out() -> void:
+	var cave := _enter(PORTAL, true)
+	var portal := Vector2(3.5, 8.5) * 32.0
+	assert_lt(cave.player.position.distance_to(portal), 32.0, "CONTROL: they arrive on it")
+	assert_true(await _settled(cave), "CONTROL: the arrival ends")
+	for _i in 60:
+		await get_tree().physics_frame
+	assert_eq(cave.current_floor, cave.total_floors, "still on the boss floor")
+	cave.player.position = portal + Vector2(96, 0)
+	for _i in 6:
+		await get_tree().physics_frame
+	cave.player.position = portal
+	for _i in 6:
+		await get_tree().physics_frame
+	assert_true(await _settled(cave), "CONTROL: the portal finishes")
+	assert_eq(cave.current_floor, 1, "stepping off and on again is how they leave")
