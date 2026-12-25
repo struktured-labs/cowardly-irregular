@@ -32,7 +32,7 @@ func test_overworld_menu_input_checks_transition_in_progress() -> void:
 	var idx: int = src.find("if x_pressed:")
 	assert_gt(idx, -1, "x_pressed gate must exist (Esc/X menu open)")
 	## To the next gate, not a char count: a fixed 1400 had 116 chars of slack and red on a guard added inside the block.
-	var end: int = src.find("if event.is_action_pressed(\"party_chat\"):", idx)
+	var end: int = src.find("event.is_action_pressed(\"party_chat\")", idx)
 	assert_gt(end, idx, "the party_chat gate still follows the x_pressed block")
 	var window: String = src.substr(idx, end - idx)
 	assert_true(window.contains("if _transition_in_progress:"),
@@ -42,7 +42,7 @@ func test_overworld_menu_input_checks_transition_in_progress() -> void:
 func test_party_chat_input_checks_transition_in_progress() -> void:
 	# Same gate for the L-shoulder Party Chat menu.
 	var src := _read(GAME_LOOP)
-	var idx: int = src.find("if event.is_action_pressed(\"party_chat\"):")
+	var idx: int = src.find("event.is_action_pressed(\"party_chat\")")
 	assert_gt(idx, -1, "party_chat input gate must exist")
 	var window: String = src.substr(idx, 700)
 	assert_true(window.contains("if _transition_in_progress:"),

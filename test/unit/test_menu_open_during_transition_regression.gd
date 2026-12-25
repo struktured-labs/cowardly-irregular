@@ -54,7 +54,7 @@ func test_x_to_overworld_menu_checks_lock() -> void:
 
 func test_party_chat_open_checks_lock() -> void:
 	var src := _read(GAME_LOOP_PATH)
-	var block := _body_after(src, "if event.is_action_pressed(\"party_chat\"):", 800)
+	var block := _body_after(src, "event.is_action_pressed(\"party_chat\")", 800)
 	assert_ne(block, "", "party_chat branch must exist")
 	assert_true(block.contains("InputLockManager.is_locked()"),
 		"L → party chat must consult InputLockManager.is_locked() before opening")
