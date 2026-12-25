@@ -91,7 +91,7 @@ func _setup_overlay() -> void:
 ## Capture the current screen into _screen_texture and optionally create a TextureRect
 func _capture_screen() -> void:
 	await RenderingServer.frame_post_draw
-	var img = get_viewport().get_texture().get_image()
+	var img = VirtualGamepadClass.crop_to_picture(get_viewport().get_texture().get_image())
 	_screen_texture = ImageTexture.create_from_image(img)
 
 

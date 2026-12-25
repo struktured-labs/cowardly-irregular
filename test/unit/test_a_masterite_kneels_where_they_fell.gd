@@ -65,7 +65,7 @@ func test_nobody_stands_in_or_walks_through_a_wall() -> void:
 func _director_with(actor_id: String) -> Array:
 	var d = load("res://src/cutscene/CutsceneDirector.gd").new()
 	add_child_autofree(d)
-	var a = CutsceneActor.build(actor_id, {"kind": "monster", "monster": "masterite_warden_medieval"})
+	var a = CutsceneActor.build(actor_id, {"kind": "monster", "monster": "masterite_%s_medieval" % actor_id})
 	add_child_autofree(a)
 	d._actors[actor_id] = a
 	return [d, a]
@@ -76,16 +76,17 @@ func _feet(a) -> float:
 
 
 func test_a_kneel_lowers_the_head_and_keeps_the_ground() -> void:
-	var da := _director_with("warden")
+	var da := _director_with("arbiter")  # has no drawn pose, so the figure itself sinks
+	assert_null(da[1]._kneel_pose, "CONTROL: no pose for the Arbiter")
 	var a = da[1]
 	assert_true(a._frames.get("0_0") is AtlasTexture, "the boss figure loads, not a placeholder")
 	var standing: Rect2 = a._sprite.get_rect()
-	await da[0]._step_kneel({"id": "warden", "down": true, "duration": 0.05})
+	await da[0]._step_kneel({"id": "arbiter", "down": true, "duration": 0.05})
 	var kneeling: Rect2 = a._sprite.get_rect()
 	assert_lt(kneeling.size.y, standing.size.y, "kneeling is shorter than standing")
 	assert_gt(kneeling.position.y, standing.position.y, "the head comes down")
 	assert_almost_eq(kneeling.end.y, standing.end.y, 0.01, "the ground stays where it is")
-	await da[0]._step_kneel({"id": "warden", "down": false, "duration": 0.05})
+	await da[0]._step_kneel({"id": "arbiter", "down": false, "duration": 0.05})
 	assert_eq(a._sprite.get_rect(), standing, "and rising gives the figure back")
 
 

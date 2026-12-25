@@ -2,7 +2,7 @@
 # fold_selftest.sh — prove fold.sh's refusal/accept arms on a throwaway worktree. Pushes nothing.
 #
 # Arms: an unpushed sha is skipped · an older READYed commit on the branch is folded (not the tip) · a missing branch is skipped · an undeclared file
-# deletion is skipped · the same deletion, declared in FOLD_ALLOW_DELETE, merges · a tip whose HISTORY holds an [UNVERIFIED] commit is skipped · a branch:sha vouch counts · a vouch naming no commit exits 2 · a stale fold in the tree still bumps · a skipped tip writes no gate scripts. Probe tips are
+# deletion is skipped · the same deletion, declared in FOLD_ALLOW_DELETE, merges · a tip whose HISTORY holds an [UNVERIFIED] commit is skipped · a branch:sha vouch counts · a vouch naming no commit exits 2 · a stale fold in the tree still bumps · a skipped tip writes no gate scripts · FOLD_EXPECT accepts the swept tree, refuses another and refuses a name that is no commit. Probe tips are
 # LOCAL refs under refs/remotes/origin/lane/zz-selftest-*, removed on exit with the worktree.
 # Exit 0 = every arm behaved; 1 = an arm did not.
 set -uo pipefail
@@ -56,6 +56,14 @@ PYES=0; [ -e "$WT/tmp/chain997.sh" ] && PYES=1
 git checkout -q --detach origin/main; git branch -D fold/v3.33.997 >/dev/null 2>&1; rm -f "$WT"/tmp/{chain,gate,rungate,wedgewatch}997.sh
 if [ "$PEC" = 1 ] && [ "$PNO" = 1 ] && [ "$PEC2" = 1 ] && [ "$PYES" = 1 ]; then echo "ok   a skipped tip writes no gate scripts (and removes a stale one); FOLD_GATE_PARTIAL=1 writes them"
 else echo "FAIL a skipped tip writes no gate scripts (ec=$PEC removed=$PNO; partial ec=$PEC2 written=$PYES)"; FAILS=1; fi
+## FOLD_EXPECT: the fold of DEL alone is DEL's own tree plus the bump; origin/main still holds VICTIM, so it differs.
+EX=(FOLD_REPO="$WT" FOLD_ALLOW_DELETE="$VICTIM")
+run "a fold equal to the swept tree passes" 0 "equals the swept tree ${DEL:0:9}" "${EX[@]}" FOLD_EXPECT="$DEL" "$F" 997 "zz-selftest-del:${DEL:0:9}"
+touch "$WT/tmp/chain997.sh"
+run "a fold that is not the swept tree is refused by file" 1 "^D.*$VICTIM" "${EX[@]}" FOLD_EXPECT=origin/main "$F" 997 "zz-selftest-del:${DEL:0:9}"
+if [ -e "$WT/tmp/chain997.sh" ]; then echo "FAIL a fold that is not the swept tree leaves no gate scripts"; FAILS=1; else echo "ok   a fold that is not the swept tree leaves no gate scripts"; fi
+run "a FOLD_EXPECT naming no commit refuses the fold" 2 "names no commit" "${EX[@]}" FOLD_EXPECT=0000000feedface "$F" 997 "zz-selftest-del:${DEL:0:9}"
+rm -f "$WT"/tmp/{chain,gate,rungate,wedgewatch}997.sh
 ## No tips named: fold.sh folds the queue_tip.sh files, and refuses when the queue's --list fails.
 mkdir -p "$WT/tmp"; echo "zz-selftest-del:${DEL:0:9}" > "$WT/tmp/fold_args_997.txt"; echo "${DEL:0:9}" > "$WT/tmp/fold_verified_997.txt"
 run "no tips named folds the queue"   0 "MERGED zz-selftest-del"               FOLD_REPO="$WT" FOLD_ALLOW_DELETE="$VICTIM" "$F" 997

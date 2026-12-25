@@ -20,8 +20,8 @@
       "kind": "monster",
       "monster": "masterite_warden_medieval",
       "at": [
-        508,
-        512
+        500,
+        500
       ],
       "facing": "down"
     },

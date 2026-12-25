@@ -9,6 +9,14 @@ const VOICE_COUNT := 4
 const VOICE_BUS_PREFIX := "AmbientEvent"
 ## While dialogue holds the duck, an event that comes due is pushed back by this much instead of playing.
 const DIALOGUE_HOLD_S := 3.0
+## An event with `at` rings from a spot on the map. Full pan is half a screen away; the level runs from NEAR_DB beside it to FAR_DB at REACH_TILES.
+const TILE_PX := 32.0
+const PAN_FULL_TILES := 10.0
+const PAN_MAX := 0.85
+const NEAR_TILES := 3.0
+const REACH_TILES := 24.0
+const NEAR_DB := 4.0
+const FAR_DB := -8.0
 
 static var _recipes: Dictionary = {}
 static var _recipes_loaded: bool = false
@@ -30,6 +38,8 @@ var audible: bool = true
 ## A/B capture knobs only: false plays today's untrimmed level; extra moves the whole soundscape (e.g. +3 for an -18 LU take).
 var trim_enabled: bool = true
 var trim_extra_db: float = 0.0
+## Where the ears are, in map pixels. Vector2.INF asks the live camera; a test sets it.
+var listener_override: Vector2 = Vector2.INF
 
 
 static func load_recipes() -> Dictionary:
@@ -221,9 +231,37 @@ func _fire(ev: Dictionary) -> void:
 		"pan": _rng.randf_range(pan[0], pan[1]),
 		"pitch": _rng.randf_range(pitch[0], pitch[1]),
 	}
+	_place_shot(ev, shot)
 	fired.append(shot)
 	if audible:
 		_play(shot)
+
+
+## Moves a rolled shot to its event's spot; without `at`, or without a camera to hear from, the recipe's own pan stands.
+func _place_shot(ev: Dictionary, shot: Dictionary) -> void:
+	var spots: Array = ev.get("at", [])
+	var ears := _listener()
+	if spots.is_empty() or not ears.is_finite():
+		return
+	var spot: Array = spots[_rng.randi_range(0, spots.size() - 1)]
+	var away := (Vector2(float(spot[0]) + 0.5, float(spot[1]) + 0.5) * TILE_PX - ears) / TILE_PX
+	shot["pan"] = pan_for(away)
+	shot["volume_db"] = float(shot["volume_db"]) + distance_db(away.length())
+
+
+static func pan_for(away_tiles: Vector2) -> float:
+	return clampf(away_tiles.x / PAN_FULL_TILES, -1.0, 1.0) * PAN_MAX
+
+
+static func distance_db(tiles: float) -> float:
+	return remap(clampf(tiles, NEAR_TILES, REACH_TILES), NEAR_TILES, REACH_TILES, NEAR_DB, FAR_DB)
+
+
+func _listener() -> Vector2:
+	if listener_override.is_finite():
+		return listener_override
+	var camera := get_viewport().get_camera_2d() if is_inside_tree() else null
+	return camera.get_screen_center_position() if camera != null else Vector2.INF
 
 
 func _range_of(ev: Dictionary, field: String, fallback: Array) -> Array:

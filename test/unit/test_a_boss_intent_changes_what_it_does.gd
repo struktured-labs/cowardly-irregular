@@ -8,6 +8,8 @@ const ROLLS := 12000
 ## A within-pool 1.5x on one of four lifts its share from 1/6 to 0.231; the threshold is the midpoint, about 3.4 sigma from either side at ROLLS.
 const MIN_SHARE_GAIN := 0.032
 const CAP := 1.5
+## The ratio of two 12000-roll shares near 0.13 and 0.19 wanders by about 0.045, so 1.6 was 2 sigma over the cap and red the .936 gate at 1.614. Measured at 120000 rolls: 1.5009. 1.7 is 4.5 sigma. It guards what the player meets: a gate really lifted 2.0x reds, a looser minf alone does not (the authored bias is 1.5).
+const CAP_CEILING := 1.7
 ## Pyrroth and Glacius read the tank ladder, Voltharion the assassin one, Umbraxis the caster one; the duels run elsewhere.
 const DRAGONS := ["pyrroth", "glacius", "voltharion"]
 ## An ability alone in its pool cannot be favoured by a within-pool tilt; only a gate change could, and that is struktured's call.
@@ -215,4 +217,4 @@ func test_frost_turtle_makes_glacius_reach_for_frost_armor() -> void:
 	assert_gt(without, 0.0, "CONTROL: Glacius casts Frost Armor at all without the intent")
 	assert_gt(with_intent, without + MIN_SHARE_GAIN,
 		"Frost Turtle must raise Frost Armor's share of Glacius's turns (%.3f vs %.3f without)" % [with_intent, without])
-	assert_lt(with_intent, without * 1.6, "and by no more than the 1.5x cap allows (%.3f vs %.3f)" % [with_intent, without])
+	assert_lt(with_intent, without * CAP_CEILING, "and by no more than the 1.5x cap allows (%.3f vs %.3f)" % [with_intent, without])

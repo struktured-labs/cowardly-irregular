@@ -93,6 +93,14 @@ if [ "${1:-}" = "--selftest" ]; then
     mk "$T/noread"; echo 'nothing here' > "$T/noread/src/SM.gd"; go "$T/noread" 24 32 24000 && r=0 || r=$?
     ok "a manifest that cannot be slimmed safely blocks, before any export" "$r $(calls "$T/noread")" "4 none"
     # The masters are damaged after the baseline: the tier copy is the last write before the check.
+    mk "$T/again"; go "$T/again" 24 32 24000 && r=0 || r=$?
+    echo old > "$T/again/tmp/web_stage/builds/web/index.icon.png"; echo kept > "$T/again/tmp/web_stage/.godot/imported/x.ctex"
+    # An engine that, like the real one, gives every picture it finds a sidecar.
+    sed -i 's|\*import\*) mkdir -p .godot/imported|*import*) mkdir -p .godot/imported; for p in $(find . -name "*.png"); do echo side > $p.import; done|' "$T/again/tools/bounded_godot.sh"
+    go "$T/again" 24 32 24000 && r=0 || r=$?
+    ok "a second run reuses the stage" "$r $(command grep -c REUSING "$T/again/tmp/out")" "0 1"
+    ok "...without the last build's files in the new one" "$(find "$T/again/tmp/web_stage/builds/web" -name 'index.icon*' | wc -l)" 0
+    ok "...and with the import cache kept" "$(cat "$T/again/tmp/web_stage/.godot/imported/x.ctex" 2>/dev/null)" kept
     ok "a project without solos never calls the solo encoder" "$(command grep -c solo "$T/plain/tmp/out")" 0
     solo() {
         mk "$1"; mkdir -p "$1/assets/audio/music_solo"; echo master-s > "$1/assets/audio/music_solo/a.ogg"
@@ -229,6 +237,8 @@ fi
 if [ "$REUSE" -eq 1 ]; then
     echo "[stage] 2/4 REUSING the existing stage — tree, working copy and bitrate all unchanged"
     echo "[stage]     (${STAGE}/.godot preserved, so the slow first import does not repeat)"
+    # The last attempt's build is still here; the import below would give its icons .import files and they would ship (web .933).
+    rm -rf "$STAGE/builds/web"
 else
     echo "[stage] 2/4 copying project (real copy — see header on why not hardlinks)"
     rm -f "$STAGE_ID_FILE"
