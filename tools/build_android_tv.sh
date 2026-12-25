@@ -157,7 +157,7 @@ javac --release 8 -cp "$platform" -d "$work/classes" "$work/GodotApp.java" tools
 test ! -e "$app/classes5.dex"
 mv "$work/classes.dex" "$app/classes5.dex"
 mkdir -p "$app/res/drawable-xhdpi"
-convert itch-assets/screenshots/title_screen.png -resize 320x180! "$app/res/drawable-xhdpi/tv_banner.png"
+convert assets/boot/loading.png -resize 320x180! "$app/res/drawable-xhdpi/tv_banner.png"
 python3 - "$app/AndroidManifest.xml" <<'PY'
 import sys
 from pathlib import Path
