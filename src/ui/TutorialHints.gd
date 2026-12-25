@@ -161,6 +161,26 @@ const HINTS = {
 ## Hints deferred behind an on-screen one — first_battle and first_boss fire in the SAME
 ## frame on a first-ever boss fight and used to render two panels stacked.
 static var _pending: Array[Dictionary] = []
+## The scene that has the stage: a CutsceneDirector, asked each time (holds_tips), so a freed or finished one holds nothing.
+static var _stage_holder: Object = null
+static var _on_screen: Dictionary = {}
+
+
+static func stage_is_held() -> bool:
+	return is_instance_valid(_stage_holder) and bool(_stage_holder.holds_tips())
+
+
+## A scene starts: an open tip steps aside unspent and waits with the others until give_back.
+static func hold_for(director: Object) -> void:
+	_stage_holder = director
+	var hint = _on_screen.get("hint")
+	if stage_is_held() and is_instance_valid(hint) and hint._active:
+		_pending.push_front({"parent": _on_screen["parent"], "hint_id": _on_screen["hint_id"], "key": _on_screen["key"]})
+		hint.step_aside()
+
+
+static func give_back() -> void:
+	_drain()
 
 
 static func show(parent: Node, hint_id: String, dedupe_key: String = "") -> void:
@@ -188,7 +208,7 @@ static func show(parent: Node, hint_id: String, dedupe_key: String = "") -> void
 
 	## show_hint marks a hint seen BEFORE it draws, so one dropped for arriving second is lost
 	## forever — queue it and let the on-screen panel's dismissal replay it.
-	if TutorialHint.is_any_active():
+	if TutorialHint.is_any_active() or stage_is_held():
 		for q in _pending:
 			if str(q.get("key", "")) == key:
 				return
@@ -222,11 +242,13 @@ static func resolve_tokens(text: String) -> String:
 		out = out.replace("{advance}", Win98Menu.REMOTE_ADVANCE).replace("{defer}", "Defer in the menu").replace("{move}", "the D-pad")
 	out = out.replace("{confirm}", _control_name(ipm, "ui_accept", "X"))
 	out = out.replace("{cancel}", _control_name(ipm, "ui_cancel", "Z"))
-	out = out.replace("{move}", "D-pad, left stick or the arrow keys")
+	out = out.replace("{move}", "the thumbstick" if RealPads.touch_only() else "D-pad, left stick or the arrow keys")
 	out = out.replace("{menu}", _control_name(ipm, "ui_menu", "Enter"))
 	## A PAD's menu button even with no pad attached: "{menu}" fell back to Enter, so the tip said "on a pad, Enter".
 	var start_name: String = ipm.button_name_for_index(JOY_BUTTON_START) if ipm != null and ipm.has_method("button_name_for_index") else ""
 	out = out.replace("{menu_pad}", start_name if start_name != "" else "Start")
+	if RealPads.touch_only():
+		out = out.replace("the menu ({field_menu})", "the {field_menu}")
 	out = out.replace("{field_menu}", _field_menu_name(ipm))
 	out = out.replace("{defer}", _control_name(ipm, "battle_defer", "Q"))
 	out = out.replace("{advance}", _control_name(ipm, "battle_advance", "W"))
@@ -259,7 +281,7 @@ static func _options_name(ipm) -> String:
 	var r: String = str(ipm.button_name_for_index(JOY_BUTTON_RIGHT_SHOULDER))
 	if l == "" or r == "":
 		return generic
-	return "%s/%s or the O key" % [l, r]
+	return "%s/%s" % [l, r] if RealPads.touch_only() else "%s/%s or the O key" % [l, r]
 
 
 ## The OVERWORLD menu (Quest Log, Party, Items) — not {menu}, which is ui_menu and opens SETTINGS
@@ -278,6 +300,8 @@ static func _field_menu_name(ipm, device_name: String = "") -> String:
 	var bound: Array = ipm.get_current_button_indices(FieldMenuKey.FIELD_MENU_ACTION)
 	var idx: int = int(bound[0]) if not bound.is_empty() else FieldMenuKey.TOGGLE_PAD_BUTTON
 	var pad: String = str(ipm.face_glyph_for_index(idx, device_name))
+	if device_name == "" and RealPads.touch_only():
+		return str(RealPads.touch_words.get(idx, pad))
 	return "%s / %s" % [pad, key] if pad != "" and pad != "?" else key
 
 
@@ -296,6 +320,8 @@ static func _control_name(ipm, action: String, fallback_key: String) -> String:
 	if RealPads.none():
 		return key
 	var glyph: String = ipm.hint_for_action(action)
+	if glyph != "" and RealPads.touch_only():
+		return glyph
 	return "%s / %s" % [glyph, key] if glyph != "" and glyph != key else key
 
 
@@ -303,6 +329,7 @@ static func _present(parent: Node, hint_id: String, key: String) -> void:
 	var hint_data = HINTS[hint_id]
 	var hint = TutorialHint.new()
 	parent.add_child(hint)
+	_on_screen = {"hint": hint, "parent": parent, "hint_id": hint_id, "key": key}
 	hint.show_hint(key, hint_data["title"], resolve_tokens(hint_data["body"]), float(hint_data.get("min_dismiss", 0.0)))
 	if is_instance_valid(hint) and not hint.is_queued_for_deletion():
 		hint.follow_pad(str(hint_data["body"]))
@@ -316,7 +343,7 @@ static func _present(parent: Node, hint_id: String, key: String) -> void:
 
 ## Replay the oldest queued hint whose parent is still live; silently drop the rest.
 static func _drain() -> void:
-	if TutorialHint.is_any_active():
+	if TutorialHint.is_any_active() or stage_is_held():
 		return
 	while not _pending.is_empty():
 		var q: Dictionary = _pending.pop_front()

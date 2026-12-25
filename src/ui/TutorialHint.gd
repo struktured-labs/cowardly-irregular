@@ -71,6 +71,9 @@ func _build_ui() -> void:
 	_panel = PanelContainer.new()
 	_panel.position = Vector2(200, 8)
 	_panel.size = Vector2(880, 0)  # Auto-height
+	if RealPads.touch_only():
+		_panel.position.x = 100
+		_panel.size.x = 1080
 
 	# Style the panel
 	var style = StyleBoxFlat.new()
@@ -93,7 +96,7 @@ func _build_ui() -> void:
 	vbox.add_child(_title_label)
 
 	_body_label = Label.new()
-	_body_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	_body_label.add_theme_font_size_override("font_size", TextScale.scaled(16 if RealPads.touch_only() else 14))  # the face grows in whole steps: 21 px draws like 14
 	_body_label.add_theme_color_override("font_color", Color(0.85, 0.82, 0.75))
 	_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	UiFont.as_body(_body_label)  # a hint is sentences: the reading tier, not the pixel face's whole steps

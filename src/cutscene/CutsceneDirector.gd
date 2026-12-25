@@ -24,6 +24,7 @@ var _fast_forward: bool = false
 var _skip_hold_time: float = 0.0
 ## True while a `battle` step owns the screen: the Director is hidden, so a held B in the duel menu must not count toward a skip it cannot show.
 var _battle_in_flight: bool = false
+const TIPS_BACK_SEC := 0.6
 ## Seconds of courtesy skip hint still to show at scene start (0 once the player holds B, or once it has faded).
 var _skip_hint_left: float = 0.0
 ## Seconds left in which a second remote Back skips the scene; 0 = no first tap yet.
@@ -345,6 +346,11 @@ func _process(delta: float) -> void:
 ## PUBLIC API
 ## =====================
 
+## Tutorial tips wait while a scene has the stage. A duel inside it is a real fight, with its own tips.
+func holds_tips() -> bool:
+	return _active and not _battle_in_flight
+
+
 func is_active() -> bool:
 	return _active
 
@@ -380,6 +386,7 @@ func play_cutscene(cutscene_id: String, replay: bool = false) -> void:
 		_skip_label.text = skip_prompt_text()  # re-resolved per scene: a pad plugged in after boot changes the answer
 	_current_world = data.get("world", 0)
 	visible = true
+	TutorialHints.hold_for(self)
 
 	# Staged mode: live world stays visible — no backdrop, no dim, puppets act in-scene.
 	_pop = str(data.get("presentation", "")) == PartyPop.PRESENTATION and not _replay  # a replay has no live map under it — plain dialogue over a backdrop
@@ -456,6 +463,7 @@ func play_cutscene_from_data(cutscene_id: String, data: Dictionary, replay: bool
 		_skip_label.text = skip_prompt_text()  # re-resolved per scene: a pad plugged in after boot changes the answer
 	_current_world = data.get("world", 0)
 	visible = true
+	TutorialHints.hold_for(self)
 
 	# Same staged-mode gate as play_cutscene — keep the two entry points in sync.
 	_pop = str(data.get("presentation", "")) == PartyPop.PRESENTATION and not _replay  # a replay has no live map under it — plain dialogue over a backdrop
@@ -565,6 +573,7 @@ func _execute_step(step: Dictionary) -> void:
 			_step_show_prop(step)
 		"show_figure":
 			_step_show_figure(step)
+			await _step_appear_prop(step)
 		"hide_prop":
 			await _step_fade_prop(step)
 			_step_hide_prop(step)
@@ -1499,10 +1508,6 @@ func _begin_staging(hide_player: bool = true) -> void:
 		return
 	_see_it_from_above(stage, true)
 	_hide_field_hud(stage)
-	for n in stage.find_children("*", "Area2D", true, false):
-		if n is AreaTransition and n._indicator_label != null and is_instance_valid(n._indicator_label) and n._indicator_label.visible:
-			n._indicator_label.visible = false  # "Exit" over somebody's farewell
-			_stage_hidden.append(n._indicator_label)
 	# Live-playtest 2026-07-11 (msg 2388): ambient villagers/wanderers loitered inside the puppet blocking — puppets play EVERYONE, so hide live character NPCs (npc_name-bearing PROPS like BulletinBoard/TallyWall stay on stage).
 	var live_npcs: Array = []
 	for n in stage.find_children("*", "Area2D", true, false):
@@ -1528,6 +1533,10 @@ func _see_it_from_above(stage: Node, on: bool) -> void:
 
 
 func _hide_field_hud(stage: Node2D) -> void:
+	for n in stage.find_children("*", "Area2D", true, false):
+		if n is AreaTransition and n._indicator_label != null and is_instance_valid(n._indicator_label) and n._indicator_label.visible:
+			n._indicator_label.visible = false  # "Exit" over somebody's farewell
+			_stage_hidden.append(n._indicator_label)
 	# Field-HUD widgets are Nodes wrapping a _canvas CanvasLayer (not CanvasItems) — resolve like GameLoop._set_field_hud_hidden or the hide silently no-ops.
 	for prop in ["_minimap", "_threat_meter", "_quest_tracker", "_objective_arrow", "_border_indicator", "_danger_zone"]:
 		if not (prop in stage):
@@ -1972,6 +1981,8 @@ func _step_shake(step: Dictionary) -> void:
 func _step_camera_focus(step: Dictionary) -> void:
 	if _skipping:
 		return
+	if _the_player_is_fixed_to_the_screen():
+		return
 	var vp := get_viewport()
 	var cam := vp.get_camera_2d() if vp else null
 	if cam == null:
@@ -2004,6 +2015,12 @@ func _step_camera_restore(step: Dictionary) -> void:
 		return
 	_run_camera_tween(cam, _stage_cam_base_offset, step)
 	await _await_pan(cam, _stage_cam_base_offset)
+
+
+## The tilted view draws the player at one spot of the screen, so a pan slides the ground under them and whoever it looks at ends up at their back.
+func _the_player_is_fixed_to_the_screen() -> bool:
+	var stage := _get_live_stage()
+	return stage != null and "_mode7" in stage and stage._mode7 != null and stage._mode7.enabled and stage._mode7._player_overlay_sprite != null
 
 
 ## Awaits the running pan unless a skip lands first — then the camera snaps to `dest`.
@@ -2724,7 +2741,7 @@ func _capture_background() -> void:
 	# Wait one frame for the viewport to be fully rendered
 	await get_tree().process_frame
 
-	var img = viewport.get_texture().get_image()
+	var img = VirtualGamepadClass.crop_to_picture(viewport.get_texture().get_image())
 	if img:
 		# Check if the captured image is mostly black/blank (pre-overworld)
 		var sample_colors: Array[Color] = []
@@ -2781,7 +2798,7 @@ func _step_set_background(step: Dictionary) -> void:
 	Usage: {"type": "set_background", "color": "#1a2030"}
 	   or: {"type": "set_background", "top": "#1a2030", "bottom": "#2a3040"}
 	   or: {"type": "set_background", "still": "kings_small_room"}, a cutscene_backdrops picture; the colours beside it are its fallback."""
-	if step.has("still") and _try_load_backdrop_image({"background": step["still"]}):
+	if step.has("still") and _try_load_backdrop_image({"background": step["still"], "dim": step.get("dim", STILL_DIM)}):
 		return
 	if step.has("color"):
 		var c = Color(step["color"])
@@ -2863,7 +2880,7 @@ func _step_hide_prop(step: Dictionary) -> void:
 	_props.erase(id)
 
 
-## {"type":"show_figure","monster":"chancellor_mordaine","at":[0.5,0.7],"scale":4}: a monster's battle sheet, idling over a panel scene's painting. `at` is its cell's bottom-centre; hide_prop takes it away by the same id.
+## {"type":"show_figure","monster":"chancellor_mordaine","at":[0.5,0.7],"scale":4}: a monster's battle sheet, idling over a panel scene's painting. `at` is its cell's bottom-centre; `pose` plays another of its animations once and holds the end (a beaten boss: "dead"); hide_prop takes it away by the same id.
 func _step_show_figure(step: Dictionary) -> void:
 	var id := str(step.get("monster", ""))
 	var manifest = SpriteList.at("res://data/sprite_manifest.json")
@@ -2875,10 +2892,12 @@ func _step_show_figure(step: Dictionary) -> void:
 	_step_hide_prop({"prop": id})
 	var tex: Texture2D = load(path)
 	var cell := Vector2(float(row.get("frame_width", 256)), float(row.get("frame_height", 256)))
-	var idle: Dictionary = row.get("animations", {}).get("idle", {})
+	var pose := str(step.get("pose", "idle"))
+	var idle: Dictionary = row.get("animations", {}).get(pose, row.get("animations", {}).get("idle", {}))
 	var frames := SpriteFrames.new()
 	frames.add_animation(&"idle")
 	frames.set_animation_speed(&"idle", float(row.get("fps", 8)) * 0.5)
+	frames.set_animation_loop(&"idle", pose == "idle")
 	for i in range(int(idle.get("start", 0)), int(idle.get("end", 0)) + 1):
 		var atlas := AtlasTexture.new()
 		atlas.atlas = tex
@@ -2898,6 +2917,20 @@ func _step_show_figure(step: Dictionary) -> void:
 	move_child(spr, _background_dim.get_index() + 1)
 	spr.play(&"idle")
 	_props[id] = spr
+
+
+## `appear` seconds on show_figure: it comes out of nothing instead of being there. A skip has it there.
+func _step_appear_prop(step: Dictionary) -> void:
+	var spr = _props.get(str(step.get("monster", "")), null)
+	var duration: float = float(step.get("appear", 0.0))
+	if spr == null or not is_instance_valid(spr) or duration <= 0.0 or _skipping:
+		return
+	spr.modulate.a = 0.0
+	var tween := create_tween()
+	tween.tween_property(spr, "modulate:a", 1.0, duration)
+	await _await_tween_hold(tween)
+	if is_instance_valid(spr):
+		spr.modulate.a = 1.0
 
 
 ## `fade` seconds on hide_prop: it goes out slowly instead of blinking away. A skip ends it.
@@ -3172,6 +3205,8 @@ func _end_cutscene() -> void:
 	_aborted = false
 	_black_held_for_chain = hold_black  # set BEFORE the emit, so a chained scene's first step sees it
 	cutscene_finished.emit(finished_id)
+	if is_inside_tree():
+		get_tree().create_timer(TIPS_BACK_SEC).timeout.connect(TutorialHints.give_back)  # late enough for a chained scene to take the stage first
 	if not _active and not _bed_owed_by_the_next.is_empty():  # nothing was chained to carry the song into
 		SoundManager.restore_music_state(_bed_owed_by_the_next)
 		_bed_owed_by_the_next = {}
@@ -3277,6 +3312,7 @@ func _step_battle(step: Dictionary) -> void:
 		attempts += 1
 		var result: String = await game_loop.start_solo_battle(str(combatants[0]), str(enemies[0]), opts)
 		_battle_in_flight = false
+		TutorialHints.hold_for(self)
 		_forget_retry_intro_note(str(enemies[0]))
 		visible = true
 		# Restore what was found: all five duel scenes narrate before they fight, so a hardcoded true re-opened the closed box over the win and over the retry sting.

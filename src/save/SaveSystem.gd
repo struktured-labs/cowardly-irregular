@@ -92,6 +92,7 @@ func _ready() -> void:
 	# Load persisted settings
 	load_settings()
 	web_saves = WebSaveStore.create()
+	WebSaveStore.current = web_saves
 	timer_held = OS.get_environment("COWIR_HOLD_AUTOSAVE_TIMER") == "1"
 
 
@@ -1220,6 +1221,7 @@ func _backup_before_migrate(file_path: String, data: Dictionary) -> void:
 		push_warning("[SaveSystem] the backup of '%s' did not complete; it will be retried on the next load" % file_path)
 		DirAccess.remove_absolute(staged)
 		return
+	WebSaveStore.keep(backup)
 	print("[SAVE] backed up %s to %s before the stat migration" % [file_path, backup])
 
 
@@ -1397,6 +1399,8 @@ func save_settings() -> void:
 			## A same-named staging file IS truncated by the next save — but a player who
 			## configures BYOK once may never trigger another one, so this orphan is unbounded.
 			push_error("[SaveSystem] save_settings: '%s' could NOT be removed (error: %d) and may contain your API key in plaintext. Delete it manually." % [staged, rm])
+		return
+	WebSaveStore.keep(SETTINGS_PATH)
 
 
 func load_settings() -> void:

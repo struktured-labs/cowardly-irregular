@@ -238,6 +238,7 @@ var _panel_fill: ColorRect = null
 ## Pixel tile size (scaled 1.5x for readability)
 const TILE_SIZE = 6
 const ITEM_HEIGHT = 24
+const TARGET_REACH := Vector2(130, 130)  # how far from its middle a fighter still answers a click or a finger
 const MENU_PADDING = 12
 ## How far a selected row's cursor and highlight reach past the row on each side; the row window keeps that room.
 const ROW_OVERHANG := 4
@@ -986,7 +987,7 @@ func _rows_fitting_from(first: int, px: int) -> int:
 
 ## A one-line row: the height every row had before names could wrap. Icons are sized from it.
 func _line_row_height() -> int:
-	var text_h := maxi(ITEM_HEIGHT, _drawn_line_height(_row_label_font_size()))
+	var text_h := maxi(maxi(ITEM_HEIGHT, TextScale.touch_row_px), _drawn_line_height(_row_label_font_size()))
 	if _menu_has_icons():
 		return maxi(text_h, ICON_PX)
 	return text_h
@@ -1480,6 +1481,30 @@ func _update_selection() -> void:
 
 	# Update tooltip for ability items
 	_update_tooltip()
+
+
+## The target row whose fighter stands under `at` (viewport coordinates), or -1: a click or a finger may pick the fighter
+## instead of the row. Never through a menu of this chain, and the nearest fighter where two stand close.
+func _row_aimed_at(at: Vector2) -> int:
+	var host := get_parent() as CanvasItem
+	if host == null:
+		return -1
+	var menu: Node = self
+	while menu is Win98Menu:
+		if (menu as Win98Menu).get_global_rect().has_point(at):
+			return -1
+		menu = (menu as Win98Menu).parent_menu
+	var spot: Vector2 = host.get_global_transform_with_canvas().affine_inverse() * at
+	var best := -1
+	var best_distance := INF
+	for i in menu_items.size():
+		var data = menu_items[i].get("data", null)
+		var pos: Vector2 = data.get("target_pos", Vector2.ZERO) if data is Dictionary else Vector2.ZERO
+		var box := Rect2(pos - TARGET_REACH / 2.0, TARGET_REACH)
+		if pos != Vector2.ZERO and box.has_point(spot) and pos.distance_to(spot) < best_distance:
+			best = i
+			best_distance = pos.distance_to(spot)
+	return best
 
 
 func _on_item_pressed(index: int) -> void:
@@ -2571,6 +2596,8 @@ static func hint_text() -> String:
 	# "Ⓨ Speed · [Select] Auto" — a pad glyph and a pad button, neither of which exists on a
 	# keyboard. The real keys are ` and Tab. face_glyph_for_index falls back to the xbox family
 	# rather than "?", so the HINT_DEFAULT_TEXT path never ran and the [X] literal was moot.
+	if RealPads.touch_only():
+		return ""  # the buttons on the screen say it themselves
 	if RealPads.none():
 		return _keyboard_hint_text()
 	if not InputProfileManager:
@@ -3090,6 +3117,13 @@ func _input(event: InputEvent) -> void:
 					_play_select_sound()
 					_submit_actions()
 		get_viewport().set_input_as_handled()
+
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and battle_mode:
+		var aimed := _row_aimed_at(event.position)
+		if aimed != -1:
+			_on_item_pressed(aimed)
+			get_viewport().set_input_as_handled()
+			return
 
 	# Root menus don't close on click outside
 	if is_root_menu:

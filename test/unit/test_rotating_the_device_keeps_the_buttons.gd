@@ -37,10 +37,7 @@ func _pad_in(size: Vector2i) -> Array:
 	var pad = VG.new()
 	sv.add_child(pad)
 	await get_tree().process_frame
-	pad._visible = true
-	pad._compute_scale()
-	pad._create_buttons()
-	pad._draw_dpad()
+	pad._build()
 	await get_tree().process_frame
 	return [sv, pad]
 
@@ -54,7 +51,7 @@ func _pos(pad, key: String) -> Vector2:
 func test_the_pad_builds_against_the_viewport_it_is_in() -> void:
 	var r = await _pad_in(LANDSCAPE)
 	var pad = r[1]
-	assert_gt(pad._buttons.size(), 6, "CONTROL: a real pad has a d-pad, a diamond, shoulders and a centre row")
+	assert_gt(pad._buttons.size(), 6, "CONTROL: a menu needs OK, Back, X, Y, L, R, Select and Start")
 	var a := _pos(pad, "ui_accept")
 	assert_lt(a.x, float(LANDSCAPE.x), "CONTROL: the A button must start INSIDE the landscape viewport")
 	assert_gt(a.x, float(LANDSCAPE.x) * 0.5, "CONTROL: …and on the right-hand side, which is where it is placed")
@@ -81,30 +78,25 @@ func test_every_button_stays_on_screen_after_a_rotation() -> void:
 		% [PORTRAIT, offenders] + "viewport and nothing watched size_changed")
 
 
-## The scale must follow the new height too, or the buttons are the wrong SIZE on screen even when
-## their centres are inside it.
-func test_the_scale_follows_the_new_viewport() -> void:
+## Held sideways the buttons stand at both sides; upright they all gather below the middle, where thumbs reach.
+func test_the_layout_follows_the_new_viewport() -> void:
 	var r = await _pad_in(LANDSCAPE)
 	var sv: SubViewport = r[0]
 	var pad = r[1]
-	var before: float = pad._scale
-	assert_almost_eq(before, float(LANDSCAPE.y) / 480.0, 0.01, "CONTROL: 480 tall is the reference height")
-
+	assert_lt(_pos(pad, "battle_defer").y, float(LANDSCAPE.y) * 0.5, "CONTROL: sideways, L is at the top of its side")
+	var before: Vector2 = _pos(pad, "ui_accept")
 	sv.size = PORTRAIT
 	await get_tree().process_frame
 	await get_tree().process_frame
-	assert_almost_eq(pad._scale, float(PORTRAIT.y) / 480.0, 0.01,
-		"the scale is viewport height / REFERENCE_HEIGHT and must be recomputed — it stayed at %.3f" % before)
+	assert_ne(_pos(pad, "ui_accept"), before, "a turned phone gets a new layout, not the old one cut off")
 
 
-## ⛔ ANTI-ACCUMULATION. A rebuild that does not tear down leaves the old visuals and touch areas
-## parented, so the pad doubles on every resize and the stale hitboxes still answer.
 func test_a_rebuild_does_not_accumulate_nodes() -> void:
 	var r = await _pad_in(LANDSCAPE)
 	var sv: SubViewport = r[0]
 	var pad = r[1]
 	var before: int = pad.get_child_count()
-	assert_gt(before, 10, "CONTROL: the pad builds real nodes")
+	assert_gt(before, 0, "CONTROL: the pad builds a real node")
 
 	sv.size = PORTRAIT
 	await get_tree().process_frame

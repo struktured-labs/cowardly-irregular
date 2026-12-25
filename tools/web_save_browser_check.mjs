@@ -1,9 +1,9 @@
-// Proves the web save path (src/save/WebSaveStore.gd) on a REAL web build in headless chromium.
-// Usage: PW_MODULE=file:///.../playwright/index.mjs node tools/web_save_browser_check.mjs URL [close=10] [only=name,name]
+// Proves the web save path (src/save/WebSaveStore.gd) on a REAL web build in a headless browser.
+// Usage: PW_MODULE=file:///.../playwright/index.mjs node tools/web_save_browser_check.mjs URL [close=10] [only=name,name] [browser=chromium|firefox|webkit]
 // Exit 0 = every scenario held · 1 = one did not · 3 = one could not be judged (its control never happened).
 import { readFileSync, mkdirSync } from 'node:fs';
 
-const { chromium } = await import(process.env.PW_MODULE || 'playwright');
+const playwright = await import(process.env.PW_MODULE || 'playwright');
 const url = process.argv[2];
 const opt = Object.fromEntries(process.argv.slice(3).map((a) => a.split('=')));
 const CLOSES = Number(opt.close || 10);
@@ -16,7 +16,12 @@ const SAVE = ROWS.indexOf('save');
 const SETTINGS = ROWS.indexOf('settings');
 if (SAVE < 0 || SETTINGS < 0) throw new Error('the menu rows could not be read from OverworldMenu.gd');
 
-const browser = await chromium.launch();
+const NAME = opt.browser || 'chromium';
+if (!playwright[NAME] || !playwright[NAME].launch) { console.log(`no such browser: ${NAME}`); process.exit(2); }
+// Its own throwaway profile, muted; nothing of the person's own browser is touched.
+const browser = await playwright[NAME].launch(NAME === 'firefox'
+  ? { firefoxUserPrefs: { 'media.volume_scale': '0.0', 'webgl.force-enabled': true, 'webgl.disabled': false } } : {});
+console.log(`  ${NAME} ${browser.version()}`);
 
 // A blank page of the same origin reads what the BROWSER holds, with no engine running.
 async function stored(ctx) {
@@ -174,7 +179,37 @@ const scenarios = {
     await g.ctx.close();
     return `waited ${ms}ms for the copy, then said saved; still there 25s later, never removed`;
   },
+  // Settings, scripts and rules take the same way as a save: change one, close the tab half a second later.
+  async settings_kept() {
+    const g = await start();
+    await g.newGame();
+    const rate = async (page) => page.evaluate(() => new Promise((done) => {
+      const open = indexedDB.open('/userfs');
+      open.onsuccess = () => {
+        const rq = open.result.transaction('FILE_DATA', 'readonly').objectStore('FILE_DATA').openCursor();
+        let found = null;
+        rq.onsuccess = () => {
+          const c = rq.result;
+          if (!c) { open.result.close(); done(found); return; }
+          if (/\/settings\.json$/.test(String(c.key))) found = JSON.parse(new TextDecoder().decode(c.value.contents)).encounter_rate_multiplier;
+          c.continue();
+        };
+      };
+    }));
+    const before = await rate(g.page);
+    await g.press('ArrowDown', SETTINGS); await g.press('Enter', 1, 2000);
+    await g.press('ArrowRight', 1, 500);           // Encounter Rate, the first row: one step up
+    await g.page.close();
+    const p = await g.ctx.newPage();
+    await p.route('**/rows.html', (r) => r.fulfill({ contentType: 'text/html', body: '<p>rows</p>' }));
+    await p.goto(url + '/rows.html');
+    const now = await rate(p);
+    need(now !== null && now !== before, `the change is lost: ${before} before, ${now} after closing the tab`);
+    await g.ctx.close();
+    return `encounter rate ${before} -> ${now}, still there after closing the tab 0.5s later`;
+  },
   async storage_full() {
+    if (NAME !== 'chromium') throw new NotJudged('only Chromium lets a test shrink the quota');
     const g = await start();
     await g.newGame(); await g.toSaveScreen();
     const cdp = await g.ctx.newCDPSession(g.page);
@@ -239,5 +274,5 @@ for (const [name, run] of Object.entries(scenarios)) {
   }
 }
 await browser.close();
-console.log(`[web-save-check] ${failed} failed, ${open} not judged`);
+console.log(`[web-save-check] ${NAME}: ${failed} failed, ${open} not judged`);
 process.exit(failed ? 1 : open ? 3 : 0);
