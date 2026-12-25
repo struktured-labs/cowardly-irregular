@@ -257,6 +257,45 @@ func _add_prop(kind: int, base_cell: Vector2i) -> VillageProp:
 	return p
 
 
+## The village's drawn gatehouse over its way out (prop_art "gatehouse_<village>"), instead of the banner frame; without the art the frame stays.
+func _stand_gatehouse() -> Node2D:
+	var way_out := transitions.get_node_or_null("Exit") as AreaTransition
+	var village: String = VillagePropScript.village_art_key(_get_area_id())
+	var path: String = VillagePropScript.prop_art_path("gatehouse", "", village)
+	if way_out == null or path == "":
+		return null
+	way_out.show_gate_visual = false
+	way_out.label_without_gate = true
+	way_out.queue_redraw()
+	# Sorted by its foot, on the exit itself: whoever walks out passes under the bridge.
+	var house := Node2D.new()
+	house.name = "Gatehouse"
+	house.position = way_out.position
+	var spr := Sprite2D.new()
+	spr.name = "Sprite"
+	spr.centered = false
+	spr.texture = load(path)
+	spr.position = Vector2(-spr.texture.get_width() / 2.0, -spr.texture.get_height())
+	house.add_child(spr)
+	props.add_child(house)
+	return house
+
+
+## A tree or bush of a named kind (prop_art "<plant>_<village>"); without its art it is the world's usual tree or planter.
+func _plant(plant: String, base_cell: Vector2i) -> VillageProp:
+	var kind: int = VillagePropScript.Kind.PLANTER if plant.begins_with("bush") else VillagePropScript.Kind.TREE
+	var p: VillageProp = VillagePropScript.create(kind, base_cell)
+	p.sheet_key = tile_generator._get_sheet_key()
+	p.art_path = VillagePropScript.prop_art_path(plant, p.sheet_key, VillagePropScript.village_art_key(_get_area_id()))
+	if p.art_path == "":
+		p.art_path = VillagePropScript.prop_art_path(VillagePropScript.Kind.keys()[kind].to_lower(), p.sheet_key)
+	p.set_meta("plant", plant)
+	for c in p.footprint_cells(base_cell):
+		_prop_blocked[c] = true
+	props.add_child(p)
+	return p
+
+
 ## Solid ground whose tile is an open one: something drawn stands on it, like a fountain's basin.
 func _block_cells(cells: Rect2i) -> void:
 	for y in range(cells.position.y, cells.end.y):
@@ -763,7 +802,11 @@ func _draw_painted_ground() -> void:
 	over.name = "TilesOverGround"
 	over.tile_set = tile_map.tile_set
 	over.collision_enabled = false
-	var letters: String = _get_ground_art_tile_letters()
+	# A picture that already shows wall, hedge, ledges and stairs has nothing drawn over it; hidden layers still stop the player.
+	var whole: bool = bool(entry.get("walls_in_picture", false))
+	cliff_map.visible = not whole
+	overlay_map.visible = not whole
+	var letters: String = "" if whole else _get_ground_art_tile_letters()
 	for c in tile_map.get_used_cells():
 		var inside: bool = c.y >= 0 and c.y < _map_rows.size() and c.x >= 0 and c.x < str(_map_rows[c.y]).length()
 		if not inside or letters.contains(str(_map_rows[c.y])[c.x]):
@@ -1237,6 +1280,70 @@ func _create_wandering_npc(npc_name: String, archetype: String, dialogue: String
 	w.dialogue_portrait = dialogue_portrait
 	w.set_patrol(patrol_loop)
 	return w
+
+
+## ---- Who is out by day and who by night ----
+
+const SHIFT_CHECK_SECONDS := 1.0
+## Room a villager needs beyond the picture's edge before they come or go: nobody pops in or out in view.
+const SHIFT_MARGIN_PX := 64.0
+## One row per villager who keeps hours: {night: bool, make: Callable, node: the villager while they are out}.
+var _shifts: Array = []
+## Villagers who stay out but speak by the hour: [who, lines by day, lines by night].
+var _speaks_by_the_hour: Array = []
+
+
+## A villager who is only out by night (or only by day). `make` builds them, for the first time and for every later return.
+func _on_shift(night: bool, make: Callable) -> void:
+	var row := {"night": night, "make": make, "node": null}
+	_shifts.append(row)
+	if night == _night_now():
+		row["node"] = make.call()
+		npcs.add_child(row["node"])
+	if _shifts.size() == 1:
+		var clock := Timer.new()
+		clock.name = "ShiftClock"
+		clock.wait_time = SHIFT_CHECK_SECONDS
+		clock.autostart = true
+		clock.timeout.connect(_change_shift)
+		add_child(clock)
+
+
+func _night_now() -> bool:
+	var gs := get_node_or_null("/root/GameState")
+	return gs != null and gs.has_method("is_night") and bool(gs.is_night())
+
+
+## Night fell with the player inside and everyone stayed out until the next visit. Now one villager at a time comes or goes, out of
+## sight, and nobody moves while a talk or a scene holds the screen.
+func _change_shift() -> void:
+	var ilm := get_node_or_null("/root/InputLockManager")
+	if ilm != null and ilm.is_locked():
+		return
+	var night := _night_now()
+	for row in _speaks_by_the_hour:
+		row[0].dialogue_lines = row[2] if night else row[1]
+	for row in _shifts:
+		var out: bool = is_instance_valid(row["node"])
+		if out and row["night"] != night:
+			if _out_of_sight(row["node"].global_position):
+				row["node"].queue_free()
+				row["node"] = null
+				return
+		elif not out and row["night"] == night:
+			var npc: Node2D = row["make"].call()
+			if _out_of_sight(npc.position):
+				row["node"] = npc
+				npcs.add_child(npc)
+				return
+			npc.free()
+
+
+func _out_of_sight(at: Vector2) -> bool:
+	if camera == null or not is_instance_valid(camera) or not camera.is_inside_tree():
+		return true
+	var view := camera.get_viewport_rect().size / camera.zoom
+	return not Rect2(camera.get_screen_center_position() - view / 2.0, view).grow(SHIFT_MARGIN_PX).has_point(at)
 
 
 func _setup_player() -> void:
