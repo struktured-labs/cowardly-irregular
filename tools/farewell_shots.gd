@@ -44,7 +44,7 @@ func _init() -> void:
 		d.cutscene_finished.connect(func(_id): over[0] = true)
 		d.play_cutscene_from_data("shot_%s" % id, data)
 		for shot in SHOTS:
-			await create_timer(1.5).timeout
+			await _wait_and_watch_a_zoom(d, "%s/%s" % [out, id])
 			root.get_viewport().get_texture().get_image().save_png("%s/%s_%02d.png" % [out, id, shot])
 			if over[0]:
 				break
@@ -61,3 +61,14 @@ func _init() -> void:
 		await process_frame
 	print("[shot] done")
 	quit(0)
+
+
+## The 1.5 s between two shots; while the painting is coming nearer, a frame every 0.2 s as well (<id>_zoom_<scale>.png), so a shimmer on the way in can be seen.
+func _wait_and_watch_a_zoom(d: Node, stem: String) -> void:
+	var last := 1.0
+	for _i in 8:
+		await create_timer(1.5 / 8.0).timeout
+		var scale_now: float = d._background_texture.scale.x
+		if scale_now > 1.0 and scale_now != last:
+			root.get_viewport().get_texture().get_image().save_png("%s_zoom_%04d.png" % [stem, int(scale_now * 1000.0)])
+		last = scale_now
