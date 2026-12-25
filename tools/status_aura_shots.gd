@@ -41,12 +41,15 @@ func _init() -> void:
 		return
 	await create_timer(1.0, true, false, true).timeout
 	var applied := 0
-	for i in scene.party_members.size():
+	var buffs := OS.get_cmdline_user_args().has("buffs")
+	if buffs:
+		applied = _buff_everyone(scene.party_members, root.get_node("BattleManager").enemy_party)
+	for i in (0 if buffs else scene.party_members.size()):
 		for s in PARTY_SETS[i % PARTY_SETS.size()]:
 			scene.party_members[i].add_status(s, 3)
 			applied += 1
 	var enemies: Array = root.get_node("BattleManager").enemy_party
-	for i in enemies.size():
+	for i in (0 if buffs else enemies.size()):
 		for s in ENEMY_SETS[i % ENEMY_SETS.size()]:
 			enemies[i].add_status(s, 3)
 			applied += 1
@@ -62,6 +65,20 @@ func _init() -> void:
 		await create_timer(0.1, true, false, true).timeout
 		ok = ShotGuard.save_or_refuse(root.get_viewport().get_texture().get_image(), ProjectSettings.globalize_path(OUT + "/seq_%02d.png" % f)) and ok
 	quit(0 if ok and auras >= 5 else 1)
+
+
+## The crowded case: a whole party under two songs and Protect, one hero with all five stats up, enemies lowered.
+func _buff_everyone(party: Array, enemies: Array) -> int:
+	var n := 0
+	for i in party.size():
+		for stat in (["attack", "defense", "magic", "speed", "magic_defense"] if i == 0 else ["attack", "defense", "magic"]):
+			party[i].add_buff("shot_" + stat, stat, 1.5, 3)
+			n += 1
+	for e in enemies:
+		for stat in ["attack", "defense"]:
+			e.add_debuff("shot_" + stat, stat, 0.7, 3)
+			n += 1
+	return n
 
 
 func _find(n: Node) -> Node:

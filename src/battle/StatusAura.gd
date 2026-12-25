@@ -33,6 +33,7 @@ const MOTIF := {
 	"silence": "mute", "cannot_defer": "mute",
 	"attack_up": "arrow", "attack_down": "arrow", "defense_up": "arrow", "defense_down": "arrow",
 	"magic_up": "arrow", "magic_down": "arrow", "speed_up": "arrow", "speed_down": "arrow",
+	"magic_defense_up": "arrow", "magic_defense_down": "arrow",
 	"exposed": "arrow",
 	"regen": "plus", "damage_absorb": "plus",
 	"barrier": "ring", "reflect": "ring", "armor_thorns": "ring",
@@ -50,6 +51,7 @@ const MOTIF := {
 const STAT_COLOR := {
 	"attack": Color(1.0, 0.45, 0.25), "defense": Color(0.45, 0.65, 1.0),
 	"magic": Color(0.80, 0.50, 1.0), "speed": Color(1.0, 0.90, 0.30),
+	"magic_defense": Color(0.35, 0.90, 0.75),
 }
 
 const FALLBACK := "mote"
@@ -121,6 +123,20 @@ static func arrow_of(status: String) -> Array:
 		return ["defense", false]
 	var up := status.ends_with("_up")
 	return [status.trim_suffix("_up").trim_suffix("_down"), up]
+
+
+## One arrow per stat, pointing the way the stat really moved: Protect under Armor Break is one arrow, not two. A formation is a posture and shows none.
+static func stat_arrows(buffs: Array, debuffs: Array) -> Array:
+	var net := {}
+	for entry in buffs + debuffs:
+		var stat := str(entry.get("stat", ""))
+		if STAT_COLOR.has(stat) and not Combatant.is_formation_stance(entry):
+			net[stat] = float(net.get(stat, 1.0)) * float(entry.get("modifier", 1.0))
+	var out: Array = []
+	for stat in STAT_COLOR:
+		if net.has(stat) and not is_equal_approx(net[stat], 1.0):
+			out.append(stat + ("_up" if net[stat] > 1.0 else "_down"))
+	return out
 
 
 func set_statuses(statuses: Array) -> void:
