@@ -108,6 +108,10 @@ func _init() -> void:
 		],
 	}
 
+	floor_traps = {
+		3: [{"kind": "dart", "cells": [[4, 1], [5, 1], [6, 1], [7, 1], [8, 1]]}, {"kind": "spikes", "cells": [[17, 8], [17, 9]]}],
+	}
+
 	floor_spawn_points = {
 		1: {"entrance": Vector2(10, 11)},
 	}
