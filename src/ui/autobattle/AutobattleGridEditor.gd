@@ -3059,6 +3059,22 @@ func _open_option_picker(spec: Dictionary) -> void:
 	SoundManager.play_ui("menu_select")
 
 
+## A/B are Nintendo names; on a DualSense Confirm is ✕ and Cancel is ○, and on Xbox they swap.
+func _option_picker_footer() -> String:
+	return "\u2191\u2193/D-pad:Select   %s:Confirm   %s:Cancel" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
+
+
+## As wide as its widest line, every row counted so it does not change while scrolling; never narrower than `least` or wider than the screen.
+func _option_picker_width(footer: String, options: Array, least: float) -> float:
+	var face: Font = get_theme_font("font", "Label")
+	var px: int = TextScale.scaled(14)
+	var widest: float = face.get_string_size(footer, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	for opt in options:
+		var line := "▶ %s" % str(opt.get("label", opt.get("id", "")))
+		widest = maxf(widest, face.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
+	return minf(maxf(least, ceilf(widest) + 24.0), size.x - 40.0)
+
+
 func _build_option_picker() -> void:
 	"""(Re)build the option picker visuals from the stored spec dictionary."""
 	for child in _option_picker.get_children():
@@ -3074,7 +3090,8 @@ func _build_option_picker() -> void:
 	## Every measure scales with Text Size. Rows are 28 px at 100% so the 2x body face (24 px) fits.
 	var k: float = float(TextScale.scaled(100)) / 100.0
 	var step: float = 28.0 * k
-	var panel_w := minf(360.0 * k, size.x - 40.0)
+	var footer: String = _option_picker_footer()
+	var panel_w := _option_picker_width(footer, options, 360.0 * k)
 	var panel_h := minf(80.0 * k + options.size() * step, size.y - 80.0)
 	var panel := ColorRect.new()
 	panel.color = style.bg
@@ -3114,8 +3131,7 @@ func _build_option_picker() -> void:
 		_option_picker.add_child(row)
 		list_y += step
 	var help := Label.new()
-	## A/B are Nintendo names; on a DualSense Confirm is ✕ and Cancel is ○, and on Xbox they swap.
-	help.text = "\u2191\u2193/D-pad:Select   %s:Confirm   %s:Cancel" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
+	help.text = footer
 	help.position = Vector2(panel.position.x + 12, panel.position.y + panel_h - 22.0 * k)
 	help.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	help.add_theme_color_override("font_color", style.text.darkened(0.2))
