@@ -5405,7 +5405,7 @@
     ],
     "one_shot": {
       "hp_threshold": 211,
-      "setup_hint": "Defer while his guard is up, and keep your AP. When it drops, Advance and spend it all on strikes.",
+      "setup_hint": "Defer while his guard is up, and keep your AP. When it drops, Advance with your hardest strike first; a hit can bring the guard back.",
       "reward_item": "boss_trophy"
     },
     "dialogue": {

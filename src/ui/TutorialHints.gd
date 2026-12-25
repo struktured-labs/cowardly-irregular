@@ -103,7 +103,7 @@ const HINTS = {
 	},
 	"spotlight_hint_fighter_3": {
 		"title": "The Skeleton Knight — III",
-		"body": "Power Strike while it stands open. When Iron Guard goes up, Defer: you take half damage and keep your AP. The guard is brief. When it drops, spend what you kept — Advance, and queue your strikes. Rhythm beats reflex.",
+		"body": "Power Strike while it stands open. When Iron Guard goes up, Defer: you take half damage and keep your AP. When it drops, spend what you kept: Advance, hardest strike first, for a hit can bring the guard back. Rhythm beats reflex.",
 	},
 
 	"spotlight_hint_cleric_1": {
