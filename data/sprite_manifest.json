@@ -9639,13 +9639,13 @@
         }
       },
       "body": [
-        26,
-        11,
-        76,
-        117
+        20,
+        5,
+        87,
+        123
       ],
       "tier": "T1",
-      "source": "AI (T1), RetroDiffusion rd_pro__default still + rd_advanced_animation__custom_action, tools/gen_muse_sprites_rd.py, 2026-12-23. The artist may replace it at any time."
+      "source": "AI (T1), RetroDiffusion rd_pro__edit stills + rd_advanced_animation__custom_action, 2026-12-24: struktured asked for an animal shredding an 80s electric guitar. Same goat as before. The artist may replace it at any time."
     },
     "caesura": {
       "path": "res://assets/sprites/muses/caesura.png",
