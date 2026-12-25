@@ -11,7 +11,7 @@ const BARS := {
 	"boss_mordaine": [14.440, 0.438],
 	"boss_warden_medieval": [16.634, 0.411],
 }
-const UNSURE: Array[String] = ["battle_goblin", "boss_dragon_lightning", "boss_medieval"]
+const UNSURE: Array[String] = ["battle_goblin", "boss_dragon_lightning", "boss_medieval", "boss_tempo_steampunk"]
 
 
 func test_the_bar_line_pays_the_downbeat() -> void:

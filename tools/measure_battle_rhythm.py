@@ -74,6 +74,8 @@ BPM_AGREE = 0.06
 WEAK_GRID = 1.5
 WEAK_DOWNBEAT = 0.4
 AGREE_BARS = 8
+# The mix sounds sure here, but the separated drums, bass and chords put the bar on other beats (cowir-main 39477).
+BAR_IN_DOUBT = {"boss_tempo_steampunk"}
 ATTACK_SEARCH_S = 0.045
 ATTACK_BIAS_S = 0.003
 
@@ -277,11 +279,12 @@ def row_beats(row):
     return np.interp(np.arange(0, int(b[-1])), b, t)
 
 
-def set_bar(row, y):
+def set_bar(row, y, stem):
     """Move the row's bar line to where the bar is heard, by whole beats, and say how sure that is."""
     beats = row_beats(row)
     beats = beats[beats < len(y) / SR - 0.5]
     line, agreement, all_three = bar_line(y, beats, row["beats_per_bar"])
+    all_three = all_three and stem not in BAR_IN_DOUBT
     row["offset_ms"] = int(round(float(beats[line]) * 1000.0)) if line else row["offset_ms"]
     if row["steady"]:
         row["offset_ms"] = int(round(row["offset_ms"] % (60000.0 / row["bpm"] * row["beats_per_bar"])))
@@ -411,7 +414,7 @@ def measure(path: Path, entry: dict) -> dict:
         check.append("weak grid %.2f" % grid_strength)
     if check:
         row["check"] = "; ".join(check)
-    set_bar(row, y)
+    set_bar(row, y, path.stem)
     return row
 
 
@@ -487,7 +490,7 @@ def main() -> int:
         import librosa
         doc = json.loads(OUT.read_text())
         for stem, row in doc["tracks"].items():
-            moved = set_bar(row, librosa.load(MUSIC / (stem + ".ogg"), sr=SR, mono=True)[0])
+            moved = set_bar(row, librosa.load(MUSIC / (stem + ".ogg"), sr=SR, mono=True)[0], stem)
             print("%-42s moved %d beats, confidence %.2f" % (stem, moved, row["downbeat_confidence"]), flush=True)
         OUT.write_text(json.dumps(doc, indent="\t", ensure_ascii=False) + "\n")
         return 0
