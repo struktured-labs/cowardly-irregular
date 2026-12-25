@@ -33,6 +33,11 @@ var rules: Array = []  # Array of rule rows
 var _undo_snapshot: Dictionary = {}
 ## The condition picker's Delete row: not a condition type, so it can never collide with one.
 const DELETE_CONDITION_ID := "__delete_condition__"
+## The condition picker's value row: the only route to an exact number for a phone, a TV remote or a pad with no right stick.
+const VALUE_ROW_ID := "__condition_value__"
+## What the value list last offered, each a whole condition; a row's id is its index here.
+var _value_choices: Array = []
+var _counting_values := false
 var cursor_row: int = 0  # Current rule (row)
 ## Vertical only: left/right move between CELLS, and repeating those would thrash a rule's fields.
 var _nav_repeat := MenuRepeat.new(PackedStringArray(["ui_up", "ui_down"]))
@@ -648,6 +653,8 @@ func _place_status_label() -> void:
 
 func _refresh_grid() -> void:
 	"""Rebuild the visual grid from rules data"""
+	if _counting_values:
+		return
 	_cell_h_cache = 0  # rules and Text Size may both have moved since the last build
 	# Clear existing cells
 	for child in _grid_container.get_children():
@@ -2375,6 +2382,8 @@ func _open_condition_editor() -> void:
 		return
 	## Delete rides LAST so `idx` still selects the current type; it is the pad's only route to remove a condition (cowir-main 21465).
 	var options: Array = _build_condition_type_options(type_keys)
+	if _every_dial_value(cond).size() > 1:
+		options.append({"id": VALUE_ROW_ID, "label": "Change the value"})
 	options.append({"id": DELETE_CONDITION_ID, "label": "Delete condition"})
 	_open_option_picker({
 		"title": "Condition Type",
@@ -2382,6 +2391,45 @@ func _open_condition_editor() -> void:
 		"options": options,
 		"selected": idx,
 	})
+
+
+## Every stop the value dial has for this condition, found by turning the dial both ways, so there is no second list to drift.
+func _every_dial_value(cond: Dictionary) -> Array:
+	var was: Dictionary = cond.duplicate(true)
+	var out: Array = [was]
+	_counting_values = true
+	for way in [-1, 1]:
+		for _i in 200:
+			var before: Dictionary = cond.duplicate(true)
+			_adjust_condition_value(way)
+			if cond == before or cond in out:
+				break
+			if way < 0:
+				out.push_front(cond.duplicate(true))
+			else:
+				out.push_back(cond.duplicate(true))
+		cond.clear()
+		cond.merge(was)
+	_counting_values = false
+	return out
+
+
+func _open_condition_value_list() -> void:
+	var cond: Dictionary = rules[cursor_row]["conditions"][cursor_col]
+	_value_choices = _every_dial_value(cond)
+	var options: Array = []
+	for i in _value_choices.size():
+		options.append({"id": str(i), "label": _format_condition(_value_choices[i])})
+	_open_option_picker({"title": "Value", "kind": "condition_value", "options": options, "selected": _value_choices.find(cond)})
+
+
+func _apply_condition_value(row: int) -> void:
+	if row < 0 or row >= _value_choices.size():
+		return
+	var cond: Dictionary = rules[cursor_row]["conditions"][cursor_col]
+	cond.clear()
+	cond.merge(_value_choices[row])
+	_refresh_grid()
 
 
 func _build_condition_type_options(type_keys: Array) -> Array:
@@ -3191,12 +3239,16 @@ func _commit_option_choice(kind: String, chosen_id: String, ctx: Dictionary) -> 
 		"condition_type":
 			if chosen_id == DELETE_CONDITION_ID:
 				_delete_current_cell()
+			elif chosen_id == VALUE_ROW_ID:
+				_open_condition_value_list()
 			else:
 				_apply_condition_type(chosen_id)
 				if chosen_id == "item_count":
 					_open_condition_item_picker()
 				else:
 					_open_condition_followup_ring(chosen_id)
+		"condition_value":
+			_apply_condition_value(int(chosen_id))
 		"condition_status":
 			_apply_condition_status(chosen_id)
 		"condition_percent":
