@@ -116,45 +116,18 @@
 			"loop_beats": 300.03
 		},
 		"battle_digital": {
-			"bpm": 100.0,
-			"offset_ms": 2111,
+			"bpm": 99.98,
+			"offset_ms": 11,
 			"beats_per_bar": 4,
-			"steady": false,
-			"tempo_spread_pct": 12.65,
-			"grid_strength": 3.91,
-			"downbeat_confidence": 0.33,
-			"downbeat_margin": 0.33,
+			"steady": true,
+			"tempo_spread_pct": 0.0,
+			"grid_strength": 3.61,
+			"downbeat_confidence": 0.51,
+			"downbeat_margin": 0.51,
 			"downbeat_agreement": 1.0,
 			"prompt_bpm": null,
 			"length_s": 132.34,
-			"loop_beats": 220.57,
-			"tempo_map": [
-				[
-					0.0,
-					99.92
-				],
-				[
-					20.0,
-					99.96
-				],
-				[
-					40.0,
-					100.0
-				],
-				[
-					59.99,
-					100.0
-				],
-				[
-					79.99,
-					112.53
-				],
-				[
-					99.99,
-					99.88
-				]
-			],
-			"check": "tempo drifts 12.6%"
+			"loop_beats": 220.53
 		},
 		"battle_elemental": {
 			"bpm": 143.94,
@@ -266,29 +239,18 @@
 			"loop_beats": 427.98
 		},
 		"battle_goblin": {
-			"bpm": 92.5,
-			"offset_ms": 0,
+			"bpm": 158.45,
+			"offset_ms": 724,
 			"beats_per_bar": 4,
-			"steady": false,
-			"tempo_spread_pct": 28.32,
-			"grid_strength": 4.07,
-			"downbeat_confidence": 0.03,
-			"downbeat_margin": 0.03,
-			"downbeat_agreement": 1.0,
+			"steady": true,
+			"tempo_spread_pct": 0.0,
+			"grid_strength": 3.24,
+			"downbeat_confidence": 0.13,
+			"downbeat_margin": 0.17,
+			"downbeat_agreement": 0.75,
 			"prompt_bpm": 158,
 			"length_s": 55.3,
-			"loop_beats": 85.25,
-			"tempo_map": [
-				[
-					0.0,
-					79.4
-				],
-				[
-					20.0,
-					105.6
-				]
-			],
-			"check": "bpm 92.5 vs prompt 158; tempo drifts 28.3%; weak downbeat 0.03"
+			"loop_beats": 146.03
 		},
 		"battle_golem": {
 			"bpm": 117.56,
@@ -351,45 +313,19 @@
 			"check": "weak downbeat 0.04"
 		},
 		"battle_industrial": {
-			"bpm": 139.02,
-			"offset_ms": 1633,
+			"bpm": 139.0,
+			"offset_ms": 1196,
 			"beats_per_bar": 4,
-			"steady": false,
-			"tempo_spread_pct": 8.76,
-			"grid_strength": 3.08,
-			"downbeat_confidence": 0.02,
-			"downbeat_margin": 0.03,
-			"downbeat_agreement": 0.62,
+			"steady": true,
+			"tempo_spread_pct": 0.0,
+			"grid_strength": 3.27,
+			"downbeat_confidence": 0.03,
+			"downbeat_margin": 0.15,
+			"downbeat_agreement": 0.22,
 			"prompt_bpm": null,
 			"length_s": 134.06,
-			"loop_beats": 310.62,
-			"tempo_map": [
-				[
-					0.0,
-					139.1
-				],
-				[
-					20.0,
-					138.98
-				],
-				[
-					40.0,
-					139.0
-				],
-				[
-					59.99,
-					139.02
-				],
-				[
-					79.99,
-					151.16
-				],
-				[
-					99.99,
-					139.04
-				]
-			],
-			"check": "tempo drifts 8.8%; weak downbeat 0.02"
+			"loop_beats": 310.58,
+			"check": "weak downbeat 0.03"
 		},
 		"battle_malware": {
 			"bpm": 165.0,
@@ -1030,36 +966,17 @@
 		},
 		"boss_curator_abstract": {
 			"bpm": 90.01,
-			"offset_ms": 1347,
+			"offset_ms": 1356,
 			"beats_per_bar": 4,
-			"steady": false,
-			"tempo_spread_pct": 16.88,
-			"grid_strength": 4.22,
-			"downbeat_confidence": 0.55,
-			"downbeat_margin": 0.55,
-			"downbeat_agreement": 1.0,
+			"steady": true,
+			"tempo_spread_pct": 0.0,
+			"grid_strength": 4.08,
+			"downbeat_confidence": 0.17,
+			"downbeat_margin": 0.25,
+			"downbeat_agreement": 0.67,
 			"prompt_bpm": 90,
 			"length_s": 81.54,
-			"loop_beats": 122.32,
-			"tempo_map": [
-				[
-					0.0,
-					89.96
-				],
-				[
-					20.0,
-					89.9
-				],
-				[
-					40.0,
-					105.09
-				],
-				[
-					59.99,
-					90.01
-				]
-			],
-			"check": "tempo drifts 16.9%"
+			"loop_beats": 122.32
 		},
 		"boss_curator_digital": {
 			"bpm": 145.0,
@@ -1076,57 +993,19 @@
 			"loop_beats": 303.1
 		},
 		"boss_curator_industrial": {
-			"bpm": 130.01,
-			"offset_ms": 1847,
+			"bpm": 129.99,
+			"offset_ms": 471,
 			"beats_per_bar": 4,
-			"steady": false,
-			"tempo_spread_pct": 12.69,
-			"grid_strength": 4.4,
-			"downbeat_confidence": 0.06,
-			"downbeat_margin": 0.12,
-			"downbeat_agreement": 0.5,
+			"steady": true,
+			"tempo_spread_pct": 0.0,
+			"grid_strength": 4.03,
+			"downbeat_confidence": 0.05,
+			"downbeat_margin": 0.14,
+			"downbeat_agreement": 0.33,
 			"prompt_bpm": 130,
 			"length_s": 191.982,
-			"loop_beats": 415.99,
-			"tempo_map": [
-				[
-					0.0,
-					129.9
-				],
-				[
-					20.0,
-					129.98
-				],
-				[
-					40.0,
-					130.02
-				],
-				[
-					59.99,
-					129.98
-				],
-				[
-					79.99,
-					146.25
-				],
-				[
-					99.99,
-					130.0
-				],
-				[
-					119.99,
-					129.75
-				],
-				[
-					139.99,
-					130.06
-				],
-				[
-					159.99,
-					130.08
-				]
-			],
-			"check": "tempo drifts 12.7%"
+			"loop_beats": 415.94,
+			"check": "weak downbeat 0.05"
 		},
 		"boss_curator_medieval": {
 			"bpm": 150.0,
@@ -2219,49 +2098,19 @@
 			"loop_beats": 184.25
 		},
 		"danger_industrial": {
-			"bpm": 124.06,
-			"offset_ms": 1354,
+			"bpm": 123.99,
+			"offset_ms": 1460,
 			"beats_per_bar": 4,
-			"steady": false,
-			"tempo_spread_pct": 12.54,
-			"grid_strength": 4.15,
-			"downbeat_confidence": 0.0,
-			"downbeat_margin": 0.02,
-			"downbeat_agreement": 0.22,
+			"steady": true,
+			"tempo_spread_pct": 0.0,
+			"grid_strength": 4.07,
+			"downbeat_confidence": 0.04,
+			"downbeat_margin": 0.09,
+			"downbeat_agreement": 0.44,
 			"prompt_bpm": null,
 			"length_s": 146.68,
-			"loop_beats": 303.29,
-			"tempo_map": [
-				[
-					0.0,
-					139.5
-				],
-				[
-					20.0,
-					123.96
-				],
-				[
-					40.0,
-					124.16
-				],
-				[
-					59.99,
-					123.96
-				],
-				[
-					79.99,
-					123.94
-				],
-				[
-					99.99,
-					124.26
-				],
-				[
-					119.99,
-					139.5
-				]
-			],
-			"check": "tempo drifts 12.5%; weak downbeat 0.00"
+			"loop_beats": 303.12,
+			"check": "weak downbeat 0.04"
 		},
 		"danger_medieval": {
 			"bpm": 92.99,

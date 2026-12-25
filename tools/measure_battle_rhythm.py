@@ -20,6 +20,9 @@ METHOD (measurement only; nothing writes to an audio file)
      whole-file comb within +-0.5% of the median, snapped to the prompt's own number when within 0.3% of it; offset_ms is the
      downbeat PHASE (the first bar line at or after 0 ms), so a clock can use
      (pos - offset_ms) / beat_ms from the top of the file.
+     One odd window is not a drift (2026-12-25: battle_goblin read 79 then 106, and is 158.5 throughout), so before a
+     track is called drifting, one fixed beat is tried on all of it: it is steady if that beat stays within HOLD_S of
+     its place in HOLD_SHARE of its 10 s stretches. Real drifts scatter.
      DRIFTING otherwise (some renders slide several bpm): bpm is the median, tempo_map lists
      [window_start_s, bpm] per window, and offset_ms is the first downbeat itself.
   4. Downbeat: per beats_per_bar phase, half the LOW-band (<200 Hz) accent plus half the
@@ -40,6 +43,7 @@ Usage (needs numpy + librosa, via uv; never pip):
   OMP_NUM_THREADS=1 nice -n 19 uv run --no-project --with librosa --with numpy \
       python3 tools/measure_battle_rhythm.py             (100 beds, about a minute)
   ... --only battle_bat,boss_rat_king     measure a subset and print, write nothing
+  ... --update battle_bat                 measure a subset and put just those rows in the table
 """
 import json
 import re
@@ -58,6 +62,7 @@ HOP = 512
 FINE_HOP = 128
 WINDOW_S = 20.0
 BPM_LO, BPM_HI = 70.0, 210.0
+HOLD_S, HOLD_SHARE, HOLD_STRETCH_S = 0.030, 0.9, 10.0
 STEADY_SPREAD = 0.01
 OCTAVE_LO = 85.0
 BPM_AGREE = 0.06
@@ -129,6 +134,23 @@ def best_tempo(env, fps, lo, hi, step):
     return best
 
 
+def one_beat(env, fps, guesses):
+    """The one tempo that keeps its place through the whole track, or None."""
+    t = np.arange(len(env)) / fps
+    f = env - np.convolve(env, np.ones(int(fps)) / int(fps), "same")
+    pull = lambda b, m, q=slice(None): np.sum(f[q] * np.exp(-2j * np.pi * t[q] * b * m / 60.0))
+    ## A comb can lock a whole stretch onto 5/4 or 9/8 of the beat, so the true one need not be near the median.
+    ladder = np.concatenate([np.arange(g * 0.99, g * 1.01, 0.02) for g in guesses])
+    bpm = max(ladder, key=lambda b: np.hypot(abs(pull(b, 1)), abs(pull(b, 2))))
+    bpm = max(np.arange(bpm - 0.03, bpm + 0.03, 0.002), key=lambda b: np.hypot(abs(pull(b, 1)), abs(pull(b, 2))))
+    n = int(t[-1] // HOLD_STRETCH_S)
+    if n < 4:
+        return None
+    z = np.array([pull(bpm, 2, (t >= k * HOLD_STRETCH_S) & (t < (k + 1) * HOLD_STRETCH_S)) for k in range(n)])
+    off = np.angle(z * np.conj(z.sum())) / (2 * np.pi) * 30.0 / bpm
+    return float(bpm) if np.mean(np.abs(off) <= HOLD_S) >= HOLD_SHARE else None
+
+
 def measure(path: Path, entry: dict) -> dict:
     import librosa
 
@@ -172,7 +194,13 @@ def measure(path: Path, entry: dict) -> dict:
     med = float(np.median(body))
     spread = float((body.max() - body.min()) / med)
     steady = spread <= STEADY_SPREAD
-    if steady:
+    held = None if steady else one_beat(env, fps, sorted({round(med, 1)} | ({float(prior)} if prior else set())))
+    if held:
+        steady, spread, bpm = True, 0.0, held
+        phase_s, strength = comb(env, fps * 60.0 / bpm, fps)
+        beat_s = 60.0 / bpm
+        grid_t = np.arange(phase_s, len(y) / sr - beat_s, beat_s)
+    elif steady:
         bpm, phase_s, strength = best_tempo(env, fps, med * 0.995, med * 1.005, 0.01)
         if prior and abs(float(prior) - bpm) / bpm < 0.003:
             phase_s, strength = comb(env, fps * 60.0 / float(prior), fps)
@@ -286,6 +314,20 @@ def selftest() -> int:
             ok = abs(left) <= 10.0
             fails += 0 if ok else 1
             print("%-6s grid %2.0f ms late -> %+.1f ms %s" % (name, late * 1000.0, left, "ok" if ok else "FAIL"))
+    fps = 172.0
+    def track(gaps):
+        env, at = np.zeros(int(fps * 80)), 0.3
+        while at < 79.0:
+            env[int(round(at * fps))] = 1.0
+            at += gaps(at)
+        return env + 0.05 * rng.random(len(env))
+    for name, gaps, want in (("steady", lambda t: 60 / 158.46, 158.46),
+            ("a stretch of other accents", lambda t: 60 / 158.46 if not 30 < t < 36 else 60 / 158.46 * 2, 158.46),
+            ("slides 2%", lambda t: 60 / (157 + 3.2 * t / 80), None)):
+        got = one_beat(track(gaps), fps, [120.0, 158.0])
+        ok = (got is None) if want is None else (got is not None and abs(got - want) < 0.05)
+        fails += 0 if ok else 1
+        print("one beat, %s: %s %s" % (name, got, "ok" if ok else "FAIL"))
     print("selftest:", "ok" if not fails else "FAILED")
     return 1 if fails else 0
 
@@ -296,8 +338,9 @@ def main() -> int:
     manifest = json.loads(MANIFEST.read_text())["tracks"]
     moods = json.loads(MOODS.read_text())["moods"]
     only = None
-    if "--only" in sys.argv:
-        only = set(sys.argv[sys.argv.index("--only") + 1].split(","))
+    for flag in ("--only", "--update"):
+        if flag in sys.argv:
+            only = set(sys.argv[sys.argv.index(flag) + 1].split(","))
     out = {}
     for stem in sorted(moods):
         if only and stem not in only:
@@ -307,6 +350,13 @@ def main() -> int:
         row = measure(path, entry) if path.exists() else {"error": "no file"}
         out[stem] = row
         print("%-40s %s" % (stem, json.dumps(row)), flush=True)
+    if "--update" in sys.argv:
+        doc = json.loads(OUT.read_text())
+        for stem, row in out.items():
+            if "solos" in doc["tracks"].get(stem, {}):
+                row["solos"] = doc["tracks"][stem]["solos"]
+            doc["tracks"][stem] = row
+        OUT.write_text(json.dumps(doc, indent="\t", ensure_ascii=False) + "\n")
     if only:
         return 0
     # Solos are confirmed by ear, not measured here: a re-measure must carry them over. If the audio itself was cut,
