@@ -1039,7 +1039,7 @@ const _WORKING_VILLAGERS := [
 		"Chewed. Not cracked, not split. CHEWED. In forty years I've never had to order a wheel by flavour.",
 		"Marta wants it by Friday. I told her Friday was up to the rats."
 	], [
-		"Four wheels, round as the day they were cut. Go on, give it a push. Not that hard.",
+		"Two wheels, round as the day they were cut. Go on, give it a push. Not that hard.",
 		"No teeth marks in nine days. I'm nearly out of work. Thank you, I think."
 	], [
 		"They want new axles for the castle carts. Paid in advance. In ADVANCE.",
