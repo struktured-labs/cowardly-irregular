@@ -276,7 +276,8 @@ func _spawn_portals(floor_num: int) -> void:
 			if int(entry["floor"]) != floor_num:
 				continue
 			var cell: Vector2i = entry["cell"]
-			var usable := portal_usable(_cave.switch_effects, _cave.floor_layouts, floor_num, cell, _active)
+			## A warped party never saw the lever; on the boss floor the portal is their stair (DragonCave.warped_here).
+			var usable := portal_usable(_cave.switch_effects, _cave.floor_layouts, floor_num, cell, _active) or _warped_here()
 			var pos := Vector2(cell.x * int(_cave.TILE_SIZE) + int(_cave.TILE_SIZE) / 2, cell.y * int(_cave.TILE_SIZE) + int(_cave.TILE_SIZE) / 2)
 			var marker := _create_portal_marker(pos, ch)
 			marker.visible = usable
@@ -291,8 +292,16 @@ func _spawn_portals(floor_num: int) -> void:
 			_container.add_child(area)
 
 
+func _warped_here() -> bool:
+	return _cave.has_method("warped_here") and _cave.warped_here()
+
+
 func _on_portal_body_entered(body: Node2D, ch: String, from_floor: int, from_cell: Vector2i) -> void:
 	if not body.has_method("set_can_move"):
+		return
+	if _warped_here():
+		if not bool(_cave._transitioning):
+			_cave.leave_as_they_came()
 		return
 	var dest := portal_destination(_cave.floor_layouts, _cave.portal_links, from_floor, from_cell)
 	if dest.is_empty():
