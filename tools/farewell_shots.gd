@@ -14,6 +14,7 @@ const MAPS := {
 	"world1_transition": "exploration/SuburbanOverworld",
 	"world1_umbraxis_intro": "maps/dungeons/ShadowDragonCave", "world1_rat_king_intro": "maps/dungeons/WhisperingCave",
 	"world1_harmonia_after_cave": "maps/villages/HarmoniaVillage",
+	"world1_voltharion_intro": "maps/dungeons/LightningDragonCave", "world1_cartographer_wraith_intro": "maps/dungeons/ContrarianDepths",
 	"world1_chapter7": "maps/villages/HarmoniaVillage",
 	"world1_mordaine_watch_road": "exploration/OverworldScene",
 	"world2_prologue": "exploration/SuburbanOverworld", "demo_end": "exploration/SuburbanOverworld"}
@@ -27,6 +28,11 @@ func _init() -> void:
 	create_timer(900.0).timeout.connect(func(): print("[shot] out of time"); quit(1))
 	await process_frame
 	await process_frame
+	for id in asked:
+		if not MAPS.has(id):
+			print("[shot] ERROR: no map is named for %s, add it to MAPS" % id)
+			quit(1)
+			return
 	var gs := root.get_node("GameState")
 	for id in MAPS:
 		if not asked.is_empty() and not id in asked:
