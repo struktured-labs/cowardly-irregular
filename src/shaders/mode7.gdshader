@@ -1,6 +1,8 @@
 shader_type canvas_item;
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_nearest;
+// The 16:9 picture inside the rendered screen (x, y, width, height). Whole, unless a phone's buttons stand in the bars.
+uniform vec4 picture = vec4(0.0, 0.0, 1.0, 1.0);
 uniform float horizon : hint_range(0.0, 0.5) = 0.0;
 uniform float near_scale : hint_range(0.05, 0.8) = 0.45;
 uniform float ground_y : hint_range(0.3, 0.95) = 0.48;
@@ -74,7 +76,7 @@ vec4 sky_behind(vec2 uv, float h_raw) {
 }
 
 void fragment() {
-	vec2 uv = SCREEN_UV;
+	vec2 uv = (SCREEN_UV - picture.xy) / picture.zw;
 	vec4 result;
 
 	float h_raw = uv.y - horizon;
@@ -104,7 +106,7 @@ void fragment() {
 		float edge = edge_x * edge_y;
 
 		vec2 sample_uv = clamp(vec2(sx, sy), vec2(0.0), vec2(1.0));
-		vec4 tex = texture(screen_tex, sample_uv);
+		vec4 tex = texture(screen_tex, picture.xy + sample_uv * picture.zw);
 
 		result = tex;
 

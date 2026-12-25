@@ -4631,6 +4631,7 @@ func _write_presets_atomic(path: String, payload: Variant, what: String) -> bool
 		DirAccess.remove_absolute(staged)
 		push_warning("[AUTOGRIND] %s: could not rename %s into place — previous file left intact" % [what, staged])
 		return false
+	WebSaveStore.keep(path)
 	return true
 
 

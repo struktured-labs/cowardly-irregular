@@ -393,9 +393,9 @@ const _EXAMINE_OFFSETS := {
 	## cowir-story 2026-10-13 — two rows each for the first FIVE W1 rooms a player enters.
 	## Offsets run UP and SIDEWAYS from the door: y+1 is the entrance row itself, and a blocked
 	## cell is relocated by InteriorPlacementSweep with a warning rather than placed silently.
-	## harmonia_cartographer is deliberately absent: it is the one W1 room that reads live state
-	## (GameState.activated_crystals) and its Living Map NPC already speaks that count, so an
-	## examine there would duplicate a beat the player already gets.
+	## harmonia_cartographer (2026-12-23): the drafts and the table; its Living Map already speaks the crystal count.
+	"cartographer_rejected_drafts": Vector2i(-3, -1),
+	"cartographer_drawing_table": Vector2i(2, -1),
 	## blacksmith_interior
 	"blacksmith_order_board": Vector2i(-4, -2),
 	"blacksmith_quench_barrel": Vector2i(4, -2),
@@ -516,7 +516,7 @@ func _place_examines(authored: Dictionary) -> int:
 		var prop := ReadableProp.new()
 		prop.name = "Examine_" + str(examine_id)
 		prop.position = _examine_px(cell)
-		prop.setup(str((entry as Dictionary).get("name", "Examine")), func(): return [text])
+		prop.setup(str((entry as Dictionary).get("name", "Examine")), func(): return [ReadableProp.text_now(entry)])
 		npcs.add_child(prop)
 		placed += 1
 	return placed

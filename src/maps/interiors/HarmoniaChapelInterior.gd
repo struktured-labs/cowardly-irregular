@@ -1433,7 +1433,7 @@ func _create_sister_concord(NPCScript) -> void:
 		"This chapel used to be full on the holy days.",
 		"The Chancellor would sit there, third pew from the back. Always alone.",
 		"She hasn't been here in months. Not since the cave started... whispering.",
-		"If you go to the castle, look her in the eye. Tell me what you see there.",
+		"If you ever stand in front of her, look her in the eye. Tell me what you see there.",
 	]
 	# After Mordaine: the party came back from the castle, and Concord gets her answer without asking for it.
 	var concord_after := [
@@ -1458,7 +1458,7 @@ func _create_worshiper_elowen(NPCScript) -> void:
 		"*whispering* Shh. I'm in the middle of something.",
 		"*whispering* I asked for good weather for the harvest. And for my knees to forgive me for all this kneeling.",
 		"*whispering* You can pray for embarrassing things here too, you know. No one checks.",
-		"*whispering* The cave's been quiet lately. That doesn't comfort me the way people think it should.",
+		"*whispering* Some nights the cave goes quiet. That doesn't comfort me the way people think it should.",
 	]
 	npcs.add_child(elowen)
 

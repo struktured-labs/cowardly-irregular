@@ -298,7 +298,11 @@ func test_every_village_actually_builds_its_examines() -> void:
 			var want_cell: Vector2i = spawn_cell + v._examine_offset_for(str(examine_id))
 			var drift: int = max(abs(cell.x - want_cell.x), abs(cell.y - want_cell.y))
 			# An examine anchored to a drawn prop or door is judged beside it (test_an_examine_stands_beside_the_prop_it_describes), not by drift.
-			if not v._EXAMINE_DESCRIBES.has(examine_id) and not v._EXAMINE_BESIDE_DOOR.has(examine_id):
+			## One with a cell of its own stands exactly there; the rest are measured from the arrival spot.
+			var own_cell: Vector2i = v._examine_anchor_cell(str(examine_id))
+			if own_cell != Vector2i(-1, -1):
+				assert_eq(cell, own_cell, "%s: '%s' stands on its own cell" % [scene, examine_id])
+			elif not v._EXAMINE_DESCRIBES.has(examine_id) and not v._EXAMINE_BESIDE_DOOR.has(examine_id):
 				assert_lte(drift, v._EXAMINE_SEARCH_RADIUS,
 				"%s: '%s' resolved %d cells from its intended %s — the search is meant to nudge, not relocate" % [
 					scene, examine_id, drift, str(want_cell)])

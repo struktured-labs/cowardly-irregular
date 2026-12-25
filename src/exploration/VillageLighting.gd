@@ -6,6 +6,8 @@ const LAMP_FADE_START := 0.95
 const LAMP_FADE_SPAN := 0.30
 
 var _lamps: Array = []
+## Lit panes laid over a drawn house, one sprite each; on when the lamps are.
+var _windows: Array = []
 var _light_tex: ImageTexture
 ## Tooling hook (screenshots): >= 0 pins the phase instead of reading GameState
 var phase_override: float = -1.0
@@ -30,6 +32,22 @@ func _process(_delta: float) -> void:
 	for l in _lamps:
 		if is_instance_valid(l):
 			l.energy = lamp_energy_for(color, float(l.get_meta("max_energy", 0.9)))
+	for w in _windows:
+		if is_instance_valid(w):
+			_light_window(w)
+
+
+func add_window_lights(sprite: Sprite2D) -> void:
+	_windows.append(sprite)
+	_light_window(sprite)
+
+
+## This node multiplies the whole scene by `color`; a pane divided by it first comes out at its own brightness, for the cost of one plain sprite.
+func _light_window(w: Sprite2D) -> void:
+	var on: float = lamp_energy_for(color, 1.0)
+	w.visible = on > 0.0
+	if w.visible:
+		w.modulate = Color(1.0 / maxf(color.r, 0.05), 1.0 / maxf(color.g, 0.05), 1.0 / maxf(color.b, 0.05), on)
 
 
 func tint_now() -> Color:
