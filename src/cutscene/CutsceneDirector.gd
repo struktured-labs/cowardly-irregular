@@ -119,6 +119,8 @@ const WORLD_BACKDROP_COLORS = {
 
 ## Current cutscene world (for backdrop color fallback)
 var _current_world: int = 0
+## `people_of_world` on a scene: whose names and faces the party speaks with, where that is not the world underfoot (the crossing plays after the map has changed).
+var _people_of_world: int = -1
 
 ## Pre-cutscene music state (restored after the cutscene). Captured via
 ## SoundManager.capture_music_state() rather than reading _current_music
@@ -385,6 +387,7 @@ func play_cutscene(cutscene_id: String, replay: bool = false) -> void:
 	if _skip_label:
 		_skip_label.text = skip_prompt_text()  # re-resolved per scene: a pad plugged in after boot changes the answer
 	_current_world = data.get("world", 0)
+	_people_of_world = int(data.get("people_of_world", -1))
 	visible = true
 	TutorialHints.hold_for(self)
 
@@ -462,6 +465,7 @@ func play_cutscene_from_data(cutscene_id: String, data: Dictionary, replay: bool
 	if _skip_label:
 		_skip_label.text = skip_prompt_text()  # re-resolved per scene: a pad plugged in after boot changes the answer
 	_current_world = data.get("world", 0)
+	_people_of_world = int(data.get("people_of_world", -1))
 	visible = true
 	TutorialHints.hold_for(self)
 
@@ -3051,6 +3055,7 @@ func _get_or_create_dialogue() -> Node:
 
 	var CutsceneDialogueClass = load("res://src/cutscene/CutsceneDialogue.gd")
 	_dialogue = CutsceneDialogueClass.new()
+	_dialogue.people_of_world = _people_of_world
 	add_child(_dialogue)
 	return _dialogue
 
