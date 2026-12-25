@@ -149,7 +149,7 @@ static func judge(stem: String, position_s: float, pitch_scale: float = 1.0, len
 	## Windows are REAL milliseconds; stream time runs pitch times faster.
 	var beat_win := float(MusicMechanics.balance("rhythm_window_ms", 80)) * pitch
 	var bar_win := float(MusicMechanics.balance("rhythm_downbeat_window_ms", 110)) * pitch
-	var bar_ok := float(r.get("downbeat_confidence", 0.0)) >= float(MusicMechanics.balance("rhythm_downbeat_min_confidence", 0.5))
+	var bar_ok := float(r.get("downbeat_confidence", 0.0)) >= float(MusicMechanics.balance("rhythm_downbeat_min_confidence", 0.8))
 	if bar_ok and bar_d <= bar_win:
 		return {"kind": "downbeat", "bonus": float(MusicMechanics.balance("rhythm_downbeat_bonus", 0.15)), "miss_ms": bar_d / pitch}
 	if beat_d <= beat_win:

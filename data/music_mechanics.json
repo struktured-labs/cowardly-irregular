@@ -25,7 +25,7 @@
 		"rhythm_downbeat_window_ms": 110,
 		"rhythm_downbeat_bonus": 0.15,
 		"rhythm_beat_bonus": 0.08,
-		"rhythm_downbeat_min_confidence": 0.5,
+		"rhythm_downbeat_min_confidence": 0.8,
 		"music_crit_total_cap": 0.15,
 		"rhythm_latency_comp": true,
 		"rhythm_autobattle": false,
