@@ -235,7 +235,15 @@
 			"downbeat_agreement": 0.8,
 			"prompt_bpm": 152,
 			"length_s": 133.803,
-			"loop_beats": 338.97
+			"loop_beats": 338.97,
+			"solos": [
+				{
+					"start": 102.828,
+					"end": 115.459,
+					"beats": 32,
+					"instrument": "choir"
+				}
+			]
 		},
 		"battle_ghost_v1": {
 			"bpm": 100.0,

@@ -65,6 +65,20 @@ func test_near_the_end_or_without_solos_it_starts_from_the_top() -> void:
 	assert_eq(MusicRhythm.resume_point(MusicRhythm.tracks()[PLAIN], 20.0, 90.0), 0.0, "%s has no solos" % PLAIN)
 
 
+## The ghosts' only solo is their choir, 1:43 into the song.
+func test_a_far_solo_is_brought_near() -> void:
+	var row: Dictionary = MusicRhythm.tracks()["battle_ghost"]
+	var solo: Dictionary = row["solos"][0]
+	var beat := 60.0 / float(row["bpm"])
+	for left in [3.0, 19.0, 60.0]:
+		var at := MusicRhythm.resume_point(row, left, float(row["length_s"]))
+		assert_between(float(solo["start"]) - at, LEAD_IN, LEAD_IN + beat, "left at %.0f, the choir is a lead-in away" % left)
+		var beats := (at - float(row["offset_ms"]) / 1000.0) / beat
+		assert_almost_eq(beats, roundf(beats), 0.01, "%.3f is not on a beat" % at)
+	assert_almost_eq(MusicRhythm.resume_point(row, 85.0, float(row["length_s"])), 85.0, beat + 0.001, "near enough already: it just carries on")
+	assert_almost_eq(MusicRhythm.resume_point(row, 118.0, float(row["length_s"])), 118.0, beat + 0.001, "the choir is over: the fight after it hears the rest, so she doesn't come every time")
+
+
 func _leave_at(track: String, seconds: float) -> void:
 	SoundManager.play_music(track, false, seconds)
 	assert_almost_eq(SoundManager._last_start_position, seconds, 0.01, "CONTROL: %s was seeked" % track)
