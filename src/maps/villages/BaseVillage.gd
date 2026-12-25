@@ -281,6 +281,28 @@ func _stand_gatehouse() -> Node2D:
 	return house
 
 
+## A picture of its own (prop_art "<piece>_<village>") standing on `foot`, a run of cells it blocks when `solid`; null without the art.
+func _set_piece(piece: String, foot: Rect2i, solid: bool = true, lift_px: float = 0.0) -> Node2D:
+	var path: String = VillagePropScript.prop_art_path(piece, "", VillagePropScript.village_art_key(_get_area_id()))
+	if path == "":
+		return null
+	var node := Node2D.new()
+	node.name = "Piece_" + piece
+	# One pixel above the ground line, so somebody standing right in front is drawn in front.
+	node.position = Vector2((foot.position.x + foot.size.x / 2.0) * TILE_SIZE, foot.end.y * TILE_SIZE - 1)
+	node.set_meta("piece", piece)
+	var spr := Sprite2D.new()
+	spr.name = "Sprite"
+	spr.centered = false
+	spr.texture = load(path)
+	spr.position = Vector2(roundf(-spr.texture.get_width() / 2.0), 1.0 - lift_px - spr.texture.get_height())
+	node.add_child(spr)
+	props.add_child(node)
+	if solid:
+		_block_cells(foot)
+	return node
+
+
 ## A tree or bush of a named kind (prop_art "<plant>_<village>"); without its art it is the world's usual tree or planter.
 func _plant(plant: String, base_cell: Vector2i) -> VillageProp:
 	var kind: int = VillagePropScript.Kind.PLANTER if plant.begins_with("bush") else VillagePropScript.Kind.TREE

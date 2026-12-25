@@ -72,7 +72,7 @@ const _READ_FROM := {
 	"harmonia_broken_cart": Vector2i(34, 26),  # two cells clear of "???", who stands at (36, 26)
 	"harmonia_north_ridge": Vector2i(28, 3),
 	"harmonia_green_house": Vector2i(10, 26),
-	"harmonia_statue": Vector2i(17, 10),  # by the fountain; its offset from the arrival would now put it in the south road
+	"harmonia_statue": Vector2i(17, 11),  # in front of the kneeling knight, at the square's north wall
 }
 
 
@@ -367,7 +367,7 @@ func _setup_buildings() -> void:
 
 	# === TIER DRESSING (CrossCode pass 2026-08-21) ===
 	# Castle approach (tier 2): lamps flank the top path, trees soften the corners
-	_add_lamp_post(Vector2i(6, 3))
+	_add_lamp_post(Vector2i(26, 3))
 	_add_lamp_post(Vector2i(15, 3))
 	_add_prop(VillagePropScript.Kind.PLANTER, Vector2i(25, 3))
 	# Town (tier 1): trees at the edges, barrels behind the smithy
@@ -379,13 +379,13 @@ func _setup_buildings() -> void:
 	# Market + gate (tier 0): stalls either side of the entrance, a cart, crates, lamps on the road
 	_add_prop(VillagePropScript.Kind.STALL, Vector2i(17, 25))
 	_add_prop(VillagePropScript.Kind.STALL, Vector2i(26, 25))
-	_add_prop(VillagePropScript.Kind.CART, Vector2i(35, 25))
 	_add_prop(VillagePropScript.Kind.CRATE, Vector2i(29, 28))
 	_add_prop(VillagePropScript.Kind.BARREL, Vector2i(30, 28))
 	_add_lamp_post(Vector2i(15, 29))
 	_add_lamp_post(Vector2i(28, 29))
 	for row in _PLANTS:
 		_plant(row[0], row[1])
+	_set_the_little_things()
 	# The south gate: a lamp each side, and the gatehouse over the road that runs out through hedge and wall
 	# Beside the gatehouse's towers, not behind them
 	_add_lamp_post(Vector2i(17, 30))
@@ -1048,6 +1048,34 @@ const _WORKING_VILLAGERS := [
 ]
 
 
+## What people here work at and what the texts describe. Marta's cart and the bunting follow the same flags as the words.
+func _set_the_little_things() -> void:
+	var road_is_safe: bool = ReadableProp._has_happened("rat_king_defeated")
+	_set_piece("kneeling_knight", Rect2i(16, 10, 3, 1))
+	if _set_piece("cart_mended" if road_is_safe else "cart_broken", Rect2i(35, 25, 2, 1)) == null:
+		_add_prop(VillagePropScript.Kind.CART, Vector2i(35, 25))
+	if not road_is_safe:
+		_set_piece("cart_wheel", Rect2i(33, 27, 1, 1))
+	_set_piece("washing_line", Rect2i(18, 18, 3, 1))
+	_set_piece("bean_rows", Rect2i(8, 30, 3, 1))
+	_set_piece("inn_notice", Rect2i(8, 13, 2, 1), false, 22.0)
+	if ReadableProp._has_happened("world1_mordaine_defeated"):
+		for x in [19, 23]:
+			_set_piece("ribbons", Rect2i(x, 25, 3, 1), false, 66.0)
+
+
+## The hoop he runs behind.
+func _with_a_hoop(boy: Node2D) -> Node2D:
+	var path: String = VillagePropScript.prop_art_path("hoop", "", VillagePropScript.village_art_key(_get_area_id()))
+	if path != "":
+		var hoop := Sprite2D.new()
+		hoop.name = "Hoop"
+		hoop.texture = load(path)
+		hoop.position = Vector2(18, 6)
+		boy.add_child(hoop)
+	return boy
+
+
 ## Crowns are three tiles wide and three high, so each stands where nothing is behind it; one golden tree in the village.
 ## In twos and threes and at house corners, with bare hedge between: an even row along the edge reads as a park.
 const _PLANTS := [
@@ -1055,10 +1083,10 @@ const _PLANTS := [
 	["tree", Vector2i(40, 7)],
 	["tree_gold", Vector2i(4, 14)], ["bush", Vector2i(5, 15)],
 	["tree_deep", Vector2i(39, 14)], ["bush_pink", Vector2i(38, 15)],
-	["bush", Vector2i(17, 17)], ["bush_pink", Vector2i(6, 21)], ["bush", Vector2i(23, 23)],
+	["bush", Vector2i(17, 20)], ["bush_pink", Vector2i(6, 21)], ["bush", Vector2i(23, 23)],
 	["tree", Vector2i(37, 29)], ["tree_deep", Vector2i(39, 30)], ["bush_pink", Vector2i(38, 31)],
 	["tree", Vector2i(4, 30)], ["bush", Vector2i(6, 31)],
-	["poplar", Vector2i(11, 30)], ["poplar", Vector2i(33, 30)],
+	["poplar", Vector2i(12, 30)], ["poplar", Vector2i(31, 30)],
 ]
 
 
@@ -1070,8 +1098,8 @@ func _setup_working_villagers(after_cave: bool, chancellor_gone: bool) -> void:
 	for w in _WORKING_VILLAGERS:
 		_on_shift(false, _working_villager.bind(w, after_cave, chancellor_gone))
 	var hoop: Array[Vector2] = [Vector2(18 * TILE_SIZE, 19 * TILE_SIZE), Vector2(21 * TILE_SIZE, 19 * TILE_SIZE)]
-	_on_shift(false, func(): return _create_wandering_npc("Hoop Boy Wim", "child",
-		"I can go all the way there AND back. I've done it nine hundred times. Nobody's told me what it's for.", hoop, "child", "child"))
+	_on_shift(false, func(): return _with_a_hoop(_create_wandering_npc("Hoop Boy Wim", "child",
+		"I can go all the way there AND back. I've done it nine hundred times. Nobody's told me what it's for.", hoop, "child", "child")))
 
 
 func _working_villager(w: Array, after_cave: bool, chancellor_gone: bool) -> Node2D:
