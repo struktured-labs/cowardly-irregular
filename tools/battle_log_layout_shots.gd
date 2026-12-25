@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Real battle screenshots + panel rects for battle-log overlap work. Run via tools/battle_log_layout_shots.sh (sandboxed).
-## Args: <label> [monster ids...]  -> tmp/battle_log_layout/<label>.png and a [RECT] line per panel.
+## Args: <label> [x<text scale>] [round=<N>, speech hidden] [monster ids...]  -> tmp/battle_log_layout/<label>.png and a [RECT] line per panel.
 
 const OUT := "res://tmp/battle_log_layout"
 const PANELS := ["EnemyStatusPanel", "BattleLogPanel", "BattleLogStrip", "InputHintBar", "CTBTimeline", "PartyStatusPanel", "PartyPanel", "APPanel", "SpeedPanel"]
@@ -14,9 +14,12 @@ func _init() -> void:
 	var label: String = args[0] if args.size() > 0 else "shot"
 	var ids: Array = []
 	var text_scale := 1.0
+	var at_round := 0
 	for i in range(1, args.size()):
 		if str(args[i]).begins_with("x"):
 			text_scale = float(str(args[i]).substr(1))
+		elif str(args[i]).begins_with("round="):
+			at_round = int(str(args[i]).trim_prefix("round="))
 		else:
 			ids.append(str(args[i]))
 	if ids.is_empty():
@@ -58,6 +61,14 @@ func _init() -> void:
 	for i in 10:
 		await process_frame
 	await create_timer(0.6).timeout
+	if at_round > 0:
+		# A later round with no speech over it: the opening dialogue dims every panel.
+		if scene._battle_dialogue != null and is_instance_valid(scene._battle_dialogue):
+			scene._battle_dialogue.visible = false
+		bm.current_round = at_round
+		scene._update_ui()
+		for i in 6:
+			await process_frame
 	_report(scene, label)
 	await _save("%s/%s.png" % [OUT, label])
 	# Worst case: the turn-order card at its full five rows (selection order = whole field).
