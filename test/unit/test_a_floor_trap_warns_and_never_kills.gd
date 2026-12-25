@@ -216,3 +216,72 @@ func test_every_drawn_frame_exists_in_its_strip() -> void:
 				seen[f] = true
 				assert_lt(f, int(e.get("frames", 1)), "%s: frame %d while %s is past the strip" % [kind, f, state])
 		assert_eq(seen.size(), int(e.get("frames", 1)), "%s: every drawn frame gets shown" % kind)
+
+
+## The cave's dark dimmed the dart's glint until three people missed it on film.
+func test_a_warning_shines_through_the_dark() -> void:
+	var r := _rig()
+	var look: Node2D = null
+	for n in r[1]._container.get_children():
+		if not n.is_queued_for_deletion():
+			look = n
+	assert_not_null(look, "CONTROL: a trap is drawn")
+	if look == null:
+		return
+	var bright: Node2D = look.get_node("Tells")
+	assert_eq((bright.material as CanvasItemMaterial).light_mode, CanvasItemMaterial.LIGHT_MODE_UNSHADED, "the warning is not dimmed with the floor")
+	for strip in ["trap_spikes", "trap_dart_mouth", "trap_vent"]:
+		var img: Image = (look._tells[strip] as Texture2D).get_image()
+		var wide: int = img.get_width() / int(look._art[strip][1])
+		assert_eq(img.get_region(Rect2i(0, 0, wide, img.get_height())).get_used_rect().size, Vector2i.ZERO, "%s: at rest nothing shines" % strip)
+		var warned := 0
+		for into in range(0, 500, 60):
+			var f := DungeonTraps.art_frame(strip, "warn", into)
+			var lit := img.get_region(Rect2i(f * wide, 0, wide, img.get_height())).get_used_rect().size
+			warned += int(lit != Vector2i.ZERO)
+			assert_lt(lit.x * lit.y, wide * img.get_height(), "%s: the tell alone shines, not the whole plate" % strip)
+		assert_gt(warned, 2, "%s: the warning has something that shines" % strip)
+
+
+## cowir-ai, on the film of Fire floor 4: the lever's sign was read right across the spikes.
+func test_no_sign_is_read_across_a_trap() -> void:
+	var was: float = GameState.text_size_scale
+	var judged := 0
+	var hidden: Array = []
+	for size in [1.0, SettingsMenu.TEXT_SIZE_PRESETS.max()]:
+		GameState.text_size_scale = size
+		var seen := {}
+		for row in _specs():
+			var key := "%s %d" % [row[0], row[1]]
+			if seen.has(key):
+				continue
+			seen[key] = true
+			var vp := SubViewport.new()
+			vp.size = Vector2i(1280, 720)
+			add_child_autofree(vp)
+			var cave: DragonCave = load(DIR + str(row[0])).new()
+			cave.current_floor = row[1]
+			cave.set_meta("restoring_floor", true)
+			vp.add_child(cave)
+			for sign in cave.transitions.get_children():
+				if not sign is Signpost or sign.is_queued_for_deletion():
+					continue
+				cave.player.teleport(sign.position)
+				cave.camera.reset_smoothing()
+				await get_tree().process_frame
+				await get_tree().process_frame
+				sign._keep_flat_label_on_screen()
+				var l: Label = sign._label
+				## The box is as wide as the longest line may be; a short sign's words fill only its middle.
+				var wide := minf(l.size.x, l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x)
+				var words := Rect2(sign.position + l.position + Vector2((l.size.x - wide) * 0.5, 0), Vector2(wide, l.size.y))
+				assert_gt(words.get_area(), 100.0, "CONTROL: %s: the sign has words" % key)
+				for spec in cave.floor_traps[row[1]]:
+					for c in _cells(spec):
+						judged += 1
+						if words.intersects(Rect2(Vector2(c) * 32.0, Vector2(32, 32))):
+							hidden.append("%s, text %d%%: '%s' at %s covers the %s at %s" % [key, int(size * 100), sign.sign_text, Vector2i(sign.position / 32.0), spec["kind"], c])
+			vp.queue_free()
+	GameState.text_size_scale = was
+	assert_gt(judged, 30, "CONTROL: signs were held against traps")
+	assert_eq(hidden.size(), 0, "a player reading a sign still sees the trap:\n" + "\n".join(hidden))

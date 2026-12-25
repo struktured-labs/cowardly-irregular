@@ -210,12 +210,57 @@ class TrapLook extends Node2D:
 	var layer: DungeonTraps = null
 	var tile: int = 32
 	var _art: Dictionary = {}
+	var _tells: Dictionary = {}
+	var _bright: Node2D = null
 
 	func _ready() -> void:
+		## The cave's dark dimmed the warning to half, and a dart's glint went unseen: what is new in a warning frame is drawn unlit.
+		_bright = Node2D.new()
+		_bright.name = "Tells"
+		_bright.material = CanvasItemMaterial.new()
+		(_bright.material as CanvasItemMaterial).light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+		_bright.draw.connect(_draw_tells)
+		add_child(_bright)
 		for k in DungeonTraps.ART_KINDS:
 			var tex := DungeonMechanics.drawn_art(k)
 			if tex != null:
 				_art[k] = [tex, maxi(1, int(VillageProp.prop_art_entry(k, "dungeon").get("frames", 1)))]
+				_tells[k] = _only_the_tell(tex, int(_art[k][1]))
+
+	## The strip with every pixel cleared that its resting frame shows too.
+	func _only_the_tell(tex: Texture2D, frames: int) -> Texture2D:
+		var img := tex.get_image()
+		if img == null:
+			return null
+		if img.is_compressed():
+			img.decompress()
+		img.convert(Image.FORMAT_RGBA8)
+		var wide := img.get_width() / frames
+		for f in range(frames - 1, -1, -1):
+			for y in img.get_height():
+				for x in wide:
+					if img.get_pixel(f * wide + x, y) == img.get_pixel(x, y):
+						img.set_pixel(f * wide + x, y, Color(0, 0, 0, 0))
+		return ImageTexture.create_from_image(img)
+
+	func _draw_tells() -> void:
+		if layer == null or not is_instance_valid(layer):
+			return
+		var kind := str(spec["kind"])
+		var strip: String = {"spikes": "trap_spikes", "vent": "trap_vent", "dart": "trap_dart_mouth"}[kind]
+		if _tells.get(strip) == null:
+			return
+		var cells: Array = spec["cells"]
+		var tex: Texture2D = _tells[strip]
+		var size := Vector2(tex.get_width() / int(_art[strip][1]), tex.get_height())
+		for i in (1 if kind == "dart" else cells.size()):
+			var s := DungeonTraps.state_at(spec, i, layer._clock_ms)
+			if str(s[0]) != "warn":
+				continue
+			var mid := (Vector2(int(cells[i][0]), int(cells[i][1])) + Vector2(0.5, 0.5)) * tile
+			if kind == "dart":
+				mid -= Vector2(int(cells[1][0]) - int(cells[0][0]), int(cells[1][1]) - int(cells[0][1])) * tile * 0.5
+			_bright.draw_texture_rect_region(tex, Rect2(mid - (size / 2.0).floor(), size), Rect2(Vector2(size.x * DungeonTraps.art_frame(strip, "warn", float(s[1])), 0), size))
 
 	## Draws one frame of a strip centred on `mid`, turned to `angle`; false when the art is missing.
 	func _strip(kind: String, state: String, into: float, mid: Vector2, angle: float = 0.0) -> bool:
@@ -230,6 +275,7 @@ class TrapLook extends Node2D:
 
 	func _process(_delta: float) -> void:
 		queue_redraw()
+		_bright.queue_redraw()
 
 	func _block(at: Vector2, x: int, y: int, w: int, h: int, c: Color) -> void:
 		draw_rect(Rect2(at + Vector2(x, y) * PX, Vector2(w, h) * PX), c)
