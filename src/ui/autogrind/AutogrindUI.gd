@@ -1756,8 +1756,9 @@ func _get_cell_at_cursor() -> Control:
 	"""Get cell at current cursor position"""
 	if _grid_container == null:
 		return null
+	## A rebuild leaves the old cells in the tree until the frame ends; matching one framed the new cell at the old height.
 	for child in _grid_container.get_children():
-		if child.has_meta("row") and child.get_meta("row") == cursor_row:
+		if not child.is_queued_for_deletion() and child.has_meta("row") and child.get_meta("row") == cursor_row:
 			var cell_type = child.get_meta("cell_type")
 			var index = child.get_meta("index")
 

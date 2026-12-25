@@ -33,6 +33,25 @@ static func scaled(base: int) -> int:
 	var smallest: int = touch_min_px if base >= SMALLEST_FONT else 1
 	return maxi(maxi(1, smallest), int(round(float(base) * maxf(scale, touch_factor))))
 
+## scaled(), capped where the longest word still fits `width`: a wrapped label splits a wider word in two ("Defaul / t").
+## Never under the authored size or the phone's smallest, so a word wider than that still wraps.
+static func scaled_to_words(text: String, base: int, width: float, fnt: Font) -> int:
+	var px: int = scaled(base)
+	if fnt == null:
+		return px
+	var words: PackedStringArray = text.replace("\n", " ").split(" ", false)
+	while px > maxi(base, touch_min_px):
+		var fits := true
+		for w in words:
+			if fnt.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
+				fits = false
+				break
+		if fits:
+			break
+		px -= 1
+	return px
+
+
 ## Apply the current scale to a node's font, from a base captured ONCE on the node itself.
 ## Lifted out of BattleScene so every persistent surface shares one implementation.
 ##

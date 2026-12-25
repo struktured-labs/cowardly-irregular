@@ -840,7 +840,7 @@ func _create_condition_cell(row_idx: int, cond_idx: int, condition: Dictionary) 
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.text = _format_condition(condition)
 	label.position = Vector2(6, 4)
-	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	label.add_theme_font_size_override("font_size", _cell_px(label.text, CELL_WIDTH - 12))
 	label.add_theme_color_override("font_color", style.text)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -888,7 +888,7 @@ func _create_action_cell(row_idx: int, act_idx: int, action: Dictionary, count: 
 		label.text = action_text
 	var box := _action_text_box(action)
 	label.position = Vector2(box.x, 2)
-	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	label.add_theme_font_size_override("font_size", _cell_px(label.text, box.y))
 	label.add_theme_color_override("font_color", style.text)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -942,7 +942,7 @@ func _create_collapsed_action_cell(row_idx: int, first_action: Dictionary, total
 	label.text = "%s... ×%d" % [type_text, total_count]
 	var box := _action_text_box(first_action)
 	label.position = Vector2(box.x, 4)
-	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	label.add_theme_font_size_override("font_size", _cell_px(label.text, box.y))
 	label.add_theme_color_override("font_color", style.text)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -1414,7 +1414,6 @@ func _action_text_box(action: Dictionary) -> Vector2:
 func _cell_h() -> int:
 	if _cell_h_cache > 0:
 		return _cell_h_cache
-	var px: int = TextScale.scaled(14)
 	var fnt: Font = get_theme_font("font", "Label")
 	var inner: float = float(CELL_WIDTH - 12)
 	var tallest: float = 0.0
@@ -1423,13 +1422,18 @@ func _cell_h() -> int:
 			var r: Dictionary = rule as Dictionary
 			for cond in r.get("conditions", []):
 				tallest = maxf(tallest, fnt.get_multiline_string_size(_format_condition(cond),
-					HORIZONTAL_ALIGNMENT_CENTER, inner, px, -1, CELL_TEXT_BREAK).y)
+					HORIZONTAL_ALIGNMENT_CENTER, inner, _cell_px(_format_condition(cond), inner), -1, CELL_TEXT_BREAK).y)
 			for act in r.get("actions", []):
 				var box_w: float = _action_text_box(act as Dictionary).y   # an ability's text is narrower: it sits right of its icon
 				tallest = maxf(tallest, fnt.get_multiline_string_size(_format_action(act),
-					HORIZONTAL_ALIGNMENT_CENTER, box_w, px, -1, CELL_TEXT_BREAK).y)
+					HORIZONTAL_ALIGNMENT_CENTER, box_w, _cell_px(_format_action(act), box_w), -1, CELL_TEXT_BREAK).y)
 	_cell_h_cache = int(ceil(maxf(float(CELL_HEIGHT), tallest + 8.0)))
 	return _cell_h_cache
+
+
+## A cell's text size: Text Size, held where its longest word stays whole. _cell_h measures with it too.
+func _cell_px(text: String, width: float) -> int:
+	return TextScale.scaled_to_words(text, 14, width, get_theme_font("font", "Label"))
 
 
 ## Spelled ONCE. _refresh_grid and _update_scroll_offset each carried this sum, and a derived
@@ -1618,16 +1622,17 @@ func _get_cell_at_cursor() -> Control:
 	# Get action groups for mapping cursor to actual cells
 	var action_groups = _group_actions(actions)
 
+	## A rebuild leaves the old cells in the tree until the frame ends; matching one framed the new cell at the old height.
 	var cells_in_row = 0
 	for child in _grid_container.get_children():
-		if child.has_meta("row") and child.get_meta("row") == cursor_row:
+		if not child.is_queued_for_deletion() and child.has_meta("row") and child.get_meta("row") == cursor_row:
 			cells_in_row += 1
 
 	if cells_in_row == 0:
 		print("[GET_CELL] No cells found in row %d, grid has %d children" % [cursor_row, _grid_container.get_child_count()])
 
 	for child in _grid_container.get_children():
-		if child.has_meta("row") and child.get_meta("row") == cursor_row:
+		if not child.is_queued_for_deletion() and child.has_meta("row") and child.get_meta("row") == cursor_row:
 			var cell_type = child.get_meta("cell_type")
 			var index = child.get_meta("index")
 
