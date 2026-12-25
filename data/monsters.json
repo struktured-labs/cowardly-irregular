@@ -5405,7 +5405,7 @@
     ],
     "one_shot": {
       "hp_threshold": 211,
-      "setup_hint": "Defend when he raises his shield, Advance when he telegraphs the swing. His tempo is honor-bound and predictable.",
+      "setup_hint": "Defer while his guard is up, and keep your AP. When it drops, Advance and spend it all on strikes.",
       "reward_item": "boss_trophy"
     },
     "dialogue": {
@@ -5633,7 +5633,7 @@
     ],
     "one_shot": {
       "hp_threshold": 338,
-      "setup_hint": "Its face rotates each round. Read the color, cast the opposing element. Wrong element does nothing. Right element ends it.",
+      "setup_hint": "Its face rotates each round. Read the color and cast to match: fire on red, ice on blue, lightning on gold. The right element ends it.",
       "reward_item": "boss_trophy"
     },
     "dialogue": {

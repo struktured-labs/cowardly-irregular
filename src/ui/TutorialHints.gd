@@ -99,11 +99,11 @@ const HINTS = {
 	},
 	"spotlight_hint_fighter_2": {
 		"title": "The Skeleton Knight — II",
-		"body": "It braces before it swings. Braced turns are yours to prepare. Unbraced turns are yours to spend.",
+		"body": "Sooner or later it raises Iron Guard. Guarded turns are yours to prepare. Open turns are yours to spend.",
 	},
 	"spotlight_hint_fighter_3": {
 		"title": "The Skeleton Knight — III",
-		"body": "Power Strike on clean turns. Defend when it braces. The opening comes every third round — bank Advance for it. Rhythm beats reflex.",
+		"body": "Power Strike while it stands open. When Iron Guard goes up, Defer: you take half damage and keep your AP. The guard is brief. When it drops, spend what you kept — Advance, and queue your strikes. Rhythm beats reflex.",
 	},
 
 	"spotlight_hint_cleric_1": {
@@ -146,16 +146,16 @@ const HINTS = {
 	},
 
 	"spotlight_hint_bard_1": {
-		"title": "The Hostile Courtier — I",
+		"title": "The Sneering Courtier — I",
 		"body": "Not every fight is a fight. Listen for what he's actually saying.",
 	},
 	"spotlight_hint_bard_2": {
-		"title": "The Hostile Courtier — II",
+		"title": "The Sneering Courtier — II",
 		"body": "HP doesn't win this. Swayed does. Sing until the pile reaches the threshold.",
 	},
 	"spotlight_hint_bard_3": {
-		"title": "The Hostile Courtier — III",
-		"body": "Lullaby stacks Swayed. Discord stacks Swayed. Ignore his HP; watch the count. He listens when the pile fills — not one turn earlier, not one turn late.",
+		"title": "The Sneering Courtier — III",
+		"body": "Lullaby stacks Swayed, asleep or not. So does Discord, once you know it. A Riff is only a slap. Ignore the HP; watch the count. Three songs fill it — not one earlier, not one late.",
 	},
 }
 
