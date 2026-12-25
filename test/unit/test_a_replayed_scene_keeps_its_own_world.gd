@@ -22,10 +22,9 @@ func _tag(scene_world: int, underfoot: int, replay: bool) -> String:
 	add_child_autofree(d)
 	d.play_cutscene_from_data("probe", {"id": "probe", "world": scene_world, "background": "throne_room", "steps": [{"type": "wait", "duration": 30.0}]}, replay)
 	var tag: String = d._get_or_create_dialogue().speaker_label("Bard")
-	d.abort_current("the test has read it")
-	for _i in 120:
-		if not d.is_active():
-			break
+	d._skipping = true
+	var until := Time.get_ticks_msec() + 5000
+	while d.is_active() and Time.get_ticks_msec() < until:
 		await get_tree().process_frame
 	assert_false(d.is_active(), "CONTROL: the scene is over, nothing leaks into the next")
 	return tag
