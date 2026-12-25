@@ -1057,7 +1057,7 @@ const _PLANTS := [
 	["tree_deep", Vector2i(39, 14)], ["bush_pink", Vector2i(38, 15)],
 	["bush", Vector2i(17, 17)], ["bush_pink", Vector2i(6, 21)], ["bush", Vector2i(23, 23)],
 	["tree", Vector2i(37, 29)], ["tree_deep", Vector2i(39, 30)], ["bush_pink", Vector2i(38, 31)],
-	["tree", Vector2i(4, 30)], ["bush", Vector2i(6, 31)],
+	["tree", Vector2i(4, 30)], ["bush", Vector2i(3, 31)],
 	["poplar", Vector2i(11, 30)], ["poplar", Vector2i(33, 30)],
 ]
 
