@@ -41,7 +41,8 @@ func _portrait_sprites() -> Dictionary:
 func _placements() -> Array:
 	var out: Array = []
 	var rx := RegEx.new()
-	rx.compile('(\\w+)\\s*=\\s*_create_npc\\(\\s*"([^"]+)"\\s*,\\s*"([a-z_0-9]+)"')
+	## `return _create_npc(...)` is a villager who keeps hours (BaseVillage._on_shift); with no variable there is no override to join.
+	rx.compile('(?:(\\w+)\\s*=|\\breturn)\\s*_create_npc\\(\\s*"([^"]+)"\\s*,\\s*"([a-z_0-9]+)"')
 	var arx := RegEx.new()
 	arx.compile('(\\w+)\\.sprite_archetype\\s*=\\s*"([a-z_0-9]+)"')
 	for path in _gd_files(MAPS_DIR):
