@@ -1,5 +1,8 @@
 # Muses v1: design and plan (DRAFT)
 
+> **2026-12-23, struktured:** the song playing decides which Muse answers the Bard, not the spell. The "Petitioned by"
+> column and every one-spell-one-Muse line below are history. Live rules: `docs/music_mechanics.md`.
+
 > **2026-12-09:** merged into lane/music-mechanics and unified with the music cameo. The live rules, including all four petition Muses live and the switch following the music kill switch, are in `docs/music_mechanics.md` (section Merge with lane/main-muses). This file is the original v1 design record.
 
 Status: **DRAFT for struktured's approval.** Nothing here is on main. Every number is **PROVISIONAL**.
@@ -19,7 +22,7 @@ Each Muse maps to a status the game **already applies**, so v1 adds **no new sta
 |---|---|---|---|---|---|
 | **Dolce** | drowsy host, guilt-trips you into seconds | `regen` on the party | moon-bun in a nightcap | celesta / music box | Lullaby |
 | **Brava** | pompous diva | `attack_up` on the party | plumed bird in a ruff | brass fanfare | Battle Hymn |
-| **Glissy** | prankster | `blind` on enemies | ribbon-eel with a monocle | slide whistle | Riff |
+| **Glissy** | prankster | `blind` on enemies | ribbon-eel with a monocle | flute (first drafted as a slide whistle) | Riff |
 | **Basso** | grudge-holding toad | `defense_down` on enemies | waistcoated mossy toad | tuba | Discord |
 
 Why these four: each has an existing status and a Bard song that already reads as its petition (mapping per cowir-story's
