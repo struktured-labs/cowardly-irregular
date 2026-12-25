@@ -203,7 +203,7 @@ const _LORE := {
 	],
 	4: [
 		{"pos": Vector2(1, 5), "text": "The plate opens the gate for a few seconds, no more. Run."},
-		{"pos": Vector2(11, 5), "text": "This lever's chain runs down through the floor."},
+		{"pos": Vector2(10, 7), "text": "This lever's chain runs down through the floor."},
 	],
 	5: [
 		{"pos": Vector2(13, 17), "text": "Two braziers, one lake. A lit brazier lends its flame as well as the old one."},

@@ -1186,7 +1186,22 @@ var _sign_taken: Dictionary = {}
 ## Centre of the nearest free plain-floor cell to `mark` on this floor (see Signpost.floor_spot); subclasses' lore signs use it too.
 func _sign_position(mark: Vector2i, floor_num: int) -> Vector2:
 	var rows: Array = floor_layouts.get(floor_num, floor_layouts.get(1, []))
-	return Signpost.floor_spot(rows, mark, TILE_SIZE, _sign_taken)
+	var kept := _sign_taken.duplicate()
+	kept.merge(_under_traps(floor_num))
+	var spot := Signpost.floor_spot(rows, mark, TILE_SIZE, kept)
+	_sign_taken[_cell_of(spot)] = true
+	return spot
+
+
+## Cells just below a trap: a sign's words rise above it, and there they were read across the spikes.
+func _under_traps(floor_num: int) -> Dictionary:
+	var out := {}
+	for spec in floor_traps.get(floor_num, []):
+		for cell in spec["cells"]:
+			for down in range(1, 4):
+				for aside in range(-3, 4):
+					out[Vector2i(int(cell[0]) + aside, int(cell[1]) + down)] = true
+	return out
 
 
 ## ⛔ A SAVE CRYSTAL MAY NOT BE APPROACHABLE FROM A CELL THAT TELEPORTS YOU. `_sign_position`
