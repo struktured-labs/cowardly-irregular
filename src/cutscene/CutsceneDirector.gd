@@ -1870,7 +1870,7 @@ func _step_party_pop(step: Dictionary) -> void:
 	var speakers: Array = plan["speakers"]
 	var center: Vector2 = player.global_position
 	var player_was_visible: bool = player.visible
-	var offsets := PartyPop.formation_offsets(puppets.size(), spacing)
+	var places: Dictionary = PartyPopGround.new(stage, player).place(puppets, speakers, spacing, out_px)  # a corridor has no room for the row
 	var ids: Array = []
 	if player_was_visible:
 		player.visible = false
@@ -1882,12 +1882,12 @@ func _step_party_pop(step: Dictionary) -> void:
 	pop_trace.append("expand")
 	var row := {}
 	for i in puppets.size():
-		row["pop_%s" % str(puppets[i])] = center + offsets[i]
+		row["pop_%s" % str(puppets[i])] = places["row"][puppets[i]]
 	await _pop_walk(row, expand_sec)
 	var forward := {}
 	for job in speakers:
 		var id := "pop_%s" % str(job)
-		forward[id] = (row[id] as Vector2) + Vector2(0.0, out_px)
+		forward[id] = places["out"][job]
 		var a := _get_actor(id)
 		if a:
 			a.set_facing_name("down")

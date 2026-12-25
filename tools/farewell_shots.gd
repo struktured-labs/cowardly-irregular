@@ -17,7 +17,10 @@ const MAPS := {
 	"world1_voltharion_intro": "maps/dungeons/LightningDragonCave", "world1_cartographer_wraith_intro": "maps/dungeons/ContrarianDepths",
 	"world1_chapter7": "maps/villages/HarmoniaVillage",
 	"world1_mordaine_watch_road": "exploration/OverworldScene",
+	"event_chat_cave_stair_trope": "maps/dungeons/WhisperingCave", "event_chat_first_dungeon_loot": "maps/dungeons/WhisperingCave",
 	"world2_prologue": "exploration/SuburbanOverworld", "demo_end": "exploration/SuburbanOverworld"}
+## Where the hero stands when an in-place scene starts: [cave floor, cell].
+const HERO := {"event_chat_cave_stair_trope": [4, Vector2i(6, 9)], "event_chat_first_dungeon_loot": [1, Vector2i(15, 14)]}
 const SHOTS := 60
 
 
@@ -38,9 +41,13 @@ func _init() -> void:
 		if not asked.is_empty() and not id in asked:
 			continue
 		gs.current_world = 2 if str(MAPS[id]).contains("Suburban") else 1
+		if HERO.has(id):
+			gs.game_constants["whispering_cave_floor"] = HERO[id][0]
 		var v: Node = load("res://src/%s.gd" % MAPS[id]).new()
 		root.add_child(v)
 		current_scene = v
+		if HERO.has(id):
+			v.player.teleport((Vector2(HERO[id][1]) + Vector2(0.5, 0.5)) * v.TILE_SIZE)
 		for _i in 30:
 			await process_frame
 		var d = load("res://src/cutscene/CutsceneDirector.gd").new()
