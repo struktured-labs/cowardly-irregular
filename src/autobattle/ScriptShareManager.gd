@@ -556,5 +556,6 @@ static func _write_export(filename: String, data: Dictionary) -> String:
 		last_export_errors = ["%s was written but could not be moved into place — your previous export was left intact" % filename]
 		push_warning("[SHARE] Could not rename %s into place — previous export left intact" % staged)
 		return ""
+	WebSaveStore.keep(path)
 	print("[SHARE] Exported to %s" % path)
 	return path

@@ -138,14 +138,23 @@ func test_each_door_examine_stands_beside_its_door() -> void:
 const AWAITING := {
 	"brasston_clocktower_plaque": "ruling: Brasston has a Clockwork Loft, not a clocktower",
 	"frosthold_cairn": "a CAIRN prop",
-	"harmonia_statue": "a STATUE prop",
 	"ironhaven_furnace_log": "a FURNACE prop",
 	"node_prime_sticky": "a TERMINAL prop (the note is on its monitor)",
 	"node_prime_terminal": "a TERMINAL prop",
 	"vertex_monolith": "a MONOLITH prop",
 }
 ## Anchored by a village's own _examine_anchor_cell override rather than a BaseVillage table.
-const BY_OVERRIDE := {"harmonia_well": "res://src/maps/villages/HarmoniaVillage.gd"}
+## harmonia_statue has a fixed place by the fountain, but still no drawn statue (asked of cowir-sprites, 2026-12-23).
+const BY_OVERRIDE := {
+	"harmonia_well": "res://src/maps/villages/HarmoniaVillage.gd",
+	"harmonia_inn_notice": "res://src/maps/villages/HarmoniaVillage.gd",
+	"harmonia_market_prices": "res://src/maps/villages/HarmoniaVillage.gd",
+	"harmonia_grut_stall": "res://src/maps/villages/HarmoniaVillage.gd",
+	"harmonia_broken_cart": "res://src/maps/villages/HarmoniaVillage.gd",
+	"harmonia_north_ridge": "res://src/maps/villages/HarmoniaVillage.gd",
+	"harmonia_green_house": "res://src/maps/villages/HarmoniaVillage.gd",
+	"harmonia_statue": "res://src/maps/villages/HarmoniaVillage.gd",
+}
 
 
 func test_every_village_examine_is_anchored_or_says_what_it_waits_for() -> void:

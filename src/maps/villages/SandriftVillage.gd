@@ -65,11 +65,11 @@ func _generate_map() -> void:
 		"W.....TT.....................W",
 		"W............................W",
 		"W............................W",
-		"W..........XXXXXX............W",
-		"W..........XXXXXX............W",
-		"W............................W",
-		"W............................W",
-		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+		"W..........pppppp............W",
+		"W..........pppppp............W",
+		"W...........pppp.............W",
+		"W...........pppp.............W",
+		"WWWWWWWWWWWWXXXXWWWWWWWWWWWWWW",
 	]
 	# Elevation (low sandstone mesa, 2026-09-06): the Elder's tent overlooks the oasis from a raised ledge (1), '/' dune-climbs flank the tent at row 12
 	var height_data: Array[String] = [
@@ -125,6 +125,7 @@ func _char_to_tile_type(char: String) -> int:
 		"I": return TileGeneratorScript.TileType.WALL  # oasis inn
 		"B": return TileGeneratorScript.TileType.WALL  # bazaar
 		"T": return TileGeneratorScript.TileType.WALL  # hidden tent
+		"p": return TileGeneratorScript.TileType.VILLAGE_PATH  # the road out to the gate
 		"X": return TileGeneratorScript.TileType.VILLAGE_PATH  # exit
 		_: return TileGeneratorScript.TileType.FLOOR
 
@@ -161,7 +162,7 @@ func _setup_transitions() -> void:
 	exit_trans.target_spawn = "sandrift_entrance"
 	exit_trans.require_interaction = false
 	exit_trans.position = spawn_points.get("exit", Vector2(448, 576))
-	_setup_transition_collision(exit_trans, Vector2(TILE_SIZE * 6, TILE_SIZE))
+	_setup_transition_collision(exit_trans, Vector2(TILE_SIZE * 4, TILE_SIZE))
 	exit_trans.transition_triggered.connect(_on_transition_triggered)
 	transitions.add_child(exit_trans)
 

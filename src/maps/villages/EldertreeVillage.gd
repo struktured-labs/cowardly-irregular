@@ -68,11 +68,11 @@ func _generate_map() -> void:
 		"W............................W",
 		"W.....T..........T...........W",
 		"W............................W",
-		"W.........XXXXXX.............W",
-		"W.........XXXXXX.............W",
-		"W............................W",
-		"W............................W",
-		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+		"W.........pppppp.............W",
+		"W.........pppppp.............W",
+		"W..........pppp..............W",
+		"W..........pppp..............W",
+		"WWWWWWWWWWWXXXXWWWWWWWWWWWWWWW",
 	]
 	# Elevation (struktured's tree-trunk example, 2026-09-06): canopy (1) up in the branches / forest floor (0); the two '/' at row8 are trunk climbs
 	var height_data: Array[String] = [
@@ -127,6 +127,7 @@ func _char_to_tile_type(char: String) -> int:
 		"N": return TileGeneratorScript.TileType.WALL  # canopy inn -- a building, not a floor you walk through
 		"G": return TileGeneratorScript.TileType.VILLAGE_FLOWER  # herb garden
 		"H": return TileGeneratorScript.TileType.VILLAGE_DIRT  # training hollow, packed earth
+		"p": return TileGeneratorScript.TileType.VILLAGE_PATH  # the road out to the gate
 		"X": return TileGeneratorScript.TileType.VILLAGE_PATH  # exit, same convention as Harmonia
 		"/": return TileGeneratorScript.TileType.VILLAGE_PATH  # trunk-climb ground; elevation lives in height_data
 		# Default is village grass, not FLOOR: this is a forest canopy village and FLOOR is
@@ -168,7 +169,7 @@ func _setup_transitions() -> void:
 	exit_trans.target_spawn = "eldertree_entrance"
 	exit_trans.require_interaction = false
 	exit_trans.position = spawn_points.get("exit", Vector2(416, 640))
-	_setup_transition_collision(exit_trans, Vector2(TILE_SIZE * 6, TILE_SIZE))
+	_setup_transition_collision(exit_trans, Vector2(TILE_SIZE * 4, TILE_SIZE))
 	exit_trans.transition_triggered.connect(_on_transition_triggered)
 	transitions.add_child(exit_trans)
 

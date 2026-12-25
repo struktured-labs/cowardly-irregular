@@ -28,7 +28,7 @@ func before_each() -> void:
 	_saved_index = BS._battle_speed_index   # static: persists across battles, so it must be restored
 	_saved_scale = Engine.time_scale
 	_saved_default = GameState.default_battle_speed if "default_battle_speed" in GameState else null
-	_had_speed_hint = BS._hints_shown.has("speed_toggle")
+	_had_speed_hint = GameState.game_constants.has(BS.LOG_TIP_KEY + "speed_toggle")
 
 
 func after_each() -> void:
@@ -40,7 +40,7 @@ func after_each() -> void:
 	if _saved_default != null:
 		GameState.default_battle_speed = _saved_default
 	if not _had_speed_hint:
-		BS._hints_shown.erase("speed_toggle")
+		GameState.game_constants.erase(BS.LOG_TIP_KEY + "speed_toggle")
 	if _bm != null:
 		_bm.restore()
 

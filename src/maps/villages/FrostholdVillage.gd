@@ -70,11 +70,11 @@ func _generate_map() -> void:
 		"WTT............TT.....TTTW",
 		"WTTT...................TTW",
 		"WTTT................T.TTTW",
-		"WTTTT...XXXXXX.....TTTTTTW",
-		"WTTTTT..XXXXXX....TTTTTTTW",
-		"WTTTTT..........TTTTTTTTTW",
-		"WTTTTT..........TTTTTTTTTW",
-		"WWWWWWWWWWWWWWWWWWWWWWWWWW",
+		"WTTTT...pppppp.....TTTTTTW",
+		"WTTTTT..pppppp....TTTTTTTW",
+		"WTTTTT...pppp...TTTTTTTTTW",
+		"WTTTTT...pppp...TTTTTTTTTW",
+		"WWWWWWWWWXXXXWWWWWWWWWWWWW",
 	]
 	# Elevation (ice terraces, 2026-09-06): high overlook (2) / mid ice shelf (1) / tundra floor (0), '^' stairs cascade down at cols 8/20 then 12/18
 	var height_data: Array[String] = [
@@ -128,6 +128,7 @@ func _char_to_tile_type(char: String) -> int:
 		"L": return TileGeneratorScript.TileType.WALL  # lodge (inn)
 		"F": return TileGeneratorScript.TileType.WALL  # fur trader
 		"C": return TileGeneratorScript.TileType.WALL  # chapel
+		"p": return TileGeneratorScript.TileType.VILLAGE_PATH  # the road out to the gate
 		"X": return TileGeneratorScript.TileType.VILLAGE_PATH  # exit
 		"T": return TileGeneratorScript.TileType.SNOW_TREE
 		_: return TileGeneratorScript.TileType.FLOOR
@@ -165,7 +166,7 @@ func _setup_transitions() -> void:
 	exit_trans.target_spawn = "frosthold_entrance"
 	exit_trans.require_interaction = false
 	exit_trans.position = spawn_points.get("exit", Vector2(320, 576))
-	_setup_transition_collision(exit_trans, Vector2(TILE_SIZE * 6, TILE_SIZE))
+	_setup_transition_collision(exit_trans, Vector2(TILE_SIZE * 4, TILE_SIZE))
 	exit_trans.transition_triggered.connect(_on_transition_triggered)
 	transitions.add_child(exit_trans)
 

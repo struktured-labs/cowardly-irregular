@@ -86,11 +86,11 @@ func _generate_map() -> void:
 		"W....GGG...............W",
 		"W....GGG...............W",
 		"W......................W",
-		"W........XXXXXX........W",
-		"W........XXXXXX........W",
-		"W......................W",
-		"W......................W",
-		"WWWWWWWWWWWWWWWWWWWWWWWW",
+		"W........pppppp........W",
+		"W........pppppp........W",
+		"W.........pppp.........W",
+		"W.........pppp.........W",
+		"WWWWWWWWWWXXXXWWWWWWWWWW",
 	]
 	# Spiral descent (struktured 2026-09-06): rim (3) -> 2 -> 1 -> floor (0), two switchback turns, cols19-22 walled off (col18) from the rest of the floor so the only way down is the ramps — Mort sits at (18,7), one column outside the pit, so shifting the pit to col19+ keeps him clear of the derived cliff face
 	var height_data: Array[String] = [
@@ -143,6 +143,7 @@ func _char_to_tile_type(char: String) -> int:
 		"R": return TileGeneratorScript.TileType.WALL  # restless inn
 		"C": return TileGeneratorScript.TileType.WALL  # cursed curios
 		"D": return TileGeneratorScript.TileType.WALL  # decrepit chapel
+		"p": return TileGeneratorScript.TileType.VILLAGE_PATH  # the road out to the gate
 		"X": return TileGeneratorScript.TileType.VILLAGE_PATH  # exit
 		_: return TileGeneratorScript.TileType.FLOOR
 
@@ -159,7 +160,7 @@ func _setup_transitions() -> void:
 	exit_trans.target_spawn = "grimhollow_entrance"
 	exit_trans.require_interaction = false
 	exit_trans.position = spawn_points.get("exit", Vector2(352, 512))
-	_setup_transition_collision(exit_trans, Vector2(TILE_SIZE * 6, TILE_SIZE))
+	_setup_transition_collision(exit_trans, Vector2(TILE_SIZE * 4, TILE_SIZE))
 	exit_trans.transition_triggered.connect(_on_transition_triggered)
 	transitions.add_child(exit_trans)
 
