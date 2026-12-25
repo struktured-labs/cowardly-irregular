@@ -65,6 +65,7 @@ var buildings: Node2D
 var treasures: Node2D
 var props: Node2D
 var lighting: VillageLighting
+const HERO_LIGHT := Color(1.0, 0.90, 0.74)  ## smaller and dimmer than a street lamp: enough to find them on the lawn at night
 
 ## Spawn points (populated by subclass _generate_map)
 var spawn_points: Dictionary = {}
@@ -95,6 +96,8 @@ func _ready() -> void:
 	_add_ambient_walkers(_get_ambient_walkers())
 	_validate_placements()
 	_setup_player()
+	if lighting and player:
+		lighting.add_player_light(player, HERO_LIGHT, 88, 0.5)
 	_setup_camera()
 	_draw_painted_ground()
 	_setup_controller()
@@ -1009,7 +1012,7 @@ func _add_quest_route_point(qid: String, flag: String, index: int, group_size: i
 ## (User feedback 2026-05-02: "village characters should walk around,
 ## at least some of them" — head-lock constraints already satisfied by
 ## the bb60068 sprite pass.)
-## Villagers on errands. A village returns [{name, archetype, line}, ...]; [] keeps it as authored.
+## Villagers on errands. A village returns [{name, archetype, line}, ...]; [] keeps it as authored. An optional "hours" of "day" or "night" sends them home for the rest.
 func _get_ambient_walkers() -> Array:
 	return []
 
@@ -1035,12 +1038,20 @@ func _add_ambient_walkers(roster: Array) -> int:
 		var run: Array = runs[added]
 		var loop: Array[Vector2] = [_cell_centre(run[0]), _cell_centre(run[1])]
 		ambient_walker_lines["Walker_%s" % str(spec["name"]).validate_node_name()] = loop.duplicate()
-		var w := _create_wandering_npc(spec["name"], spec["archetype"], spec["line"], loop,
-			spec.get("theme", "villager"), spec.get("portrait", spec["archetype"]))
-		w.name = "Walker_%s" % str(spec["name"]).validate_node_name()
-		npcs.add_child(w)
+		var make: Callable = _make_walker.bind(spec, loop)
+		if spec.has("hours"):
+			_on_shift(str(spec["hours"]) == "night", make)
+		else:
+			npcs.add_child(make.call())
 		added += 1
 	return added
+
+
+func _make_walker(spec: Dictionary, loop: Array[Vector2]) -> Area2D:
+	var w := _create_wandering_npc(spec["name"], spec["archetype"], spec["line"], loop.duplicate(),
+		spec.get("theme", "villager"), spec.get("portrait", spec["archetype"]))
+	w.name = "Walker_%s" % str(spec["name"]).validate_node_name()
+	return w
 
 
 func _cell_centre(cell: Vector2i) -> Vector2:
@@ -1237,6 +1248,70 @@ func _create_wandering_npc(npc_name: String, archetype: String, dialogue: String
 	w.dialogue_portrait = dialogue_portrait
 	w.set_patrol(patrol_loop)
 	return w
+
+
+## ---- Who is out by day and who by night ----
+
+const SHIFT_CHECK_SECONDS := 1.0
+## Room a villager needs beyond the picture's edge before they come or go: nobody pops in or out in view.
+const SHIFT_MARGIN_PX := 64.0
+## One row per villager who keeps hours: {night: bool, make: Callable, node: the villager while they are out}.
+var _shifts: Array = []
+## Villagers who stay out but speak by the hour: [who, lines by day, lines by night].
+var _speaks_by_the_hour: Array = []
+
+
+## A villager who is only out by night (or only by day). `make` builds them, for the first time and for every later return.
+func _on_shift(night: bool, make: Callable) -> void:
+	var row := {"night": night, "make": make, "node": null}
+	_shifts.append(row)
+	if night == _night_now():
+		row["node"] = make.call()
+		npcs.add_child(row["node"])
+	if _shifts.size() == 1:
+		var clock := Timer.new()
+		clock.name = "ShiftClock"
+		clock.wait_time = SHIFT_CHECK_SECONDS
+		clock.autostart = true
+		clock.timeout.connect(_change_shift)
+		add_child(clock)
+
+
+func _night_now() -> bool:
+	var gs := get_node_or_null("/root/GameState")
+	return gs != null and gs.has_method("is_night") and bool(gs.is_night())
+
+
+## Night fell with the player inside and everyone stayed out until the next visit. Now one villager at a time comes or goes, out of
+## sight, and nobody moves while a talk or a scene holds the screen.
+func _change_shift() -> void:
+	var ilm := get_node_or_null("/root/InputLockManager")
+	if ilm != null and ilm.is_locked():
+		return
+	var night := _night_now()
+	for row in _speaks_by_the_hour:
+		row[0].dialogue_lines = row[2] if night else row[1]
+	for row in _shifts:
+		var out: bool = is_instance_valid(row["node"])
+		if out and row["night"] != night:
+			if _out_of_sight(row["node"].global_position):
+				row["node"].queue_free()
+				row["node"] = null
+				return
+		elif not out and row["night"] == night:
+			var npc: Node2D = row["make"].call()
+			if _out_of_sight(npc.position):
+				row["node"] = npc
+				npcs.add_child(npc)
+				return
+			npc.free()
+
+
+func _out_of_sight(at: Vector2) -> bool:
+	if camera == null or not is_instance_valid(camera) or not camera.is_inside_tree():
+		return true
+	var view := camera.get_viewport_rect().size / camera.zoom
+	return not Rect2(camera.get_screen_center_position() - view / 2.0, view).grow(SHIFT_MARGIN_PX).has_point(at)
 
 
 func _setup_player() -> void:

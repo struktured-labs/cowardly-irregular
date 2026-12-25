@@ -42,6 +42,7 @@ static func lamp_energy_for(dark: float, max_energy: float) -> float:
 
 func _ready() -> void:
 	color = tint_now()
+	BrightWords.watch(get_parent(), self)
 
 
 func darkness_now() -> float:

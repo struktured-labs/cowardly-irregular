@@ -44,6 +44,7 @@ func _ready() -> void:
 	_place_authored_examines()
 	_validate_placements()
 	_setup_transitions()
+	_centre_exits_on_their_gaps()
 	_setup_player()
 	_setup_camera()
 	_setup_controller()
@@ -55,6 +56,7 @@ func _ready() -> void:
 	if ambient_key != "" and SoundManager and SoundManager.has_method("play_ambient"):
 		SoundManager.play_ambient(ambient_key)
 	_maybe_apply_night_modulation()
+	BrightWords.watch(self, self)  # the chapel, the library and others dim themselves, whatever the hour
 
 
 func _exit_tree() -> void:
@@ -185,6 +187,38 @@ func _setup_npcs() -> void:
 	npcs = Node2D.new()
 	npcs.name = "NPCs"
 	add_child(npcs)
+
+
+## A door typed half a tile off stood beside its gap: the mat lay on the wall and half the opening did not let you out.
+func _centre_exits_on_their_gaps() -> void:
+	var layout: Array = _get_layout()
+	if layout.is_empty() or transitions == null:
+		return
+	var y: int = layout.size() - 1
+	for door in transitions.get_children():
+		if not (door is AreaTransition) or floori(door.position.y / TILE_SIZE) != y:
+			continue
+		var gap := gap_nearest(str(layout[y]), door.position.x / TILE_SIZE)
+		if gap != Vector2i(-1, -1):
+			door.position.x = (gap.x + gap.y + 1) * TILE_SIZE / 2.0
+
+
+## First and last cell of the opening in a wall row nearest to `x` (in tiles); (-1, -1) when the row has none.
+static func gap_nearest(row: String, x: float) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var away := INF
+	var start := -1
+	for i in row.length() + 1:
+		var open: bool = i < row.length() and row[i] != "W"
+		if open and start < 0:
+			start = i
+		elif not open and start >= 0:
+			var off: float = absf((start + i) / 2.0 - x)
+			if off < away:
+				away = off
+				best = Vector2i(start, i - 1)
+			start = -1
+	return best
 
 
 ## Virtual: subclass adds AreaTransition nodes. Default = nothing.
