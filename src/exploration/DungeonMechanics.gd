@@ -415,6 +415,8 @@ const TIMED_PLATE_SECONDS := 6.0
 var _block_pushed: Dictionary = {}   ## block_id -> true, permanent once the block has touched its target
 var _mirror_state: Dictionary = {}   ## lever_id -> bool, persisted toggle
 var _timed_open_until: Dictionary = {}  ## floor_num -> engine msec the timed gate(s) on that floor stay open; never persisted
+var _timed_freed: Dictionary = {}  ## floor_num -> true once its timed gate was opened from the far side; never persisted
+var _far_side_checked := Vector3i(-1, -1, -1)  ## (x, y, floor) last asked, so the flood runs once per step
 var _timed_gate_beat := Vector2i(-1, 0)  ## (floor, whole seconds left last sounded): the timed gate's audible clock
 
 
@@ -485,6 +487,31 @@ static func timed_puzzles(floor_layouts: Dictionary) -> Array:
 				gate_cells.append(tg["cell"])
 		out.append({"id": "tp%d" % out.size(), "floor": f, "plate_cell": tp["cell"], "gate_cells": gate_cells})
 	return out
+
+
+## True when only timed gates stand between `cell` and every plate on its floor: the plate that opens them is out of reach.
+static func behind_timed_gate(floor_layouts: Dictionary, floor_num: int, cell: Vector2i) -> bool:
+	var start := _char_at(floor_layouts, floor_num, cell)
+	if start == TIMED_GATE_CHAR:
+		return true
+	if start == "" or start == "M" or start == "l":
+		return false
+	var met_a_gate := false
+	var seen := {cell: true}
+	var stack: Array[Vector2i] = [cell]
+	while not stack.is_empty():
+		var cur: Vector2i = stack.pop_back()
+		if _char_at(floor_layouts, floor_num, cur) == TIMED_PLATE_CHAR:
+			return false
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = cur + d
+			var ch := _char_at(floor_layouts, floor_num, n)
+			if ch == TIMED_GATE_CHAR:
+				met_a_gate = true
+			elif ch != "" and ch != "M" and ch != "l" and not seen.has(n):
+				seen[n] = true
+				stack.append(n)
+	return met_a_gate
 
 
 ## Pure BFS-shortest-path distance (tile count, 4-dir) between two cells on one floor treating
@@ -609,6 +636,7 @@ func _process(_delta: float) -> void:
 		return
 	var tile: int = int(_cave.TILE_SIZE)
 	var cell := Vector2i(int(player.position.x) / tile, int(player.position.y) / tile)
+	_free_gate_from_behind(int(_cave.current_floor), cell)
 	if _char_at(_cave.floor_layouts, int(_cave.current_floor), cell) != SLIDE_ICE_CHAR:
 		return
 	var axis := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
@@ -637,6 +665,24 @@ func _process(_delta: float) -> void:
 		if player and is_instance_valid(player) and player.has_method("set_can_move"):
 			player.set_can_move(true)
 	)
+
+
+## Fire floor 4's stair down lands behind the gate (struktured 2026-12-24); only position is asked, so a reload is let out too.
+func _free_gate_from_behind(floor_num: int, cell: Vector2i) -> void:
+	if bool(_timed_freed.get(floor_num, false)) or int(Time.get_ticks_msec()) < int(_timed_open_until.get(floor_num, 0)):
+		return
+	var asked := Vector3i(cell.x, cell.y, floor_num)
+	if asked == _far_side_checked:
+		return
+	_far_side_checked = asked
+	if not behind_timed_gate(_cave.floor_layouts, floor_num, cell):
+		return
+	_timed_freed[floor_num] = true
+	var sm := get_node_or_null("/root/SoundManager")
+	if sm:
+		sm.play_ui("passage_grind")
+	Toast.show(_cave, "The gate opens from this side.")
+	rebuild_floor(floor_num)
 
 
 func _apply_block_gate_tiles(floor_num: int) -> void:
@@ -769,13 +815,16 @@ static func _barrier_texture() -> ImageTexture:
 
 
 func _spawn_timed_plates_and_gates(floor_num: int) -> void:
-	var now_ok := int(Time.get_ticks_msec()) < int(_timed_open_until.get(floor_num, 0))
+	var freed := bool(_timed_freed.get(floor_num, false))
+	var now_ok := freed or int(Time.get_ticks_msec()) < int(_timed_open_until.get(floor_num, 0))
 	var floor_atlas: Vector2i = _cave._get_atlas_coords(TileGeneratorScript.TileType.CAVE_FLOOR)
 	for tg in scan_timed_gates(_cave.floor_layouts):
 		if int(tg["floor"]) != floor_num:
 			continue
 		if now_ok:
 			_cave.tile_map.set_cell(tg["cell"], 0, floor_atlas)
+		if freed:
+			continue
 		var ring := TimedGateRing.new()
 		ring.layer = self
 		ring.cell = tg["cell"]
@@ -798,6 +847,8 @@ func _spawn_timed_plates_and_gates(floor_num: int) -> void:
 
 func _on_timed_plate_entered(body: Node2D, floor_num: int) -> void:
 	if not body.has_method("set_can_move"):
+		return
+	if bool(_timed_freed.get(floor_num, false)):
 		return
 	var was_open := int(Time.get_ticks_msec()) < int(_timed_open_until.get(floor_num, 0))
 	_timed_open_until[floor_num] = int(Time.get_ticks_msec()) + int(TIMED_PLATE_SECONDS * 1000.0)
