@@ -4,7 +4,7 @@ extends GutTest
 ## the other direction (entrance to boss) and call a timed gate open for good, so neither trap below was visible to them:
 ## fire floor 4's pocket behind its timed gate (struktured 2026-12-24), and Rivet Row's second floor with no stair down.
 ## Every lock stands as it really can on arrival. A timed gate may shut the moment nobody stands in it, and leaving a floor shuts it.
-## Not covered: the Skiptrotter warp, which starts on the boss floor with nothing opened.
+## The Skiptrotter's warp starts on the boss floor with nothing opened; its way out is DragonCave.leave_as_they_came.
 
 const DIR := "res://src/maps/dungeons/"
 const DIRS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
@@ -98,7 +98,7 @@ func _index(cave) -> void:
 			_c["block"][[bp["floor"], g]] = i
 
 
-## State: [floor, cell, switches, pickups, locks opened, blocks seated, braziers lit, mirrors, timed gate open]
+## State: [floor, cell, switches, pickups, locks opened, blocks seated, braziers lit, mirrors, timed gate open (2 = warped in, still on the boss floor)]
 func _open(s: Array, n: Vector2i) -> bool:
 	var ch := _ch(s[0], n)
 	var k := [s[0], n]
@@ -158,6 +158,8 @@ func _steps(s: Array) -> Array:
 			out.append(_moved(s, f, DungeonMechanics.ice_slide_landing(_c["rows"], f, n, d)))
 		elif _open(s, n):
 			out.append(_moved(s, f, n))
+	if int(s[8]) == 2 and f == int(cave.total_floors) and (ch == "D" or DungeonPuzzleLayer.PORTAL_CHARS.has(ch)):
+		return [_moved(s, 1, _entrance(cave, 1))] if cave.has_method("leave_as_they_came") else out
 	if int(s[8]) == 1 and ch != "W":
 		out.append(_with(s, 8, 0))
 	if ch == "U" and f + 1 <= int(cave.total_floors):
@@ -219,9 +221,12 @@ func _has_flame(s: Array) -> bool:
 
 
 ## {"states", "floors", "stuck": {"floor cell": true}} where stuck means the floor-1 way out can no longer be reached.
-func _walk(cave) -> Dictionary:
+func _walk(cave, warped := false) -> Dictionary:
 	_index(cave)
 	var start: Array = [1, _entrance(cave, 1), 0, 0, 0, 0, 0, 0, 0]
+	if warped:
+		var top := int(cave.total_floors)
+		start = [top, Vector2i((cave._entrance_spawn_px(top, cave.floor_layouts[top]) / 32.0).floor()), 0, 0, 0, 0, 0, 0, 2]
 	var ids := {start: 0}
 	var states: Array = [start]
 	var back: Array = [[]]
@@ -268,6 +273,21 @@ func test_no_dungeon_can_shut_you_in() -> void:
 		assert_eq((r["floors"] as Dictionary).size(), (cave.floor_layouts as Dictionary).size(), "%s: CONTROL: the walk must reach every floor" % pair[0])
 		assert_eq((r["stuck"] as Dictionary).size(), 0, "%s: you can walk in here and never out again: %s" % [pair[0], (r["stuck"] as Dictionary).keys().slice(0, 6)])
 	assert_gt(walked, 12, "CONTROL: every dungeon with floors is walked, read from the folder")
+
+
+func test_no_dungeon_strands_a_party_that_warped_to_its_boss() -> void:
+	var walked := 0
+	for pair in _caves():
+		var cave = pair[1]
+		if not cave is DragonCave or cave.boss_id == "" or cave.total_floors < 2:
+			continue
+		var r := _walk(cave, true)
+		walked += 1
+		gut.p("%s: warped, %d states, %d stuck" % [pair[0], r["states"], (r["stuck"] as Dictionary).size()])
+		assert_true(bool(r["finished"]), "%s: CONTROL: the walk must finish" % pair[0])
+		assert_gt(int(r["states"]), 20, "%s: CONTROL: the party must be able to move at all" % pair[0])
+		assert_eq((r["stuck"] as Dictionary).size(), 0, "%s: a warped party can never leave: %s" % [pair[0], (r["stuck"] as Dictionary).keys().slice(0, 6)])
+	assert_gt(walked, 8, "CONTROL: every dungeon the warp works in was walked")
 
 
 class Pocket extends DragonCave:
