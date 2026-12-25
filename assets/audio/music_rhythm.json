@@ -207,7 +207,15 @@
 					146.2
 				]
 			],
-			"check": "tempo drifts 11.6%; weak downbeat 0.02"
+			"check": "tempo drifts 11.6%; weak downbeat 0.02",
+			"solos": [
+				{
+					"start": 4.41,
+					"end": 10.707,
+					"beats": 15,
+					"instrument": "flute"
+				}
+			]
 		},
 		"battle_factory": {
 			"bpm": 140.0,
