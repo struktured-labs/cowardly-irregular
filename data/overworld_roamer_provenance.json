@@ -136,7 +136,7 @@
       "start": 0,
       "end": 1,
       "battle_sha256": "5fc1ae3f234502ae31da9528a93a1ee02822da86abafedceda7a3d036f795262",
-      "drawn_facing": "front"
+      "drawn_facing": "left"
     },
     "glitch_entity": {
       "start": 0,
@@ -327,7 +327,7 @@
     "ogre": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "9444e788f6ee21781f962053d82d9714ac41d6d40d1e7ada088f06b21ae6584b",
+      "battle_sha256": "5225c63a59b2f2e6662b68507c397fe4365e68555786b6f1b5542845a434bc68",
       "drawn_facing": "right"
     },
     "optimization_itself": {

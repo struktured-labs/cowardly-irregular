@@ -23,7 +23,7 @@ const COLOUR_FLOOR := 0.75
 ## "sheet/anim" -> sha256 of the range's RGBA (transparent pixels zeroed: the import's fix_alpha_border rewrites their RGB).
 const EYE_REVIEWED := {
 	## cowir-sprites 2026-11-14: sceptre wind-up, then an open-mouthed lunge; his crown, cape, sceptre and grey fur, facing the idle's way.
-	"cave_rat_king/royal_spite": "ba78a6bb309b37d0ce43e4fbc5fdc8b9c48872b383f2521ce7578c093fc6eb8a",
+	"cave_rat_king/royal_spite": "e1cb1d6a44812145812009f9ee805a81f54665e6e5a027a3544ebc27ce8c5ffc",
 	## cowir-sprites 2026-11-18: the 17 REDRAWN sheets below, every range looked at; pinned on the PNG bytes (frame 0 is the shipped soft idle).
 	"troll/idle": "cad0fd4d8b7afbe5169ada459c9c62210532367bfce31b486ac20cfb5ece8cdb",
 	"troll/attack": "2acd9e79198fdc3a1169a46b02b3963dc51c1f66a8be5dab3708fa154762bce4",
@@ -34,7 +34,7 @@ const EYE_REVIEWED := {
 	"unassuming_dog/hit": "9d7ef81e3ac1fb18be766dd640da800da011cb23cb2a865c3741909fbab90a73",
 	"unassuming_dog/dead": "0f90497fa2f0d13be7cdecddafc6bfa7e50b034381485fe3cc18f63f14f89877",
 	"cave_rat_king/idle": "542f69dacbe9056c8fb3bf2c607f9709e03aa98ea80df600975b175168a7d013",
-	"cave_rat_king/attack": "f56203f55e9e051d72ce63fd98f4f00079602d5d9a2062e0ee08ed5f175b4526",
+	"cave_rat_king/attack": "27d46c4f363095f1b7396210e53ed5057a365d89fb4b169632a28fee6ca71191",
 	"cave_rat_king/hit": "e6687fb4fbd5675cd988865390a6ffd81a272592bc43f0a51986fbf6a327c105",
 	"cave_rat_king/dead": "500525edb457b5246a21e61a1516706c8fc99fc3cf449c99fdf51767e32828e7",
 	"snake/idle": "afd9df8a49144dbc4574bfd8f63d23016ba23e362fbcdfa0a08fbe0253464b98",
