@@ -1217,7 +1217,7 @@
       "facing_baked_frames": [
         3
       ],
-      "facing_reviewed": "0be62318e6e793efe7171fc1edd96c75aa803e0805322695a959e20a8befff9d"
+      "facing_reviewed": "ad260bc8fe2fa956979de2063207cb19076b553d613e111ec5209331d58fd2a6"
     },
     "cave_troll": {
       "path": "res://assets/sprites/monsters/cave_troll.png",
@@ -4557,7 +4557,7 @@
       "flip_h": true,
       "flip_h_reason": "idle drawn facing LEFT, away from the party at screen right, unlike the 256px convention; judged by eye at zoom 2026-10-12 (re-review if the art is redrawn)",
       "drawn_facing": "left",
-      "facing_reviewed": "81e3dfee710fa12f108ab11ead95745c66b092754cad0754f2a8515e13a5c4f9"
+      "facing_reviewed": "06f532878e468f0ac573f7d08e6e2ad212c15881613da11fb38104df4b0a287a"
     }
   },
   "npc_sheets": {
@@ -9654,13 +9654,13 @@
         }
       },
       "body": [
-        26,
-        11,
-        76,
-        117
+        20,
+        5,
+        87,
+        123
       ],
       "tier": "T1",
-      "source": "AI (T1), RetroDiffusion rd_pro__default still + rd_advanced_animation__custom_action, tools/gen_muse_sprites_rd.py, 2026-12-23. The artist may replace it at any time."
+      "source": "AI (T1), RetroDiffusion rd_pro__edit stills + rd_advanced_animation__custom_action, 2026-12-24: struktured asked for an animal shredding an 80s electric guitar. Same goat as before. The artist may replace it at any time."
     },
     "caesura": {
       "path": "res://assets/sprites/muses/caesura.png",
