@@ -28,9 +28,10 @@ func _ready() -> void:
 
 
 ## A queued entry as the player should read it: what, and at whom.
-static func describe(data, scene) -> Dictionary:
+static func describe(data, scene, label: String = "") -> Dictionary:
 	var d: Dictionary = data if data is Dictionary else {}
-	var out := {"name": "?", "target": "", "icon": null}
+	## The row's own words, never a "?": a card the player cannot read is worse than a plain one.
+	var out := {"name": label if label != "" else "Action", "target": "", "icon": null}
 	if d.has("ability_id"):
 		var aid := str(d["ability_id"])
 		out["name"] = AbilityIcons.name_of(aid)
@@ -74,7 +75,7 @@ func show_queue(entries: Array, anchor: Rect2, scene, animate: bool) -> void:
 		_pop(_cards.pop_back(), animate)
 		_keys.pop_back()
 	for i in range(keep, entries.size()):
-		var card := _make_card(i, describe(entries[i].get("data", {}), scene))
+		var card := _make_card(i, describe(entries[i].get("data", {}), scene, str(entries[i].get("label", ""))))
 		add_child(card)
 		_cards.append(card)
 		_keys.append(keys[i])
@@ -198,7 +199,7 @@ func _make_card(i: int, info: Dictionary) -> PanelContainer:
 	var text := Label.new()
 	text.name = "Text"
 	var target := str(info.get("target", ""))
-	text.text = str(info.get("name", "?")) + ("  → " + target if target != "" else "")
+	text.text = str(info.get("name", "Action")) + ("  → " + target if target != "" else "")
 	text.clip_text = true
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_style_label(text, Color.WHITE)
@@ -229,7 +230,7 @@ var _run_actions: Array = []
 
 ## A BattleManager action ({type, ability_id/item_id, target/targets}) as a card reads it.
 static func describe_action(action: Dictionary) -> Dictionary:
-	var out := {"name": "?", "target": "", "icon": null}
+	var out := {"name": "Action", "target": "", "icon": null}
 	var aid := str(action.get("ability_id", ""))
 	var iid := str(action.get("item_id", ""))
 	if aid != "":
@@ -241,7 +242,7 @@ static func describe_action(action: Dictionary) -> Dictionary:
 	elif str(action.get("type", "")) == "attack":
 		out["name"] = "Attack"
 	else:
-		out["name"] = str(action.get("type", "?")).capitalize()
+		out["name"] = str(action.get("type", "Action")).capitalize()
 	out["target"] = names_of(_action_targets(action))
 	return out
 

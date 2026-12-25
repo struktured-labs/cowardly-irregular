@@ -713,14 +713,16 @@ func get_job(job_id: String) -> Dictionary:
 	return jobs.get(job_id, {})
 
 
-func get_job_display_name(job_id: String) -> String:
-	"""Job's display name for the CURRENT world; falls back to the base name at every missing rung."""
+func get_job_display_name(job_id: String, in_world: int = -1) -> String:
+	"""Job's display name for the CURRENT world, or for `in_world`; falls back to the base name at every missing rung."""
 	job_id = resolve_job_id(job_id)
 	var base: String = get_job(job_id).get("name", job_id.replace("_", " ").capitalize())
 	if job_world_names.is_empty():
 		return base
 	var gs: Node = get_node_or_null("/root/GameState")
 	var world: int = int(gs.current_world) if gs != null and "current_world" in gs else 1
+	if in_world > 0:
+		world = in_world
 	var theme: String = str(job_world_names.get("worlds", {}).get(str(world), ""))
 	if theme == "":
 		return base

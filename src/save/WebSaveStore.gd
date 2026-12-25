@@ -55,6 +55,18 @@ const JS := """
       lost(e.name || String(e));
     }
   }
+  // Asks the browser once not to throw our saves away when the device runs low on space. Not in Firefox: there it opens
+  // a permission question in the middle of play, and a no would be remembered.
+  var asked = false;
+  function askToKeep() {
+    if (asked) return;
+    asked = true;
+    var st = window.navigator && window.navigator.storage;
+    if (!st || !st.persist || !st.persisted || 'mozInnerScreenX' in window) return;
+    st.persisted().then(function (kept) { return kept || st.persist(); })
+      .then(function (kept) { console.log('[SAVE] the browser will ' + (kept ? 'keep' : 'not promise to keep') + ' saves when space runs low'); })
+      .catch(function () {});
+  }
   window.cowirSaves = {
     done: null,
     warm: function () { open(function () {}, function () {}); },
@@ -65,7 +77,7 @@ const JS := """
       var row = { timestamp: new Date(), mode: FILE, contents: new Int8Array(u.buffer, u.byteOffset, u.byteLength) };
       latest[path] = row;
       open(function (d) {
-        put(d, path, row, function () { say(true); }, function (why) { say(false, why); });
+        put(d, path, row, function () { say(true); askToKeep(); }, function (why) { say(false, why); });
       }, function (why) { say(false, why); });
     },
     forget: function (path) {

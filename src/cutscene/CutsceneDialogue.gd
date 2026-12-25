@@ -127,6 +127,8 @@ var _portrait_image: TextureRect
 var _portrait_bg: ColorRect = null
 var _portrait_theme_bg: Color = Color(0.05, 0.05, 0.08)
 var _speaker_label: Label
+## The world whose names and faces the party wears in this scene; -1 is the one the player stands in.
+var people_of_world: int = -1
 var _text_label: RichTextLabel
 var _advance_hint: Label
 var _hint_base_y: float = 0.0
@@ -1152,7 +1154,7 @@ static func job_id_named_by(speaker: String) -> String:
 
 
 func _job_display_name(job_id: String) -> String:
-	return Combatant.job_display_name_for_id(job_id)
+	return Combatant.job_display_name_for_id(job_id, people_of_world)
 
 
 ## =====================
@@ -1754,12 +1756,17 @@ func portrait_art(portrait_type: String) -> Texture2D:
 	return null if tex == null or tex is ImageTexture else tex
 
 
+## The world the speakers' faces come from: the loader's own answer, unless the scene says its people belong to another.
+func current_world_suffix() -> String:
+	return HybridSpriteLoader.current_world_suffix() if people_of_world < 1 else HybridSpriteLoader.world_suffix(people_of_world)
+
+
 func _create_portrait(portrait_type: String) -> Texture2D:
 	# Try loading artist sprite portrait first (hand-crafted bust art)
 	var sprite_path = PORTRAIT_SPRITES.get(portrait_type, "")
 	if sprite_path != "":
 		# Must stay ABOVE the base load below, or that rung returns first and this never runs
-		var _pw := HybridSpriteLoader.current_world_suffix()
+		var _pw := current_world_suffix()
 		if _pw != "" and _pw != "medieval":
 			var variant: String = sprite_path.get_basename() + "_" + _pw + ".png"
 			if _portrait_cache.has(variant):
@@ -1884,7 +1891,7 @@ func _create_bust_from_job_sheet(job_id: String) -> Texture2D:
 	if job_id.is_empty():
 		return null
 	# Suffix in the cache key, or a world transition serves the previous world's face forever.
-	var _bust_w := HybridSpriteLoader.current_world_suffix()
+	var _bust_w := current_world_suffix()
 	var cache_key := "bust:%s:%s" % [job_id, _bust_w]
 	if _portrait_cache.has(cache_key):
 		return _portrait_cache[cache_key]
@@ -1918,7 +1925,7 @@ func _create_bust_from_job_sheet(job_id: String) -> Texture2D:
 func _create_bust_from_monster_sheet(monster_id: String) -> Texture2D:
 	if monster_id.is_empty():
 		return null
-	var suffix := HybridSpriteLoader.current_world_suffix()
+	var suffix := current_world_suffix()
 	var cache_key := "mbust:%s:%s" % [monster_id, suffix]
 	if _portrait_cache.has(cache_key):
 		return _portrait_cache[cache_key]
