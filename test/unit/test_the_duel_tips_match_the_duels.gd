@@ -59,3 +59,23 @@ func test_the_bards_recipe_names_only_songs_that_count_and_says_which_comes_late
 	assert_ne(str(abilities["riff"]["type"]), "song", "a Riff does not sway, as the tip says")
 	var need: int = int(_table("res://data/monsters.json")["bard_hostile_courtier"]["win_condition"]["value"])
 	assert_eq(need, 3, "the tip says three songs")
+
+
+func test_a_lullaby_that_fails_to_put_the_courtier_to_sleep_still_sways() -> void:
+	var foe := Combatant.new()
+	foe.initialize({"name": "Courtier", "max_hp": 9999, "max_mp": 99, "attack": 10, "defense": 10, "magic": 10, "speed": 10})
+	add_child_autofree(foe)
+	foe.set_meta("monster_type", "bard_hostile_courtier")
+	var bard := Combatant.new()
+	bard.initialize({"name": "Bard", "max_hp": 999, "max_mp": 999, "attack": 10, "defense": 10, "magic": 10, "speed": 10})
+	add_child_autofree(bard)
+	var song: Dictionary = JobSystem.get_ability("lullaby").duplicate(true)
+	song["effect_chance"] = 0.0
+	BattleManager._execute_support_ability(bard, song, [foe])
+	assert_false(foe.has_status("sleep"), "CONTROL: this one missed")
+	assert_eq(int(foe.get_meta("_swayed_stacks", 0)), 1, "a song that misses its sleep still counts")
+	song["effect_chance"] = 1.0
+	BattleManager._execute_support_ability(bard, song, [foe])
+	assert_true(foe.has_status("sleep"), "CONTROL: this one landed")
+	BattleManager._execute_support_ability(bard, song, [foe])
+	assert_eq(int(foe.get_meta("_swayed_stacks", 0)), 3, "and singing to a sleeper counts too")
