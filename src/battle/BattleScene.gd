@@ -371,7 +371,10 @@ var _command_menu: BattleCommandMenuClass = null
 var _results_display: BattleResultsDisplayClass = null
 
 ## Tutorial hints (persists across battles via static-like save)
-static var _hints_shown: Dictionary = {}  # {"hint_id": true}  # Static: persists across scene instances within a session. Intentional — hints show once per game session.
+## A log tip read once is remembered in the save, as the tutorial popups are; it came back with every launch of the game.
+const LOG_TIP_KEY := "tutorial_log_"
+## A save from before tips were remembered counts them all as read from here on, so a veteran is not taught the game again (cowir-main 2026-12-24).
+const LOG_TIPS_KNOWN_AFTER_WINS := 20
 
 ## Status effect icon containers (combatant -> HBoxContainer of icons)
 var _status_icon_containers: Dictionary = {}  # {Combatant: HBoxContainer}
@@ -1116,6 +1119,22 @@ func _speed_button(pressed: bool) -> void:
 		_slow_battle_speed()
 	else:
 		_toggle_battle_speed()
+
+
+## On a phone the hint bar has nothing to add, so it goes and the log strip takes its room; a queue readout brings it back.
+var _hint_bar_yields := false
+
+func _let_the_touch_buttons_speak() -> void:
+	if not RealPads.touch_pad and not _hint_bar_yields:
+		return
+	var bar := get_node_or_null("UI/InputHintBar") as CanvasItem
+	var label := bar.get_node_or_null("HintLabel") as Label if bar else null
+	if label == null or _hud_retired:
+		return
+	var yields := RealPads.touch_only() and label.text == ""
+	if yields != _hint_bar_yields:
+		_hint_bar_yields = yields
+		bar.visible = not yields
 
 
 func _tick_speed_hold() -> void:
@@ -2723,11 +2742,17 @@ func log_aside(message: String) -> void:
 	_record_log(message, false)
 
 
+static func _log_tip_was_read(hint_id: String) -> bool:
+	if GameState.game_constants.get(LOG_TIP_KEY + hint_id, false):
+		return true
+	return GameState.battles_won >= LOG_TIPS_KNOWN_AFTER_WINS and not GameState.game_constants.keys().any(func(k): return str(k).begins_with(LOG_TIP_KEY))
+
+
 func _show_hint(hint_id: String, text: String) -> void:
-	"""Show a one-time tutorial hint in the battle log"""
-	if _hints_shown.has(hint_id):
+	"""Show a one-time tutorial hint in the battle log. A New Game teaches again."""
+	if _log_tip_was_read(hint_id):
 		return
-	_hints_shown[hint_id] = true
+	GameState.game_constants[LOG_TIP_KEY + hint_id] = true
 	log_message("[color=gray][i]Tip: %s[/i][/color]" % text)
 
 
@@ -5447,6 +5472,8 @@ func _process(delta: float) -> void:
 
 	_tick_speed_hold()
 
+	_let_the_touch_buttons_speak()
+
 	_process_weather_layer(delta)
 
 	if _battle_ended and not managed_by_game_loop:
@@ -5990,7 +6017,7 @@ func _on_selection_turn_started(combatant: Combatant) -> void:
 		# Play da-ding sound for player turn
 		SoundManager.play_ui("player_turn")
 		if combatant.current_ap > 0:
-			_show_hint("advance", "You have %d AP! Press %s to queue extra actions." % [combatant.current_ap, Win98Menu.REMOTE_ADVANCE if Win98Menu.remote_only() else InputProfileManager.hint_for_action("battle_advance")])
+			_show_hint("advance", "You have %d AP! Press %s to queue extra actions." % [combatant.current_ap, Win98Menu.REMOTE_ADVANCE if Win98Menu.remote_only() else ("Advance" if RealPads.touch_only() else InputProfileManager.hint_for_action("battle_advance"))])
 			TutorialHints.show(self, "advance_defer")
 		# BDFFHD signature step-out toward the enemies — clear who's-up cue.
 		_step_active_pc(combatant, true)
@@ -9351,6 +9378,29 @@ func banner_top() -> float:
 	return top
 
 
+## Centred on the screen while that is clear, else moved off the enemy and party panels, else wrapped to the room between them:
+## at 200% "…plays the guitar!" ended under the PARTY panel (cowir-cutscenes 38737).
+const SIDE_PANEL_GAP := 8.0
+
+func _fit_between_the_side_panels(panel: PanelContainer, label: Label) -> void:
+	var left := 16.0
+	var right: float = size.x - 16.0
+	var foes := get_node_or_null("UI/EnemyStatusPanel") as Control
+	if foes != null and foes.is_visible_in_tree():
+		left = maxf(left, foes.get_global_rect().end.x + SIDE_PANEL_GAP)
+	var party := get_node_or_null("UI/PartyStatusPanel") as Control
+	if party != null and party.is_visible_in_tree():
+		right = minf(right, party.get_global_rect().position.x - SIDE_PANEL_GAP)
+	panel.reset_size()
+	if panel.size.x > right - left:
+		var room: float = right - left - panel.get_theme_stylebox("panel").get_minimum_size().x
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size = Vector2(room, label.get_theme_font("font").get_multiline_string_size(label.text,
+			HORIZONTAL_ALIGNMENT_CENTER, room, label.get_theme_font_size("font_size")).y)
+		panel.reset_size()
+	panel.position.x = clampf((size.x - panel.size.x) * 0.5, left, maxf(left, right - panel.size.x))
+
+
 func _show_address_banner(text: String) -> void:
 	"""Spawns a transient banner Label centered at the top of the viewport,
 	fades in/holds/fades out via create_tween. Suppressed during turbo /
@@ -10839,8 +10889,8 @@ func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	panel.add_child(label)
 	panel.z_index = 50
 	add_child(panel, true)  # a hand-over has two up: both keep a name that can be found
-	panel.reset_size()
-	panel.position = Vector2((size.x - panel.size.x) * 0.5, banner_top())  # under the round line, which wraps to two at the largest Text Size
+	_fit_between_the_side_panels(panel, label)
+	panel.position.y = banner_top()  # under the round line, which wraps to two at the largest Text Size
 	panel.modulate.a = 0.0
 	var tw := panel.create_tween()
 	tw.set_ignore_time_scale(true)

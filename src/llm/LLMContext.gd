@@ -49,13 +49,18 @@ static func can_reach_a_server() -> bool:
 	return can_reach_a_server_for(OS.has_feature("web"), OS.has_feature("android")) and not Version.is_demo()
 
 
-## Whether anything could ever answer the LLM: never on Android or in a demo (a first-time player has no server), so its switches hide and the service stays off; web keeps them, starting off.
+## Whether anything could ever answer the LLM: never on Android, on a phone's browser or in a demo (a first-time player has no server), so its switches hide and the service stays off; a desktop browser keeps them, starting off.
 static func llm_possible_for(is_android: bool, demo: bool = false) -> bool:
 	return not (is_android or demo)
 
 
+## A browser on a phone or tablet: the only server a web build could ask is one on the player's own machine, and a phone runs none.
+static func is_phone_browser() -> bool:
+	return OS.has_feature("web_android") or OS.has_feature("web_ios")
+
+
 static func llm_possible() -> bool:
-	return llm_possible_for(OS.has_feature("android"), Version.is_demo())
+	return llm_possible_for(OS.has_feature("android") or is_phone_browser(), Version.is_demo())
 
 
 ## Whether the rule editors should offer Compose; reads the composer's own field, so the offer and its refusal cannot disagree.

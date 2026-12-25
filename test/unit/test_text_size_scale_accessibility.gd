@@ -175,9 +175,7 @@ func test_cutscene_dialogue_helper_reads_gamestate_live() -> void:
 func test_cutscene_dialogue_helper_floor_min_1() -> void:
 	# Tick 223: floor-at-1 invariant moved to TextScale.scaled. Pinned
 	# in the test_text_scale_util_extraction.gd file instead.
-	var src: String = FileAccess.get_file_as_string("res://src/ui/TextScale.gd")
-	assert_true(src.contains("return max(1, int(round(float(base) * scale)))"),
-		"floor at 1 moved into TextScale.scaled (post-tick 223)")
+	assert_eq(TextScale.scaled(0), 1, "floor at 1 moved into TextScale.scaled (post-tick 223)")
 
 
 func test_cutscene_dialogue_4_font_sites_use_helper() -> void:

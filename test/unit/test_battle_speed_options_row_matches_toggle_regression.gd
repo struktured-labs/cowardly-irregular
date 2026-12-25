@@ -26,13 +26,13 @@ func before_each() -> void:
 	_orig_index = BattleSceneScript._battle_speed_index
 	_orig_speed = GameState.default_battle_speed
 	_orig_time_scale = Engine.time_scale
-	_had_speed_hint = BattleSceneScript._hints_shown.has("speed_toggle")
+	_had_speed_hint = GameState.game_constants.has(BattleSceneScript.LOG_TIP_KEY + "speed_toggle")
 
 
 func after_each() -> void:
 	Engine.time_scale = _orig_time_scale
 	if not _had_speed_hint:
-		BattleSceneScript._hints_shown.erase("speed_toggle")
+		GameState.game_constants.erase(BattleSceneScript.LOG_TIP_KEY + "speed_toggle")
 	if _had_settings:
 		if FileAccess.get_file_as_bytes(SETTINGS_PATH) != _settings_backup:
 			var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)

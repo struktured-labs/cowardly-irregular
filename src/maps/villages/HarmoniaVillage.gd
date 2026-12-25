@@ -55,13 +55,30 @@ func _get_save_point_position() -> Vector2:
 	return Vector2(16 * TILE_SIZE, 15 * TILE_SIZE)
 
 
+## On the road just inside the south gate.
+const ENTRANCE_CELL := Vector2i(22, 30)
+
+
 ## Harmonia's well: Phil the Lost (28, 21) and his notebook (27, 21) are at its south-east kerb.
 const WELL_CELL := Vector2i(25, 20)
 
 
+## Readables beside the thing they describe. Clear of the staged scenes' walks: the square (x 18-28, y 14-17) and x 28 up to y 8.
+const _READ_FROM := {
+	"harmonia_well": WELL_CELL + Vector2i(0, 1),
+	"harmonia_inn_notice": Vector2i(10, 14),
+	"harmonia_market_prices": Vector2i(17, 26),
+	"harmonia_grut_stall": Vector2i(26, 26),
+	"harmonia_broken_cart": Vector2i(34, 26),  # two cells clear of "???", who stands at (36, 26)
+	"harmonia_north_ridge": Vector2i(28, 3),
+	"harmonia_green_house": Vector2i(10, 26),
+	"harmonia_statue": Vector2i(17, 10),  # by the fountain; its offset from the arrival would now put it in the south road
+}
+
+
 ## The "Stone Well" text is read from the road cell in front of the drawn well (the village sweep keeps a readable off solid cells).
 func _examine_anchor_cell(examine_id: String) -> Vector2i:
-	return WELL_CELL + Vector2i(0, 1) if examine_id == "harmonia_well" else Vector2i(-1, -1)
+	return _READ_FROM.get(examine_id, Vector2i(-1, -1))
 
 
 func _get_player_spawn_fallback() -> Vector2:
@@ -90,12 +107,12 @@ func _generate_map() -> void:
 		"We..gfHHHHHHgdppgggAAAAAggdppgPPPPPPgfgg..eW",
 		"We..ggHHHHHHgdppggfAAAAAggdppgPPPPPPgfgg..eW",
 		"We..ggggggggddppppppppppppppppppggggfggg..eW",
-		"We..gfggggggdd^^FFFFFFFFggd^^gggfffgfggg..eW",
-		"We..ggIIIIIIgdppFFFFFFFFggdppGGGGGGgfggg..eW",
-		"We..ggIIIIIIgdppFFFFFFFFggdppGGGGGGggfgg..eW",
-		"We..ggIIIIIIgdppFFFFFFFFggdppGGGGGGggfgg..eW",
-		"We..gfIIIIIIgdppFFFFFFFFggdppGGGGGGgfgfg..eW",
-		"We..ggggggggddppFFFFFFFFggdppggggggggfgg..eW",
+		"We..gfggggggdd^^ppppppppggd^^gggfffgfggg..eW",
+		"We..ggIIIIIIgdppppppppppggdppGGGGGGgfggg..eW",
+		"We..ggIIIIIIgdppppppppppggdppGGGGGGggfgg..eW",
+		"We..ggIIIIIIgdppppFFFFppggdppGGGGGGggfgg..eW",
+		"We..gfIIIIIIgdppppFFFFppggdppGGGGGGgfgfg..eW",
+		"We..ggggggggddppppppppppggdppggggggggfgg..eW",
 		"We..gfggggggddppppppppppppppppppgggfgfgg..eW",
 		"We..gggggggggdppggggfffggggggdpppppggfgg..eW",
 		"We..gfHHHHHHgdppgfgfggggfggdppggBBBBBfgg..eW",
@@ -108,13 +125,13 @@ func _generate_map() -> void:
 		"We..gfggHHHHHgdppggggggggfggfgggfffgfgfg..eW",
 		"We..ggggHHHHHgdppgfgggggggggggggfffggfgg..eW",
 		"We..ggffggggggddpppppppppppggfggggggfggg..eW",
-		"We..ggggffggggddppXXXXXXXXdppgggggggfggg..eW",
-		"We..ggggggffggddppXXXXXXXXdppgffgggfgggg..eW",
-		"We..gfggggggggdddddddddddddppggggggfgggg..eW",
-		"We........................................eW",
-		"We........................................eW",
-		"WeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeW",
-		"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+		"We..ggggffggggddppppppppppdppgggggggfggg..eW",
+		"We..ggggggffggddppppppppppdppgffgggfgggg..eW",
+		"We..gfggggggggddddddppppdddppggggggfgggg..eW",
+		"We.................dppppd.................eW",
+		"We.................dppppd.................eW",
+		"WeeeeeeeeeeeeeeeeeeWppppWeeeeeeeeeeeeeeeeeeW",
+		"WWWWWWWWWWWWWWWWWWWWXXXXWWWWWWWWWWWWWWWWWWWW",
 	]
 	# Elevation: castle approach (2) / town (1) / market + gate (0); cliffs are DERIVED, stairs are the '^' cells above
 	var height_data: Array[String] = [
@@ -168,8 +185,8 @@ func _generate_map() -> void:
 
 	_build_derived_layers(map_data, height_data)
 
-	# Entrance spawn, CENTRED in cell (23,24): a cell corner would touch the row-22 cliff faces (spawn-overlap ratchet)
-	spawn_points["entrance"] = Vector2(23 * TILE_SIZE + TILE_SIZE / 2, 24 * TILE_SIZE + TILE_SIZE / 2)
+	# You arrive just inside the south gate, on the road, three tiles clear of the exit.
+	spawn_points["entrance"] = Vector2(ENTRANCE_CELL * TILE_SIZE) + Vector2(TILE_SIZE / 2.0, TILE_SIZE / 2.0)
 	spawn_points["default"] = spawn_points["entrance"]
 	# Bar exit spawn (in front of The Dancing Lantern)
 	spawn_points["bar_exit"] = Vector2(37 * TILE_SIZE + TILE_SIZE / 2, 21 * TILE_SIZE + TILE_SIZE / 2)
@@ -190,7 +207,7 @@ func _char_to_tile_type(char: String) -> int:
 		"d": return TileGeneratorScript.TileType.VILLAGE_DIRT
 		"f": return TileGeneratorScript.TileType.VILLAGE_FLOWER
 		"e": return TileGeneratorScript.TileType.VILLAGE_HEDGE
-		"F": return TileGeneratorScript.TileType.WATER
+		"F": return TileGeneratorScript.TileType.VILLAGE_PATH  # under the fountain's basin, which blocks it (_block_cells)
 		"X": return TileGeneratorScript.TileType.VILLAGE_PATH  # Exit is also cobblestone
 		"^", "/": return TileGeneratorScript.TileType.VILLAGE_PATH  # stair/ramp ground; elevation lives in height_data
 		_: return TileGeneratorScript.TileType.VILLAGE_GRASS
@@ -202,6 +219,11 @@ func _get_atlas_coords(tile_type: int) -> Vector2i:
 	return Vector2i(tile_id % 5, tile_id / 5)
 
 
+## The town wall and the hedge. F is the fountain's basin, which the fountain's own art covers.
+func _get_ground_art_tile_letters() -> String:
+	return "We"
+
+
 func _setup_transitions() -> void:
 	# Exit back to overworld
 	var exit_trans = AreaTransitionScript.new()
@@ -209,8 +231,8 @@ func _setup_transitions() -> void:
 	exit_trans.target_map = "overworld"
 	exit_trans.target_spawn = "village_entrance"
 	exit_trans.require_interaction = false  # Auto-exit on touch
-	exit_trans.position = spawn_points.get("exit", Vector2(736, 896))
-	_setup_transition_collision(exit_trans, Vector2(TILE_SIZE * 8, TILE_SIZE))
+	exit_trans.position = spawn_points.get("exit", Vector2(704, 1072))
+	_setup_transition_collision(exit_trans, Vector2(TILE_SIZE * 4, TILE_SIZE))
 	exit_trans.transition_triggered.connect(_on_transition_triggered)
 	transitions.add_child(exit_trans)
 
@@ -335,10 +357,11 @@ func _setup_buildings() -> void:
 	fountain.tree_type = "cherry"
 	fountain.art_world = tile_generator._get_sheet_key()
 	fountain.art_village = VillageProp.village_art_key(_get_area_id())
-	## Centred in the 8x6 pond (cols 16-23, rows 9-14); its press area is the pond plus half a tile, so any shore cell reaches it.
+	## Its basin is the solid F block (cols 18-21, rows 12-13) in the paved square; the press area reaches every cell around that block.
 	fountain.position = Vector2(20 * TILE_SIZE, 12 * TILE_SIZE)
-	fountain.reach_tiles = Vector2(9, 7)
+	fountain.reach_tiles = Vector2(6, 6)
 	buildings.add_child(fountain)
+	_block_cells(Rect2i(18, 12, 4, 2))
 
 	# === TIER DRESSING (CrossCode pass 2026-08-21) ===
 	# Castle approach (tier 2): lamps flank the top path, trees soften the corners
@@ -363,6 +386,9 @@ func _setup_buildings() -> void:
 	_add_prop(VillagePropScript.Kind.BARREL, Vector2i(30, 28))
 	_add_lamp_post(Vector2i(15, 29))
 	_add_lamp_post(Vector2i(28, 29))
+	# The south gate: a lamp each side of the road that runs out through hedge and wall
+	_add_lamp_post(Vector2i(18, 31))
+	_add_lamp_post(Vector2i(25, 31))
 	## LAST, so every door and building node it must defer to already exists. Roofs alternate so a
 	## row of identical blocks reads as separate houses -- the cheapest variety a SNES town buys.
 	_spawn_building_art(BUILDING_ART)
@@ -654,7 +680,10 @@ func _setup_npcs() -> void:
 		"I'm still gonna be just like you when I grow up. But I'm never writing anybody down in a ledger. Ever."
 	]
 	var kid = _create_npc("Young Pip", "child", Vector2(25 * TILE_SIZE, 14 * TILE_SIZE), _pip_after_chancellor if _chancellor_gone else (_pip_post if _after_cave_done else _pip_pre))
-	npcs.add_child(kid)
+	if not _is_night:  # a child is in bed
+		npcs.add_child(kid)
+	else:
+		kid.free()
 
 	# === SIDE-QUEST GIVERS (dialogue owned by QuestSystem when quest business exists) ===
 
@@ -774,6 +803,8 @@ func _setup_npcs() -> void:
 	temporal.sprite_archetype = "dr_temporal"
 	npcs.add_child(temporal)
 
+	_setup_working_villagers(_after_cave_done, _chancellor_gone, _is_night)
+
 	# === WANDERING VILLAGERS ===
 	# Three ambient NPCs walk short loops to make the village feel lived-in.
 	# Each uses a 4-frame walk-cycle archetype shipped in bb60068 (head-locked).
@@ -796,7 +827,10 @@ func _setup_npcs() -> void:
 		"merchant",
 		"merchant"
 	)
-	npcs.add_child(merchant)
+	if not _is_night:
+		npcs.add_child(merchant)
+	else:
+		merchant.free()
 
 	# Patrolling guard — north horizontal path at row 5 (clear from x=10
 	# through x=20 between the magic / armor shops and the weapon shop).
@@ -975,3 +1009,67 @@ func _phil_notebook_entries() -> Array:
 		{"heading": "Entry 41", "body": "The scholar says the corruption is in the forest.\n\nHe is right. He has not said where else it is, because he has not looked at anyone recently."},
 	])
 	return pages
+
+
+## People with something to do, on the lawns nobody stood on; by night they have gone home and the lamplighter walks the square.
+## [name, type, look, cell, lines before the cave, after it, after Mordaine]
+const _WORKING_VILLAGERS := [
+	["Berit", "villager", "old_woman", Vector2i(23, 18), [
+		"Mind the washing. That's the Elder's other robe. He has two, and he'd like it known.",
+		"The well water used to be good for linen. Lately it comes up cold enough to hum."
+	], [
+		"Whites are coming up white again. I'm not saying that was you. I'm saying it was Tuesday.",
+		"Five sets of cave clothes, if I'm any judge. Leave them by the well. No charge. Well. Some charge."
+	], [
+		"The castle sent its sheets down. Four hundred years of sheets.",
+		"They asked nicely. Nobody up there has ever asked nicely."
+	]],
+	["Market Seller Odette", "merchant", "young_woman", Vector2(20, 25), [
+		"Turnips and onions. The rest is a list of things I don't have.",
+		"The carts stopped coming three weeks ago. I still set out the empty baskets. It looks like optimism."
+	], [
+		"A cart came! With wheels! Please buy some cheese.",
+		"I don't know whose cheese it was. I have decided not to know."
+	], [
+		"Somebody from the castle bought ONE onion and said thank you. I had to sit down.",
+		"No more ledger at the gate. I sold a turnip this morning and nobody wrote it down."
+	]],
+	["Gardener Nessa", "villager", "farmer", Vector2i(7, 28), [
+		"Beans here, cabbages there, and that bit is where I shout at the hens.",
+		"Something's been at the roots. From underneath. I've stopped planting carrots. It felt like feeding it."
+	], [
+		"The roots are quiet. I put in a row of carrots, to be brave.",
+		"If you find a hen in the beans, it's Aldwick's. If you find seven, tell me first."
+	], [
+		"She taxed by the row, you know. So everyone planted one very long row.",
+		"I'm going to dig a second row. Just because."
+	]],
+	["Wheelwright Corbin", "villager", "old_man", Vector2i(32, 27), [
+		"Chewed. Not cracked, not split. CHEWED. In forty years I've never had to order a wheel by flavour.",
+		"Marta wants it by Friday. I told her Friday was up to the rats."
+	], [
+		"Four wheels, round as the day they were cut. Go on, give it a push. Not that hard.",
+		"No teeth marks in nine days. I'm nearly out of work. Thank you, I think."
+	], [
+		"They want new axles for the castle carts. Paid in advance. In ADVANCE.",
+		"I bit the coin. It's a habit now."
+	]],
+]
+
+
+func _setup_working_villagers(after_cave: bool, chancellor_gone: bool, night: bool) -> void:
+	if night:
+		var round_of_lamps: Array[Vector2] = [Vector2(19 * TILE_SIZE, 15 * TILE_SIZE), Vector2(28 * TILE_SIZE, 15 * TILE_SIZE)]
+		npcs.add_child(_create_wandering_npc("Lamplighter Tam", "young_man",
+			"Five lamps. I light them, I walk round, and by the fifth the first wants me again. It's nice to be wanted.",
+			round_of_lamps, "young_man", "villager"))
+		return
+	for w in _WORKING_VILLAGERS:
+		var lines: Array = w[6] if chancellor_gone else (w[5] if after_cave else w[4])
+		var npc = _create_npc(str(w[0]), str(w[1]), Vector2(w[3] * TILE_SIZE), lines.duplicate())
+		npc.sprite_archetype = str(w[2])
+		npcs.add_child(npc)
+	var hoop: Array[Vector2] = [Vector2(18 * TILE_SIZE, 19 * TILE_SIZE), Vector2(21 * TILE_SIZE, 19 * TILE_SIZE)]
+	npcs.add_child(_create_wandering_npc("Hoop Boy Wim", "child",
+		"I can go all the way there AND back. I've done it nine hundred times. Nobody's told me what it's for.", hoop, "child", "child"))
+
