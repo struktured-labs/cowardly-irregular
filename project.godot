@@ -15,7 +15,10 @@ config/name="Cowardly Irregular"
 config/description="A meta-aware JRPG where automation isn't cheating — it's enlightenment."
 run/main_scene="res://src/GameLoop.tscn"
 config/features=PackedStringArray("4.4", "Forward Plus")
-config/icon="res://icon.svg"
+boot_splash/bg_color=Color(0.055, 0.025, 0.09, 1)
+boot_splash/image="res://assets/boot/loading.png"
+boot_splash/use_filter=false
+config/icon="res://assets/boot/icon.png"
 
 [autoload]
 
