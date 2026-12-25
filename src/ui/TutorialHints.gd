@@ -161,6 +161,26 @@ const HINTS = {
 ## Hints deferred behind an on-screen one — first_battle and first_boss fire in the SAME
 ## frame on a first-ever boss fight and used to render two panels stacked.
 static var _pending: Array[Dictionary] = []
+## The scene that has the stage: a CutsceneDirector, asked each time (holds_tips), so a freed or finished one holds nothing.
+static var _stage_holder: Object = null
+static var _on_screen: Dictionary = {}
+
+
+static func stage_is_held() -> bool:
+	return is_instance_valid(_stage_holder) and bool(_stage_holder.holds_tips())
+
+
+## A scene starts: an open tip steps aside unspent and waits with the others until give_back.
+static func hold_for(director: Object) -> void:
+	_stage_holder = director
+	var hint = _on_screen.get("hint")
+	if stage_is_held() and is_instance_valid(hint) and hint._active:
+		_pending.push_front({"parent": _on_screen["parent"], "hint_id": _on_screen["hint_id"], "key": _on_screen["key"]})
+		hint.step_aside()
+
+
+static func give_back() -> void:
+	_drain()
 
 
 static func show(parent: Node, hint_id: String, dedupe_key: String = "") -> void:
@@ -188,7 +208,7 @@ static func show(parent: Node, hint_id: String, dedupe_key: String = "") -> void
 
 	## show_hint marks a hint seen BEFORE it draws, so one dropped for arriving second is lost
 	## forever — queue it and let the on-screen panel's dismissal replay it.
-	if TutorialHint.is_any_active():
+	if TutorialHint.is_any_active() or stage_is_held():
 		for q in _pending:
 			if str(q.get("key", "")) == key:
 				return
@@ -303,6 +323,7 @@ static func _present(parent: Node, hint_id: String, key: String) -> void:
 	var hint_data = HINTS[hint_id]
 	var hint = TutorialHint.new()
 	parent.add_child(hint)
+	_on_screen = {"hint": hint, "parent": parent, "hint_id": hint_id, "key": key}
 	hint.show_hint(key, hint_data["title"], resolve_tokens(hint_data["body"]), float(hint_data.get("min_dismiss", 0.0)))
 	if is_instance_valid(hint) and not hint.is_queued_for_deletion():
 		hint.follow_pad(str(hint_data["body"]))
@@ -316,7 +337,7 @@ static func _present(parent: Node, hint_id: String, key: String) -> void:
 
 ## Replay the oldest queued hint whose parent is still live; silently drop the rest.
 static func _drain() -> void:
-	if TutorialHint.is_any_active():
+	if TutorialHint.is_any_active() or stage_is_held():
 		return
 	while not _pending.is_empty():
 		var q: Dictionary = _pending.pop_front()

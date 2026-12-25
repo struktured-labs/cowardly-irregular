@@ -10,6 +10,11 @@ const MAPS := {
 	"world1_glacius_intro": "maps/dungeons/IceDragonCave", "world1_frosthold_npcs": "maps/villages/FrostholdVillage",
 	"world1_sandrift_npcs": "maps/villages/SandriftVillage", "world1_curator_encounter": "maps/villages/IronhavenVillage",
 	"world1_throne_room_approach": "maps/dungeons/CastleHarmonia", "world1_mordaine_defeat": "maps/dungeons/CastleHarmonia",
+	"world1_spotlight_fighter_ch2": "maps/dungeons/WhisperingCave", "world1_spotlight_mage_ch3": "maps/dungeons/WhisperingCave",
+	"world1_transition": "exploration/SuburbanOverworld",
+	"world1_umbraxis_intro": "maps/dungeons/ShadowDragonCave", "world1_rat_king_intro": "maps/dungeons/WhisperingCave",
+	"world1_harmonia_after_cave": "maps/villages/HarmoniaVillage",
+	"world1_mordaine_watch_road": "exploration/OverworldScene",
 	"world2_prologue": "exploration/SuburbanOverworld", "demo_end": "exploration/SuburbanOverworld"}
 const SHOTS := 30
 
@@ -35,7 +40,7 @@ func _init() -> void:
 		root.add_child(d)
 		await process_frame
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/cutscenes/%s.json" % id))
-		data["steps"] = data["steps"].filter(func(s): return s.get("type") != "set_flag")
+		data["steps"] = data["steps"].filter(func(s): return not s.get("type") in ["set_flag", "battle"])
 		var over := [false]
 		d.cutscene_finished.connect(func(_id): over[0] = true)
 		d.play_cutscene_from_data("shot_%s" % id, data)

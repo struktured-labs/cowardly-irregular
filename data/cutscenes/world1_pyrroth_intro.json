@@ -29,8 +29,22 @@
     },
     {
       "type": "narration",
+      "text": "The ground trembles. Magma bubbles through cracks in the stone."
+    },
+    {"type": "play_sfx", "sfx": "pyrroth_rise"},
+    {
+      "type": "show_figure",
+      "monster": "fire_dragon",
+      "at": [
+        0.75,
+        0.76
+      ],
+      "scale": 2,
+      "appear": 1.2
+    },
+    {
+      "type": "narration",
       "lines": [
-        "The ground trembles. Magma bubbles through cracks in the stone.",
         "A dragon of molten rock rises from a pool of lava."
       ]
     },
