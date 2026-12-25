@@ -54,7 +54,7 @@ The Bard (she) is the one who listens. She narrates, scores the disaster, and re
 6. **No exposition.** A Muse never explains what a Muse is. The Bard may, once per world, and badly.
 7. **They never beg and never lose.** When they leave, it is their decision.
 
-## 5. Roster (8)
+## 5. Roster (8, plus Sforza below)
 
 All drafts. Each status uses an effect that already exists in `data/abilities.json`.
 **Candidate statuses** are this doc's phase-0 brainstorm. **In game** is what `data/muses.json` applies on main @ 32739df15 (v3.33.875): one status per Muse. The music lane chose it. Read `data/muses.json`, not this column, when they disagree.
@@ -65,7 +65,7 @@ All drafts. Each status uses an effect that already exists in `data/abilities.js
 | **Stacc** | Caffeinated, jumpy, finishes your sentences | Hiccups & Last-Second Dodges | Cricket-sprite, permanently mid-startle | Pizzicato strings, snare | `stun`, `fear` | `speed_down` (foes) | Fast battles, clockwork W3 |
 | **Brava** | Pompous diva, upstages everyone | Entrances & Curtain Calls | Tiny plumed bird in a ruff | Brass fanfare | `taunt`, `attack_up` | `attack_up` (party) | Boss intros, victory, castles |
 | **Basso** | Grumpy, holds grudges for centuries | Rumbles & Long Grievances | Waistcoated mossy toad | Tuba / contrabassoon | `defense_down`, `speed_down` | `defense_down` (foes) | Dungeons, drone-heavy beds |
-| **Glissy** | Prankster, cannot resist a banana peel | Wrong Notes & Slippery Things | Ribbon-eel with a monocle | Slide whistle / trombone | `blind`, `silence`, `random_debuff` | `blind` (foes) | Comic battles, funk bosses, suburbs |
+| **Glissy** | Prankster, cannot resist a banana peel | Wrong Notes & Slippery Things | Ribbon-eel with a monocle | Flute | `blind`, `silence`, `random_debuff` | `blind` (foes) | Comic battles, funk bosses, suburbs |
 | **Rubato** | Wistful, never quite ready to leave | Goodbyes & Porch Lights | Moth in a shawl | Solo piano / cello | `pacify`, `attack_down`, gentle `regen` | `heal` (party) | Dusk, credits, quiet beds |
 | **Tutti** | Peppy, bossy, "everybody now!" | Sing-alongs & Peer Pressure | Three identical choristers, one always off-model | Choir, claps, tambourine | `attack_up` (party), `charm` | `magic_up` (party) | Festivals, market beds, victory |
 | **Caesura** | Smug minimalist, proud of exactly four seconds | Rests & Awkward Pauses | Owl librarian, finger to lips | One triangle, struck once | `silence`, a free "pause" | `silence` (foes) | Sparse beds, later worlds |
@@ -112,24 +112,23 @@ struktured: "i didnt literally ask for a guitar UNLESS the song has a guitar its
 | Piano | Rubato, at the piano | |
 | Bowed strings | *Proposed:* Rubato, with a cello | Second instrument, second sheet: the same moth, hugging a cello taller than they are |
 | Choir | Tutti | |
-| Guitar | *Proposed:* Sforza (new) | First test: the guitar solo struktured picked in `battle_slime` |
+| Guitar | Sforza | In `data/muses.json`. First song: `battle_slime`, for the guitar solo struktured picked |
 | Synth | *Proposed:* Ostina (new) | |
 | A rest | *Proposed:* Caesura | She stays home until a song is found that really falls silent for a bar or more. She strikes as it goes quiet |
-| Slide whistle, trombone | Glissy | |
 | Reeds (clarinet, sax, oboe) | nobody yet | Better nobody than the wrong Muse |
-| Flute and other whistles | Glissy | A slide whistle is the flute's disreputable cousin (cowir-main, for .933). `battle_slime` was measured as flute-led, but struktured hears a "guitar solo" in it (2026-12-23), so which Muse that song calls is open again |
+| Flute and other whistles | Glissy | Her instrument is a flute in the data, the caption and the art. She was first drafted with a slide whistle; the songs have flutes |
 
-| Proposed Muse | Personality | Domain | Look | Instrument | Candidate statuses |
+| New Muse | Personality | Domain | Look | Instrument | Candidate statuses |
 |---|---|---|---|---|---|
-| **Sforza** | Short fuse, huge heart, cannot do anything quietly | Slammed Doors & Last Words | Small shaggy goat on two legs, fringe over the eyes, one boot up on a rock | Battered steel-strung guitar, too big for her | `attack_down` (foes), chosen by battle |
-| **Ostina** | Obsessive, serene, sure you'll agree if she says it again | Same Thing Again & Lost Afternoons | Snail whose spiral shell lights up coil by coil, a row of keys along its rim | Her own shell. In W1 people call it an organ, for want of a word | `magic_down` (foes), chosen by battle |
+| **Sforza** | Short fuse, huge heart, cannot do anything quietly | Slammed Doors & Last Words | Small shaggy goat on two legs, fringe over the eyes, one boot up on a rock | An 80s electric guitar, too big for a goat: a metal guitarist (struktured, 2026-12-24) | `attack_down` (foes), in game |
+| **Ostina** (proposed) | Obsessive, serene, sure you'll agree if she says it again | Same Thing Again & Lost Afternoons | Snail whose spiral shell lights up coil by coil, a row of keys along its rim | Her own shell. In W1 people call it an organ, for want of a word | `magic_down` (foes), chosen by battle |
 
 | | Comes on | Plays | Leaves |
 |---|---|---|---|
 | **Sforza** | Kicks in from the edge, lands boot-first | Head down, whole body in the strum, looks up only for the last chord | Drops the last chord, turns, is gone before it fades |
 | **Ostina** | Already gliding when you notice her | Barely moves; the light runs round her shell, one coil a beat | Glides on, still playing, as if she never stopped |
 
-Draft captions, W1-safe. Sforza: "Sforza kicks the door in. The foes lose their nerve." Ostina: "Ostina says it again. And again. The foes lose their thread."
+Captions, W1-safe. In game, Sforza: "Sforza kicks the door in. The foes lose their nerve." Draft, Ostina: "Ostina says it again. And again. The foes lose their thread."
 
 ### Wardrobe, by world
 
@@ -141,7 +140,7 @@ Clothes and materials change. The body, the pose, the silhouette and the kind of
 | **Stacc** | Sweatbands and a tracksuit top, a fizzy drink within reach; a marching-band snare on a strap | Waistcoat, a pocket watch swinging loose; a riveted snare struck by two little pistons |
 | **Brava** | Sequins, feather boa in place of the ruff; a shiny school-band trumpet | Brass goggles pushed up into the plume, high riveted collar; a horn with far too many valves |
 | **Basso** | Cardigan over the waistcoat, slippers; a dented school-band tuba | Boiler-man's apron and flat cap, moss gone sooty; a tuba plumbed from boiler pipe |
-| **Glissy** | Loud holiday shirt collar, the monocle now one lens of novelty glasses; a plastic slide whistle | Bow tie and a monocle with three swing-out lenses; a slide whistle made from a piston |
+| **Glissy** | Loud holiday shirt collar, the monocle now one lens of novelty glasses; a bright red plastic flute | Bow tie and a monocle with three swing-out lenses; a flute with piston valves for keys |
 | **Rubato** | Crocheted porch shawl; an upright piano with family photos on top | Travelling shawl, a railway ticket tucked in it; an upright player piano, its paper roll trailing |
 | **Tutti** | Matching school-choir jumpers, the odd one's inside out | Matching factory caps and neckerchiefs, the odd one's cap on backwards |
 | **Caesura** | Cardigan, reading glasses on a chain; a triangle hung from a library lamp | High collar, half-moon lenses; a triangle bent from polished pipe |
@@ -152,7 +151,7 @@ Clothes and materials change. The body, the pose, the silhouette and the kind of
 | **Stacc** | High-visibility vest, ear defenders askew; a snare made from an oil drum lid | Flickers between two poses; a drum pad that lights when struck | A few sharp angles, never quite still |
 | **Brava** | Ruff cut from hazard tape, and worn as if it were silk; a factory horn | Plume and ruff of bright scan lines; a horn with a glowing bell | One tall plume, one curve of gold |
 | **Basso** | Overalls, a union badge, moss in the seams; a tuba of ducting | Blocky, low-resolution, refuses to be updated; a tuba with a speaker for a bell | A wide low shape and a wide low circle |
-| **Glissy** | Boiler suit with one sleeve too long; a slide whistle of copper pipe | Leaves a trail of herself one step behind; a slider of light | One ribbon line and one ring for the monocle |
+| **Glissy** | Boiler suit with one sleeve too long; a flute of copper pipe | Leaves a trail of herself one step behind; a flute of light | One ribbon line and one ring for the monocle |
 | **Rubato** | Work coat round the shoulders like a shawl; a canteen piano missing its front | Shawl of fading light; a piano whose keys linger after they are played | Two wings, and a line of keys with the last one missing |
 | **Tutti** | Matching overalls, the odd one's a size too big | Three copies of one figure, the odd one the wrong colour | Three upright strokes, one leaning |
 | **Caesura** | Grey dust coat, pencil behind the ear; a triangle of rebar | A still figure in a flickering world; a triangle of thin light | An empty outline of an owl, and the triangle |
