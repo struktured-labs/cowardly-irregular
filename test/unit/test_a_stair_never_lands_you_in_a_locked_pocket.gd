@@ -12,16 +12,24 @@ const GATE := Vector2i(4, 5)
 const STAIR := Vector2i(5, 5)
 
 var _saved: Dictionary = {}
+var _area: String = ""
+var _world: String = ""
 
 
 func before_each() -> void:
 	_saved = GameState.game_constants.duplicate(true)
+	_area = SoundManager._current_area
+	_world = SoundManager._current_world_suffix
 	for k in ["fire_dragon_cave_floor", "fire_dragon_cave_mechanics2", "rivet_row_tunnels_floor"]:
 		GameState.game_constants.erase(k)
 
 
 func after_each() -> void:
 	GameState.game_constants = _saved.duplicate(true)
+	## Rivet Row's cave starts World 4's music, and every later sound test then heard World 4's cues.
+	SoundManager.stop_music()
+	SoundManager._current_area = _area
+	SoundManager._current_world_suffix = _world
 
 
 ## `at` is where a reload puts the player. Fire floor 4's own default is the plate, which would open the gate by itself.
