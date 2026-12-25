@@ -122,11 +122,15 @@ const cases = {
 };
 
 if (process.argv[2] === '--selftest') {
-  let bad = 0;
+  let bad = 0, threw = '';
+  const caught = (e) => { threw = threw || String((e && e.message) || e); };
+  process.on('uncaughtException', caught).on('unhandledRejection', caught);  // the store's own timers and promises
   for (const [name, run] of Object.entries(cases)) {
-    const ok = await run();
-    if (!ok) bad++;
-    console.log(`  ${ok ? 'ok   ' : 'FAIL '} ${name}`);
+    threw = '';
+    const ok = await run().catch((e) => { caught(e); return false; });
+    await wait(0);  // a late rejection belongs to this case, not the next
+    if (!ok || threw) bad++;
+    console.log(`  ${ok && !threw ? 'ok   ' : 'FAIL '} ${name}${threw ? ` (threw: ${threw})` : ''}`);
   }
   console.log(`[web-save-store] ${Object.keys(cases).length - bad} ok / ${bad} FAIL`);
   process.exit(bad ? 1 : 0);

@@ -20,7 +20,11 @@ const NAME = opt.browser || 'chromium';
 if (!playwright[NAME] || !playwright[NAME].launch) { console.log(`no such browser: ${NAME}`); process.exit(2); }
 // Its own throwaway profile, muted; nothing of the person's own browser is touched.
 const browser = await playwright[NAME].launch(NAME === 'firefox'
-  ? { firefoxUserPrefs: { 'media.volume_scale': '0.0', 'webgl.force-enabled': true, 'webgl.disabled': false } } : {});
+  ? { firefoxUserPrefs: { 'media.volume_scale': '0.0', 'webgl.force-enabled': true, 'webgl.disabled': false } } : {}).catch((e) => {
+  const libs = [...new Set((/missing dependencies/.test(e.message) && e.message.match(/\blib[a-z][\w.+-]*\d/g)) || [])];
+  console.log(`  ${NAME} CANNOT START, nothing was judged: ${libs.length ? 'this machine lacks ' + libs.join(', ') : String(e.message).split('\n').slice(0, 2).join(' ')}`);
+  process.exit(3);
+});
 console.log(`  ${NAME} ${browser.version()}`);
 
 // A blank page of the same origin reads what the BROWSER holds, with no engine running.
