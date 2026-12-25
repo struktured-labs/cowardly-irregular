@@ -12,7 +12,6 @@ var _light_tex: ImageTexture
 ## The light the hero carries. A child of this node like every lamp, moved to them each frame; out of _lamps, which a cave clears per floor.
 var _player_light: PointLight2D = null
 var _player_light_target: Node2D = null
-static var _text_material: CanvasItemMaterial = null
 ## Tooling hook (screenshots): >= 0 pins the phase instead of reading GameState
 var phase_override: float = -1.0
 
@@ -29,32 +28,7 @@ static func lamp_energy_for(tint: Color, max_energy: float) -> float:
 func _ready() -> void:
 	color = Color.WHITE
 	_light_tex = _make_light_texture(96)
-	for l in get_parent().find_children("*", "Label", true, false):
-		keep_text_bright(l)
-
-
-func _enter_tree() -> void:
-	get_tree().node_added.connect(_on_node_added)
-
-
-func _exit_tree() -> void:
-	if get_tree().node_added.is_connected(_on_node_added):
-		get_tree().node_added.disconnect(_on_node_added)
-
-
-func _on_node_added(node: Node) -> void:
-	if node is Label and get_parent() != null and get_parent().is_ancestor_of(node):
-		keep_text_bright(node)
-
-
-## Words over doors and heads are signs for the player, not things standing in the dark: an unshaded item is left out of the night's tint.
-static func keep_text_bright(label: Label) -> void:
-	if label.material != null:
-		return
-	if _text_material == null:
-		_text_material = CanvasItemMaterial.new()
-		_text_material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
-	label.material = _text_material
+	BrightWords.watch(get_parent(), self)
 
 
 func _process(_delta: float) -> void:

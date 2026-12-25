@@ -88,8 +88,25 @@ func test_a_caves_light_burns_whatever_the_ambient() -> void:
 
 func test_leaving_the_village_stops_the_listening() -> void:
 	var v := _village()
-	var rig: VillageLighting = v.lighting
+	var rig: BrightWords = v.lighting.get_node("BrightWords")
 	assert_true(get_tree().node_added.is_connected(rig._on_node_added), "CONTROL: it listens while it stands")
 	v.get_parent().remove_child(v)
 	assert_false(get_tree().node_added.is_connected(rig._on_node_added), "and not after")
 	v.free()
+
+
+## Rooms that dim themselves: the inn by its own rig, the chapel and the library by a plain tint, whatever the hour.
+func test_a_dim_rooms_signs_are_bright() -> void:
+	for f in ["InnInterior", "HarmoniaChapelInterior", "HarmoniaLibraryInterior"]:
+		var vp := SubViewport.new()
+		vp.world_2d = World2D.new()
+		add_child_autofree(vp)
+		var room: Node = (load("res://src/maps/interiors/%s.gd" % f) as GDScript).new()
+		vp.add_child(room)
+		await get_tree().process_frame
+		assert_gt(room.find_children("*", "CanvasModulate", true, false).size(), 0, "CONTROL: %s dims itself" % f)
+		var leave := 0
+		for l in room.find_children("*", "Label", true, false):
+			leave += int(l.text.contains("Leave"))
+			assert_true(_is_bright(l), "%s: '%s' is dimmed with the room" % [f, l.text])
+		assert_gt(leave, 0, "CONTROL: %s has its way out named" % f)
