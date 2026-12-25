@@ -427,6 +427,7 @@ var _llm_success_notice_shown: bool = false
 var _autobattle_editor_ever_opened: bool = false
 
 func _ready() -> void:
+	Input.joy_connection_changed.connect(_on_pad_came_or_went)
 	## Boot canary (2026-07-01 gray-void post-mortem): if load-bearing
 	## scene scripts failed to compile (stale class cache after new
 	## class_name merges), the game used to boot into an empty
@@ -1397,7 +1398,26 @@ func _in_exploration_transition() -> bool:
 	return InputLockManager != null and InputLockManager.is_locked()
 
 
+## L, R and both together on the field; it sees every shoulder event so a release during a grind or a fight is never missed.
+var _field_shoulders := FieldShoulders.new()
+
+
+func _field_takes_a_shoulder() -> bool:
+	return current_state == LoopState.EXPLORATION and not _a_screen_owns_the_field() and not _in_exploration_transition()
+
+
+func _on_pad_came_or_went(_device: int, _connected: bool) -> void:
+	_field_shoulders.forget()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and _field_shoulders != null:
+		_field_shoulders.forget()
+
+
 func _input(event: InputEvent) -> void:
+	var shoulder: String = _field_shoulders.read(event, _field_takes_a_shoulder()) if event is InputEventJoypadButton else ""
+
 	# F12 screenshot — always available, any state
 	if event is InputEventKey and event.pressed and not event.is_echo() and event.keycode == KEY_F12:
 		_take_screenshot()
@@ -1667,7 +1687,9 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 	# L shoulder / L key = open Party Chat menu (exploration only, opt-in flavor cutscenes)
-	if event.is_action_pressed("party_chat"):
+	# A pad's shoulder counts when it is let go (FieldShoulders); a key at once.
+	var from_pad := event is InputEventJoypadButton
+	if shoulder == FieldShoulders.LEFT or (event.is_action_pressed("party_chat") and not from_pad):
 		## The field editor (and its ring, which reads keys in _unhandled_input) is up: never Party Chat over it.
 		if current_state == LoopState.EXPLORATION and not _party_chat_menu and not _overworld_menu and not _field_editor_open():
 			if InputLockManager and InputLockManager.is_locked():
@@ -1681,8 +1703,10 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 
 	# H = Auto-Heal (#525): the healers top the party off for the least MP. Field only, never in battle,
-	# never over a menu or mid-transition. Keyboard only: every pad button is already spoken for.
-	if InputMap.has_action("field_auto_heal") and event.is_action_pressed("field_auto_heal") and not event.is_echo():
+	# never over a menu or mid-transition. On a pad it is L + R together (struktured 2026-12-24).
+	if shoulder == FieldShoulders.SPENT:
+		get_viewport().set_input_as_handled()
+	if shoulder == FieldShoulders.BOTH or (InputMap.has_action("field_auto_heal") and event.is_action_pressed("field_auto_heal") and not event.is_echo()):
 		if current_state == LoopState.EXPLORATION and not _overworld_menu and not _party_chat_menu and not _field_editor_open() and not _field_modal_open():
 			if (InputLockManager and InputLockManager.is_locked()) or _transition_in_progress:
 				return
@@ -1692,7 +1716,12 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 	# R shoulder / C = Ask the companion (exploration only, once he is with the party). A save crystal's warp consumes R first.
-	if InputMap.has_action(CompanionAskMenu.ACTION) and event.is_action_pressed(CompanionAskMenu.ACTION):
+	if shoulder == FieldShoulders.RIGHT:
+		for crystal in get_tree().get_nodes_in_group("save_points"):
+			if crystal is SavePoint and crystal.warp_from_here():
+				get_viewport().set_input_as_handled()
+				return
+	if shoulder == FieldShoulders.RIGHT or (InputMap.has_action(CompanionAskMenu.ACTION) and event.is_action_pressed(CompanionAskMenu.ACTION) and not from_pad):
 		if current_state == LoopState.EXPLORATION and not _overworld_menu and not _field_editor_open() and not _field_modal_open():
 			if (InputLockManager and InputLockManager.is_locked()) or _transition_in_progress:
 				return
