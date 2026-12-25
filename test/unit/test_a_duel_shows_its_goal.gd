@@ -72,6 +72,11 @@ func test_the_panel_counts_what_wins_the_duel() -> void:
 	BattleManager.current_round = 1
 	assert_string_contains(shown.call(), "Hold out 0/%d" % (need - 1), "nothing lasted yet")
 	assert_false(shown.call().contains("Healthy"), "a wound that cannot be hurt is not called healthy")
+	var panel: RichTextLabel = scene._ui_manager._enemy_status_boxes[0].get_node("AP")
+	BattleManager.current_round = 3
+	shown.call()
+	assert_has(Array(panel.get_parsed_text().split("\n")), "Hold out 2/%d" % (need - 1), "the goal has a line to itself, and it moves with the rounds")
+	BattleManager.current_round = 1
 	_the_full_count_is_the_win(foe)
 	BattleManager._win_condition = {"type": "survive_turns", "value": 3, "_since_round": 5}  # a boss who changes the terms in round five
 	BattleManager.current_round = 5
