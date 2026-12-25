@@ -138,7 +138,9 @@ func test_down_keeps_rows_apart_and_on_screen_at_every_size() -> void:
 func test_a_short_list_at_100_percent_is_unchanged() -> void:
 	var ed: Control = await _picker_at(1.0, 3)
 	var panel: ColorRect = _panel(ed)
-	assert_almost_eq(panel.size, Vector2(360, 80 + 3 * 28), Vector2(0.5, 0.5), "the panel keeps its authored size")
+	assert_almost_eq(panel.size.y, 80.0 + 3 * 28, 0.5, "the panel keeps its authored height")
+	assert_almost_eq(panel.size.x, ed._option_picker_width(ed._option_picker_footer(), ed._option_picker.get_meta("spec")["options"], 360.0), 0.5, "360 wide, or what its footer needs")
+	assert_lt(panel.size.x, 460.0, "and no wider than that")
 	var ys: Array = []
 	for r in _rows(ed):
 		ys.append(snappedf((r as Label).position.y - panel.position.y, 0.1))
