@@ -2833,6 +2833,7 @@ func go_back_to_previous_player() -> void:
 			var action = pending_actions[i]
 			if action.get("combatant") == prev_combatant:
 				pending_actions.remove_at(i)
+				_beat_bonus.erase(prev_combatant.get_instance_id())  # a press taken back keeps no beat
 				print("Removed %s's pending action" % prev_combatant.combatant_name)
 				break
 
