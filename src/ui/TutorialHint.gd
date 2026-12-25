@@ -152,7 +152,7 @@ func _update_dismiss_label() -> void:
 	if _min_dismiss_timer > 0.0:
 		_dismiss_label.text = "▶ [in %ds]" % ceili(_min_dismiss_timer)
 	else:
-		_dismiss_label.text = READY_DISMISS_TEXT
+		_dismiss_label.text = "Tap to close" if RealPads.touch_only() else READY_DISMISS_TEXT
 
 
 ## Yields its ground (a victory overlay docking under it) without spending its one showing: it shows again next time.
@@ -183,8 +183,8 @@ func _dismiss() -> void:
 
 
 ## A hint waits on the player, so its body re-resolves its control tokens when a pad comes, goes or is rebound.
-func follow_pad(raw_body: String) -> void:
-	PadCaptionRefresh.watch(self, func(): _body_label.text = TutorialHints.resolve_tokens(raw_body))
+func follow_pad(raw_body: String, touch_body: String = "") -> void:
+	PadCaptionRefresh.watch(self, func(): _body_label.text = TutorialHints.words_of(raw_body, touch_body))
 
 
 func _exit_tree() -> void:
@@ -247,7 +247,12 @@ func _seat() -> void:
 		(l as Label).size.x = inner_w
 		(l as Label).update_minimum_size()  # a Label's resize does not drop the cached minimum the panel clamps to
 	_panel.size = Vector2(_panel.size.x, 0.0)
-	_panel.position.y = fit_on_screen(maxf(_panel.position.y, top_clear_of(_panel.position.x, _panel.size, _reserved_rects())), _panel.size.y, get_viewport().get_visible_rect().size.y)
+	var view_h: float = get_viewport().get_visible_rect().size.y
+	var clear: float = top_clear_of(_panel.position.x, _panel.size, _reserved_rects())
+	if RealPads.touch_only() and clear + _panel.size.y > view_h:
+		_panel.position.y = PANEL_TOP  # no room below the open menu: cover its title, not its rows and the party's HP
+		return
+	_panel.position.y = fit_on_screen(maxf(_panel.position.y, clear), _panel.size.y, view_h)
 
 
 ## The open panel's screen rect (empty when no hint is showing), so a toast can settle below it.

@@ -1768,7 +1768,7 @@ func _open_submenu(parent_index: int, item: Dictionary) -> void:
 	submenu.expand_left = expand_left
 	submenu.expand_up = expand_up
 	submenu.z_index = z_index + 1
-	submenu._names_whole = str(item.get("id", "")) == "ability_menu"
+	submenu._names_whole = str(item.get("id", "")) == "ability_menu" or RealPads.touch_only()  # a phone's larger text cut "Slime (34 HP) ~15…"
 	_opening_items = submenu_items if submenu_items is Array else []
 	submenu._width_cap = _submenu_width_cap(submenu._names_whole)
 	submenu.screen_floor_y = screen_floor_y
@@ -2427,6 +2427,14 @@ func set_max_queue_size(max_size: int) -> void:
 func set_queue_budget(budget: Dictionary, cost_fn: Callable) -> void:
 	_queue_budget = budget
 	_queue_cost_fn = cost_fn
+
+
+## Whether a press on Advance would take one more action now: a battle menu is open and its queue has room.
+static func advance_has_room(tree: SceneTree) -> bool:
+	for m in tree.get_nodes_in_group("win98_menus"):
+		if m is Win98Menu and m.battle_mode and m.is_root_menu and m.is_visible_in_tree() and not m.is_queued_for_deletion():
+			return m._queued_actions.size() < m._max_queue_size
+	return false
 
 
 ## "" if the queue plus this action fits the budget, else the reason to show. MP is walked IN ORDER,
