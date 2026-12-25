@@ -63,3 +63,26 @@ func test_plants_stand_on_grass_and_off_the_roads() -> void:
 	for p in _plants():
 		var cell := Vector2i(floori(p.position.x / 32.0), int(p.position.y / 32.0) - 1)
 		assert_true(str(_v._map_rows[cell.y])[cell.x] in "gf.", "%s at %s stands on grass" % [p.get_meta("plant"), str(cell)])
+
+
+## People on their rounds: a bush on the line stops them, a crown in front of it swallows them again and again.
+func test_every_round_is_free_and_in_the_open() -> void:
+	var walked := 0
+	for n in _v.npcs.get_children():
+		if not n.has_method("get_patrol"):
+			continue
+		var line: Array = n.get_patrol()
+		for i in line.size():
+			var from: Vector2 = line[i]
+			var to: Vector2 = line[(i + 1) % line.size()]
+			for t in 41:
+				var at: Vector2 = from.lerp(to, t / 40.0)
+				walked += 1
+				if _v._prop_blocked.has(Vector2i((at / 32.0).floor())):
+					assert_true(false, "%s walks into something at %s" % [n.npc_name, str(at)])
+					break
+				var hidden := _plants().filter(func(p): return at.y < p.position.y and _picture(p).has_point(at + Vector2(0, -8)))
+				if not hidden.is_empty():
+					assert_true(false, "%s vanishes behind a %s at %s" % [n.npc_name, hidden[0].get_meta("plant"), str(at)])
+					break
+	assert_gt(walked, 400, "control: the rounds were walked")
