@@ -80,6 +80,12 @@ const cases = {
     const p = page((k, n, no) => (k === 'end' && no === 1 ? 'UnknownError' : '')); p.save(1, 'old'); await wait(3); p.save(2, 'new'); await wait(80);
     return p.text() === 'new';
   },
+  async 'quick writes to one file end with the newest'() {
+    const p = page((k, n, no) => (k === 'end' && no % 3 === 0 ? 'UnknownError' : ''));  // every third one breaks and is retried
+    for (let i = 1; i <= 20; i++) { p.save(i, 'v' + i); if (i % 4 === 0) await wait(2); }
+    await wait(200);
+    return p.text() === 'v20' && p.said.length === 20 && p.said.every((s) => s[1]);
+  },
   async 'a deleted save stays deleted'() {
     const p = page(); p.save(1, 'x'); await wait(30); p.win.cowirSaves.forget(PATH); await wait(600);
     return p.text() === null;

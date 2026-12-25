@@ -90,3 +90,38 @@ func test_the_caption_stays_clear_of_a_wrapped_round_line() -> void:
 			assert_lt(r.position.y, SCREEN.y * 0.3, "at %.2f it stays at the top of the field" % s)
 	strip.visible = false
 	assert_lt((_banner("dolce", 1.0)["rect"] as Rect2).position.y, 100.0, "with no round line showing it takes the usual top spot")
+
+
+## At 200% "Sforza the shaggy goat plays the guitar!" ended under the PARTY panel (cowir-cutscenes 38737).
+func test_the_caption_keeps_off_both_side_panels() -> void:
+	var ui := Control.new()
+	ui.name = "UI"
+	_scene.add_child(ui)
+	var foes := Panel.new()
+	foes.name = "EnemyStatusPanel"
+	ui.add_child(foes)
+	var party := Panel.new()
+	party.name = "PartyStatusPanel"
+	ui.add_child(party)
+	foes.position = Vector2(5, 60)
+	foes.size = Vector2(200, 300)
+	var moved := 0
+	var wrapped := 0
+	for party_x in [1080.0, 993.0, 700.0]:
+		party.position = Vector2(party_x, 30)
+		party.size = Vector2(SCREEN.x - party_x, 600)
+		for s in _presets():
+			for id in MuseSystem.roster():
+				var b := _banner(str(id), float(s))
+				assert_false(b.is_empty(), "CONTROL: %s built a banner at %.2f" % [id, s])
+				if b.is_empty():
+					continue
+				var r: Rect2 = b["rect"]
+				assert_gte(r.position.x, foes.get_rect().end.x, "at %.2f %s's caption starts right of the enemy panel" % [s, id])
+				assert_lte(r.end.x, party_x, "at %.2f %s's caption ends left of the party panel at %d" % [s, id, int(party_x)])
+				if absf(r.get_center().x - SCREEN.x * 0.5) > 1.0:
+					moved += 1
+				if r.size.y > float(b["px"]) * 2.5 + 20.0:
+					wrapped += 1
+	assert_gt(moved, 0, "CONTROL: some caption had to move")
+	assert_gt(wrapped, 0, "CONTROL: some caption had to wrap")

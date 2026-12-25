@@ -67,9 +67,7 @@ func test_text_scale_scaled_is_static() -> void:
 
 
 func test_text_scale_floors_at_1() -> void:
-	var src := _read(TEXT_SCALE)
-	assert_true(src.contains("return max(1, int(round(float(base) * scale)))"),
-		"helper must floor at 1 (max(1, ...))")
+	assert_eq(TextScale.scaled(0), 1, "helper must floor at 1: a font size of 0 crashes the drawing")
 
 
 func test_text_scale_handles_missing_gamestate() -> void:

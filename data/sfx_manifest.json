@@ -13511,21 +13511,6 @@
       "whisper_score": 1.0,
       "gain_db": 0.3
     },
-    "boss_line_mordaine_13": {
-      "description": "Mordaine voiced line (cutscene world1_mordaine_defeat)",
-      "file": "assets/audio/sfx/boss_line_mordaine_13.ogg",
-      "speaker": "Mordaine",
-      "line": "...",
-      "spoken": "...",
-      "source_sha": "ab5df625bc76dbd4",
-      "voice": "Chatterbox clone of VCTK p225 (Southern England), reference -1 st formants shifted, voice_refs/mordaine.wav (CC BY 4.0)",
-      "voice_gender": "female",
-      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.45 cfg 0.5",
-      "seed": 42,
-      "whisper_heard": "Mm-hmm",
-      "whisper_score": 0.0,
-      "gain_db": 0.3
-    },
     "boss_line_mordaine_14": {
       "description": "Mordaine voiced line (cutscene world1_mordaine_intro)",
       "file": "assets/audio/sfx/boss_line_mordaine_14.ogg",
@@ -15894,11 +15879,11 @@
       "source_sha": "e200486b64bac106",
       "voice": "Chatterbox clone of VCTK p232 (Southern England), reference -4 st formants shifted, voice_refs/umbraxis.wav (CC BY 4.0)",
       "voice_gender": "male",
-      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.4 cfg 0.5 · leading/trailing silence trimmed",
-      "seed": 7,
-      "whisper_heard": "Que nullified.",
-      "whisper_score": 0.67,
-      "gain_db": 1.1
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.4 cfg 0.5",
+      "seed": 1,
+      "whisper_heard": "Nullified.",
+      "whisper_score": 1.0,
+      "gain_db": -1.1
     },
     "boss_line_shadow_dragon_bark_party_wipe_1": {
       "description": "Umbraxis battle bark (party_wipe, data/boss_barks.json)",
@@ -43720,15 +43705,15 @@
       "file": "assets/audio/sfx/boss_line_voltharion_47.ogg",
       "speaker": "Voltharion",
       "line": "No-hesitation-no-menu-lag-PURE-uptime! I-could-KISS-your-rule-table!",
-      "spoken": "No hesitation no menu lag pure uptime! I could kiss your rule table!",
-      "source_sha": "c60dd0cfacc6b7ca",
+      "spoken": "No hesitation! No menu lag! Pure uptime! I could kiss your rule table!",
+      "source_sha": "b3b2930e654e7356",
       "voice": "Chatterbox clone of VCTK p243 (London), reference +2 st formants shifted, voice_refs/voltharion.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.95 cfg 0.3",
       "seed": 42,
-      "whisper_heard": "No hesitation, no menu, like pure uptime. I could kiss your rule table!",
-      "whisper_score": 0.923,
-      "gain_db": 0.2
+      "whisper_heard": "No hesitation. No menu lag. Pure uptime. I could kiss your rule table.",
+      "whisper_score": 1.0,
+      "gain_db": 1.9
     },
     "boss_line_voltharion_48": {
       "description": "Voltharion voiced line (boss_dialogue.voltharion.automation_lines)",

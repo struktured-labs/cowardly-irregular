@@ -16,6 +16,100 @@
       "name": "Kneeling Knight",
       "text": "A stone knight kneels, sword sheathed. The plaque reads: 'He sheathed his sword once, and the kingdom survived one more day. That is all we ask of statues: a day.'"
     },
+    "harmonia_inn_notice": {
+      "world": 1,
+      "scene": "harmonia_village",
+      "prop": "notice",
+      "name": "Notice on the Inn Door",
+      "text": "'ABLE PERSONS WANTED. Report to Elder Theron, the square. Bring your own weapon.' Somebody has underlined 'able'. Somebody else has added a question mark.",
+      "after": [
+        {
+          "flag": "chapter1_complete",
+          "text": "'ABLE PERSONS WANTED.' Underneath, in a different hand: 'Found some.' Under that, in a third: 'We'll see.'"
+        },
+        {
+          "flag": "rat_king_defeated",
+          "text": "The notice is still up. Every line of it has been crossed out except your names, which somebody has spelled five different ways, all wrong."
+        }
+      ]
+    },
+    "harmonia_market_prices": {
+      "world": 1,
+      "scene": "harmonia_village",
+      "prop": "stall",
+      "name": "Market Stall",
+      "text": "Turnips, a copper. Onions, a copper. Eggs, ask Aldwick. Below that, chalked fresh: 'No deliveries from the north road until further notice.' The date beside it is three weeks old.",
+      "after": [
+        {
+          "flag": "rat_king_defeated",
+          "text": "Turnips, a copper. Onions, a copper. Cheese, half price: 'We have a great deal of cheese. Do not ask.'"
+        }
+      ]
+    },
+    "harmonia_grut_stall": {
+      "world": 1,
+      "scene": "harmonia_village",
+      "prop": "stall",
+      "name": "Empty Stall",
+      "text": "A sign in very large letters: 'GRUT. AUTHENTIC HERO SUPPLIES. BACK SOON.' There is nothing on the counter but a pot with a price tag. The tag says 'crown'."
+    },
+    "harmonia_broken_cart": {
+      "world": 1,
+      "scene": "harmonia_village",
+      "prop": "cart",
+      "name": "Marta's Cart",
+      "text": "One wheel is new. The other three have been chewed. The delivery slip is made out to the Sleepy Slime Inn, for eleven sacks of oats. There are four, and one is moving.",
+      "after": [
+        {
+          "flag": "rat_king_defeated",
+          "text": "Four good wheels and eleven sacks of oats, all of them holding still. Someone has tied a ribbon on the handle. Nobody will admit to it."
+        }
+      ]
+    },
+    "harmonia_north_ridge": {
+      "world": 1,
+      "scene": "harmonia_village",
+      "prop": "view",
+      "name": "The North Ridge",
+      "text": "Past the hedge and the treeline there is a bare ridge. Ask anyone in Harmonia and they will tell you it is empty. They all use that word, and they all say it a little too quickly.",
+      "after": [
+        {
+          "flag": "castle_harmonia_revealed",
+          "text": "There is a castle on the ridge. It looks as if it has been there for four hundred years. Yesterday it had not."
+        },
+        {
+          "flag": "world1_mordaine_defeated",
+          "text": "The castle is still there. Every window is lit. It is the first time anyone in Harmonia has seen smoke from its chimneys."
+        }
+      ]
+    },
+    "harmonia_green_house": {
+      "world": 1,
+      "scene": "harmonia_village",
+      "prop": "door",
+      "name": "The Green House",
+      "text": "Somebody is humming inside. Nobody answers. When you stop knocking, the humming goes back to the start of the tune."
+    },
+    "cartographer_rejected_drafts": {
+      "world": 1,
+      "scene": "harmonia_cartographer",
+      "prop": "scrolls",
+      "name": "Rejected Drafts",
+      "text": "Old maps, rolled and labelled. 'Too big.' 'Too small.' 'Correct, but nobody believed it.' The last one says 'North ridge', and under that: 'EMPTY. (I was told to write that.)'",
+      "after": [
+        {
+          "flag": "castle_harmonia_revealed",
+          "text": "The map marked 'North ridge' has been taken out and unrolled. Someone has crossed out EMPTY so hard that the pen went through."
+        }
+      ]
+    },
+    "cartographer_drawing_table": {
+      "world": 1,
+      "scene": "harmonia_cartographer",
+      "prop": "table",
+      "name": "Drawing Table",
+      "text": "A half-inked road, a ruler, a cup of tea with a skin on it. Wendel has marked the ruler in units of his own. The first is 'here'. The last is 'still walking'."
+    },
     "eldertree_gravestone": {
       "world": 1,
       "scene": "eldertree_village",

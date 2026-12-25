@@ -11,6 +11,8 @@ enum Dir { DOWN = 0, LEFT = 1, RIGHT = 2, UP = 3 }
 const FRAME_SIZE: int = 32
 const MONSTER_SHEET: String = "res://assets/sprites/monsters/overworld/%s.png"
 const MONSTER_HEIGHT_PX: float = 64.0
+## A drawn kneeling pose at map size (one frame, facing as the standing figure looks down-screen). Whoever has none sinks as before.
+const KNEEL_SHEET: String = "res://assets/sprites/monsters/overworld/kneel/%s.png"
 const BUBBLE_MAX_WIDTH: float = 128.0
 const WALK_FRAMES: int = 4
 ## Seconds per walk frame AT THE DEFAULT SPEED. Kept as the anchor rather than the rule: the rule is
@@ -62,6 +64,9 @@ var _shake_tween: Tween = null
 const KNEEL_DEPTH: float = 0.25
 ## 0 standing, 1 down on one knee: the feet sink out of the frame and the body lowers onto them.
 var _kneel: float = 0.0
+var _kneel_pose: Texture2D = null
+var _kneel_mirrored_when: int = Dir.LEFT
+var _stand_scale: Vector2 = Vector2.ONE
 
 
 ## spec: {kind:"party"|"npc"|"monster", job|archetype|monster:String, facing:String}
@@ -90,9 +95,23 @@ static func build(id: String, spec: Dictionary) -> CutsceneActor:
 		a._build_placeholder()
 	if str(spec.get("kind", "npc")) == "monster":
 		a._sprite.scale = Vector2.ONE * (MONSTER_HEIGHT_PX / float(a._frame_px))
+		a._stand_scale = a._sprite.scale
+		var pose: String = KNEEL_SHEET % str(spec.get("monster", ""))
+		if ResourceLoader.exists(pose):
+			a._kneel_pose = load(pose)
+			var row: Dictionary = SpriteList.at("res://data/sprite_manifest.json").get("monster_sheets", {}).get(str(spec.get("monster", "")), {})
+			a._kneel_mirrored_when = Dir.RIGHT if str(row.get("drawn_facing", "right")) == "left" else Dir.LEFT
 	a.set_facing_name(str(spec.get("facing", "down")))
 	a.z_index = 5
+	if Mode7Overlay.is_active:
+		a.stand_up_on_the_tilt()
 	return a
+
+
+## On a tilted overworld the shader smears a flat figure across the ground: be drawn upright, as tall as the drawn player.
+func stand_up_on_the_tilt() -> void:
+	set_meta(Mode7Overlay.BILLBOARD_PERSON, true)
+	add_to_group(Mode7Overlay.BILLBOARD_GROUP)
 
 
 ## A party member's walk sheet as worn in `world` (-1: the world the player is in).
@@ -185,6 +204,14 @@ func _process(delta: float) -> void:
 
 
 func _apply_kneel() -> void:
+	if _kneel_pose != null:
+		var down: bool = _kneel >= 0.5
+		_sprite.region_enabled = false
+		_sprite.offset = Vector2.ZERO
+		_sprite.scale = Vector2.ONE if down else _stand_scale
+		_sprite.texture = _kneel_pose if down else _frames.get("%d_%d" % [_facing, _anim_frame])
+		_sprite.flip_h = down and _facing == _kneel_mirrored_when
+		return
 	var hidden: float = float(_frame_px) * KNEEL_DEPTH * _kneel
 	_sprite.region_enabled = _kneel > 0.0
 	_sprite.region_rect = Rect2(0.0, 0.0, _frame_px, float(_frame_px) - hidden)

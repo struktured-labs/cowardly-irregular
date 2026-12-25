@@ -72,6 +72,16 @@
       "duration": 0.3
     },
     {
+      "type": "show_figure",
+      "monster": "rogue_lockward",
+      "at": [
+        0.28,
+        0.62
+      ],
+      "scale": 1,
+      "appear": 0.6
+    },
+    {
       "type": "dialogue",
       "lines": [
         {
@@ -102,6 +112,16 @@
       "type": "stop_music"
     },
     {
+      "type": "show_figure",
+      "monster": "rogue_lockward",
+      "pose": "dead",
+      "at": [
+        0.28,
+        0.62
+      ],
+      "scale": 1
+    },
+    {
       "type": "play_sfx",
       "sfx": "spotlight_rogue_victory"
     },
@@ -112,6 +132,11 @@
     {
       "type": "narration",
       "text": "The Lockward went still where it stood, then folded — the same folding, run backward — and was, again, part of the alcove. It looked like a piece of the wall. Someone had built it to."
+    },
+    {
+      "type": "hide_prop",
+      "prop": "rogue_lockward",
+      "fade": 0.8
     },
     {
       "type": "wait",

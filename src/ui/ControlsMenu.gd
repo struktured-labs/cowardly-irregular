@@ -1256,6 +1256,7 @@ func _append_user_mapping(mapping: String) -> bool:
 		push_warning("[ControlsMenu] Could not move %s into place (error %d) — the previous mappings are intact and the new one applies to this session only." % [staged, err])
 		DirAccess.remove_absolute(staged)
 		return false
+	WebSaveStore.keep(path)
 	return true
 
 
