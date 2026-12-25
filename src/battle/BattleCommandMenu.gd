@@ -200,6 +200,8 @@ func show_win98_command_menu(combatant: Combatant) -> void:
 	var floor_y: float = _scene.menu_floor_y() if _scene.has_method("menu_floor_y") else viewport_size.y - 10.0
 	_scene.active_win98_menu.screen_floor_y = floor_y
 	_scene.add_child(_scene.active_win98_menu)
+	_scene.active_win98_menu.aim_of_row = aims_of
+	_scene.active_win98_menu.targets_hovered.connect(_on_targets_hovered)
 	_scene.active_win98_menu.setup(combatant.combatant_name, menu_items, menu_pos, job_id)
 	# The front rank stands in the menu's column since the two-rank layout: never cover the one choosing (struktured 2026-11-01).
 	var actor_rect := actor_rect_for_menu(sprite, combatant_idx)
@@ -1239,6 +1241,47 @@ static func menu_width_left_of(actor: Rect2, menu: Rect2) -> int:
 
 
 ## Where party member i is standing for the target box: home, or stepped out if it is their selection turn. ZERO = no sprite.
+## Who a command row would land on, for the frames on the field and the lit panels. Empty for a row that picks nobody.
+func aims_of(item: Dictionary) -> Array:
+	var data = item.get("data", null)
+	if not (data is Dictionary):
+		return []
+	var kind := str(data.get("target_type", ""))
+	if data.has("target_idx"):
+		return _aims_on("ally" if kind in ["ally", "dead_ally"] else "enemy", int(data["target_idx"]))
+	if bool(data.get("target_all", false)):
+		return _aims_on(kind)
+	match str(JobSystem.get_ability(str(data["ability_id"])).get("target_type", "")) if data.has("ability_id") else "":
+		"all_enemies":
+			return _aims_on("enemy")
+		"all_allies":
+			return _aims_on("ally")
+	return []
+
+
+## One fighter of a side, or with no index everyone living on it.
+func _aims_on(side: String, only: int = -1) -> Array:
+	var out: Array = []
+	var fighters: Array = _scene.party_members if side == "ally" else _scene.test_enemies
+	for i in fighters.size():
+		var who = fighters[i]
+		if not is_instance_valid(who) or (only >= 0 and i != only) or (only < 0 and not who.is_alive):
+			continue
+		var pos := Vector2.ZERO
+		if side == "ally":
+			pos = _ally_target_pos(i)
+		elif i < _scene.enemy_sprite_nodes.size() and is_instance_valid(_scene.enemy_sprite_nodes[i]):
+			var s = _scene.enemy_sprite_nodes[i]
+			pos = s.get_meta("home_position", s.global_position)
+		out.append({"who": who, "side": side, "pos": pos})
+	return out
+
+
+func _on_targets_hovered(aims: Array) -> void:
+	if is_instance_valid(_scene) and _scene._ui_manager:
+		_scene._ui_manager.mark_targets(aims.map(func(a): return a["who"]))
+
+
 func _ally_target_pos(i: int) -> Vector2:
 	if i < 0 or i >= _scene.party_sprite_nodes.size():
 		return Vector2.ZERO

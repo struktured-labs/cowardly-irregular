@@ -20,6 +20,12 @@ signal queue_changed(count: int, max_size: int)
 signal auto_hold_editor_requested(combatant: Variant)
 ## A row that is not a queued action (the battle Formation cycle). The menu and any real queue stay.
 signal turnless_row_activated(item_id: String, item_data: Variant)
+## Root only: who the cursor's row would land on, as [{who, side, pos}]; empty once nothing is aimed at.
+signal targets_hovered(aims: Array)
+## Root only: row -> that list. The battle supplies it; a shop has none.
+var aim_of_row: Callable
+var _last_aim: Array = []
+var _aimed_by: Win98Menu = null
 
 
 ## Get currently selected item ID (for hold detection)
@@ -421,8 +427,67 @@ func _add_target_highlight_to_parent() -> void:
 		get_parent().add_child(_target_highlight)
 
 
+func _announce_aim(aims: Array) -> void:
+	var root := _get_root_menu()
+	root._aimed_by = self if not aims.is_empty() else null
+	var who: Array = aims.map(func(a): return a["who"])
+	if who == root._last_aim:
+		return
+	root._last_aim = who
+	root.targets_hovered.emit(aims)
+
+
+func _aims_of(item: Dictionary) -> Array:
+	var root := _get_root_menu()
+	return root.aim_of_row.call(item) if root.aim_of_row.is_valid() else []
+
+
+## The row that takes everyone (battle's one-or-all spells), or -1.
+func _everyone_index() -> int:
+	for i in menu_items.size():
+		var data = menu_items[i].get("data", null)
+		if data is Dictionary and bool(data.get("target_all", false)):
+			return i
+	return -1
+
+
+## Left/Right flips One and All here. Not where those directions already have a job: a remote's Right, or the Left/Right Confirm setting.
+func _can_flip() -> bool:
+	return battle_mode and _everyone_index() >= 0 and menu_items.size() > 1 and not _left_right_confirm_enabled() and not remote_only()
+
+
+var _one_index: int = -1
+
+
+func _flip_one_and_all() -> void:
+	var all := _everyone_index()
+	if selected_index != all:
+		_one_index = selected_index
+		selected_index = all
+	else:
+		selected_index = _one_index if _one_index >= 0 and _one_index < menu_items.size() and _one_index != all else _opening_index()
+	_play_move_sound()
+	_update_selection()
+
+
+## One more frame of the same shape around every other target.
+func _frame_everyone(spots: Array) -> void:
+	_build_target_highlight_box(spots[0])
+	var frame: Node = _target_highlight.duplicate(0)
+	for spot in spots.slice(1):
+		var more: Control = frame.duplicate(0)
+		more.visible = true
+		more.modulate = Color.WHITE
+		more.position = spot - spots[0]
+		_target_highlight.add_child(more)
+	frame.free()
+	_target_highlight.visible = true
+
+
 func _update_target_highlight() -> void:
 	"""Update target highlight rectangle around selected target"""
+	if not (submenu and is_instance_valid(submenu)):
+		_announce_aim(_aims_of(menu_items[selected_index]) if selected_index >= 0 and selected_index < menu_items.size() else [])
 	if not _target_highlight or not is_instance_valid(_target_highlight):
 		return
 
@@ -439,6 +504,14 @@ func _update_target_highlight() -> void:
 	var target_pos = Vector2.ZERO
 	if item_data is Dictionary and item_data.has("target_pos"):
 		target_pos = item_data.get("target_pos", Vector2.ZERO)
+
+	if item_data is Dictionary and bool(item_data.get("target_all", false)):
+		var spots: Array = _aims_of(item).map(func(a): return a["pos"]).filter(func(p): return p != Vector2.ZERO)
+		if not spots.is_empty():
+			_pending_target_pos = spots[0]
+			_frame_everyone(spots)
+			_set_chain_dim(true)
+			return
 
 	if target_pos == Vector2.ZERO:
 		_target_highlight.visible = false
@@ -847,6 +920,9 @@ func _opening_index() -> int:
 		## confirm through the first menu autobattled (demo playthrough 2026-11-03). Still reachable by moving.
 		if bool(item.get("skip_default", false)):
 			continue
+		var data = item.get("data", null)
+		if data is Dictionary and bool(data.get("target_all", false)):
+			continue  # a one-or-all spell opens on one target
 		if not have_fallback:
 			fallback = i
 			have_fallback = true
@@ -1796,6 +1872,9 @@ func _open_submenu(parent_index: int, item: Dictionary) -> void:
 		var remembered_item = root._submenu_memory[item_id]
 		submenu.set_command_memory(remembered_item, root._submenu_memory)
 
+	if submenu._everyone_index() >= 0:
+		_update_hint_bar()
+
 	# Animate slide and fade in - multiply by time_scale for consistent speed
 	var tween = create_tween()
 	tween.set_parallel(true)
@@ -1893,6 +1972,11 @@ func force_close() -> void:
 
 func _cleanup_target_highlight() -> void:
 	"""Remove target highlight from scene"""
+	var root := _get_root_menu()
+	if root._aimed_by == self:
+		_announce_aim([])
+	if parent_menu and _everyone_index() >= 0:
+		root._update_hint_bar.call_deferred()
 	_set_chain_dim(false)
 	if _target_pulse_tween and _target_pulse_tween.is_valid():
 		_target_pulse_tween.kill()
@@ -2833,7 +2917,13 @@ func _update_hint_bar() -> void:
 		return
 	var root = _get_root_menu()
 	var n: int = root._queued_actions.size()
-	if n > 0:
+	var front: Win98Menu = root
+	while front.submenu and is_instance_valid(front.submenu) and not front.submenu.is_queued_for_deletion():
+		front = front.submenu
+	if front._can_flip() and not RealPads.touch_only():
+		label.text = "◀ ▶ One / All  ·  %s Choose  ·  %s Queue  ·  %s Back%s" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("battle_advance"),
+			InputProfileManager.hint_for_action("ui_cancel"), "  ·  queued %d/%d" % [n, root._max_queue_size] if n > 0 else ""]
+	elif n > 0:
 		# struktured 2026-09-10: "if you OVER advanced and just want to commit your choices, there
 		# should be one button to do that — otherwise you have to cancel and reselect, its awkward."
 		# The button exists and is HOLD L. It was advertised nowhere, and the row that WAS advertised
@@ -3149,6 +3239,10 @@ func _input(event: InputEvent) -> void:
 
 	elif battle_mode and KeyLabel.remote_pressed(event, KEY_RIGHT):
 		_handle_advance_input()
+		get_viewport().set_input_as_handled()
+
+	elif (nav == "ui_left" or nav == "ui_right") and _can_flip():
+		_flip_one_and_all()
 		get_viewport().set_input_as_handled()
 
 	# Left confirms and Right goes back on a left-expanding menu, swapped if it expands right. Off unless opted in; the press is still consumed.

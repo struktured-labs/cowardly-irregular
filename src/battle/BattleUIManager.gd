@@ -303,6 +303,34 @@ func _ensure_party_status_boxes() -> void:
 		_party_status_boxes.append(box)
 
 
+## Who the target cursor is on. Their panels light up (struktured 2026-12-25): a pale fill, two rules and an arrowhead, so it does not rest on colour.
+var _aimed_at: Array = []
+const AIM_FILL := Color(1.0, 1.0, 1.0, 0.16)
+const AIM_LINE := Color(1.0, 0.95, 0.55)
+
+
+func mark_targets(who: Array) -> void:
+	_aimed_at = who
+	for box in _party_status_boxes + _enemy_status_boxes:
+		if is_instance_valid(box):
+			box.queue_redraw()
+	var scroll := _enemy_scroll()
+	for box in _enemy_status_boxes:
+		if scroll != null and is_instance_valid(box) and box.has_meta("panel_enemy") and box.get_meta("panel_enemy") in who:
+			_ensure_enemy_box_visible.call_deferred(scroll, box)
+			return
+
+
+func _draw_aim(box: Control, who: Combatant) -> void:
+	if not (who in _aimed_at):
+		return
+	box.draw_rect(Rect2(Vector2.ZERO, box.size), AIM_FILL)
+	box.draw_rect(Rect2(0, 0, box.size.x, 2), AIM_LINE)
+	box.draw_rect(Rect2(0, box.size.y - 2, box.size.x, 2), AIM_LINE)
+	var h: float = minf(TextScale.scaled(8), box.size.y / 3.0)
+	box.draw_colored_polygon(PackedVector2Array([Vector2(box.size.x, 3), Vector2(box.size.x, 3 + h * 2.0), Vector2(box.size.x - h, 3 + h)]), AIM_LINE)
+
+
 func _create_character_status_box(idx: int, member: Combatant) -> VBoxContainer:
 	"""Create a status box for a party member.
 
@@ -325,6 +353,7 @@ func _create_character_status_box(idx: int, member: Combatant) -> VBoxContainer:
 	mp_bar_h = bar_height_for_text(mp_bar_h, MP_NUMBER_PX)
 	var box = VBoxContainer.new()
 	box.name = "Character%d" % (idx + 1)
+	box.draw.connect(_draw_aim.bind(box, member))
 
 	# Header row with portrait and name
 	var header = HBoxContainer.new()
@@ -1038,6 +1067,7 @@ func _create_enemy_status_box(idx: int, enemy: Combatant) -> VBoxContainer:
 	"""Create a status box for an enemy"""
 	var box = VBoxContainer.new()
 	box.name = "Enemy%d" % (idx + 1)
+	box.draw.connect(_draw_aim.bind(box, enemy))
 
 	# Name label
 	var name_label = RichTextLabel.new()
