@@ -6,8 +6,8 @@ extends GutTest
 const VP := Vector2(1280, 720)
 const STEP := 4.0
 const REACH := 700.0
-## The ground itself moves up to about 9 px a frame at the bottom of the screen at this pace.
-const MOST_PX := 14.0
+## At this pace the ground itself moves at most 7.8 px a frame, just below the screen; a swap of drawings was 55 px or more.
+const MOST_PX := 10.0
 const FAINT := 0.15
 
 
