@@ -217,3 +217,25 @@ func test_an_untouched_pad_does_not_take_the_remotes_buttons() -> void:
 	m._input(ev)
 	assert_eq(m.get_queue_count(), 1, "the very first Right queues")
 	assert_string_contains(Win98Menu.hint_text(), "[Right] Advance")
+
+
+## Back stops Auto during the fight. The line under an all-Auto fight named only the menu's buttons, and no menu ever opened.
+func test_the_line_under_an_auto_fight_says_how_to_stop_it() -> void:
+	var hero := Combatant.new()
+	hero.initialize({"name": "Zz Probe", "max_hp": 10, "max_mp": 0, "attack": 1, "defense": 1, "magic": 1, "speed": 1})
+	add_child_autofree(hero)
+	var party: Array = BattleManager.player_party.duplicate()
+	var flags: Dictionary = AutobattleSystem.autobattle_enabled.duplicate()
+	BattleManager.player_party.assign([hero])
+	AutobattleSystem.autobattle_enabled = {"someone_else": true}
+	var by_hand := Win98Menu.idle_hint_text()
+	AutobattleSystem.autobattle_enabled = {"zz_probe": true}
+	var on_auto := Win98Menu.idle_hint_text()
+	KeyLabel.tv_remote = false
+	var on_a_desktop := Win98Menu.idle_hint_text()
+	var menu_line := Win98Menu.hint_text()
+	BattleManager.player_party.assign(party)
+	AutobattleSystem.autobattle_enabled = flags
+	assert_string_contains(by_hand, "[Right] Advance", "nobody in this party is on Auto")
+	assert_eq(on_auto, "[Back] Stop Auto and choose for yourself")
+	assert_eq(on_a_desktop, menu_line, "a desktop's line is unchanged")

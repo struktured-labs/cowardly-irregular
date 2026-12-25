@@ -380,7 +380,7 @@ func _exit_tree() -> void:
 	if parent_menu == null:
 		var label := _find_hint_label()
 		if label != null:
-			label.text = hint_text()
+			label.text = idle_hint_text()
 
 
 func _setup_timers() -> void:
@@ -2701,6 +2701,13 @@ static func remote_only() -> bool:
 
 ## What a remote calls Advance in battle. Not a KeyLabel name: elsewhere battle_advance pages, and Right does not.
 const REMOTE_ADVANCE := "Right"
+
+
+## The bar while no menu is open. Back already takes the turn over from Auto, but the line named only the menu's buttons.
+static func idle_hint_text() -> String:
+	if remote_only() and BattleManager.player_party.any(func(m): return is_instance_valid(m) and AutobattleSystem.is_autobattle_enabled(m.combatant_name.to_lower().replace(" ", "_"))):
+		return "[%s] Stop Auto and choose for yourself" % KeyLabel.first_key("ui_cancel", "Back")
+	return hint_text()
 
 
 static func hint_text() -> String:
