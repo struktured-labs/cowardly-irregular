@@ -1,7 +1,8 @@
 // Proves the web save path (src/save/WebSaveStore.gd) on a REAL web build in a headless browser.
 // Usage: PW_MODULE=file:///.../playwright/index.mjs node tools/web_save_browser_check.mjs URL [close=10] [only=name,name] [browser=chromium|firefox|webkit]
 // Exit 0 = every scenario held · 1 = one did not · 3 = one could not be judged (its control never happened).
-import { readFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 
 const playwright = await import(process.env.PW_MODULE || 'playwright');
 const url = process.argv[2];
@@ -15,6 +16,10 @@ const ROWS = [...readFileSync(new URL('../src/ui/OverworldMenu.gd', import.meta.
 const SAVE = ROWS.indexOf('save');
 const SETTINGS = ROWS.indexOf('settings');
 if (SAVE < 0 || SETTINGS < 0) throw new Error('the menu rows could not be read from OverworldMenu.gd');
+
+// The page around the game comes from a real local server: Chromium does not let a page answered by the test itself frame a local address.
+const outer = createServer((q, a) => { a.setHeader('Content-Type', 'text/html'); a.end(`<body style="margin:0"><iframe id="g" src="${url}/" allow="autoplay; fullscreen; gamepad" style="border:0;width:1280px;height:720px"></iframe>`); });
+await new Promise((up) => outer.listen(0, 'localhost', up));
 
 const NAME = opt.browser || 'chromium';
 if (!playwright[NAME] || !playwright[NAME].launch) { console.log(`no such browser: ${NAME}`); process.exit(2); }
@@ -74,18 +79,26 @@ class Game {
   async press(key, times = 1, gap = 250) {
     for (let i = 0; i < times; i++) { await this.page.keyboard.press(key); await this.page.waitForTimeout(gap); }
   }
-  async must(test, ms, what) { if (!await this.until(test, ms)) throw new Error(`setup: ${what}; last lines: ${this.lines.slice(-4).join(' | ').slice(0, 400)}`); }
+  async must(test, ms, what) { if (await this.until(test, ms)) return; await this.evidence(); throw new Error(`setup: ${what}; last lines: ${this.lines.slice(-4).join(' | ').slice(0, 400)}`); }
   // itch shows the game in a frame from another site; localhost framing 127.0.0.1 is that, and the browser keeps its storage apart.
   async frame() {
-    const outer = url.replace('127.0.0.1', 'localhost') + '/frame.html';
-    await this.page.route('**/frame.html', (r) => r.fulfill({ contentType: 'text/html',
-      body: `<body style="margin:0"><iframe id="g" src="${url}/" allow="autoplay; fullscreen; gamepad" style="border:0;width:1280px;height:720px"></iframe>` }));
-    await this.page.goto(outer);
+    await this.page.goto(`http://localhost:${outer.address().port}/`);
     await this.page.waitForSelector('#g');
-    await this.page.focus('#g');
     this.framed = true;
   }
-  async title() { await (this.framed ? this.frame() : this.page.goto(url)); await this.must(() => this.has('Showing title screen'), 90000, 'the title never came'); }
+  // Keys go to the game only once its own canvas has the focus, which a player gives it by clicking.
+  async title() {
+    await (this.framed ? this.frame() : this.page.goto(url));
+    await this.must(() => this.has('Showing title screen'), this.framed ? 240000 : 90000, 'the title never came');
+    if (!this.framed) return;
+    await this.page.focus('#g');
+    await this.page.frameLocator('#g').locator('canvas').focus();
+  }
+  // What a failed setup looked like: every console line, and a picture.
+  async evidence() {
+    writeFileSync(`${SHOTS}/${NAME}_failed.log`, this.lines.join('\n'));
+    await this.page.screenshot({ path: `${SHOTS}/${NAME}_failed.png`, timeout: 15000 }).catch(() => {});
+  }
   async newGame() {
     await this.title();
     for (let i = 0; i < 20 && !this.has('New Game selected'); i++) await this.press('Enter', 1, 2000);
@@ -304,6 +317,6 @@ for (const [name, run] of Object.entries(scenarios)) {
     else { failed++; console.log(`  FAIL  ${name}: ${e.message}`); }
   }
 }
-await browser.close();
+await browser.close(); outer.close();
 console.log(`[web-save-check] ${NAME}: ${failed} failed, ${open} not judged`);
 process.exit(failed ? 1 : open ? 3 : 0);
