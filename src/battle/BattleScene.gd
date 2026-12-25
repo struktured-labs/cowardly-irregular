@@ -10450,7 +10450,7 @@ func queued_action_display() -> Array:
 		return []
 	var out: Array = []
 	for e in menu.get_queued_actions():
-		out.append(AdvanceQueueCards.describe(e.get("data", {}), self))
+		out.append(AdvanceQueueCards.describe(e.get("data", {}), self, str(e.get("label", ""))))
 	return out
 
 
