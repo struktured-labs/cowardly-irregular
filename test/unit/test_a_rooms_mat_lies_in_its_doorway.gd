@@ -12,7 +12,7 @@ func test_the_nearest_gap_is_found() -> void:
 	assert_eq(BaseInteriorScript.gap_nearest("WWWW", 2.0), Vector2i(-1, -1), "a wall with no opening")
 
 
-## Judged by the bodies the player meets, not by the plan: under the mat it must be open from side to side.
+## Open to the body from side to side, and in the middle of the opening the player sees.
 func test_every_rooms_mat_lies_on_open_ground() -> void:
 	var judged := 0
 	var centred := 0
@@ -38,6 +38,8 @@ func test_every_rooms_mat_lies_on_open_ground() -> void:
 					if hit.collider is TileMapLayer or hit.collider is StaticBody2D:
 						walls.append(hit.collider.name)
 				assert_eq(walls, [], "%s: %s's mat lies on a wall at x %+d" % [f, e.name, int(dx)])
+			if not (room is BaseInterior):
+				continue
 			var rows: Array = room._get_layout()
 			if rows.is_empty() or floori(e.position.y / 32.0) != rows.size() - 1:
 				continue
@@ -47,12 +49,10 @@ func test_every_rooms_mat_lies_on_open_ground() -> void:
 	assert_gt(centred, 25, "control: and their doorways were measured")
 
 
-## Pixels from the door to the first wall on one side, bounded.
+## Pixels from the door to the first DRAWN wall tile on one side. Not the bodies: InteriorWalls clears those around wherever the door was put.
 func _open_ground(room: Node, door: Node2D, side: int) -> float:
-	for px in range(0, 160, 1):
-		var q := PhysicsPointQueryParameters2D.new()
-		q.position = door.global_position + Vector2(side * px, 0)
-		for hit in room.get_world_2d().direct_space_state.intersect_point(q, 8):
-			if hit.collider is TileMapLayer or hit.collider is StaticBody2D:
-				return float(px)
+	for px in range(1, 160):
+		var at: Vector2 = door.position + Vector2(side * (px - 0.5), 0)
+		if room.tilemap.get_cell_source_id(Vector2i((at / 32.0).floor())) != 0:
+			return float(px)
 	return 160.0
