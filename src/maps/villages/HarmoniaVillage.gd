@@ -1056,7 +1056,8 @@ func _set_the_little_things() -> void:
 		_add_prop(VillagePropScript.Kind.CART, Vector2i(35, 25))
 	if not road_is_safe:
 		_set_piece("cart_wheel", Rect2i(33, 27, 1, 1))
-	_set_piece("washing_line", Rect2i(18, 18, 3, 1))
+	# One row below the marks where the Fighter and the Cleric see the castle appear.
+	_set_piece("washing_line", Rect2i(18, 19, 3, 1))
 	_set_piece("bean_rows", Rect2i(8, 30, 3, 1))
 	_set_piece("inn_notice", Rect2i(8, 13, 2, 1), false, 22.0)
 	if ReadableProp._has_happened("world1_mordaine_defeated"):
@@ -1097,7 +1098,7 @@ func _setup_working_villagers(after_cave: bool, chancellor_gone: bool) -> void:
 		round_of_lamps, "young_man", "villager"))
 	for w in _WORKING_VILLAGERS:
 		_on_shift(false, _working_villager.bind(w, after_cave, chancellor_gone))
-	var hoop: Array[Vector2] = [Vector2(18 * TILE_SIZE, 19 * TILE_SIZE), Vector2(21 * TILE_SIZE, 19 * TILE_SIZE)]
+	var hoop: Array[Vector2] = [Vector2(19 * TILE_SIZE, 20 * TILE_SIZE), Vector2(22 * TILE_SIZE, 20 * TILE_SIZE)]
 	_on_shift(false, func(): return _with_a_hoop(_create_wandering_npc("Hoop Boy Wim", "child",
 		"I can go all the way there AND back. I've done it nine hundred times. Nobody's told me what it's for.", hoop, "child", "child")))
 

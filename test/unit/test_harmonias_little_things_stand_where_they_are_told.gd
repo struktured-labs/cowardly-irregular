@@ -96,3 +96,14 @@ func test_no_piece_hides_somebody_who_stands_still() -> void:
 		for n in v.npcs.get_children():
 			if n is Node2D and n.get("npc_name") != null and n.position.y < got[id].position.y:
 				assert_false(pic.has_point(n.position + Vector2(0, -8)), "%s stands in front of %s" % [id, str(n.npc_name)])
+
+
+## The staged reveal of the castle puts the party on the lawn's north edge: nothing drawn may stand in front of them.
+func test_nothing_is_drawn_over_the_marks_of_the_after_cave_scene() -> void:
+	var got := _pieces(_build(["rat_king_defeated"]))
+	assert_true(got.has("washing_line"), "control: the washing is out")
+	for mark in [Vector2(18.5, 16.5), Vector2(20, 16.5)]:
+		var body := Rect2(mark * T + Vector2(-16, -24), Vector2(32, 48))
+		for id in got:
+			var spr: Sprite2D = got[id].get_node("Sprite")
+			assert_false(Rect2(got[id].position + spr.position, spr.texture.get_size()).intersects(body), "%s covers a hero at %s" % [id, str(mark)])
