@@ -65,6 +65,7 @@ var buildings: Node2D
 var treasures: Node2D
 var props: Node2D
 var lighting: VillageLighting
+const HERO_LIGHT := Color(1.0, 0.90, 0.74)  ## smaller and dimmer than a street lamp: enough to find them on the lawn at night
 
 ## Spawn points (populated by subclass _generate_map)
 var spawn_points: Dictionary = {}
@@ -95,6 +96,8 @@ func _ready() -> void:
 	_add_ambient_walkers(_get_ambient_walkers())
 	_validate_placements()
 	_setup_player()
+	if lighting and player:
+		lighting.add_player_light(player, HERO_LIGHT, 88, 0.5)
 	_setup_camera()
 	_draw_painted_ground()
 	_setup_controller()
