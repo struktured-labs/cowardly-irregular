@@ -1756,12 +1756,17 @@ func portrait_art(portrait_type: String) -> Texture2D:
 	return null if tex == null or tex is ImageTexture else tex
 
 
+## The world the speakers' faces come from: the loader's own answer, unless the scene says its people belong to another.
+func current_world_suffix() -> String:
+	return HybridSpriteLoader.current_world_suffix() if people_of_world < 1 else HybridSpriteLoader.world_suffix(people_of_world)
+
+
 func _create_portrait(portrait_type: String) -> Texture2D:
 	# Try loading artist sprite portrait first (hand-crafted bust art)
 	var sprite_path = PORTRAIT_SPRITES.get(portrait_type, "")
 	if sprite_path != "":
 		# Must stay ABOVE the base load below, or that rung returns first and this never runs
-		var _pw := HybridSpriteLoader.world_suffix(people_of_world)
+		var _pw := current_world_suffix()
 		if _pw != "" and _pw != "medieval":
 			var variant: String = sprite_path.get_basename() + "_" + _pw + ".png"
 			if _portrait_cache.has(variant):
@@ -1886,7 +1891,7 @@ func _create_bust_from_job_sheet(job_id: String) -> Texture2D:
 	if job_id.is_empty():
 		return null
 	# Suffix in the cache key, or a world transition serves the previous world's face forever.
-	var _bust_w := HybridSpriteLoader.world_suffix(people_of_world)
+	var _bust_w := current_world_suffix()
 	var cache_key := "bust:%s:%s" % [job_id, _bust_w]
 	if _portrait_cache.has(cache_key):
 		return _portrait_cache[cache_key]
@@ -1920,7 +1925,7 @@ func _create_bust_from_job_sheet(job_id: String) -> Texture2D:
 func _create_bust_from_monster_sheet(monster_id: String) -> Texture2D:
 	if monster_id.is_empty():
 		return null
-	var suffix := HybridSpriteLoader.world_suffix(people_of_world)
+	var suffix := current_world_suffix()
 	var cache_key := "mbust:%s:%s" % [monster_id, suffix]
 	if _portrait_cache.has(cache_key):
 		return _portrait_cache[cache_key]
