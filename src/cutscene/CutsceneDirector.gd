@@ -387,7 +387,7 @@ func play_cutscene(cutscene_id: String, replay: bool = false) -> void:
 	if _skip_label:
 		_skip_label.text = skip_prompt_text()  # re-resolved per scene: a pad plugged in after boot changes the answer
 	_current_world = data.get("world", 0)
-	_people_of_world = int(data.get("people_of_world", -1))
+	_people_of_world = _whose_names(data)
 	visible = true
 	TutorialHints.hold_for(self)
 
@@ -465,7 +465,7 @@ func play_cutscene_from_data(cutscene_id: String, data: Dictionary, replay: bool
 	if _skip_label:
 		_skip_label.text = skip_prompt_text()  # re-resolved per scene: a pad plugged in after boot changes the answer
 	_current_world = data.get("world", 0)
-	_people_of_world = int(data.get("people_of_world", -1))
+	_people_of_world = _whose_names(data)
 	visible = true
 	TutorialHints.hold_for(self)
 
@@ -1068,6 +1068,11 @@ func _armed_bed() -> Dictionary:
 	if SoundManager and SoundManager.has_method("armed_area_state"):
 		return SoundManager.armed_area_state()
 	return {}
+
+
+## A scene that plays as it happens speaks as the world underfoot, unless it says otherwise. The Theater plays one long after, from any world, so there the scene's own world decides.
+func _whose_names(data: Dictionary) -> int:
+	return int(data.get("people_of_world", data.get("world", -1) if _replay else -1))
 
 
 func _take_the_owed_bed(data: Dictionary) -> void:
