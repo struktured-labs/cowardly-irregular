@@ -59,6 +59,23 @@ func _settled(cave: DragonCave) -> bool:
 	return false
 
 
+## Put the player on a cell with the stairs held, so standing on U asks about the gate and not about the stair.
+func _stand_on(cave: DragonCave, cell: Vector2i) -> void:
+	cave._transitioning = true
+	cave.player.teleport(_px(cell))
+	await _frames(4)
+
+
+## West with real collision until past `x`, bounded. Returns whether they got there.
+func _walks_west_past(cave: DragonCave, x: float) -> bool:
+	for _i in 90:
+		await get_tree().physics_frame
+		cave.player.move_and_collide(Vector2(-2, 0))
+		if cave.player.position.x < x:
+			return true
+	return false
+
+
 func test_the_floor_is_the_one_this_file_describes() -> void:
 	var rows: Array = _cave_on(FIRE, FLOOR).floor_layouts[FLOOR]
 	assert_eq(str(rows[PLATE.y])[PLATE.x], "Y", "the plate")
@@ -68,8 +85,7 @@ func test_the_floor_is_the_one_this_file_describes() -> void:
 
 func test_from_the_plate_side_the_gate_stays_shut() -> void:
 	var cave := _cave_on(FIRE, FLOOR)
-	cave.player.teleport(_px(Vector2i(2, 5)))
-	await _frames(4)
+	await _stand_on(cave, Vector2i(2, 5))
 	assert_true(_is_solid(cave, GATE), "CONTROL: the puzzle must still ask for its plate on the way up")
 
 
@@ -89,12 +105,7 @@ func test_you_can_walk_out_of_the_pocket_and_back_up() -> void:
 	assert_true(await _settled(cave), "CONTROL: the stair must finish")
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	for _i in 60:
-		cave.player.move_and_collide(Vector2(-2, 0))
-		await get_tree().physics_frame
-		if cave.player.position.x < _px(PLATE).x:
-			break
-	assert_lt(cave.player.position.x, _px(GATE).x - 16.0, "the player must be able to walk west past the gate")
+	assert_true(await _walks_west_past(cave, _px(PLATE).x), "the player must be able to walk west past the gate")
 	for _i in 90:
 		cave.player.move_and_collide(Vector2(2, 0))
 		await get_tree().physics_frame
@@ -105,19 +116,57 @@ func test_you_can_walk_out_of_the_pocket_and_back_up() -> void:
 	assert_eq(cave.current_floor, FLOOR + 1, "back on floor 5")
 
 
+func test_coming_up_from_floor_three_the_gate_is_shut() -> void:
+	var cave := _cave_on(FIRE, FLOOR - 1)
+	cave._on_stairs_up_entered(cave.player)
+	assert_true(await _settled(cave), "CONTROL: the stair must finish")
+	assert_eq(cave.current_floor, FLOOR, "CONTROL: on floor 4")
+	assert_true(_is_solid(cave, GATE), "nobody has touched the plate, so the gate is shut")
+	await _stand_on(cave, Vector2i(2, 5))
+	assert_false(await _walks_east_into_the_gate(cave), "and it stops a body")
+
+
+## East over the plate with its sensor off: true if the gate let them through.
+func _walks_east_into_the_gate(cave: DragonCave) -> bool:
+	for a in cave._mechanics_layer._container.get_children():
+		if a is Area2D:
+			(a as Area2D).monitoring = false
+	for _i in 60:
+		await get_tree().physics_frame
+		cave.player.move_and_collide(Vector2(2, 0))
+		if cave.player.position.x >= _px(GATE).x:
+			return true
+	return false
+
+
+func test_time_running_out_in_the_gate_or_behind_it_never_holds_you() -> void:
+	for cell in [GATE, STAIR]:
+		var cave := _cave_on(FIRE, FLOOR)
+		var mech: DungeonMechanics = cave._mechanics_layer
+		await _stand_on(cave, PLATE)
+		mech._on_timed_plate_entered(cave.player, FLOOR)
+		await _frames(3)
+		assert_false(_is_solid(cave, GATE), "CONTROL: the plate opens the gate")
+		await _stand_on(cave, cell)
+		assert_false(bool(mech.get("_timed_freed").get(FLOOR, false)) if mech.get("_timed_freed") != null else false, "CONTROL: while the clock runs it is the plate's gate")
+		mech._timed_open_until[FLOOR] = Time.get_ticks_msec() - 1
+		mech.rebuild_floor(FLOOR)
+		await _frames(4)
+		assert_false(_is_solid(cave, GATE), "time ran out at %s and the gate must not close on them" % cell)
+		assert_true(await _walks_west_past(cave, _px(PLATE).x), "from %s they can still walk out" % cell)
+
+
 func test_a_reload_inside_the_pocket_gets_out() -> void:
 	for cell in [STAIR, GATE]:
 		var cave := _cave_on(FIRE, FLOOR)
 		assert_true(_is_solid(cave, GATE), "CONTROL: a freshly built floor has its gate shut")
-		cave.player.teleport(_px(cell))
-		await _frames(4)
+		await _stand_on(cave, cell)
 		assert_false(_is_solid(cave, GATE), "a save made at %s must load into a pocket that opens" % cell)
 
 
 func test_a_gate_opened_from_behind_does_not_tick_or_slam() -> void:
 	var cave := _cave_on(FIRE, FLOOR)
-	cave.player.teleport(_px(STAIR))
-	await _frames(4)
+	await _stand_on(cave, STAIR)
 	cave._mechanics_layer._on_timed_plate_entered(cave.player, FLOOR)
 	assert_eq(int(cave._mechanics_layer._timed_open_until.get(FLOOR, 0)), 0, "an open gate has no clock for the plate to start")
 
@@ -128,6 +177,16 @@ func test_the_tunnels_second_floor_has_a_way_back() -> void:
 	assert_true(await _settled(cave), "CONTROL: the stair must finish")
 	assert_eq(cave.current_floor, 2, "CONTROL: on the tunnels' second floor")
 	assert_true(cave.spawn_points.has("stairs_down"), "its only stair pointed up from the last floor, which goes nowhere")
-	cave._on_stairs_down_entered(cave.player)
+	if not cave.spawn_points.has("stairs_down"):
+		return
+	for _i in 30:
+		await get_tree().physics_frame
+	assert_eq(cave.current_floor, 2, "arriving on the stair must not send them straight back")
+	assert_true(await _walks_west_past(cave, cave.spawn_points["stairs_down"].x - 64.0), "they can walk off it into the tunnels")
+	for _i in 90:
+		await get_tree().physics_frame
+		cave.player.move_and_collide(Vector2(2, 0))
+		if cave._transitioning:
+			break
 	assert_true(await _settled(cave), "CONTROL: the stair must finish")
 	assert_eq(cave.current_floor, 1, "and it leads back to the way out")
