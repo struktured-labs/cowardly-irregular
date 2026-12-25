@@ -3305,12 +3305,13 @@ func _execute_ability(ability_id: String, target: Combatant, target_all: bool = 
 	BattleManager.player_use_ability(ability_id, targets, forced)
 
 
-## Both menus pass one focus and set target_all only for all_enemies, so an all_allies spell buffed the caster alone.
-func _targets_for_queued_ability(ability_id: String, focus: Combatant, hit_all_enemies: bool) -> Array:
-	if hit_all_enemies:
-		return _get_alive_enemies()
+## `hit_all` is the whole side the ability aims at: an all_enemies row, or a one-or-all spell cast on everyone.
+func _targets_for_queued_ability(ability_id: String, focus: Combatant, hit_all: bool) -> Array:
 	var ability: Dictionary = JobSystem.get_ability(ability_id) if JobSystem else {}
-	if str(ability.get("target_type", "")) == "all_allies":
+	var aim := str(ability.get("target_type", ""))
+	if hit_all and aim != "single_ally":
+		return _get_alive_enemies()
+	if aim == "all_allies" or (hit_all and aim == "single_ally"):
 		var allies: Array = []
 		for m in party_members:
 			if is_instance_valid(m) and m.is_alive:

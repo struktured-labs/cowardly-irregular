@@ -6449,6 +6449,19 @@ func smart_cleanse_target(original_target: Variant, ally_party: Array) -> Combat
 	return null
 
 
+## False when a spread heal or cleanse would do nothing for anybody: it holds at no cost, as the one-ally kind does.
+func spread_is_needed(ability: Dictionary, targets: Array) -> bool:
+	if str(ability.get("type", "")) == "healing":
+		return targets.any(func(m): return _heal_would_help(m, ""))
+	if str(ability.get("effect", "")) == "cleanse":
+		return targets.any(func(m): return _has_cleansable_ailment(m))
+	return true
+
+
+func _casts_by_rule(caster: Combatant) -> bool:
+	return caster in player_party and (is_autobattle_enabled or AutobattleSystem.is_autobattle_enabled(_get_character_id(caster)))
+
+
 ## True when a living ally carries something the cleanse executor would lift (ESUNA_AILMENTS or a doom count).
 func _has_cleansable_ailment(m: Combatant) -> bool:
 	if not m.is_alive:
@@ -6861,6 +6874,16 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 		battle_log_message.emit("[color=gray]%s can't use %s right now.[/color]" % [caster.combatant_name, ability["name"]])
 		return
 
+	## One-or-all: two or more names on the list mean the whole side, at each one's share (GroupCast owns the numbers).
+	var own_side: Array = player_party if caster in player_party else enemy_party
+	var cast: Dictionary = GroupCast.land(ability, targets, own_side, enemy_party if caster in player_party else player_party, _casts_by_rule(caster))
+	ability = cast["ability"]
+	targets = cast["targets"]
+	if GroupCast.is_spread(ability) and not spread_is_needed(ability, targets):
+		print("%s holds %s - no one needs it" % [caster.combatant_name, ability["name"]])
+		battle_log_message.emit("[color=gray]%s holds %s — no one needs it.[/color]" % [caster.combatant_name, ability["name"]])
+		return
+
 	# Auto-retarget dead targets based on ability type
 	var retargeted: Array = []
 	var ability_type = ability.get("type", "")
@@ -6894,15 +6917,15 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 				retargeted.append(new_foe)
 		elif is_smart_heal:
 			var smart_heal_target = _smart_retarget_heal(caster, target)
-			if smart_heal_target:
+			if smart_heal_target and not retargeted.has(smart_heal_target):
 				retargeted.append(smart_heal_target)
 		elif is_smart_cleanse:
 			var ailing = smart_cleanse_target(target, player_party if caster in player_party else enemy_party)
-			if ailing:
+			if ailing and not retargeted.has(ailing):
 				retargeted.append(ailing)
 		elif is_smart_mp:
 			var drained = smart_mp_target(target, player_party if caster in player_party else enemy_party)
-			if drained:
+			if drained and not retargeted.has(drained):
 				retargeted.append(drained)
 		else:
 			# Healing/support targets allies
@@ -6989,7 +7012,7 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 	action_executing.emit(caster, {"type": "ability", "ability_id": ability_id, "targets": retargeted})
 	var ability_name := str(ability.get("name", ""))
 	var bang := "" if ability_name.ends_with("!") or ability_name.ends_with("?") or ability_name.ends_with(".") else "!"
-	var ability_log = "[color=white]%s[/color] uses [color=aqua]%s[/color]%s" % [caster.combatant_name, ability_name, bang]
+	var ability_log = "[color=white]%s[/color] uses [color=aqua]%s[/color]%s%s" % [caster.combatant_name, ability_name, " on everyone" if GroupCast.is_spread(ability) else "", bang]
 	battle_log_message.emit(ability_log)
 	print("%s uses %s%s" % [caster.combatant_name, ability_name, bang])
 
@@ -8465,8 +8488,8 @@ func _nudge_macro_volatility(amount: float) -> void:
 ## The caster's half of a heal, with no side effect. The receiver's half — curse, the
 ## healing_multiplier dial, the target's passives — belongs to Combatant.heal_preview.
 func heal_cast_amount(caster: Combatant, ability: Dictionary) -> int:
-	var base: int = int(ability.get("heal_amount", 0))
-	if base <= 0 or caster == null:
+	var base: float = float(ability.get("heal_amount", 0))
+	if base <= 0.0 or caster == null:
 		return 0
 	## heal_amount is authored in x10 units: (ratio + MAG/20) is today's (1 + MAG/20) converted to this level.
 	return int(base * (caster.x10_ratio() + caster.get_buffed_stat("magic", caster.magic) / 20.0))
@@ -9137,15 +9160,11 @@ func _execute_support_ability(caster: Combatant, ability: Dictionary, targets: A
 			var any_cleansed := false
 			for target in targets:
 				if target and is_instance_valid(target) and target.is_alive:
-					var cleansed: Array[String] = []
-					for status in ESUNA_AILMENTS:
-						if target.has_status(status):
-							cleansed.append(status)
-							target.remove_status(status)
-					if target.doom_counter > 0:
+					var cleansed: Array[String] = GroupCast.ailments_lifted(ability, target, ESUNA_AILMENTS)
+					for status in cleansed:
+						target.remove_status(status)
+					if "doom" in cleansed:
 						target.doom_counter = 0
-						if "doom" not in cleansed:
-							cleansed.append("doom")
 					if cleansed.size() > 0:
 						any_cleansed = true
 						if Combatant.EMBER_BRAND in cleansed and _signature_speaker(Combatant.EMBER_BRAND) != null:
@@ -9172,12 +9191,11 @@ func _execute_support_ability(caster: Combatant, ability: Dictionary, targets: A
 			## override doesn't leak into a subsequent regen without
 			## one. Combatant's tick falls back to the 5% default
 			## when the meta is 0.
-			var per_turn: int = int(ability.get("regen_per_turn", 0))
 			for target in targets:
 				if target and is_instance_valid(target) and target.is_alive:
 					target.add_status("regen", duration)
 					if target.has_method("set_meta"):
-						target.set_meta("_regen_per_turn", per_turn)
+						target.set_meta("_regen_per_turn", GroupCast.regen_per_turn(ability, target))
 					# Tick 238: bonus BBCode (Regen buff).
 					battle_log_message.emit("[color=%s]%s gains Regen![/color] (HP restore for %d turns)" % [AccessibilityPalette.bonus_bbcode(), target.combatant_name, duration])
 		"attack_down":
