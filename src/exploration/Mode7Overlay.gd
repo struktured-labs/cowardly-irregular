@@ -129,6 +129,8 @@ const BILLBOARD_GROUP := &"mode7_billboard"
 ## A member with this mark is a person, drawn on the player's scale: at ground scale, one beside him is a doll.
 const BILLBOARD_PERSON := &"mode7_person"
 const BILLBOARD_MAX_DIST: float = 400.0
+## Height of a hero's frame on the map; the drawn hero's own picture wins once there is one.
+const HERO_ART_PX := 48.0
 ## Members that live on the PAINTED ground (roamers): drawn where the warp puts it, with no shift to the displaced player.
 const PAINTED_BILLBOARD_GROUP := &"mode7_painted_billboard"
 var _billboard_marks: Dictionary = {}  # instance_id -> Label over a roamer's head
@@ -517,6 +519,8 @@ func _update_billboards() -> void:
 		settled_y = 0.5 - (cam.offset.y * cam.zoom.y) / vp.y
 	var shift_y: float = settled_y - flat_row_for(feet_uv_y, near_scale, ground_y, horizon)
 	var feet_mag: float = ground_to_screen(Vector2(0.5, flat_row_for(feet_uv_y, near_scale, ground_y, horizon)), near_scale, ground_y, horizon, curvature).z
+	var hero_tex: Texture2D = _player_overlay_sprite.texture if _player_overlay_sprite else null
+	var hero_px: float = player_display_size / (float(hero_tex.get_height()) if hero_tex else HERO_ART_PX)
 	var active_ids: Dictionary = {}
 	var entries: Array = []
 	var members: Array = _player_ref.get_tree().get_nodes_in_group(BILLBOARD_GROUP)
@@ -571,7 +575,8 @@ func _update_billboards() -> void:
 		if e["painted"]:
 			## The roamer owns `visible` (fades, respawns), so its warped copy is hidden through self_modulate instead.
 			src.self_modulate.a = 0.0
-			bb.scale *= src.scale
+			## The hero's pixel size, less with distance: at the ground's own scale a slime was a speck beside them.
+			bb.scale = src.scale * hero_px * (g.z / feet_mag)
 			## A person is as tall as the player would be on that spot; their field size was made to read lying flat.
 			if obj is WanderingNPC:
 				bb.scale = Vector2.ONE * (player_display_size / maxf(tex_h, 1.0)) * (g.z / feet_mag)
@@ -639,6 +644,12 @@ func set_flat(on: bool) -> void:
 		var src = obj.get_node_or_null("Sprite")
 		if on and src is CanvasItem:
 			src.visible = true  # process_frame hides them again
+	# The painted ones were hidden through self_modulate, their own `visible` being theirs. Monsters stay out of a scene: nobody can fight there.
+	for obj in _player_ref.get_tree().get_nodes_in_group(PAINTED_BILLBOARD_GROUP):
+		for part in ["Sprite", "MoodTell"]:
+			var flat = obj.get_node_or_null(part)
+			if on and flat is CanvasItem:
+				flat.self_modulate.a = 0.0 if obj is RoamingMonster else 1.0
 
 
 func cleanup() -> void:
