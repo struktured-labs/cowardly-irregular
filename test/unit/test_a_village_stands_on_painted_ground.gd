@@ -127,13 +127,14 @@ func test_every_shipped_picture_matches_todays_map() -> void:
 	pass_test("%d ground pictures checked" % rows.size())
 
 
-## The 8x6 pond became a paved square: people cross it, and only the fountain's basin stops them.
+## The 8x6 pond became a paved square: people cross it, and only the fountain's basin and the kneeling knight stop them.
 func test_the_fountain_square_can_be_crossed() -> void:
 	var v := _build(TiledHarmonia.new())
 	for y in range(10, 15):
 		for x in range(16, 24):
 			var basin: bool = x >= 18 and x <= 21 and (y == 12 or y == 13)
-			assert_eq(v._is_cell_walkable(Vector2i(x, y)), not basin, "square cell %d,%d" % [x, y])
+			var knight: bool = y == 10 and x <= 18
+			assert_eq(v._is_cell_walkable(Vector2i(x, y)), not (basin or knight), "square cell %d,%d" % [x, y])
 	var query := PhysicsPointQueryParameters2D.new()
 	query.position = Vector2(20, 13) * 32.0
 	await get_tree().physics_frame
