@@ -220,3 +220,37 @@ func test_a_scene_seen_from_above_has_its_people_and_no_monsters() -> void:
 	f["o"].set_flat(false)
 	f["o"]._update_billboards()
 	assert_eq(person.self_modulate.a, 0.0, "and the tilt has them standing again")
+
+
+## A dog hung in the sky over the end of the demo: the ground stops well below the haze band a far roamer was judged by.
+func test_nobody_stands_in_the_sky() -> void:
+	for world in ["medieval", "suburban"]:
+		var f := _field()
+		var o: Mode7Overlay = f["o"]
+		o.apply_preset(world)
+		var ground_ends: float = (o.horizon + exp(-o.ground_y / o.near_scale)) * VP.y
+		var here: Vector2 = f["player"].global_position + RoamerScript.seen_offset()
+		var r := _roamer_at(f, here)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var shown := 0
+		var gone := 0
+		var last_alpha := 1.0
+		for north in range(0, 1200, 8):
+			r.global_position = here - Vector2(0, north)
+			var bb := _copy_of(f, r)
+			if bb == null or not bb.visible:
+				gone += 1
+				continue
+			shown += 1
+			last_alpha = bb.modulate.a
+			assert_gte(bb.position.y, ground_ends - 1.0, "%s: %d px north it stands above the last of the ground" % [world, north])
+		assert_gt(shown, 20, "control: %s: it was drawn on the way" % world)
+		assert_gt(gone, 5, "control: %s: and walked out of sight" % world)
+		assert_lt(last_alpha, 0.5, "%s: it fades out with the ground instead of vanishing" % world)
+
+
+## The fade is the shader's own; two numbers for one edge must agree.
+func test_the_ground_fades_where_the_shader_fades_it() -> void:
+	var code := FileAccess.get_file_as_string("res://src/shaders/mode7.gdshader")
+	assert_true(code.contains("float edge_margin = %s;" % str(Mode7Overlay.GROUND_EDGE)), "GROUND_EDGE must be the shader's edge_margin")

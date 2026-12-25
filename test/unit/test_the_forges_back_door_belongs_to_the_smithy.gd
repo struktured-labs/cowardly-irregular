@@ -30,7 +30,12 @@ func test_the_hatch_lies_against_the_smithys_wall() -> void:
 		if str(b.get("shop_name")) == "Ironclad Arms":
 			smithy = b
 	assert_not_null(smithy, "control: the smithy stands")
-	assert_lt(absf(door.position.x - smithy.position.x), 2.0 * T, "and the wall is the smithy's")
+	# The shop's node stands under its drawn door, tiles from the corner, so follow the wall west from the hatch to it.
+	var smithy_col := floori(smithy.position.x / T)
+	var x := cell.x - 1
+	while x > smithy_col and not _v._is_cell_walkable(Vector2i(x, cell.y)):
+		x -= 1
+	assert_eq(x, smithy_col, "and the wall beside it runs unbroken to the smithy's own door")
 
 
 func test_standing_on_the_hatch_is_standing_at_the_forges_door() -> void:

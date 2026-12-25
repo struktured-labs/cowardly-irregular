@@ -129,6 +129,7 @@ const BILLBOARD_GROUP := &"mode7_billboard"
 ## A member with this mark is a person, drawn on the player's scale: at ground scale, one beside him is a doll.
 const BILLBOARD_PERSON := &"mode7_person"
 const BILLBOARD_MAX_DIST: float = 400.0
+const GROUND_EDGE := 0.06  ## the shader's own edge_margin
 ## Height of a hero's frame on the map; the drawn hero's own picture wins once there is one.
 const HERO_ART_PX := 48.0
 ## Members that live on the PAINTED ground (roamers): drawn where the warp puts it, with no shift to the displaced player.
@@ -484,6 +485,11 @@ func play_dissolve_in(duration: float = 0.8) -> void:
 	await _await_dissolve(tween, duration)
 
 
+## How much ground the shader shows at a flat row: none at the render's top edge, where the sky takes over (its edge_y). A body on no ground floats.
+static func ground_seen(flat_y: float) -> float:
+	return smoothstep(0.0, GROUND_EDGE, flat_y)
+
+
 ## Where the shader draws a point of the flat render (screen UV 0..1): x, y in screen UV and z its horizontal magnification.
 ## The cloud density a device draws: none on a low-end device, the preset's own everywhere else.
 static func cloud_density_for_device(density: float, low_end: bool) -> float:
@@ -542,9 +548,9 @@ func _update_billboards() -> void:
 		var base_flat: Vector2 = (canvas * obj.to_local(base_world)) / vp - Vector2(0.0, 0.0 if painted else shift_y)
 		var g: Vector3 = ground_to_screen(base_flat, near_scale, ground_y, horizon, curvature)
 		var margin: float = 0.3 if painted else 0.1
-		if g.y < horizon_band or g.y > (1.3 if painted else 1.05) or g.x < -margin or g.x > 1.0 + margin:
+		if base_flat.y <= 0.0 or g.y < horizon_band or g.y > (1.3 if painted else 1.05) or g.x < -margin or g.x > 1.0 + margin:
 			continue
-		entries.append({"obj": obj, "src": src, "g": g, "zoom": absf(canvas.get_scale().y), "painted": painted})
+		entries.append({"obj": obj, "src": src, "g": g, "zoom": absf(canvas.get_scale().y), "painted": painted, "seen": ground_seen(base_flat.y)})
 	entries.sort_custom(func(a, b): return a["g"].y < b["g"].y)
 	for i in range(entries.size()):
 		var e: Dictionary = entries[i]
@@ -582,7 +588,7 @@ func _update_billboards() -> void:
 				bb.scale = Vector2.ONE * (player_display_size / maxf(tex_h, 1.0)) * (g.z / feet_mag)
 			bb.offset.x = src.offset.x
 			bb.modulate = src.modulate
-			bb.modulate.a *= smoothstep(horizon_band, horizon_band + 0.1, g.y)
+			bb.modulate.a *= float(e["seen"])
 			_mirror_mark(obj_id, obj.get_node_or_null("MoodTell") as Label, bb, tex_h, 101 + entries.size() + i)
 		else:
 			src.visible = false
