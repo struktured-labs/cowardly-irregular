@@ -2364,12 +2364,7 @@ func _refresh_status_icons(combatant: Combatant, animate: bool = true) -> void:
 	if "doom_counter" in combatant and combatant.doom_counter > 0:
 		wanted.append({"key": "doom_counter", "status": "doom_counter", "text": "☠ %d" % combatant.doom_counter, "color": Color(0.6, 0.1, 0.7)})
 
-	var aura = _status_auras.get(combatant)
-	if aura != null and is_instance_valid(aura):
-		var ids: Array = []
-		for w in wanted:
-			ids.append(w["status"])
-		aura.set_statuses(ids)
+	_refresh_aura(combatant)
 
 	var live_keys: Dictionary = {}
 	for w in wanted:
@@ -2395,6 +2390,32 @@ func _refresh_status_icons(combatant: Combatant, animate: bool = true) -> void:
 		if existing.get_parent() == container:
 			container.move_child(existing, slot)
 		slot += 1
+
+
+## Statuses and stat arrows together. The badge row stays statuses only: the panels carry a buff's size and turns.
+func _refresh_aura(combatant: Combatant) -> void:
+	var aura = _status_auras.get(combatant)
+	if aura == null or not is_instance_valid(aura):
+		return
+	var ids: Array = []
+	for raw in combatant.status_effects:
+		var id: String = "taunted" if str(raw).begins_with("taunted_") else str(raw)
+		if not ids.has(id):
+			ids.append(id)
+	if combatant.doom_counter > 0:
+		ids.append("doom_counter")
+	if combatant.is_alive:
+		for id in StatusAuraClass.stat_arrows(combatant.active_buffs, combatant.active_debuffs):
+			if not ids.has(id):
+				ids.append(id)
+	aura.set_statuses(ids)
+
+
+## A buff stripped, stolen or purged says nothing when it goes, so the arrows are read again with the panels.
+func _refresh_auras() -> void:
+	for combatant in _status_auras.keys():
+		if is_instance_valid(combatant):
+			_refresh_aura(combatant)
 
 
 func _refresh_all_status_icons(_round_num: int = 0) -> void:
@@ -2530,6 +2551,7 @@ func _create_status_icon_label(text: String, color: Color) -> PanelContainer:
 func _update_ui() -> void:
 	_ui_manager.update_ui()
 	_update_enemy_hp_bars()
+	_refresh_auras()
 
 
 func _update_danger_music() -> void:
@@ -4361,6 +4383,7 @@ static func stat_beat(stat: String, direction: int) -> String:
 func _on_buff_changed(stat: String, direction: int, added: bool, combatant: Combatant) -> void:
 	if combatant == null or not is_instance_valid(combatant) or not combatant.is_alive:
 		return
+	_refresh_aura(combatant)
 	if added and _is_stance_change(combatant, stat, direction):
 		return
 	_queue_change_beat(stat_beat(stat, direction) if added else WORE_OFF_BEAT, combatant)
