@@ -1,0 +1,134 @@
+extends GutTest
+
+## At 200% a rule cell drew "Defaul / t": the text grew and the 120 px cell did not, so the label split the word.
+## And the cursor framed the cell of the rule BEFORE the edit: a rebuild leaves the old cells in the tree for the frame.
+
+const GRIND := "res://src/ui/autogrind/AutogrindGridEditor.gd"
+const BATTLE := "res://src/ui/autobattle/AutobattleGridEditor.gd"
+const CONSOLE := "res://src/ui/autogrind/AutogrindUI.gd"
+const AutogrindState := preload("res://test/unit/helpers/autogrind_state.gd")
+const GRIND_RULES: Array = [{"enabled": true,
+	"conditions": [{"type": "party_hp_avg", "op": "<", "value": 35}],
+	"actions": [{"type": "switch_profile", "character_id": "hero", "profile_index": 0}]}]
+const BATTLE_RULES: Array = [{"enabled": true,
+	"conditions": [{"type": "hp_percent", "op": "<", "value": 50}],
+	"actions": [{"type": "defer"}, {"type": "ability", "id": "protect", "target": "lowest_hp_ally"}]}]
+
+var _ag: Dictionary
+var _scale: float = 1.0
+var _grind_off := false
+var _battle_off := false
+
+
+func before_all() -> void:
+	_scale = float(GameState.text_size_scale)
+	_grind_off = AutogrindSystem._test_disable_persistence
+	_battle_off = AutobattleSystem._test_disable_persistence
+
+
+func before_each() -> void:
+	_ag = AutogrindState.snapshot()
+	AutogrindSystem._test_disable_persistence = true
+	AutobattleSystem._test_disable_persistence = true
+
+
+func after_each() -> void:
+	GameState.text_size_scale = _scale
+	AutogrindState.restore(_ag)
+	AutogrindSystem._test_disable_persistence = _grind_off
+	AutobattleSystem._test_disable_persistence = _battle_off
+
+
+func _open(path: String, scale: float, rules: Array) -> Control:
+	GameState.text_size_scale = scale
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1280, 720)
+	add_child_autofree(vp)
+	var ed: Control = load(path).new()
+	ed.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vp.add_child(ed)
+	await get_tree().process_frame
+	if path == BATTLE:
+		ed.setup("fighter", "Fighter")
+	elif path == GRIND:
+		ed.setup()
+	ed.rules.assign(rules.duplicate(true))
+	ed._refresh_grid()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	return ed
+
+
+func _word_labels(ed: Control) -> Array:
+	var out: Array = []
+	for cell in ed._grid_container.get_children():
+		if cell.is_queued_for_deletion() or not cell.has_meta("cell_type"):
+			continue
+		if str(cell.get_meta("cell_type")) in ["condition", "action", "collapsed_action"]:
+			for l in cell.get_children():
+				if l is Label and (l as Label).autowrap_mode != TextServer.AUTOWRAP_OFF:
+					out.append(l)
+	return out
+
+
+func test_no_word_is_split_at_any_text_size() -> void:
+	var presets: Array = (load("res://src/ui/SettingsMenu.gd") as GDScript).get_script_constant_map().get("TEXT_SIZE_PRESETS", [])
+	assert_gt(presets.size(), 1, "FLOOR: the Text Size steps must resolve")
+	var split: Array = []
+	var too_small: Array = []
+	var judged := 0
+	for scale in presets:
+		for pair in [[GRIND, GRIND_RULES], [BATTLE, BATTLE_RULES]]:
+			var ed: Control = await _open(pair[0], float(scale), pair[1])
+			for l: Label in _word_labels(ed):
+				var px: int = l.get_theme_font_size("font_size")
+				var fnt: Font = l.get_theme_font("font")
+				if px < mini(14, TextScale.scaled(14)):
+					too_small.append("%sx '%s' at %d px" % [scale, l.text, px])
+				for word in l.text.replace("\n", " ").split(" ", false):
+					judged += 1
+					var w: float = fnt.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+					if w > l.size.x:
+						split.append("%sx '%s' is %.0f px in %.0f" % [scale, word, w, l.size.x])
+	assert_gt(judged, 20, "FLOOR: %d words judged" % judged)
+	assert_eq(split, [], "a word wider than its cell is split in two")
+	assert_eq(too_small, [], "keeping a word whole must not take it under its authored size")
+
+
+## Only a cell with a long word gives way: one whose words fit keeps the whole Text Size.
+func test_a_cell_of_short_words_keeps_the_full_size() -> void:
+	var ed: Control = await _open(GRIND, 2.0, GRIND_RULES)
+	var labels := _word_labels(ed)
+	assert_eq(labels.size(), 2, "CONTROL: one condition and one action")
+	if labels.size() == 2:
+		assert_eq((labels[0] as Label).get_theme_font_size("font_size"), 28, "'%s' fits at 200%%" % (labels[0] as Label).text)
+		assert_gt((labels[1] as Label).get_theme_font_size("font_size"), 14, "'%s' still grows" % (labels[1] as Label).text)
+
+
+## The frame is read in the frame of the edit, when the old cells are still in the tree.
+func test_the_cursor_frames_the_new_cell_after_an_edit() -> void:
+	var tall := {"type": "member_status", "member": "cleric", "value": "petrification"}
+	for path in [GRIND, CONSOLE]:
+		var rules: Array = GRIND_RULES.duplicate(true)
+		rules[0]["conditions"] = [tall]
+		await _check_cursor(path, rules, GRIND_RULES)
+	var long_rules: Array = BATTLE_RULES.duplicate(true)
+	long_rules[0]["actions"] = [{"type": "ability", "id": "unbreakablethaumaturgy", "target": "lowest_hp_ally"}]
+	await _check_cursor(BATTLE, long_rules, [{"enabled": true, "conditions": [{"type": "always"}], "actions": [{"type": "defer"}]}])
+
+
+func _check_cursor(path: String, before: Array, after: Array) -> void:
+	var ed: Control = await _open(path, 2.0, before)
+	ed.cursor_row = 0
+	ed.cursor_col = 0
+	ed._update_cursor()
+	var old_cell: Control = ed._get_cell_at_cursor()
+	assert_not_null(old_cell, "FLOOR: %s has a cell under the cursor" % path)
+	if old_cell == null:
+		return
+	ed.rules.assign(after.duplicate(true))
+	ed._refresh_grid()
+	var cell: Control = ed._get_cell_at_cursor()
+	assert_true(old_cell.is_queued_for_deletion() and old_cell.is_inside_tree(), "CONTROL: %s still holds the old cell this frame" % path)
+	assert_not_null(cell, "%s lost its cell after an edit" % path)
+	assert_ne(cell, old_cell, "%s's cursor frames the cell from before the edit" % path)
