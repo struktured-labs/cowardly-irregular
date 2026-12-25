@@ -1009,7 +1009,7 @@ func _add_quest_route_point(qid: String, flag: String, index: int, group_size: i
 ## (User feedback 2026-05-02: "village characters should walk around,
 ## at least some of them" — head-lock constraints already satisfied by
 ## the bb60068 sprite pass.)
-## Villagers on errands. A village returns [{name, archetype, line}, ...]; [] keeps it as authored.
+## Villagers on errands. A village returns [{name, archetype, line}, ...]; [] keeps it as authored. An optional "hours" of "day" or "night" sends them home for the rest.
 func _get_ambient_walkers() -> Array:
 	return []
 
@@ -1035,12 +1035,20 @@ func _add_ambient_walkers(roster: Array) -> int:
 		var run: Array = runs[added]
 		var loop: Array[Vector2] = [_cell_centre(run[0]), _cell_centre(run[1])]
 		ambient_walker_lines["Walker_%s" % str(spec["name"]).validate_node_name()] = loop.duplicate()
-		var w := _create_wandering_npc(spec["name"], spec["archetype"], spec["line"], loop,
-			spec.get("theme", "villager"), spec.get("portrait", spec["archetype"]))
-		w.name = "Walker_%s" % str(spec["name"]).validate_node_name()
-		npcs.add_child(w)
+		var make: Callable = _make_walker.bind(spec, loop)
+		if spec.has("hours"):
+			_on_shift(str(spec["hours"]) == "night", make)
+		else:
+			npcs.add_child(make.call())
 		added += 1
 	return added
+
+
+func _make_walker(spec: Dictionary, loop: Array[Vector2]) -> Area2D:
+	var w := _create_wandering_npc(spec["name"], spec["archetype"], spec["line"], loop.duplicate(),
+		spec.get("theme", "villager"), spec.get("portrait", spec["archetype"]))
+	w.name = "Walker_%s" % str(spec["name"]).validate_node_name()
+	return w
 
 
 func _cell_centre(cell: Vector2i) -> Vector2:
