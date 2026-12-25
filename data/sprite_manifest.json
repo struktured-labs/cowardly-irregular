@@ -1070,7 +1070,7 @@
       "tier": "T1",
       "source": "gpt-image-1 4-pose contact-sheet anchored to artist goblin reference (tools/regen_monster_artist_style.py). aristocratic courtier NPC — Bard spotlight-duel miniboss (msg 1950). Non-HP win: talked-down via status/song thresholds. [Tier corrected T2 -> T1 on 2026-12-18 (cowir-sprites): these pixels came from gpt-image-1, and the pipeline rule is that AI output is T1 until the artist redraws or approves it. A sprites lane had already called promoting AI art to T2 a mistake on 2026-07-12.]",
       "drawn_facing": "right",
-      "facing_reviewed": "0cc578f13b106bf71b719bb1d57e11082ec0debb68f5935aadd8613c7f991479",
+      "facing_reviewed": "1419b9e87a9ed408a1ce747116adc5c8f5c5ad3a5433598e54e7c02de6e353ee",
       "frame_facing": {
         "idle": "rr",
         "attack": "rr",
@@ -2682,7 +2682,7 @@
       "tier": "T1",
       "generator": "legacy AI-gen (pre-2026-07-02 bulk regen; identity preserved via mass revert of homogenizing regen — cowir-main msg 2516/user feedback)",
       "drawn_facing": "right",
-      "facing_reviewed": "0a14c88766d85abf21591a408be79ef9233b76230bb95181c2aa95cf2b90191c",
+      "facing_reviewed": "be48ab7d81fe40f9bf414ff957ea6a3ca85435202313c91c02fbf1bd7f139878",
       "frame_facing": {
         "idle": "rr",
         "attack": "rr",
@@ -3704,7 +3704,7 @@
       "tier": "T1",
       "source": "gpt-image-1 4-pose contact-sheet anchored to artist goblin reference (tools/regen_monster_artist_style.py). chained treasure-guardian construct — Rogue spotlight-duel miniboss (msg 1950). High-evade + Steal/backstab-solves. [Tier corrected T2 -> T1 on 2026-12-18 (cowir-sprites): these pixels came from gpt-image-1, and the pipeline rule is that AI output is T1 until the artist redraws or approves it. A sprites lane had already called promoting AI art to T2 a mistake on 2026-07-12.]",
       "drawn_facing": "right",
-      "facing_reviewed": "f97a301b24a617d54f9ce193e3625cff1327a59ed24bb8c92cc7c85bebcc0f29",
+      "facing_reviewed": "21b55914cddc59d1cd1a20807c95d8c2cdb452c22b9221cd082047315f58c418",
       "frame_facing": {
         "idle": "rr",
         "attack": "rr",
@@ -5033,7 +5033,7 @@
       "tier": "T1",
       "generator": "regen_monster_artist_style.py 2026-08-22, gpt-image-1 high, anchored to the ARTIST goblin sheet. HUMAN warrior — furs, woad warpaint, two-handed axe — the roster's real gap: troll/cave_troll already cover the green brute, nothing covered a human raider. Matches the 'too barbarian sounding' music struktured wants recast.",
       "drawn_facing": "right",
-      "facing_reviewed": "64a44d0355541f0ef138f5eaae04854511abbdf7b34733461ad8fcce34b09b96",
+      "facing_reviewed": "080a7e43148613f0753e4bbf9fa5865268544bbad75b472c5442df38d5ea1c6b",
       "frame_facing": {
         "idle": "rr",
         "attack": "rr",
@@ -5179,7 +5179,7 @@
       "tier": "T1",
       "source": "DELIBERATE REUSE of masterite_curator_abstract.png — the Examiner is the CLASSIC-PLAY trial in the Vertex Antechamber, and one more face of the Calibrant, which wears the masks it has already spent on you. Same call as the_calibrant reusing chancellor_mordaine.png, and modelled on that entry down to this field: tier T1 is the REUSED art's tier, not a generation of mine — no PNG was written or touched. The bespoke sheet is cowir-sprites' call, briefed by this monster's _META_trial line in monsters.json and its bestiary entry; replace this entry when it ships. Registering SOMETHING here is not optional polish: without an entry test_monster_sprite_coverage_derived is right that a sub-final boss renders as a SLIME, so this is the floor, not the plan.",
       "drawn_facing": "right",
-      "facing_reviewed": "0a14c88766d85abf21591a408be79ef9233b76230bb95181c2aa95cf2b90191c",
+      "facing_reviewed": "be48ab7d81fe40f9bf414ff957ea6a3ca85435202313c91c02fbf1bd7f139878",
       "frame_facing": {
         "idle": "rr",
         "attack": "rr",

@@ -9,7 +9,7 @@
     "barbarian": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "64a44d0355541f0ef138f5eaae04854511abbdf7b34733461ad8fcce34b09b96",
+      "battle_sha256": "080a7e43148613f0753e4bbf9fa5865268544bbad75b472c5442df38d5ea1c6b",
       "drawn_facing": "right"
     },
     "blood_wolf_alpha": {
@@ -195,7 +195,7 @@
     "masterite_curator_abstract": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "0a14c88766d85abf21591a408be79ef9233b76230bb95181c2aa95cf2b90191c",
+      "battle_sha256": "be48ab7d81fe40f9bf414ff957ea6a3ca85435202313c91c02fbf1bd7f139878",
       "drawn_facing": "right"
     },
     "masterite_curator_futuristic": {
