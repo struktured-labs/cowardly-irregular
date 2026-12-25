@@ -719,6 +719,7 @@ func _create_stair_marker(pos: Vector2, is_up: bool) -> Node2D:
 
 func _create_boss_marker(pos: Vector2) -> Node2D:
 	var marker = Node2D.new()
+	marker.name = "BossMarker"
 	marker.position = pos
 
 	## struktured 2026-09-06: "I want bosses to not be labeld as a 'B' tile any longer lets get a sprite there".

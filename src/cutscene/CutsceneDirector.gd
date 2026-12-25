@@ -2893,6 +2893,11 @@ func _step_show_figure(step: Dictionary) -> void:
 		push_warning("[CutsceneDirector] show_figure: no monster sheet '%s'" % id)
 		return
 	_step_hide_prop({"prop": id})
+	if _in_the_place and _get_live_stage() != null:  # not a big one and the small one that waits on its tile
+		for small in _get_live_stage().find_children("BossMarker*", "Node2D", true, false):
+			if small.visible:
+				small.visible = false
+				_stage_hidden.append(small)
 	var tex: Texture2D = load(path)
 	var cell := Vector2(float(row.get("frame_width", 256)), float(row.get("frame_height", 256)))
 	var pose := str(step.get("pose", "idle"))

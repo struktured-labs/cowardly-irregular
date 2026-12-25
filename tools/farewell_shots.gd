@@ -12,6 +12,7 @@ const MAPS := {
 	"world1_throne_room_approach": "maps/dungeons/CastleHarmonia", "world1_mordaine_defeat": "maps/dungeons/CastleHarmonia",
 	"world1_spotlight_fighter_ch2": "maps/dungeons/WhisperingCave", "world1_spotlight_mage_ch3": "maps/dungeons/WhisperingCave",
 	"world1_transition": "exploration/SuburbanOverworld",
+	"world1_umbraxis_intro": "maps/dungeons/ShadowDragonCave", "world1_rat_king_intro": "maps/dungeons/WhisperingCave",
 	"world1_harmonia_after_cave": "maps/villages/HarmoniaVillage",
 	"world1_mordaine_watch_road": "exploration/OverworldScene",
 	"world2_prologue": "exploration/SuburbanOverworld", "demo_end": "exploration/SuburbanOverworld"}

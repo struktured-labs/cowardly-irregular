@@ -29,8 +29,21 @@
     },
     {
       "type": "narration",
+      "text": "The shadows coalesce. Darkness becomes form."
+    },
+    {
+      "type": "show_figure",
+      "monster": "shadow_dragon",
+      "at": [
+        0.25,
+        0.76
+      ],
+      "scale": 2,
+      "appear": 1.2
+    },
+    {
+      "type": "narration",
       "lines": [
-        "The shadows coalesce. Darkness becomes form.",
         "Two violet eyes open in the void."
       ]
     },
