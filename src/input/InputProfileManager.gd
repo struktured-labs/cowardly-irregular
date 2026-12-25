@@ -275,12 +275,22 @@ func _on_window_input(event: InputEvent) -> void:
 		_settle_label_pad()
 	if RealPads.saw(event):
 		Input.joy_connection_changed.emit.call_deferred(event.device, true)
+	if RealPads.changed_hands(event):
+		_redraw_for_the_hand.call_deferred()
+
+
+## No plug came or went, so no chime and no toast: -1 is nobody's device, and only the listening screens act on it.
+func _redraw_for_the_hand() -> void:
+	Input.joy_connection_changed.emit(-1, false)
+	input_device_changed.emit(not RealPads.none())
 
 
 func _on_joy_connection_changed(device: int, connected: bool) -> void:
 	# A TV remote coming or going as a "gamepad" is no pad change: no chime, no toast, no redraw.
 	if not (RealPads.counts(device) if connected else RealPads.forget(device)):
 		return
+	if connected:
+		RealPads.remote_in_hand = false
 	if connected and not profile_chosen_by_user:
 		_autodetect_and_apply()
 	if connected:

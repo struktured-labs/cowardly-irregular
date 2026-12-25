@@ -1638,9 +1638,20 @@ func _item_holds(caster, item_id: String, targets: Array) -> bool:
 
 ## True when a one-ally heal, revive, cleanse or MP restore lost its premise and nobody else qualifies, so it holds.
 func _premise_holds(caster, ability_id: String, targets: Array) -> bool:
+	if targets.size() > 1:
+		var cast: Dictionary = _land(caster, ability_id, targets)
+		return GroupCast.is_spread(cast["ability"]) and not BattleManager.spread_is_needed(cast["ability"], cast["targets"])
 	if targets.size() != 1 or _premise_kind(ability_id) == "":
 		return false
 	return _retarget_ability_targets(caster, ability_id, targets).is_empty()
+
+
+## GroupCast's landing for this side of the grind: a grind plays the party by its rules.
+func _land(caster, ability_id: String, targets: Array) -> Dictionary:
+	var js = _get_autoload("JobSystem")
+	var ability: Dictionary = js.get_ability(ability_id) if js and js.has_method("get_ability") else {}
+	var hero: bool = caster in _player_party
+	return GroupCast.land(ability, targets, _player_party if hero else _enemy_party, _enemy_party if hero else _player_party, hero)
 
 
 ## "heal", "revive", "cleanse" or "mp" for the one-ally moves live re-aims at resolution (struktured 2026-10-03); "" otherwise.
@@ -1701,6 +1712,10 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 	if ability.is_empty():
 		_log("%s: unknown ability '%s' — no effect" % [caster.combatant_name, ability_id])
 		return
+
+	var cast: Dictionary = _land(caster, ability_id, targets)
+	ability = cast["ability"]
+	targets = cast["targets"]
 
 	## ⛔ THE GRIND IGNORED SILENCE ENTIRELY — this file never called JobSystem.can_use_ability, so a
 	## silenced character kept casting while live refuses at BattleManager:4669. Mirrors live exactly,
@@ -1770,7 +1785,7 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 					## cure at magic 20: 20 HP here vs 1300 live. Same field-mismatch class the two
 					## comments above document, on the arm nobody revisited. Formula mirrors
 					## BattleManager:5227 so headless and live agree.
-					var authored = int(ability.get("heal_amount", 0))
+					var authored: float = float(ability.get("heal_amount", 0))
 					var heal_amount = int(authored * (caster.x10_ratio() + caster.get_buffed_stat("magic", caster.magic) / 20.0)) if authored > 0 else int(caster.get_buffed_stat("magic", caster.magic) * power)
 					heal_amount = max(1, heal_amount)
 					var healed = target.heal(heal_amount)
@@ -2067,15 +2082,11 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 						## junk status called "cleanse" while the blind it was cast to cure stayed on.
 						## One list, BattleManager.ESUNA_AILMENTS. The has_status call takes a loop
 						## variable, so a literal has_status("x") scan cannot see membership.
-						var cleansed: Array[String] = []
-						for ailment in BattleManager.ESUNA_AILMENTS:
-							if target.has_status(ailment):
-								cleansed.append(ailment)
-								target.remove_status(ailment)
-						if target.doom_counter > 0:
+						var cleansed: Array[String] = GroupCast.ailments_lifted(ability, target, BattleManager.ESUNA_AILMENTS)
+						for ailment in cleansed:
+							target.remove_status(ailment)
+						if cleansed.has("doom"):
 							target.doom_counter = 0
-							if not cleansed.has("doom"):
-								cleansed.append("doom")
 						if cleansed.is_empty():
 							_log("%s uses %s on %s (nothing to cleanse)" % [caster.combatant_name, ability_id, target.combatant_name])
 						else:
@@ -2129,8 +2140,8 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 						## (BattleManager's regen arm); so do we, or the amount silently differs.
 						target.add_status("regen", duration)
 						if target.has_method("set_meta"):
-							target.set_meta("_regen_per_turn", int(ability.get("regen_per_turn", 0)))
-						_log("%s grants regen to %s (%d/turn for %d)" % [caster.combatant_name, target.combatant_name, int(ability.get("regen_per_turn", 0)), duration])
+							target.set_meta("_regen_per_turn", GroupCast.regen_per_turn(ability, target))
+						_log("%s grants regen to %s (%d/turn for %d)" % [caster.combatant_name, target.combatant_name, GroupCast.regen_per_turn(ability, target), duration])
 						continue
 					elif effect == "adapt_resistance":
 						## Twin of live's adapt_resistance arm: a flat DEF buff, default BattleManager.ADAPT_DEF_MOD. It fell to the else and stored a status nothing reads.

@@ -1,0 +1,182 @@
+extends GutTest
+
+## struktured on his TV with only its remote, 2026-12-25: "I couldnt advance or defer". Right queued, but no row said so, and OK
+## always added the highlighted action before sending. These use the arrows, OK and Back.
+
+const ROWS := [{"id": "attack", "label": "Attack"}, {"id": "guard", "label": "Guard"},
+	{"id": "defer", "label": "Defer", "data": null}, {"id": "advance_row", "label": Win98Menu.ADVANCE_ROW_OFF, "data": null, "turnless": true}]
+const SEND := 3
+const PAD_ID := 3
+
+var _was: bool
+var _sent: Array
+var _single: Array
+
+
+func before_each() -> void:
+	_was = KeyLabel.tv_remote
+	KeyLabel.tv_remote = true
+	RealPads.fake_devices = {}
+	RealPads._proven.clear()
+	RealPads.remote_in_hand = false
+	_sent = []
+	_single = []
+
+
+func after_each() -> void:
+	RealPads.fake_devices = null
+	RealPads._proven.clear()
+	RealPads.remote_in_hand = false
+	KeyLabel.tv_remote = _was
+
+
+func _menu(rows: Array = ROWS) -> Win98Menu:
+	var m := Win98Menu.new()
+	m.is_root_menu = true
+	m.battle_mode = true
+	m.expand_left = true
+	add_child_autofree(m)
+	m.setup("Command", rows.duplicate(true), Vector2(10, 10), "fighter")
+	m._can_accept_input = true
+	m.selected_index = 0
+	m.set_max_queue_size(4)
+	m.actions_submitted.connect(func(a): _sent.append(a.map(func(x): return x["id"])))
+	m.item_selected.connect(func(id, _d): _single.append(id))
+	return m
+
+
+func _press(m: Win98Menu, key: Key) -> void:
+	Win98Menu._last_advance_ms = -1000000
+	var ev := InputEventKey.new()
+	ev.keycode = key
+	ev.physical_keycode = key
+	ev.pressed = true
+	m._input(ev)
+
+
+func _down_to(m: Win98Menu, row: int) -> void:
+	for i in m.menu_items.size():
+		if m.selected_index == row:
+			return
+		_press(m, KEY_DOWN)
+	assert_eq(m.selected_index, row, "PRECONDITION: Down reaches the row")
+
+
+func test_two_actions_queued_and_sent_with_ok_alone() -> void:
+	var m := _menu()
+	_down_to(m, SEND)
+	_press(m, KEY_ENTER)
+	assert_eq([_sent, _single], [[], []], "turning it on ends nothing")
+	_down_to(m, 0)
+	_press(m, KEY_ENTER)
+	assert_eq(m.get_queue_count(), 1, "OK queues while it is on")
+	assert_eq(m.selected_index, SEND, "and stands on Send")
+	assert_eq(m.menu_items[SEND]["label"], "Send 1 action")
+	_down_to(m, 1)
+	_press(m, KEY_ENTER)
+	assert_eq(m.menu_items[SEND]["label"], "Send 2 actions")
+	assert_eq(_sent, [], "still the player's turn")
+	_press(m, KEY_ENTER)
+	assert_eq(_sent, [["attack", "guard"]], "exactly what was queued, nothing added")
+
+
+func test_right_then_send_adds_nothing() -> void:
+	var m := _menu()
+	_press(m, KEY_RIGHT)
+	_press(m, KEY_RIGHT)
+	_down_to(m, SEND)
+	_press(m, KEY_ENTER)
+	assert_eq(_sent, [["attack", "attack"]])
+
+
+func test_one_queued_action_can_be_sent() -> void:
+	var m := _menu()
+	_press(m, KEY_RIGHT)
+	_down_to(m, SEND)
+	_press(m, KEY_ENTER)
+	assert_eq(_single, ["attack"])
+
+
+func test_back_takes_one_off_then_turns_it_off() -> void:
+	var m := _menu()
+	_down_to(m, SEND)
+	_press(m, KEY_ENTER)
+	_down_to(m, 0)
+	_press(m, KEY_ENTER)
+	_press(m, KEY_ESCAPE)
+	assert_eq(m.get_queue_count(), 0)
+	assert_eq(m.menu_items[SEND]["label"], "Advance: now pick one", "still queueing")
+	_press(m, KEY_ESCAPE)
+	assert_eq(m.menu_items[SEND]["label"], Win98Menu.ADVANCE_ROW_OFF)
+	_down_to(m, 0)
+	_press(m, KEY_ENTER)
+	assert_eq(_single, ["attack"], "and OK acts at once again")
+
+
+func test_a_target_is_queued_and_its_list_closes() -> void:
+	var rows := ROWS.duplicate(true)
+	rows[0] = {"id": "attack_menu", "label": "Attack", "submenu": [{"id": "attack_0", "label": "Slime"}, {"id": "attack_1", "label": "Bat"}]}
+	var m := _menu(rows)
+	_down_to(m, SEND)
+	_press(m, KEY_ENTER)
+	_down_to(m, 0)
+	if not is_instance_valid(m.submenu):
+		_press(m, KEY_ENTER)
+	assert_true(is_instance_valid(m.submenu), "PRECONDITION: the target list is open")
+	var targets: Win98Menu = m.submenu
+	targets._can_accept_input = true
+	targets.selected_index = 1
+	_press(targets, KEY_ENTER)
+	assert_eq(m._queued_actions.map(func(x): return x["id"]), ["attack_1"])
+	assert_null(m.submenu, "the list is closed")
+	assert_eq(m.selected_index, SEND)
+
+
+func test_defer_works_with_ok_while_queueing_is_on() -> void:
+	var m := _menu()
+	_down_to(m, SEND)
+	_press(m, KEY_ENTER)
+	_down_to(m, 2)
+	_press(m, KEY_ENTER)
+	assert_eq(_single, ["defer"])
+
+
+func _pad_button(index: JoyButton) -> InputEventJoypadButton:
+	var ev := InputEventJoypadButton.new()
+	ev.button_index = index
+	ev.device = PAD_ID
+	ev.pressed = true
+	return ev
+
+
+func _key(code: Key) -> InputEventKey:
+	var ev := InputEventKey.new()
+	ev.keycode = code
+	ev.pressed = true
+	return ev
+
+
+func test_what_was_pressed_last_is_in_hand() -> void:
+	RealPads.fake_devices = {PAD_ID: {"name": "Xbox Wireless Controller", "known": true}}
+	assert_false(KeyLabel.remote_only(), "PRECONDITION: a pad is connected")
+	assert_false(RealPads.changed_hands(_key(KEY_ESCAPE)), "Android can send Back for a pad's button")
+	assert_true(RealPads.changed_hands(_key(KEY_RIGHT)))
+	assert_true(KeyLabel.remote_only(), "the remote was picked up")
+	assert_string_contains(Win98Menu.hint_text(), "[Right] Advance")
+	assert_false(RealPads.changed_hands(_key(KEY_DOWN)), "news once")
+	assert_true(RealPads.changed_hands(_pad_button(JOY_BUTTON_DPAD_UP)))
+	assert_false(KeyLabel.remote_only(), "the pad was picked up again")
+	KeyLabel.tv_remote = false
+	assert_false(RealPads.changed_hands(_key(KEY_RIGHT)), "a desktop keyboard beside a pad changes nothing")
+	assert_eq(RealPads.ids(), [PAD_ID] as Array[int])
+
+
+func test_the_switch_redraws_without_a_chime() -> void:
+	RealPads.fake_devices = {PAD_ID: {"name": "Xbox Wireless Controller", "known": true}}
+	watch_signals(InputProfileManager)
+	InputProfileManager._on_window_input(_key(KEY_RIGHT))
+	await wait_process_frames(2)
+	assert_signal_emit_count(InputProfileManager, "input_device_changed", 1)
+	InputProfileManager._on_window_input(_key(KEY_RIGHT))
+	await wait_process_frames(2)
+	assert_signal_emit_count(InputProfileManager, "input_device_changed", 1, "only when it changes")

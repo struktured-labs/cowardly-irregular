@@ -2365,12 +2365,7 @@ func _refresh_status_icons(combatant: Combatant, animate: bool = true) -> void:
 	if "doom_counter" in combatant and combatant.doom_counter > 0:
 		wanted.append({"key": "doom_counter", "status": "doom_counter", "text": "☠ %d" % combatant.doom_counter, "color": Color(0.6, 0.1, 0.7)})
 
-	var aura = _status_auras.get(combatant)
-	if aura != null and is_instance_valid(aura):
-		var ids: Array = []
-		for w in wanted:
-			ids.append(w["status"])
-		aura.set_statuses(ids)
+	_refresh_aura(combatant)
 
 	var live_keys: Dictionary = {}
 	for w in wanted:
@@ -2396,6 +2391,32 @@ func _refresh_status_icons(combatant: Combatant, animate: bool = true) -> void:
 		if existing.get_parent() == container:
 			container.move_child(existing, slot)
 		slot += 1
+
+
+## Statuses and stat arrows together. The badge row stays statuses only: the panels carry a buff's size and turns.
+func _refresh_aura(combatant: Combatant) -> void:
+	var aura = _status_auras.get(combatant)
+	if aura == null or not is_instance_valid(aura):
+		return
+	var ids: Array = []
+	for raw in combatant.status_effects:
+		var id: String = "taunted" if str(raw).begins_with("taunted_") else str(raw)
+		if not ids.has(id):
+			ids.append(id)
+	if combatant.doom_counter > 0:
+		ids.append("doom_counter")
+	if combatant.is_alive:
+		for id in StatusAuraClass.stat_arrows(combatant.active_buffs, combatant.active_debuffs):
+			if not ids.has(id):
+				ids.append(id)
+	aura.set_statuses(ids)
+
+
+## A buff stripped, stolen or purged says nothing when it goes, so the arrows are read again with the panels.
+func _refresh_auras() -> void:
+	for combatant in _status_auras.keys():
+		if is_instance_valid(combatant):
+			_refresh_aura(combatant)
 
 
 func _refresh_all_status_icons(_round_num: int = 0) -> void:
@@ -2546,6 +2567,7 @@ func _on_text_size_changed(_scale: float) -> void:
 func _update_ui() -> void:
 	_ui_manager.update_ui()
 	_update_enemy_hp_bars()
+	_refresh_auras()
 
 
 func _update_danger_music() -> void:
@@ -3305,12 +3327,13 @@ func _execute_ability(ability_id: String, target: Combatant, target_all: bool = 
 	BattleManager.player_use_ability(ability_id, targets, forced)
 
 
-## Both menus pass one focus and set target_all only for all_enemies, so an all_allies spell buffed the caster alone.
-func _targets_for_queued_ability(ability_id: String, focus: Combatant, hit_all_enemies: bool) -> Array:
-	if hit_all_enemies:
-		return _get_alive_enemies()
+## `hit_all` is the whole side the ability aims at: an all_enemies row, or a one-or-all spell cast on everyone.
+func _targets_for_queued_ability(ability_id: String, focus: Combatant, hit_all: bool) -> Array:
 	var ability: Dictionary = JobSystem.get_ability(ability_id) if JobSystem else {}
-	if str(ability.get("target_type", "")) == "all_allies":
+	var aim := str(ability.get("target_type", ""))
+	if hit_all and aim != "single_ally":
+		return _get_alive_enemies()
+	if aim == "all_allies" or (hit_all and aim == "single_ally"):
 		var allies: Array = []
 		for m in party_members:
 			if is_instance_valid(m) and m.is_alive:
@@ -4377,6 +4400,7 @@ static func stat_beat(stat: String, direction: int) -> String:
 func _on_buff_changed(stat: String, direction: int, added: bool, combatant: Combatant) -> void:
 	if combatant == null or not is_instance_valid(combatant) or not combatant.is_alive:
 		return
+	_refresh_aura(combatant)
 	if added and _is_stance_change(combatant, stat, direction):
 		return
 	_queue_change_beat(stat_beat(stat, direction) if added else WORE_OFF_BEAT, combatant)
@@ -5073,7 +5097,7 @@ func _on_battle_started() -> void:
 	# Back/LB/RB and Share/L1/R1. Same defect as the hint bar these two sit beneath.
 	if Win98Menu.remote_only():
 		_show_hint("autobattle", "Choose Auto in the menu and that character's rules play the turn.")
-		_show_hint("controls", "Defer is in the menu (skip, half damage, keeps AP) | %s = Advance (queue extra actions)" % Win98Menu.REMOTE_ADVANCE)
+		_show_hint("controls", "Defer (skip, half damage) and Advance (several actions) are in the menu | %s also queues" % Win98Menu.REMOTE_ADVANCE)
 	else:
 		_show_hint("autobattle", "Press %s or F6 to enable Autobattle for all characters!"
 			% InputProfileManager.hint_for_action("battle_toggle_auto"))

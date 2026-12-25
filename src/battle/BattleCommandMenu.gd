@@ -200,6 +200,8 @@ func show_win98_command_menu(combatant: Combatant) -> void:
 	var floor_y: float = _scene.menu_floor_y() if _scene.has_method("menu_floor_y") else viewport_size.y - 10.0
 	_scene.active_win98_menu.screen_floor_y = floor_y
 	_scene.add_child(_scene.active_win98_menu)
+	_scene.active_win98_menu.aim_of_row = aims_of
+	_scene.active_win98_menu.targets_hovered.connect(_on_targets_hovered)
 	_scene.active_win98_menu.setup(combatant.combatant_name, menu_items, menu_pos, job_id)
 	# The front rank stands in the menu's column since the two-rank layout: never cover the one choosing (struktured 2026-11-01).
 	var actor_rect := actor_rect_for_menu(sprite, combatant_idx)
@@ -674,6 +676,15 @@ func build_command_menu_items_with_targets(combatant: Combatant) -> Array:
 		"data": null,
 		"reject_reason": "Exposed — can't Defer" if defer_locked else ""
 	})
+	# On a TV always, pad or not: with only a remote, Right was the one way to queue and nothing on the menu said so.
+	if KeyLabel.tv_remote and not RealPads.touch_pad:
+		items.append({
+			"id": Win98Menu.ADVANCE_ROW,
+			"label": Win98Menu.ADVANCE_ROW_OFF,
+			"tooltip": "Queue several actions for this turn, then Send them. Each costs 1 AP.",
+			"data": null,
+			"turnless": true,
+		})
 
 	# Formation was KEY_F only and nothing else in src/ sets current_formation, so a pad could not
 	# change formation at all. Every button in battle is bound, hence a menu row rather than a key.
@@ -809,6 +820,8 @@ func _build_ability_row(ability_id: String, combatant: Combatant, alive_enemies:
 				if _sees_formulas(combatant):
 					row["tooltip"] = str(est["formula"])
 			enemy_targets.append(row)
+		if GroupCast.can_be_either(ability) and alive_enemies.size() > 1:
+			enemy_targets.push_front(_everyone_row(ability, ability_id, combatant, alive_enemies, "enemy"))
 		return {
 			"id": "ability_menu_" + ability_id,
 			"label": str(ability["name"]) + ap_tag,
@@ -844,6 +857,9 @@ func _build_ability_row(ability_id: String, combatant: Combatant, alive_enemies:
 				"label": "%s (%s)%s%s" % [member.combatant_name, hp_text, heal_preview, _ally_state_tag(member)],
 				"data": {"ability_id": ability_id, "target_idx": i, "target_type": "ally", "target_pos": target_pos}
 			})
+		var living: Array = _scene.party_members.filter(func(m): return is_instance_valid(m) and m.is_alive)
+		if GroupCast.can_be_either(ability) and living.size() > 1:
+			ally_targets.push_front(_everyone_row(ability, ability_id, combatant, living, "ally"))
 		return {
 			"id": "ability_menu_" + ability_id,
 			"label": str(ability["name"]) + ap_tag,
@@ -1060,6 +1076,32 @@ static func combo_elements_for(members: Array) -> Array[String]:
 	return out
 
 
+## The "everyone" row of a one-or-all spell, quoting what each target gets from the same spread row the cast will land.
+func _everyone_row(ability: Dictionary, ability_id: String, caster: Combatant, targets: Array, side: String) -> Dictionary:
+	var wide: Dictionary = GroupCast.spread(ability)
+	var label := "All enemies" if side == "enemy" else "All allies"
+	if side == "enemy" and _ability_deals_damage(wide):
+		var each: Array = []
+		var total: int = 0
+		var kos: int = 0
+		for t in targets:
+			var est: int = BattleManager.estimate_ability_damage(caster, t, wide)
+			each.append(est)
+			total += mini(est, t.current_hp)
+			kos += 1 if est >= t.current_hp else 0
+		var lo: int = int(each.min())
+		var hi: int = int(each.max())
+		label += " ~%s each, ~%d total%s" % [str(lo) if lo == hi else "%d-%d" % [lo, hi], total, ", %d KO" % kos if kos > 0 else ""]
+	elif float(wide.get("heal_amount", 0)) > 0.0:
+		label += _heal_span_suffix(targets.map(func(t): return BattleManager.estimate_heal_amount(caster, t, wide)))
+	return {
+		"id": "ability_" + ability_id + "_all",
+		"label": label,
+		"tooltip": GroupCast.terms(ability),
+		"data": {"ability_id": ability_id, "target_all": true, "target_type": side}
+	}
+
+
 ## " ~+N each", or " ~+lo-hi each" when members would receive different amounts; "" when nothing heals.
 func _heal_span_suffix(amounts: Array) -> String:
 	if amounts.is_empty():
@@ -1199,6 +1241,47 @@ static func menu_width_left_of(actor: Rect2, menu: Rect2) -> int:
 
 
 ## Where party member i is standing for the target box: home, or stepped out if it is their selection turn. ZERO = no sprite.
+## Who a command row would land on, for the frames on the field and the lit panels. Empty for a row that picks nobody.
+func aims_of(item: Dictionary) -> Array:
+	var data = item.get("data", null)
+	if not (data is Dictionary):
+		return []
+	var kind := str(data.get("target_type", ""))
+	if data.has("target_idx"):
+		return _aims_on("ally" if kind in ["ally", "dead_ally"] else "enemy", int(data["target_idx"]))
+	if bool(data.get("target_all", false)):
+		return _aims_on(kind)
+	match str(JobSystem.get_ability(str(data["ability_id"])).get("target_type", "")) if data.has("ability_id") else "":
+		"all_enemies":
+			return _aims_on("enemy")
+		"all_allies":
+			return _aims_on("ally")
+	return []
+
+
+## One fighter of a side, or with no index everyone living on it.
+func _aims_on(side: String, only: int = -1) -> Array:
+	var out: Array = []
+	var fighters: Array = _scene.party_members if side == "ally" else _scene.test_enemies
+	for i in fighters.size():
+		var who = fighters[i]
+		if not is_instance_valid(who) or (only >= 0 and i != only) or (only < 0 and not who.is_alive):
+			continue
+		var pos := Vector2.ZERO
+		if side == "ally":
+			pos = _ally_target_pos(i)
+		elif i < _scene.enemy_sprite_nodes.size() and is_instance_valid(_scene.enemy_sprite_nodes[i]):
+			var s = _scene.enemy_sprite_nodes[i]
+			pos = s.get_meta("home_position", s.global_position)
+		out.append({"who": who, "side": side, "pos": pos})
+	return out
+
+
+func _on_targets_hovered(aims: Array) -> void:
+	if is_instance_valid(_scene) and _scene._ui_manager:
+		_scene._ui_manager.mark_targets(aims.map(func(a): return a["who"]))
+
+
 func _ally_target_pos(i: int) -> Vector2:
 	if i < 0 or i >= _scene.party_sprite_nodes.size():
 		return Vector2.ZERO
@@ -1468,6 +1551,16 @@ func _on_win98_menu_selection(item_id: String, item_data: Variant) -> void:
 				_scene.log_message("Target no longer valid!")
 		return
 
+	# The "everyone" row of a one-or-all spell
+	if item_data is Dictionary and bool(item_data.get("target_all", false)):
+		var wide_id: String = str(item_data.get("ability_id", ""))
+		var everyone: Array = _scene._targets_for_queued_ability(wide_id, current, true)
+		if everyone.is_empty():
+			_scene.log_message("No valid targets!")
+		else:
+			_scene._execute_ability(wide_id, current, true, bool(item_data.get("forced", false)))
+		return
+
 	# Ability without pre-selected target (self/ally targeting or all enemies)
 	if item_id.begins_with("ability_") and item_data is Dictionary:
 		var ability_id = item_data.get("ability_id", "")
@@ -1683,7 +1776,8 @@ func _on_win98_actions_submitted(actions: Array) -> void:
 				if is_instance_valid(target):
 					battle_actions.append({"type": "ability", "ability_id": ability_id, "targets": [target], "forced": bool(action_data.get("forced", false))})
 			elif str(ability_id) != "":
-				var resolved: Array = _targets_for_ability_without_picker(str(ability_id), current, alive_enemies)
+				var resolved: Array = (_scene._targets_for_queued_ability(str(ability_id), current, true) as Array).duplicate() \
+						if bool(action_data.get("target_all", false)) else _targets_for_ability_without_picker(str(ability_id), current, alive_enemies)
 				if not resolved.is_empty():
 					battle_actions.append({"type": "ability", "ability_id": ability_id, "targets": resolved, "forced": bool(action_data.get("forced", false))})
 
