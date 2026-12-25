@@ -497,6 +497,7 @@ func _ready() -> void:
 	## enemy_bottom and the log panel untouched, unlike EnemyStatusPanel's title, which moves the
 	## log's 68px budget by 7px and is held with the enemy-panel trade.
 	_scale_themed_font(turn_info, &"font_size")
+	GameState.text_size_scale_changed.connect(_on_text_size_changed)
 	# The "Battle Controls" tutorial sat on "Round 1 — EXECUTE" (demo 2026-11-30). The header joins the reserved HUD so the hint seats below it.
 	add_to_group(OverworldMinimap.HUD_GROUP)
 	# EnemyStatusPanel's height varies with the roster (more enemies = taller box) — the
@@ -2525,6 +2526,21 @@ func _create_status_icon_label(text: String, color: Color) -> PanelContainer:
 	panel.add_child(label)
 
 	return panel
+
+
+## A phone turned, or a pad plugged in, mid-fight. A held queue is the player's work, so that menu waits for the next one.
+func _on_text_size_changed(_scale: float) -> void:
+	if _hud_retired or _battle_ended or not is_inside_tree() or _ui_manager == null:
+		return
+	var log_header := "UI/BattleLogPanel/MarginContainer/VBoxContainer/LogHeader/"
+	for node in [get_node_or_null(log_header + "LogTitle"), get_node_or_null(log_header + "LogExpandButton"), turn_info]:
+		_scale_themed_font(node, &"font_size")
+	if _speed_indicator:
+		_update_speed_indicator()
+	_ui_manager.rebuild_for_text_size()
+	var chooser = BattleManager.current_combatant
+	if active_win98_menu and is_instance_valid(active_win98_menu) and is_instance_valid(chooser) and active_win98_menu.get_queue_count() == 0:
+		_show_win98_command_menu(chooser)
 
 
 func _update_ui() -> void:

@@ -72,6 +72,23 @@ func update_ui() -> void:
 	_scene._update_danger_music()
 
 
+## The party and enemy boxes and the turn order are built once and kept, so a new text size builds them again.
+func rebuild_for_text_size() -> void:
+	for box in _party_status_boxes + _enemy_status_boxes + [_ctb_panel]:
+		if box != null and is_instance_valid(box):
+			if box.get_parent():
+				box.get_parent().remove_child(box)
+			box.queue_free()
+	_party_status_boxes.clear()
+	_enemy_status_boxes.clear()
+	_ctb_panel = null
+	party_compact_tier = 0
+	if _auto_toggle_button != null and is_instance_valid(_auto_toggle_button):
+		_auto_toggle_button.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	update_ui()
+	update_turn_info()
+
+
 func _apply_panel_transparency() -> void:
 	"""Apply semi-transparent backgrounds to EnemyStatusPanel + PartyStatusPanel.
 	Without this the opaque default PanelContainer styling overlapped enemy
