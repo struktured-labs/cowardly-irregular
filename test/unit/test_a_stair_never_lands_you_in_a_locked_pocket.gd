@@ -1,0 +1,133 @@
+extends GutTest
+
+## struktured 2026-12-24 (v3.33.936): "stuck in fire embed dungeon trying to go back downstairs".
+## Fire floor 4 is Y (plate), W (6 s gate), U in a one-tile pocket. Coming down lands on U with W shut and Y outside.
+## The older solvers call a timed gate open for good once its plate was touched, so none of them could see it.
+
+const FIRE := "res://src/maps/dungeons/FireDragonCave.gd"
+const RIVET := "res://src/maps/dungeons/RivetRowTunnels.gd"
+const FLOOR := 4
+const PLATE := Vector2i(3, 5)
+const GATE := Vector2i(4, 5)
+const STAIR := Vector2i(5, 5)
+
+var _saved: Dictionary = {}
+
+
+func before_each() -> void:
+	_saved = GameState.game_constants.duplicate(true)
+	for k in ["fire_dragon_cave_floor", "fire_dragon_cave_mechanics2", "rivet_row_tunnels_floor"]:
+		GameState.game_constants.erase(k)
+
+
+func after_each() -> void:
+	GameState.game_constants = _saved.duplicate(true)
+
+
+func _cave_on(path: String, floor_num: int) -> DragonCave:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(64, 64)
+	add_child_autofree(vp)
+	var cave: DragonCave = load(path).new()
+	cave.current_floor = floor_num
+	cave.set_meta("restoring_floor", true)
+	vp.add_child(cave)
+	return cave
+
+
+func _px(cell: Vector2i) -> Vector2:
+	return Vector2(cell * 32) + Vector2(16, 16)
+
+
+## Shut when the gate's tile carries a collision polygon, which is what stops a body.
+func _is_solid(cave: DragonCave, cell: Vector2i) -> bool:
+	var data := cave.tile_map.get_cell_tile_data(cell)
+	return data == null or data.get_collision_polygons_count(0) > 0
+
+
+func _frames(n: int) -> void:
+	for _i in n:
+		await get_tree().process_frame
+
+
+## Wait until the cave's stair lock is released, bounded in frames.
+func _settled(cave: DragonCave) -> bool:
+	for _i in 600:
+		if not cave._transitioning:
+			return true
+		await get_tree().process_frame
+	return false
+
+
+func test_the_floor_is_the_one_this_file_describes() -> void:
+	var rows: Array = _cave_on(FIRE, FLOOR).floor_layouts[FLOOR]
+	assert_eq(str(rows[PLATE.y])[PLATE.x], "Y", "the plate")
+	assert_eq(str(rows[GATE.y])[GATE.x], "W", "the gate")
+	assert_eq(str(rows[STAIR.y])[STAIR.x], "U", "the stair up")
+
+
+func test_from_the_plate_side_the_gate_stays_shut() -> void:
+	var cave := _cave_on(FIRE, FLOOR)
+	cave.player.teleport(_px(Vector2i(2, 5)))
+	await _frames(4)
+	assert_true(_is_solid(cave, GATE), "CONTROL: the puzzle must still ask for its plate on the way up")
+
+
+func test_coming_down_from_floor_five_the_gate_is_open() -> void:
+	var cave := _cave_on(FIRE, FLOOR + 1)
+	cave._on_stairs_down_entered(cave.player)
+	assert_true(await _settled(cave), "CONTROL: the stair must finish")
+	assert_eq(cave.current_floor, FLOOR, "CONTROL: on floor 4")
+	assert_eq(Vector2i(cave.player.position / 32.0), STAIR, "CONTROL: standing on the stair up, inside the pocket")
+	await _frames(4)
+	assert_false(_is_solid(cave, GATE), "behind the gate with its plate outside, the gate must be open")
+
+
+func test_you_can_walk_out_of_the_pocket_and_back_up() -> void:
+	var cave := _cave_on(FIRE, FLOOR + 1)
+	cave._on_stairs_down_entered(cave.player)
+	assert_true(await _settled(cave), "CONTROL: the stair must finish")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	for _i in 60:
+		cave.player.move_and_collide(Vector2(-2, 0))
+		await get_tree().physics_frame
+		if cave.player.position.x < _px(PLATE).x:
+			break
+	assert_lt(cave.player.position.x, _px(GATE).x - 16.0, "the player must be able to walk west past the gate")
+	for _i in 90:
+		cave.player.move_and_collide(Vector2(2, 0))
+		await get_tree().physics_frame
+		if cave._transitioning:
+			break
+	assert_true(cave._transitioning, "and the stair up must take them again")
+	assert_true(await _settled(cave), "CONTROL: that stair finishes too")
+	assert_eq(cave.current_floor, FLOOR + 1, "back on floor 5")
+
+
+func test_a_reload_inside_the_pocket_gets_out() -> void:
+	for cell in [STAIR, GATE]:
+		var cave := _cave_on(FIRE, FLOOR)
+		assert_true(_is_solid(cave, GATE), "CONTROL: a freshly built floor has its gate shut")
+		cave.player.teleport(_px(cell))
+		await _frames(4)
+		assert_false(_is_solid(cave, GATE), "a save made at %s must load into a pocket that opens" % cell)
+
+
+func test_a_gate_opened_from_behind_does_not_tick_or_slam() -> void:
+	var cave := _cave_on(FIRE, FLOOR)
+	cave.player.teleport(_px(STAIR))
+	await _frames(4)
+	cave._mechanics_layer._on_timed_plate_entered(cave.player, FLOOR)
+	assert_eq(int(cave._mechanics_layer._timed_open_until.get(FLOOR, 0)), 0, "an open gate has no clock for the plate to start")
+
+
+func test_the_tunnels_second_floor_has_a_way_back() -> void:
+	var cave := _cave_on(RIVET, 1)
+	cave._on_stairs_up_entered(cave.player)
+	assert_true(await _settled(cave), "CONTROL: the stair must finish")
+	assert_eq(cave.current_floor, 2, "CONTROL: on the tunnels' second floor")
+	assert_true(cave.spawn_points.has("stairs_down"), "its only stair pointed up from the last floor, which goes nowhere")
+	cave._on_stairs_down_entered(cave.player)
+	assert_true(await _settled(cave), "CONTROL: the stair must finish")
+	assert_eq(cave.current_floor, 1, "and it leads back to the way out")
