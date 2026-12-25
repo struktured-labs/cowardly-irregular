@@ -194,3 +194,29 @@ func test_a_traveller_on_the_road_stands_up_too() -> void:
 	f["o"]._update_billboards()
 	tall = (bb.region_rect.size.y if bb.region_enabled else float(bb.texture.get_height())) * bb.scale.y
 	assert_almost_eq(tall, f["o"].player_display_size, 14.0, "beside the player, a person's height")
+
+
+## Two scenes of the demo's end are seen from above: the street kept its people hidden there, because their flat sprites were only un-hidden by `visible`.
+func test_a_scene_seen_from_above_has_its_people_and_no_monsters() -> void:
+	var f := _field()
+	var walker := WanderingNPC.new()
+	walker.npc_name = "Passer-by"
+	walker.sprite_archetype = "young_man"
+	walker.position = f["player"].global_position + Vector2(80, -240)
+	f["vp"].add_child(walker)
+	walker.set_process(false)
+	walker.set_physics_process(false)
+	var monster := _roamer_at(f, f["player"].global_position + Vector2(-80, -240))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	f["o"]._update_billboards()
+	var person: Sprite2D = walker.get_node("Sprite")
+	var foe: Sprite2D = monster.get_node("Sprite")
+	assert_eq([person.self_modulate.a, foe.self_modulate.a], [0.0, 0.0], "control: both stand on the overlay, their flat sprites hidden")
+	f["o"]._mode7_layer = f["o"]._player_overlay_layer
+	f["o"].set_flat(true)
+	assert_eq(person.self_modulate.a, 1.0, "the street has its people")
+	assert_eq(foe.self_modulate.a, 0.0, "and no monster strolls through the scene")
+	f["o"].set_flat(false)
+	f["o"]._update_billboards()
+	assert_eq(person.self_modulate.a, 0.0, "and the tilt has them standing again")
