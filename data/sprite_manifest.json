@@ -4557,7 +4557,7 @@
       "flip_h": true,
       "flip_h_reason": "idle drawn facing LEFT, away from the party at screen right, unlike the 256px convention; judged by eye at zoom 2026-10-12 (re-review if the art is redrawn)",
       "drawn_facing": "left",
-      "facing_reviewed": "81e3dfee710fa12f108ab11ead95745c66b092754cad0754f2a8515e13a5c4f9"
+      "facing_reviewed": "06f532878e468f0ac573f7d08e6e2ad212c15881613da11fb38104df4b0a287a"
     }
   },
   "npc_sheets": {
