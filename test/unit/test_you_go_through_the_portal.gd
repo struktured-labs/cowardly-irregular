@@ -67,3 +67,20 @@ func test_a_held_button_hurries_it_and_it_still_arrives() -> void:
 func test_the_painting_stays_sharp() -> void:
 	assert_eq(int(ProjectSettings.get_setting("rendering/textures/canvas_textures/default_texture_filter")), 0, "nearest, project-wide")
 	assert_eq(_d._background_texture.texture_filter, CanvasItem.TEXTURE_FILTER_PARENT_NODE, "and the painting does not opt out")
+
+
+## The scene plays after the map has become World 2's, so the Bard was "Band Kid" with Harmonia still behind her (seen in the first real picture, 2026-12-25).
+func test_they_are_still_themselves_until_they_are_across() -> void:
+	var was: int = GameState.current_world
+	GameState.current_world = 2
+	var scene: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/cutscenes/world1_transition.json"))
+	_d._people_of_world = int(scene.get("people_of_world", -1))
+	var box: Node = _d._get_or_create_dialogue()
+	assert_eq(box.speaker_label("Bard"), "Bard")
+	var before: Texture2D = box.portrait_art("bard")
+	box.people_of_world = -1
+	assert_eq(box.speaker_label("Bard"), "Band Kid", "CONTROL: World 2 has its own name for her")
+	var after: Texture2D = box.portrait_art("bard")
+	GameState.current_world = was
+	assert_not_null(before)
+	assert_ne(before, after, "and her own face with it")

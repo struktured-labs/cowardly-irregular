@@ -138,7 +138,7 @@
       "archetype": "child",
       "at": [
         992,
-        512
+        496
       ],
       "facing": "left"
     },
@@ -149,7 +149,7 @@
       "archetype": "young_woman",
       "at": [
         1072,
-        512
+        496
       ],
       "facing": "left"
     },
@@ -255,7 +255,7 @@
       "id": "child",
       "to": [
         1048,
-        512
+        496
       ]
     },
     {
