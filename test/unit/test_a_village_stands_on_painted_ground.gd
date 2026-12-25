@@ -58,6 +58,38 @@ func test_the_picture_replaces_the_ground_and_nothing_else() -> void:
 	assert_gt(int(seen.get("H", 0)), 0, "control: and building blocks, which the picture runs under")
 
 
+class WholePicture extends "res://src/maps/villages/HarmoniaVillage.gd":
+	func _ground_art_entry() -> Dictionary:
+		return {"path": "res://assets/sprites/buildings/medieval/harmonia_library.png",
+			"map_sha256": ground_rows_hash(_map_rows), "walls_in_picture": true}
+
+
+## Harmonia's picture already shows its wall, hedge, ledges and stairs: the old ones must not cover them, and must still stop the player.
+func test_a_picture_with_its_own_walls_has_nothing_drawn_over_it() -> void:
+	var v := _build(WholePicture.new())
+	var over: TileMapLayer = v.get_node_or_null("TilesOverGround")
+	assert_not_null(over, "control: the picture is drawn")
+	if over == null:
+		return
+	for y in v._map_rows.size():
+		for x in str(v._map_rows[y]).length():
+			if over.get_cell_source_id(Vector2i(x, y)) != -1:
+				assert_true(false, "a tile covers the picture at %d,%d" % [x, y])
+	assert_false(v.cliff_map.visible, "the ledges are in the picture")
+	assert_false(v.overlay_map.visible, "and so are the stairs and their shadows")
+	var part := _build(PaintedHarmonia.new())
+	assert_true(part.cliff_map.visible and part.overlay_map.visible, "control: a picture of the ground alone keeps them")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var faces := 0
+	for c in v._face_cells:
+		faces += 1
+		var q := PhysicsPointQueryParameters2D.new()
+		q.position = (Vector2(c) + Vector2(0.5, 0.5)) * 32.0
+		assert_gt(v.get_world_2d().direct_space_state.intersect_point(q).size(), 0, "the unseen ledge at %s still stops the body" % str(c))
+	assert_gt(faces, 50, "control: Harmonia has two ledges")
+
+
 func test_walking_does_not_change() -> void:
 	var painted := _build(PaintedHarmonia.new())
 	var tiled := _build(TiledHarmonia.new())
