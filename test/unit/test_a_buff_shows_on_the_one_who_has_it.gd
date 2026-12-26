@@ -25,10 +25,13 @@ func _battler() -> Array:
 	var c := Combatant.new()
 	autofree(c)
 	c.combatant_name = "Cleric"
+	c.max_hp = 1000
+	c.current_hp = 1000
 	c.is_alive = true
 	var img := Image.create(32, 48, false, Image.FORMAT_RGBA8)
 	img.fill_rect(Rect2i(8, 6, 16, 40), Color.WHITE)
 	var frames := SpriteFrames.new()
+	frames.add_animation(&"idle")
 	frames.add_frame(&"idle", ImageTexture.create_from_image(img))
 	var sp := AnimatedSprite2D.new()
 	sp.sprite_frames = frames
@@ -68,6 +71,36 @@ func test_the_fallen_wear_no_arrows() -> void:
 	made[0].is_alive = false
 	_scene._refresh_auras()
 	assert_false(_worn(made[1]).has("attack_down"), "nobody lying down has an arrow over them")
+
+
+## A fighter who dies while a buff lapses kept its arrow until the panels repainted.
+func test_a_buff_lapsing_on_the_fallen_takes_its_arrow() -> void:
+	var made := _battler()
+	made[0].add_buff("Berserk", "attack", 1.5, 1)
+	assert_eq(_worn(made[1]), ["attack_up"], "CONTROL: worn while standing")
+	made[0].is_alive = false
+	made[0].update_buff_durations()
+	assert_eq(_worn(made[1]), [], "no repaint needed")
+
+
+func test_two_arrows_at_most_and_the_newest_first() -> void:
+	var made := _battler()
+	for stat in ["attack", "defense", "magic", "speed"]:
+		made[0].add_buff("B_" + stat, stat, 1.5, 5)
+	var worn := _worn(made[1])
+	assert_eq(worn.size(), StatusAura.MAX_ARROWS, "four buffs, two arrows: %s" % [worn])
+	assert_true(worn.has("speed_up") and worn.has("magic_up"), "the last two to land: %s" % [worn])
+
+
+func test_a_heros_arrows_stand_on_the_side_away_from_the_party_panel() -> void:
+	var a := StatusAura.new()
+	autofree(a)
+	a.body = Rect2(-20, -40, 40, 80)
+	a.trail = -1.0
+	assert_gt(a.arrow_x(0, 2), a.body.end.x, "a monster's stand to its right, toward the party")
+	a.trail = 1.0
+	assert_lt(a.arrow_x(0, 2), a.body.position.x, "a hero's stand to the left, toward the monsters")
+	assert_lt(a.arrow_x(1, 2), a.arrow_x(0, 2), "and line up outward")
 
 
 func test_one_arrow_a_stat_and_none_for_a_formation() -> void:

@@ -139,13 +139,31 @@ static func stat_arrows(buffs: Array, debuffs: Array) -> Array:
 	return out
 
 
+## The arrows a battler shows, newest first: at most MAX_ARROWS, the rest are read in the panel (cowir-main 39389).
+const MAX_ARROWS := 2
+var _arrow_order: Array[String] = []
+
+
+func _newest_arrows(statuses: Array) -> Array[String]:
+	var now: Array[String] = []
+	for s in statuses:
+		if motif_for(str(s)) == "arrow" and not now.has(str(s)):
+			now.append(str(s))
+	_arrow_order = _arrow_order.filter(func(s: String) -> bool: return now.has(s))
+	for s in now:
+		if not _arrow_order.has(s):
+			_arrow_order.push_front(s)
+	return _arrow_order.slice(0, MAX_ARROWS)
+
+
 func set_statuses(statuses: Array) -> void:
+	var worn := _newest_arrows(statuses)
 	var shown: Array = []
 	var arrows := 0
 	for s in statuses:
 		var status := str(s)
 		var kind := motif_for(status)
-		if kind == "none":
+		if kind == "none" or (kind == "arrow" and not worn.has(status)):
 			continue
 		var entry := {"status": status, "kind": kind, "color": _color_of(status, kind), "up": true, "slot": 0}
 		if kind == "arrow":
@@ -172,9 +190,10 @@ func shown_kinds() -> Array:
 	return out
 
 
-## Where an arrow stands: arrows line up beside the figure's shoulder, one column each, so five of them never overlap.
+## Where an arrow stands: one column each beside the shoulder that faces the other side, so a hero's never run under the party panel.
 func arrow_x(slot: int, slots: int) -> float:
-	return body.end.x + (6.0 + float(slot) * 14.0 - (0.0 if slots <= 3 else 7.0 * float(slots - 3))) * motif_scale()
+	var side := 1.0 if trail < 0.0 else -1.0
+	return (body.end.x if side > 0.0 else body.position.x) + side * (6.0 + float(slot) * 14.0 - (0.0 if slots <= 3 else 7.0 * float(slots - 3))) * motif_scale()
 
 
 func motif_scale() -> float:

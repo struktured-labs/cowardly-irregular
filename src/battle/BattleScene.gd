@@ -4397,9 +4397,11 @@ static func stat_beat(stat: String, direction: int) -> String:
 
 ## A formation stance (Front Line / Back Row) arrives as a buff AND a debuff; it is a posture, not a spell landing.
 func _on_buff_changed(stat: String, direction: int, added: bool, combatant: Combatant) -> void:
-	if combatant == null or not is_instance_valid(combatant) or not combatant.is_alive:
+	if combatant == null or not is_instance_valid(combatant):
 		return
 	_refresh_aura(combatant)
+	if not combatant.is_alive:
+		return
 	if added and _is_stance_change(combatant, stat, direction):
 		return
 	_queue_change_beat(stat_beat(stat, direction) if added else WORE_OFF_BEAT, combatant)
