@@ -165,6 +165,24 @@
       "sfx": "rooftop_drop"
     },
     {
+      "type": "show_figure",
+      "monster": "masterite_tempo_medieval",
+      "at": [
+        0.68,
+        -0.05
+      ],
+      "scale": 2
+    },
+    {
+      "type": "move_figure",
+      "monster": "masterite_tempo_medieval",
+      "to": [
+        0.68,
+        0.76
+      ],
+      "duration": 0.35
+    },
+    {
       "type": "narration",
       "text": "They found the Tempo of the Hunt in the market district. More precisely: it found them. It dropped from a rooftop and landed in front of a vegetable stall without disturbing a single turnip."
     },
@@ -202,6 +220,19 @@
       "sfx": "sprint_start"
     },
     {
+      "type": "move_figure",
+      "monster": "masterite_tempo_medieval",
+      "to": [
+        -0.25,
+        0.76
+      ],
+      "duration": 0.6
+    },
+    {
+      "type": "hide_prop",
+      "prop": "masterite_tempo_medieval"
+    },
+    {
       "type": "narration",
       "lines": [
         "The chase through Scriptura's streets was everything the Tempo had promised.",
@@ -229,6 +260,17 @@
     {
       "type": "play_sfx",
       "sfx": "acrobatic_leap"
+    },
+    {
+      "type": "show_figure",
+      "monster": "masterite_tempo_medieval",
+      "pose": "hit",
+      "at": [
+        0.8,
+        0.72
+      ],
+      "scale": 2,
+      "appear": 0.25
     },
     {
       "type": "narration",

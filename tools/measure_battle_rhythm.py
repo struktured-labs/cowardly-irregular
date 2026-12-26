@@ -20,6 +20,12 @@ METHOD (measurement only; nothing writes to an audio file)
      whole-file comb within +-0.5% of the median, snapped to the prompt's own number when within 0.3% of it; offset_ms is the
      downbeat PHASE (the first bar line at or after 0 ms), so a clock can use
      (pos - offset_ms) / beat_ms from the top of the file.
+     One odd window is not a drift (2026-12-25: battle_goblin read 79 then 106, and is 158.5 throughout), so before a
+     track is called drifting, one fixed beat is tried on all of it: it is steady if that beat stays within HOLD_S of
+     its place in HOLD_SHARE of its 10 s stretches. Real drifts scatter.
+     A drifting track's own odd windows (boss_dragon_shadow opened at 146 and plays 128) put every later beat out, since
+     the game adds the map up from 0. follow() bridges them from their neighbours and pulls the sum onto the beats
+     heard; its map is used only if it fits more of the track than the plain one.
      DRIFTING otherwise (some renders slide several bpm): bpm is the median, tempo_map lists
      [window_start_s, bpm] per window, and offset_ms is the first downbeat itself.
   4. Downbeat: per beats_per_bar phase, half the LOW-band (<200 Hz) accent plus half the
@@ -40,6 +46,7 @@ Usage (needs numpy + librosa, via uv; never pip):
   OMP_NUM_THREADS=1 nice -n 19 uv run --no-project --with librosa --with numpy \
       python3 tools/measure_battle_rhythm.py             (100 beds, about a minute)
   ... --only battle_bat,boss_rat_king     measure a subset and print, write nothing
+  ... --update battle_bat                 measure a subset and put just those rows in the table
 """
 import json
 import re
@@ -58,6 +65,8 @@ HOP = 512
 FINE_HOP = 128
 WINDOW_S = 20.0
 BPM_LO, BPM_HI = 70.0, 210.0
+HOLD_S, HOLD_SHARE, HOLD_STRETCH_S = 0.030, 0.9, 10.0
+OUTLIER, HEARD, ON_BEAT_S, BETTER_BY = 0.05, 2.0, 0.060, 3
 STEADY_SPREAD = 0.01
 OCTAVE_LO = 85.0
 BPM_AGREE = 0.06
@@ -129,6 +138,92 @@ def best_tempo(env, fps, lo, hi, step):
     return best
 
 
+def one_beat(env, fps, guesses):
+    """The one tempo that keeps its place through the whole track, or None."""
+    t = np.arange(len(env)) / fps
+    f = env - np.convolve(env, np.ones(int(fps)) / int(fps), "same")
+    pull = lambda b, m, q=slice(None): np.sum(f[q] * np.exp(-2j * np.pi * t[q] * b * m / 60.0))
+    ## A comb can lock a whole stretch onto 5/4 or 9/8 of the beat, so the true one need not be near the median.
+    ladder = np.concatenate([np.arange(g * 0.99, g * 1.01, 0.02) for g in guesses])
+    bpm = max(ladder, key=lambda b: np.hypot(abs(pull(b, 1)), abs(pull(b, 2))))
+    bpm = max(np.arange(bpm - 0.03, bpm + 0.03, 0.002), key=lambda b: np.hypot(abs(pull(b, 1)), abs(pull(b, 2))))
+    n = int(t[-1] // HOLD_STRETCH_S)
+    if n < 4:
+        return None
+    z = np.array([pull(bpm, 2, (t >= k * HOLD_STRETCH_S) & (t < (k + 1) * HOLD_STRETCH_S)) for k in range(n)])
+    off = np.angle(z * np.conj(z.sum())) / (2 * np.pi) * 30.0 / bpm
+    return float(bpm) if np.mean(np.abs(off) <= HOLD_S) >= HOLD_SHARE else None
+
+
+def beats_at(tempo_map, offset_s, t):
+    """The game's own sum (MusicRhythm._beats_at): beats since offset_s."""
+    def total(x):
+        x = np.asarray(x, float)
+        out = np.zeros_like(x)
+        for i, (a, b) in enumerate(tempo_map):
+            a = 0.0 if i == 0 else a
+            end = tempo_map[i + 1][0] if i + 1 < len(tempo_map) else np.inf
+            out = out + np.clip(np.minimum(x, end) - a, 0.0, None) * b / 60.0
+        return out
+    return total(t) - total(offset_s)
+
+
+def misses(env, fps, beats):
+    """[(second, seconds the map is late)] for each 8 s stretch whose beat can be heard."""
+    t = np.arange(len(env)) / fps
+    f = env - np.convolve(env, np.ones(int(fps)) / int(fps), "same")
+    f = f / (f.std() + 1e-9)
+    w = int(8 * fps)
+    han = np.hanning(w)
+    out = []
+    for a in range(0, len(env) - w, w // 2):
+        c = (a + w / 2) / fps
+        at, rate = np.interp(c, t, beats), np.interp(c + 0.5, t, beats) - np.interp(c - 0.5, t, beats)
+        turn = -2j * np.pi * 2.0 * (t[a:a + w] - c) * rate
+        zs = [np.sum(f[a:a + w] * han * np.exp(turn * (1.0 + d))) for d in np.arange(-0.03, 0.0301, 0.002)]
+        z = max(zs, key=abs) / np.sqrt(np.sum(han ** 2))
+        if abs(z) < HEARD:
+            continue
+        line = np.ceil(at * 2.0) / 2.0 - at
+        out.append((c, ((line + np.angle(z) / (4.0 * np.pi) + 0.25) % 0.5 - 0.25) / rate))
+    return out
+
+
+def fit_of(heard) -> int:
+    return sum(abs(d) <= ON_BEAT_S for _, d in heard)
+
+
+def follow(env, fps, tempo_map, offset_s):
+    """(tempo_map, offset_s) bridged over odd windows and pulled onto the beats heard, or None if that fits no better."""
+    t = np.arange(len(env)) / fps
+    plain = fit_of(misses(env, fps, beats_at(tempo_map, offset_s, t)))
+    starts = np.array([a for a, _ in tempo_map])
+    speeds = np.array([b for _, b in tempo_map])
+    good = np.abs(speeds / np.median(speeds) - 1.0) <= OUTLIER
+    if good.sum() < 3:
+        return None
+    beats = beats_at(list(zip(starts, np.interp(starts, starts[good], speeds[good]))), offset_s, t)
+    edges = np.append(starts, t[-1])
+    edges[0] = 0.0
+    for _ in range(6):
+        heard = misses(env, fps, beats)
+        if len(heard) < 4:
+            return None
+        at, late = np.array(heard).T
+        ## Neighbours agree on a real lag; a lone stretch on a syncopation does not.
+        late = np.array([np.median(late[max(0, i - 2):i + 3]) for i in range(len(late))])
+        beats = np.interp(t + np.interp(t, at, late), t, beats)
+    speeds = np.diff(np.interp(edges, t, beats)) / np.diff(edges) * 60.0
+    out = [[float(a), float(b)] for a, b in zip(starts, speeds)]
+    ## Beat or off-beat: the half with the stronger attacks.
+    score = lambda half: float(np.mean(env[np.clip(np.round(np.interp(np.arange(np.ceil(beats[0]), beats[-1] - 1.0) + half, beats, t) * fps).astype(int), 0, len(env) - 1)]))
+    half = 0.5 if score(0.5) > score(0.0) * 1.1 else 0.0
+    here = np.interp(offset_s, t, beats)
+    offset_s = float(np.interp(np.round(here - half) + half, beats, t))
+    ## One stretch more is luck where the beat is faint (boss_industrial: 3 stretches heard of 17).
+    return (out, offset_s) if fit_of(misses(env, fps, beats_at(out, offset_s, t))) >= plain + BETTER_BY else None
+
+
 def measure(path: Path, entry: dict) -> dict:
     import librosa
 
@@ -172,7 +267,13 @@ def measure(path: Path, entry: dict) -> dict:
     med = float(np.median(body))
     spread = float((body.max() - body.min()) / med)
     steady = spread <= STEADY_SPREAD
-    if steady:
+    held = None if steady else one_beat(env, fps, sorted({round(med, 1)} | ({float(prior)} if prior else set())))
+    if held:
+        steady, spread, bpm = True, 0.0, held
+        phase_s, strength = comb(env, fps * 60.0 / bpm, fps)
+        beat_s = 60.0 / bpm
+        grid_t = np.arange(phase_s, len(y) / sr - beat_s, beat_s)
+    elif steady:
         bpm, phase_s, strength = best_tempo(env, fps, med * 0.995, med * 1.005, 0.01)
         if prior and abs(float(prior) - bpm) / bpm < 0.003:
             phase_s, strength = comb(env, fps * 60.0 / float(prior), fps)
@@ -234,6 +335,14 @@ def measure(path: Path, entry: dict) -> dict:
     first_t += attack_shift(y, sr, grid_t)
     if first_t < 0.0:
         first_t += bar_s if steady else 60.0 / float(tempos[0]) * bpb
+    tempo_map = [[t0, float(tb)] for (t0, _, _), tb in zip(local, tempos)]
+    if not steady:
+        sharp = librosa.onset.onset_strength(y=y, sr=sr, hop_length=FINE_HOP, n_fft=512)
+        followed = follow(sharp, fps, tempo_map, first_t + ATTACK_BIAS_S)
+        if followed:
+            tempo_map, first_t = followed[0], followed[1] - ATTACK_BIAS_S
+            bpm = float(np.median([b for _, b in tempo_map]))
+            spread = (max(b for _, b in tempo_map) - min(b for _, b in tempo_map)) / bpm
     row = {
         "bpm": round(bpm, 2),
         "offset_ms": int(round((first_t % bar_s) * 1000.0)) if steady else int(round(first_t * 1000.0)),
@@ -250,7 +359,7 @@ def measure(path: Path, entry: dict) -> dict:
         "loop_beats": round(len(y) / sr * bpm / 60.0, 2),
     }
     if not steady:
-        row["tempo_map"] = [[round(t0, 2), round(float(tb), 2)] for (t0, _, _), tb in zip(local, tempos)]
+        row["tempo_map"] = [[round(t0, 2), round(tb, 2)] for t0, tb in tempo_map]
     check = []
     if prior:
         folded = fold_to(bpm, prior)
@@ -286,6 +395,33 @@ def selftest() -> int:
             ok = abs(left) <= 10.0
             fails += 0 if ok else 1
             print("%-6s grid %2.0f ms late -> %+.1f ms %s" % (name, late * 1000.0, left, "ok" if ok else "FAIL"))
+    fps = 172.0
+    def track(gaps):
+        env, at = np.zeros(int(fps * 80)), 0.3
+        while at < 79.0:
+            env[int(round(at * fps))] = 1.0
+            at += gaps(at)
+        return env + 0.05 * rng.random(len(env))
+    for name, gaps, want in (("steady", lambda t: 60 / 158.46, 158.46),
+            ("a stretch of other accents", lambda t: 60 / 158.46 if not 30 < t < 36 else 60 / 158.46 * 2, 158.46),
+            ("slides 2%", lambda t: 60 / (157 + 3.2 * t / 80), None)):
+        got = one_beat(track(gaps), fps, [120.0, 158.0])
+        ok = (got is None) if want is None else (got is not None and abs(got - want) < 0.05)
+        fails += 0 if ok else 1
+        print("one beat, %s: %s %s" % (name, got, "ok" if ok else "FAIL"))
+    ## A track sliding 128 -> 131 whose opening was read as 146: every later beat of the plain map is out.
+    n = int(fps * 160)
+    true = np.cumsum((128 + 3 * np.arange(n) / n) / 60.0) / fps
+    env = 0.05 * rng.random(n)
+    env[np.searchsorted(true, np.arange(1, true[-1]))] += 1.0
+    plain = [[20.0 * k, 146.0 if k == 0 else 128 + 3 * (20.0 * k + 10) / 160] for k in range(8)]
+    first = float(np.searchsorted(true, 1.0) / fps)
+    got = follow(env, fps, plain, first)
+    late = [abs(d) for _, d in misses(env, fps, beats_at(*(got or (plain, first)), np.arange(n) / fps))]
+    was = [abs(d) for _, d in misses(env, fps, beats_at(plain, first, np.arange(n) / fps))]
+    ok = got is not None and max(late) < 0.03 and np.median(was) > 0.06
+    fails += 0 if ok else 1
+    print("a misread opening: %.0f ms out, followed %.0f ms %s" % (1000 * np.median(was), 1000 * max(late), "ok" if ok else "FAIL"))
     print("selftest:", "ok" if not fails else "FAILED")
     return 1 if fails else 0
 
@@ -296,8 +432,9 @@ def main() -> int:
     manifest = json.loads(MANIFEST.read_text())["tracks"]
     moods = json.loads(MOODS.read_text())["moods"]
     only = None
-    if "--only" in sys.argv:
-        only = set(sys.argv[sys.argv.index("--only") + 1].split(","))
+    for flag in ("--only", "--update"):
+        if flag in sys.argv:
+            only = set(sys.argv[sys.argv.index(flag) + 1].split(","))
     out = {}
     for stem in sorted(moods):
         if only and stem not in only:
@@ -307,6 +444,13 @@ def main() -> int:
         row = measure(path, entry) if path.exists() else {"error": "no file"}
         out[stem] = row
         print("%-40s %s" % (stem, json.dumps(row)), flush=True)
+    if "--update" in sys.argv:
+        doc = json.loads(OUT.read_text())
+        for stem, row in out.items():
+            if "solos" in doc["tracks"].get(stem, {}):
+                row["solos"] = doc["tracks"][stem]["solos"]
+            doc["tracks"][stem] = row
+        OUT.write_text(json.dumps(doc, indent="\t", ensure_ascii=False) + "\n")
     if only:
         return 0
     # Solos are confirmed by ear, not measured here: a re-measure must carry them over. If the audio itself was cut,
