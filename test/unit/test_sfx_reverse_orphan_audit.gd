@@ -199,6 +199,11 @@ func _unreachable(sfx: Dictionary, fallback_targets: Dictionary, literal_keys: D
 	## re-runs it with one prefix withheld; sharing the function is the point, because a
 	## second copy would drift and then measure a resolver nobody ships.
 	var out: Array[String] = []
+	## Whether a guard string occurs in src/ does not depend on the key: scan the corpus once per prefix, not once per key.
+	var live_prefixes: Array = []
+	for prefix in active_prefixes:
+		if src_text.contains(DYNAMIC_PREFIXES[prefix]):
+			live_prefixes.append(prefix)
 	for key_variant in sfx.keys():
 		var key: String = str(key_variant)
 		if fallback_targets.has(key):
@@ -208,8 +213,8 @@ func _unreachable(sfx: Dictionary, fallback_targets: Dictionary, literal_keys: D
 			continue
 		# runtime-constructed via a live concatenation site
 		var dynamic := false
-		for prefix in active_prefixes:
-			if key.begins_with(prefix) and src_text.contains(DYNAMIC_PREFIXES[prefix]):
+		for prefix in live_prefixes:
+			if key.begins_with(prefix):
 				dynamic = true
 				break
 		if dynamic:
