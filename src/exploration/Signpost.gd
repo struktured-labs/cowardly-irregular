@@ -159,6 +159,10 @@ func flat_width() -> float:
 	return w
 
 
+## How wide the words draw inside the label's box, measured when it is laid out.
+var _words_w: float = 0.0
+
+
 func _layout_flat() -> void:
 	if _label == null or not is_instance_valid(_label) or _prompt_layer != null:
 		return
@@ -168,6 +172,7 @@ func _layout_flat() -> void:
 	_label.size = Vector2(w, 0.0)
 	_label.update_minimum_size()
 	_label.position = Vector2(-w * 0.5, FLAT_BOTTOM - _art_rise - _label.get_minimum_size().y)
+	_words_w = WorldToast.words_width(sign_text, w, flat_font_px())
 
 
 ## Directions are info, not an action, so they take the upper row and never collide with an entrance prompt.
@@ -189,6 +194,8 @@ func _process(_delta: float) -> void:
 		_label.visible = _player_nearby and not _a_nearer_sign_has(_near_player)
 		_prompt_layer = null
 		_layout_flat.call_deferred()
+	elif _player_nearby:
+		_slide_flat_label_in()
 	Mode7Prompt.share_info_row(self, _label, InteractGeometry.is_mode7())
 
 
@@ -229,6 +236,13 @@ func _keep_flat_label_on_screen() -> void:
 	var top: float = _label.get_global_transform_with_canvas().origin.y
 	if top < 0.0:
 		_label.position.y = FLAT_BELOW
+	_slide_flat_label_in()
+
+
+## Every frame while it is read: the camera moves with the reader, and beside a side wall it stops.
+func _slide_flat_label_in() -> void:
+	var at := get_global_transform_with_canvas()
+	_label.position.x = -_label.size.x * 0.5 + WorldToast.side_shift(at.origin.x, _words_w, at.get_scale().x, get_viewport_rect().size.x)
 
 
 func _on_body_exited(body: Node2D) -> void:
