@@ -66,9 +66,11 @@ func _figures() -> Array:
 
 
 func _play(id: String, at: Vector2) -> void:
+	_cave._transitioning = true  # the lock the cave holds while the party arrives, or the stair under them fires
 	_cave.player.teleport(at)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+	_cave._transitioning = false
 	var d := CutsceneDirector.new()
 	add_child_autofree(d)
 	var fake := FakeDialogue.new()
@@ -112,6 +114,7 @@ func test_the_stair_chat_on_floor_four() -> void:
 	assert_eq(_complaints(), [], "everyone stands on open floor")
 	assert_eq(_figures().size(), 0, "nobody is left behind")
 	assert_true(_cave.player.visible, "the hero is back")
+	assert_eq(_cave.current_floor, 4, "CONTROL: all of it happened on floor four")
 	assert_eq(_cave.player.global_position, at, "where they stood")
 
 
