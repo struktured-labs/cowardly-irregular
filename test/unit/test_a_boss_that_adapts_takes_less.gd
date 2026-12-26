@@ -82,3 +82,61 @@ func test_mordaine_resists_what_she_says_after_adapting() -> void:
 	BattleManager._maybe_trigger_mordaine_recalibrate()
 	assert_true(foe.has_meta("_calibrant_recalibrated"), "CONTROL: she recalibrated")
 	assert_lt(foe.calculate_elemental_modifier(out), 1.0, "%s is resisted, as she says" % out)
+
+
+func _hit(foe: Combatant, element: String, times: int = 3) -> String:
+	_said.clear()
+	for i in times:
+		BattleManager._maybe_apply_elemental_adaptation(foe, element)
+	return " ".join(PackedStringArray(_said))
+
+
+## Pyrroth, one test per kind (cowir-main 39616).
+func test_a_weakness_becomes_normal() -> void:
+	var foe := _foe("fire_dragon")
+	assert_eq(foe.calculate_elemental_modifier("ice"), 1.5, "CONTROL: he is weak to ice")
+	assert_string_contains(_hit(foe, "ice"), "no longer weak to ice")
+	assert_eq(foe.calculate_elemental_modifier("ice"), 1.0, "ice hits him as anything else does")
+
+
+func test_a_normal_element_becomes_resisted() -> void:
+	var foe := _foe("fire_dragon")
+	assert_eq(foe.calculate_elemental_modifier("lightning"), 1.0, "CONTROL: lightning is nothing to him")
+	assert_string_contains(_hit(foe, "lightning"), "now resistant to lightning")
+	assert_eq(foe.calculate_elemental_modifier("lightning"), 0.5, "now it is halved")
+
+
+func test_an_element_already_resisted_says_nothing() -> void:
+	var foe := _foe("fire_dragon")
+	assert_eq(foe.calculate_elemental_modifier("fire"), 0.5, "CONTROL: he resists fire")
+	assert_eq(_hit(foe, "fire"), "", "nothing changed, so nothing is said")
+	assert_eq(foe.calculate_elemental_modifier("fire"), 0.5, "and nothing did change")
+	assert_eq(foe.elemental_resistances.count("fire"), 1, "it is not listed twice")
+
+
+## Pyrroth usually learns near half health, where Inferno Rage rebuilds him.
+func test_what_he_learned_outlives_a_phase_change() -> void:
+	var face: Dictionary = EncounterSystem.monster_database["fire_dragon"]["phase_faces"][0]
+	var before := _foe("fire_dragon")
+	_hit(before, "ice")
+	BattleManager._apply_boss_face(before, face)
+	assert_eq(str(before.get_meta("_face_signature", "")), str(face["signature"]), "CONTROL: the phase changed")
+	assert_eq(before.calculate_elemental_modifier("ice"), 1.0, "his closed weakness stays closed")
+	assert_eq(_hit(before, "ice"), "", "and he does not learn a second time")
+	var after := _foe("fire_dragon")
+	BattleManager._apply_boss_face(after, face)
+	assert_string_contains(_hit(after, "ice"), "no longer weak to ice", "learning after the change works too")
+	assert_eq(after.calculate_elemental_modifier("ice"), 1.0)
+
+
+## A face that lists its own weaknesses writes over what was learned, and the line already said would turn false.
+func test_no_enemy_that_adapts_has_a_phase_that_forgets() -> void:
+	var with_faces := 0
+	for id in EncounterSystem.monster_database:
+		var row: Dictionary = EncounterSystem.monster_database[id]
+		if (row.get("learns_from", []) as Array).is_empty():
+			continue
+		for face in row.get("phase_faces", []):
+			with_faces += 1
+			assert_false(face.has("weaknesses") or face.has("resistances"), "%s, face '%s': carry over what it learned first" % [id, face.get("name", "")])
+	assert_gt(with_faces, 0, "CONTROL: an enemy that adapts and changes phase was judged")
