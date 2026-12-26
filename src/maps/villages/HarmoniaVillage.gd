@@ -30,7 +30,7 @@ func _get_music_area_id() -> String:
 
 ## #764: the prologue fires on first entry and plays cutscene_w1_conscription; starting the town bed first meant two songs fighting. Pick the prologue's lane from the load.
 ## Every prop_art piece this village stands up by name (test_a_prop_is_drawn_not_painted asks), so art nothing draws still reds.
-const NAMED_PIECES := ["kneeling_knight", "cart_broken", "cart_mended", "cart_wheel", "washing_line", "bean_rows", "inn_notice", "bunting", "hoop", "tree_deep", "tree_gold", "poplar", "bush", "bush_pink"]
+const NAMED_PIECES := ["kneeling_knight", "cart_broken", "cart_mended", "cart_wheel", "washing_line", "bean_rows", "inn_notice", "bunting", "hoop", "tree_deep", "tree_gold", "poplar", "bush", "bush_pink", "cellar_hatch", "sword_rack"]
 const PROLOGUE_MUSIC_TRACK := "cutscene_w1_conscription"
 
 func _get_entry_music_track() -> String:
@@ -249,6 +249,7 @@ func _setup_transitions() -> void:
 	# Against the smithy's east wall, not out on the lawn.
 	forge_entrance.position = Vector2(37 * TILE_SIZE, 8 * TILE_SIZE)
 	forge_entrance.cellar_hatch = true
+	forge_entrance.cellar_hatch_art = _named_art("cellar_hatch")
 	_setup_transition_collision(forge_entrance, Vector2(TILE_SIZE, TILE_SIZE))
 	forge_entrance.transition_triggered.connect(_on_transition_triggered)
 	transitions.add_child(forge_entrance)
@@ -725,6 +726,7 @@ func _setup_npcs() -> void:
 	if SwordScript:
 		var sword = SwordScript.new()
 		sword.position = Vector2(37 * TILE_SIZE, 14 * TILE_SIZE)
+		sword.rack_art = _named_art("sword_rack")
 		npcs.add_child(sword)
 
 	# Rowan the courier — word_from_capital giver, by the fountain square
@@ -1066,6 +1068,12 @@ func _set_the_little_things() -> void:
 		# From stall to stall over seven cells; only the pole in the middle stops anybody.
 		if _set_piece("bunting", Rect2i(19, 25, 7, 1), false) != null:
 			_block_cells(Rect2i(22, 25, 1, 1))
+
+
+## This village's drawing of a thing that owns its own script; null when there is none.
+func _named_art(piece: String) -> Texture2D:
+	var path: String = VillagePropScript.prop_art_path(piece, "", VillagePropScript.village_art_key(_get_area_id()))
+	return load(path) if path != "" else null
 
 
 ## The hoop he runs behind.

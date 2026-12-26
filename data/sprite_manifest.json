@@ -9178,6 +9178,21 @@
       "tier": "T1",
       "source": "RetroDiffusion rd_pro still (cowir-sprites, 2026-12-24), Harmonia's look between Storybook and Lush; T1, artist veto applies."
     },
+    "cellar_hatch_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/cellar_hatch.png",
+      "tier": "T1",
+      "source": "Drawn by script (cowir-sprites, 2026-12-25), no image model, Harmonia's look -- tools/gen_harmonia_small_props.py; T1, artist veto applies."
+    },
+    "fence_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/fence.png",
+      "tier": "T1",
+      "source": "Drawn by script (cowir-sprites, 2026-12-25), no image model, Harmonia's look -- tools/gen_harmonia_small_props.py; T1, artist veto applies."
+    },
+    "sword_rack_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/sword_rack.png",
+      "tier": "T1",
+      "source": "Drawn by script (cowir-sprites, 2026-12-25), no image model, Harmonia's look -- tools/gen_harmonia_small_props.py; T1, artist veto applies."
+    },
     "washing_line_harmonia": {
       "path": "res://assets/sprites/props/harmonia/washing_line.png",
       "tier": "T1",
