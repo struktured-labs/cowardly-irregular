@@ -2983,7 +2983,8 @@ func _step_move_figure(step: Dictionary) -> void:
 		await _await_tween_hold(tween)
 		if is_instance_valid(spr):
 			spr.offset.y = ground
-		_let_dust_settle(dust)
+		if is_instance_valid(dust):  # a cut-off scene has freed it, and Godot refuses a freed argument at the call
+			_let_dust_settle(dust)
 	if is_instance_valid(spr):
 		spr.position = goal
 
@@ -3013,8 +3014,6 @@ func _kick_up_dust(spr: Node2D) -> CPUParticles2D:
 
 
 func _let_dust_settle(dust: CPUParticles2D) -> void:
-	if not is_instance_valid(dust):
-		return
 	dust.emitting = false
 	if _skipping:
 		dust.queue_free()
