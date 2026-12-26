@@ -8804,6 +8804,23 @@ var _crit_banner_frame: int = -1
 var _crit_banner_spots: Dictionary = {}
 
 
+const CRIT_BANNER_RISE := 30.0
+
+
+## Over the target's own numbers at every text size: 70 px up was fitted to small text, and a phone drew the word on the number.
+## x: where the word's top starts. y: where it drifts to. Under the number when there is no room above it (the back row at 200%).
+func _crit_banner_path(pos: Vector2, height: float) -> Vector2:
+	var ceiling: float = pos.y - 42.0
+	var floor_y: float = pos.y
+	for child in get_children():
+		if child is DamageNumber and child.position.distance_to(pos) < 160.0 and absf(child.position.x - pos.x) <= 12.0:
+			ceiling = minf(ceiling, child.highest_y())
+			floor_y = maxf(floor_y, child.lowest_y())
+	if ceiling - height >= 4.0:
+		return Vector2(ceiling - height, ceiling - height - CRIT_BANNER_RISE)
+	return Vector2(floor_y, floor_y + CRIT_BANNER_RISE)
+
+
 func _spawn_crit_banner(pos: Vector2) -> void:
 	"""Spawn a large 'CRITICAL!' text that scales up and fades"""
 	# Two crits on one target in one frame drew the same word twice at the same spot.
@@ -8821,19 +8838,22 @@ func _spawn_crit_banner(pos: Vector2) -> void:
 	label.add_theme_constant_override("outline_size", 3)
 	label.add_theme_color_override("font_outline_color", Color(0.6, 0.2, 0.0))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.position = pos + Vector2(-45, -70)
 	label.z_index = 110
-	label.pivot_offset = Vector2(45, 10)  # Center pivot for scale
 	label.scale = Vector2(0.3, 0.3)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(label)
+	var face: Font = label.get_theme_font("font")
+	label.size = face.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(22)).ceil()
+	label.pivot_offset = label.size / 2.0
+	var path: Vector2 = _crit_banner_path(pos, label.size.y)
+	label.position = Vector2(clampf(pos.x - label.size.x / 2.0, 4.0, maxf(4.0, get_viewport_rect().size.x - label.size.x - 4.0)), path.x)
 
 	var tween = create_tween()
 	# Pop in: scale 0.3 -> 1.2 -> 1.0
 	tween.tween_property(label, "scale", Vector2(1.2, 1.2), 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_property(label, "scale", Vector2(1.0, 1.0), 0.06)
 	# Hold, then float up and fade
-	tween.tween_property(label, "position:y", pos.y - 100, 0.6).set_delay(0.2)
+	tween.tween_property(label, "position:y", path.y, 0.6).set_delay(0.2)
 	tween.parallel().tween_property(label, "modulate:a", 0.0, 0.4).set_delay(0.4)
 	tween.tween_callback(label.queue_free)
 
