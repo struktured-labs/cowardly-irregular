@@ -125,7 +125,7 @@ func setup(title: String, initial_text: String = "", max_chars: int = 16) -> voi
 ## index helper returns "" rather than naming a button the player does not have.
 func _case_hint() -> String:
 	var pad := InputProfileManager.button_name_for_index(JOY_BUTTON_BACK)
-	return pad if pad != "" else "Tab"
+	return pad if pad != "" else ("⇧ key" if KeyLabel.remote_only() else "Tab")
 
 
 ## ⛔ hint_for_action REPORTS THE BINDING, NOT THE REACHABLE BINDING. @cowir-autogrind 2026-09-11.
