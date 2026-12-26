@@ -205,3 +205,47 @@ func test_the_convention_is_written_where_lane_bots_read_it() -> void:
 	var doc := FileAccess.get_file_as_string(CLAUDE)
 	assert_true(doc.contains("drawn_facing") and doc.contains("monster_facing_audit"),
 		"CLAUDE.md must tell lane bots about drawn_facing and tools/monster_facing_audit.py")
+
+
+## struktured's Rat King raised his mace at the party and struck the other way (2026-12-24), and six more with him: one word covered a
+## whole sheet. Now every frame battle can play has its letter, as it looks on screen: r toward the party, f front, l away.
+static func _letter_problems(id: String, e: Dictionary) -> Array:
+	var out: Array = []
+	var said: Dictionary = e.get("frame_facing", {})
+	var anims: Dictionary = e.get("animations", {})
+	for a in anims:
+		var rng: Dictionary = anims[a]
+		var n: int = int(rng.get("end", rng.get("start", 0))) - int(rng.get("start", 0)) + 1
+		var w: String = str(said.get(a, ""))
+		if w.length() != n or not w.lstrip("rfl").is_empty():
+			out.append("%s/%s: '%s' is not one of r, f, l for each of its %d frames" % [id, a, w, n])
+		elif w.contains("l") and not a in ["hit", "dead"]:
+			out.append("%s/%s: frame %d looks AWAY from the party" % [id, a, w.find("l") + 1])
+		elif w.contains("l") and str((e.get("faces_away_because", {}) as Dictionary).get(a, "")).strip_edges().is_empty():
+			out.append("%s/%s: looks away and gives no reason" % [id, a])
+	return out
+
+
+func test_every_frame_says_which_way_it_looks_and_no_blow_looks_away() -> void:
+	var bad: Array = []
+	var letters := 0
+	for id in _sheets():
+		bad.append_array(_letter_problems(id, _sheets()[id]))
+		for w in (_sheets()[id].get("frame_facing", {}) as Dictionary).values():
+			letters += str(w).length()
+	assert_gt(letters, 900, "ANTI-VACUITY: only %d frames have a letter" % letters)
+	assert_eq(bad, [], "look at `python3 tools/monster_facing_audit.py contact <id>`, then declare it with one letter per frame: %s" % [bad])
+
+
+func test_the_letters_catch_a_blow_that_looks_away() -> void:
+	var e: Dictionary = (_sheets()["cave_rat_king"] as Dictionary).duplicate(true)
+	assert_eq(_letter_problems("rat", e), [], "CONTROL: the Rat King as he ships is fine")
+	e["frame_facing"]["attack"] = "rl"
+	assert_eq(_letter_problems("rat", e), ["rat/attack: frame 2 looks AWAY from the party"], "his second attack frame, the blow, is named")
+	e["frame_facing"]["attack"] = "r"
+	assert_eq(_letter_problems("rat", e).size(), 1, "a frame without a letter is refused")
+	e["frame_facing"]["attack"] = "rr"
+	e["frame_facing"]["dead"] = "rl"
+	assert_eq(_letter_problems("rat", e).size(), 1, "a body may fall away only with a reason")
+	e["faces_away_because"] = {"dead": "he drops backwards"}
+	assert_eq(_letter_problems("rat", e), [], "and with one it may")
