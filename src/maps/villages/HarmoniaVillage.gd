@@ -658,6 +658,7 @@ func _setup_npcs() -> void:
 	var guard = _create_npc("Guard Boris", "guard", Vector2(14 * TILE_SIZE, 27 * TILE_SIZE), _boris_lines)
 	guard.dynamic = true
 	npcs.add_child(guard)
+	_speaks_by_the_hour.append([guard, _boris_post if _after_cave_done else _boris_pre, _boris_post_night if _after_cave_done else _boris_pre_night])
 
 	# Kid by fountain
 	# Post-cave: child logic of a world-updating claim — his mom's
