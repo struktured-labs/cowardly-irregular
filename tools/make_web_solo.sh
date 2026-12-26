@@ -12,7 +12,9 @@ die() { local c="$1"; shift; echo "[solo] BLOCKED: $*" >&2; exit "$c"; }
 
 # Samples in the stream, its rate and its channels, as ffprobe reads them. Empty means unreadable.
 shape() { ffprobe -v error -select_streams a:0 -show_entries stream=sample_rate,channels,duration_ts -of csv=p=0 "$1" || true; }
-loop_of() { command grep -E '^(loop|loop_offset|bpm|beat_count|bar_beats)=' "$1" || true; }
+# The loop settings, numbers compared as numbers: Godot has written the same zero as 0 and as 0.0, and comparing the
+# text refused v3.33.939's web build over two songs whose settings were equal.
+loop_of() { awk -F= '/^(loop|loop_offset|bpm|beat_count|bar_beats)=/ { v = $2; if (v ~ /^-?[0-9]+([.][0-9]+)?$/) v = sprintf("%.9f", v); print $1 "=" v }' "$1"; }
 
 if [ "${1:-}" = "--selftest" ]; then
     cd "$(cd "$(dirname "$0")/.." && pwd)"
@@ -44,6 +46,8 @@ if [ "${1:-}" = "--selftest" ]; then
     ok "a solo that loops differently is refused" "$(go "$T/loop") $(says "$T/loop" 'loop differently')" "4 yes"
     mk "$T/off"; params "$T/off/assets/audio/music_solo/a.ogg" true 1.5
     ok "...or from another point" "$(go "$T/off")" 4
+    mk "$T/zero"; params "$T/zero/assets/audio/music/a.ogg" true 0.0
+    ok "0 and 0.0 are the same point" "$(go "$T/zero")" 0
     mk "$T/noimp"; rm "$T/noimp/assets/audio/music_solo/a.ogg.import"
     ok "a solo with no import settings is refused" "$(go "$T/noimp") $(says "$T/noimp" 'no .import')" "4 yes"
     mk "$T/orphan"; mv "$T/orphan/assets/audio/music_solo/a.ogg" "$T/orphan/assets/audio/music_solo/b.ogg"
