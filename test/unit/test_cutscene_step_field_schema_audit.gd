@@ -70,7 +70,7 @@ const STEP_SCHEMA := {
 	"show_prop":    {"required": ["prop"], "optional": ["at", "scale", "sfx", "sfx_at_frame"]},
 	"hide_prop":    {"required": [], "optional": ["prop", "fade"]},
 	"show_figure":  {"required": ["monster"], "optional": ["at", "scale", "pose", "appear"]},
-	"move_figure":  {"required": ["monster", "to"], "optional": ["duration"]},
+	"move_figure":  {"required": ["monster", "to"], "optional": ["duration", "strides"]},
 	"zoom_background": {"required": ["to"], "optional": ["scale", "duration"]},
 	"glimpse":      {"required": ["still"], "optional": ["times"]},
 

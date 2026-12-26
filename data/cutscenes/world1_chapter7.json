@@ -226,7 +226,8 @@
         -0.25,
         0.76
       ],
-      "duration": 0.6
+      "duration": 0.6,
+      "strides": 3
     },
     {
       "type": "hide_prop",

@@ -60,6 +60,28 @@ func test_a_figure_goes_all_the_way_and_a_held_button_hurries_it() -> void:
 	assert_lt(spr.position.x + 128.0 * spr.scale.x, 0.0, "no sword left at the edge")
 
 
+func test_a_runner_hops_and_kicks_up_dust_then_stands_level() -> void:
+	_d._step_show_figure({"monster": T, "at": [0.68, 0.76], "scale": 2})
+	var spr: AnimatedSprite2D = _d._props[T]
+	var ground: float = spr.offset.y
+	var tops := [0, 0.0]
+	var watch := func():
+		tops[0] = maxi(tops[0], 1 if _d._props.has("dust") else 0)
+		tops[1] = maxf(tops[1], ground - spr.offset.y)
+	get_tree().process_frame.connect(watch)
+	await _d._step_move_figure({"monster": T, "to": [0.3, 0.76], "duration": 0.4, "strides": 3})
+	get_tree().process_frame.disconnect(watch)
+	assert_eq(tops[0], 1, "dust at the feet")
+	assert_gt(tops[1], 3.0, "it leaves the ground")
+	assert_almost_eq(spr.offset.y, ground, 0.01, "and stands level when it stops")
+
+
+func test_a_fall_has_no_hops() -> void:
+	for step in JSON.parse_string(FileAccess.get_file_as_string("res://data/cutscenes/world1_chapter7.json"))["steps"]:
+		if step["type"] == "move_figure":
+			assert_eq(step.has("strides"), float(step["to"][0]) < 0.0, "only the run off the screen is on foot")
+
+
 func test_moving_somebody_who_is_not_there_does_nothing() -> void:
 	await _d._step_move_figure({"monster": T, "to": [0.5, 0.5], "duration": 0.1})
 	assert_false(_d._props.has(T))
