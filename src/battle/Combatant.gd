@@ -227,9 +227,9 @@ func basic_attack_strikes() -> Array:
 
 ## The job's name as the player reads it in the CURRENT world (data/job_world_names.json; W1 is the base name). Story's
 ## canon ruling 21964: W2-W6 show the world's name everywhere. The one display read of a job name; KEY reads use the id.
-static func job_display_name_for_id(job_id: String) -> String:
+static func job_display_name_for_id(job_id: String, in_world: int = -1) -> String:
 	var js: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("JobSystem") if Engine.get_main_loop() is SceneTree else null
-	var shown: String = str(js.get_job_display_name(job_id)) if js != null and job_id != "" else ""
+	var shown: String = str(js.get_job_display_name(job_id, in_world)) if js != null and job_id != "" else ""
 	return shown if shown != "" else job_id.replace("_", " ").capitalize()
 
 

@@ -2,6 +2,7 @@
   "id": "world1_transition",
   "title": "The Next One",
   "world": 1,
+  "people_of_world": 1,
   "trigger": "world1_epilogue_complete",
   "background": "harmonia_square_portal",
   "description": "The party stands at the portal in Harmonia's square. They read the last page of Mordaine's ledger — a map of phases, not accounts. Five more worlds like this one. The Fighter steps through first.",
@@ -82,9 +83,23 @@
       "sfx": "portal_activate"
     },
     {
+      "type": "zoom_background",
+      "to": [
+        0.672,
+        0.275
+      ],
+      "scale": 5.0,
+      "duration": 2.2
+    },
+    {
       "type": "screen_shake",
       "duration": 0.5,
       "intensity": 3.0
+    },
+    {
+      "type": "set_background",
+      "top": "#0a1526",
+      "bottom": "#2c5a86"
     },
     {
       "type": "screen_flash",

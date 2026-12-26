@@ -217,14 +217,21 @@ func _input(event: InputEvent) -> void:
 		save_requested.emit()
 		get_viewport().set_input_as_handled()
 		_show_save_confirmation()
-	elif _player_in_zone and not _is_saving and event.is_action_pressed("battle_advance"):
-		# Debounce: RB button + RT axis 5 both fire on one squeeze; a drifting trigger would open FastTravelMenu twice on top of itself.
-		var now_ms := Time.get_ticks_msec()
-		if now_ms - _last_fasttrav_ms < 200:
-			return
-		_last_fasttrav_ms = now_ms
-		if _open_fast_travel():
-			get_viewport().set_input_as_handled()
+	# A pad's R warps when it is let go, through GameLoop: pressed with L it is Auto-Heal.
+	elif event.is_action_pressed("battle_advance") and not event is InputEventJoypadButton and warp_from_here():
+		get_viewport().set_input_as_handled()
+
+
+## Opens the warp menu if the player stands at this crystal and has somewhere to go.
+func warp_from_here() -> bool:
+	if not _player_in_zone or _is_saving or not is_inside_tree() or InputLockManager.is_locked() or TutorialHint.is_any_active():
+		return false
+	# Debounce: a drifting trigger would open FastTravelMenu twice on top of itself.
+	var now_ms := Time.get_ticks_msec()
+	if now_ms - _last_fasttrav_ms < 200:
+		return false
+	_last_fasttrav_ms = now_ms
+	return _open_fast_travel()
 
 
 ## R at an attuned crystal opens the warp menu. battle_advance is battle-only

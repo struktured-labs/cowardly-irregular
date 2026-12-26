@@ -71,7 +71,7 @@ static func _bound_rows() -> String:
 		+ "L Shoulder        %-17s —                Party Chat (in the field)\n" % _keys("party_chat", "L") \
 		+ "R Shoulder        %-17s —                Advance (queue action)\n" % _keys("battle_advance", "W") \
 		+ "R Shoulder        %-17s —                Ask your companion (in the field, once one joins)\n" % _keys(CompanionAskMenu.ACTION, "C") \
-		+ "                  %-17s —                Auto-Heal the party (in the field)" % _keys("field_auto_heal", "H")
+		+ "%-17s %-17s —                Auto-Heal the party (in the field)" % [FieldShoulders.caption() + " together", _keys("field_auto_heal", "H")]
 
 
 ## The reference body. Static so a test can pin the VALUE without building a scene tree,

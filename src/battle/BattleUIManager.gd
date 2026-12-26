@@ -72,6 +72,23 @@ func update_ui() -> void:
 	_scene._update_danger_music()
 
 
+## The party and enemy boxes and the turn order are built once and kept, so a new text size builds them again.
+func rebuild_for_text_size() -> void:
+	for box in _party_status_boxes + _enemy_status_boxes + [_ctb_panel]:
+		if box != null and is_instance_valid(box):
+			if box.get_parent():
+				box.get_parent().remove_child(box)
+			box.queue_free()
+	_party_status_boxes.clear()
+	_enemy_status_boxes.clear()
+	_ctb_panel = null
+	party_compact_tier = 0
+	if _auto_toggle_button != null and is_instance_valid(_auto_toggle_button):
+		_auto_toggle_button.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	update_ui()
+	update_turn_info()
+
+
 func _apply_panel_transparency() -> void:
 	"""Apply semi-transparent backgrounds to EnemyStatusPanel + PartyStatusPanel.
 	Without this the opaque default PanelContainer styling overlapped enemy
@@ -1107,6 +1124,8 @@ func _update_enemy_member_status(idx: int, enemy: Combatant) -> void:
 	if hp_label and hp_label is RichTextLabel:
 		if is_dead:
 			hp_label.text = "[color=%s]DEFEATED[/color]" % AccessibilityPalette.penalty_bbcode()
+		elif BattleManager.duel_goal(enemy) != "":
+			hp_label.text = "[color=magenta]%s[/color]" % BattleManager.duel_goal(enemy)  # "Healthy" on a wound that cannot be hurt read as failing
 		elif is_revealed:
 			var hp_percent = float(enemy.current_hp) / float(enemy.max_hp)
 			# Tick 230: BBCode color via AccessibilityPalette so the enemy HP tooltip matches the colorblind-aware visual HP bar palette (cyan/yellow/magenta in accessibility mode).

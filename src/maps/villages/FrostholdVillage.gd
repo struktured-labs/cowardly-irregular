@@ -357,8 +357,8 @@ func _setup_npcs() -> void:
 		"It's the best one I ever made. Mom says that's not how you judge snowmen.",
 		"Mom is wrong. Not crashing is the whole thing."
 	]
-	var lumi = _create_npc("Child Lumi", "child", Vector2(13 * TILE_SIZE,6 * TILE_SIZE), _lumi_post if _after_cave_done else _lumi_pre)
-	npcs.add_child(lumi)
+	# In bed by night.
+	_on_shift(false, func(): return _create_npc("Child Lumi", "child", Vector2(13 * TILE_SIZE,6 * TILE_SIZE), _lumi_post if _after_cave_done else _lumi_pre))
 
 	# Clockkeeper Yara — meltwater_clock giver, on the approach to the Meltwater Clock door at
 	# (15,6.5). Stood at (17,6) until measured: from there she won all three of the ICE CHAPEL's

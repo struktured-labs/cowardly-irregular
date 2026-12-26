@@ -23,6 +23,8 @@ signal transition_triggered(target_map: String, spawn_point: String)
 @export var show_gate_visual: bool = true  # Draw a visible gate/archway
 ## A door on a drawn building has no archway but keeps its signpost (BaseVillage._hide_what_the_art_draws).
 var label_without_gate: bool = false
+## A cellar hatch in the ground instead of a gate: a way down that belongs to the wall it lies against.
+var cellar_hatch: bool = false
 ## Mode 7 only: the painted landmark this door's gate leads to, relative to the door. Set, a stacked door is ranked by where the player is DRAWN.
 var painted_landmark_offset: Variant = null
 
@@ -107,6 +109,9 @@ func _draw() -> void:
 		return
 	if _leaves_a_room:
 		_draw_doorway()
+		return
+	if cellar_hatch:
+		_draw_cellar_hatch()
 		return
 
 	var gate_type = _get_gate_type()
@@ -197,6 +202,34 @@ func _draw_doorway() -> void:
 	draw_rect(Rect2(-20, 12, 40, 4), Color8(232, 208, 144))
 	var glow: float = 0.9 if _player_in_zone else 0.6 + sin(_arrow_blink) * 0.2
 	draw_colored_polygon(PackedVector2Array([Vector2(-6, 18), Vector2(6, 18), Vector2(0, 24)]), Color(1.0, 0.95, 0.6, glow))
+
+
+## Stone rim, one plank leaf shut and one thrown open, steps going down into the fire's light; whole pixels, no posts and no flag.
+func _draw_cellar_hatch() -> void:
+	draw_rect(Rect2(-28, -22, 56, 42), Color8(64, 60, 60))
+	draw_rect(Rect2(-26, -20, 52, 38), Color8(148, 140, 128))
+	for x in [-14, 0, 14]:
+		draw_rect(Rect2(x, -20, 2, 4), Color8(104, 98, 92))
+		draw_rect(Rect2(x - 4, 14, 2, 4), Color8(104, 98, 92))
+	draw_rect(Rect2(-22, -16, 44, 30), Color8(28, 20, 20))
+	# The shut leaf.
+	draw_rect(Rect2(-22, -16, 21, 30), Color8(72, 46, 28))
+	for x in [-21, -14, -7]:
+		draw_rect(Rect2(x, -15, 6, 28), Color8(132, 88, 48))
+		draw_rect(Rect2(x, -15, 1, 28), Color8(168, 120, 72))
+	draw_rect(Rect2(-22, -11, 21, 3), Color8(56, 56, 64))
+	draw_rect(Rect2(-22, 6, 21, 3), Color8(56, 56, 64))
+	# The way down: each step nearer the forge is brighter.
+	var steps := [Color8(72, 40, 28), Color8(120, 60, 28), Color8(184, 92, 32), Color8(240, 160, 56)]
+	for i in steps.size():
+		draw_rect(Rect2(2, 7 - i * 7, 18, 6), steps[i])
+	# The open leaf, lying back on the grass.
+	draw_rect(Rect2(28, -18, 12, 34), Color8(72, 46, 28))
+	draw_rect(Rect2(29, -17, 10, 32), Color8(132, 88, 48))
+	draw_rect(Rect2(29, -11, 10, 3), Color8(56, 56, 64))
+	draw_rect(Rect2(29, 6, 10, 3), Color8(56, 56, 64))
+	var glow: float = 0.9 if _player_in_zone else 0.6 + sin(_arrow_blink) * 0.2
+	draw_colored_polygon(PackedVector2Array([Vector2(5, 22), Vector2(17, 22), Vector2(11, 28)]), Color(1.0, 0.95, 0.6, glow))
 
 
 func _get_gate_type() -> String:

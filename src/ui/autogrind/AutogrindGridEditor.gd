@@ -295,7 +295,7 @@ func _build_ui() -> void:
 	## @cowir-battle's resolution, matched so the two editors do not disagree: a pad-only affordance
 	## GOES with no pad rather than borrowing someone else's key. help1 already names Esc for Back,
 	## and ui_cancel's arm is what saves here (it calls _save_rules), so no way to save is lost.
-	help2.text = "%s:Cycle  -/= or RStick:Adjust  %s:Toggle  Sh+Tab:Profile  Sh+D:Defaults  K:Compose%s" % [_key_and_pad("C", JOY_BUTTON_Y), _key_and_pad("Tab", JOY_BUTTON_Y), _pad_only_token("ui_menu", "Save")]
+	help2.text = "%s:Cycle  -/= or %sRStick:Adjust  %s:Toggle  Sh+Tab:Profile  Sh+D:Defaults  K:Compose%s" % [_key_and_pad("C", JOY_BUTTON_Y), _value_button_name(), _key_and_pad("Tab", JOY_BUTTON_Y), _pad_only_token("ui_menu", "Save")]
 	if not LLMContext.compose_offered():
 		help2.text = help2.text.replace("  K:Compose", "")
 	help2.add_theme_font_size_override("font_size", TextScale.scaled(14))
@@ -487,6 +487,8 @@ func _lay_out_top() -> void:
 
 func _refresh_grid() -> void:
 	"""Rebuild the visual grid from rules data"""
+	if _rewinding_value:
+		return
 	for child in _grid_container.get_children():
 		child.queue_free()
 	_cell_h_cache = 0  # rules and Text Size may both have moved since the last build
@@ -1388,6 +1390,11 @@ func _input(event: InputEvent) -> void:
 			_cycle_action_profile(-1)
 		get_viewport().set_input_as_handled()
 
+	# Select - the value, one step up and round again: a phone and a SNES-style pad have no right stick
+	elif event is InputEventJoypadButton and event.is_action_pressed("battle_toggle_auto"):
+		_value_up_and_round()
+		get_viewport().set_input_as_handled()
+
 	# Start/Escape/Enter - Save and exit
 	elif event.is_action_pressed("ui_menu"):
 		_save_rules()
@@ -1681,6 +1688,36 @@ func _cycle_action_character() -> void:
 
 
 ## The verb owns its sound: menu_move when the profile changed, menu_error and the reason when nothing could.
+var _rewinding_value := false
+
+
+## One button, so the top steps back round to the bottom; the stick and -/= still stop at both ends.
+func _value_up_and_round() -> void:
+	if _is_on_action_cell():
+		_cycle_action_profile(1)
+		return
+	if not _is_on_condition_cell():
+		SoundManager.play_ui("menu_error")
+		_flash_status("Put the cursor on a condition to change its value.")
+		return
+	var cond: Dictionary = rules[cursor_row]["conditions"][cursor_col]
+	var top: Dictionary = cond.duplicate(true)
+	_rewinding_value = true
+	_adjust_condition_value(1)
+	if cond == top:
+		for _i in 200:
+			var before: Dictionary = cond.duplicate(true)
+			_adjust_condition_value(-1)
+			if cond == before:
+				break
+	_rewinding_value = false
+	if cond == top:
+		_dial_condition(1)
+		return
+	SoundManager.play_ui("menu_move")
+	_refresh_grid()
+
+
 func _cycle_action_profile(direction: int) -> bool:
 	"""Cycle the profile index on an action cell (-/= keys)"""
 	var rule = rules[cursor_row]
@@ -2220,6 +2257,11 @@ func _pad_only_token(action: String, label: String) -> String:
 func _key_and_pad(key: String, button: int, device_name: String = "") -> String:
 	var pad: String = InputProfileManager.button_name_for_index(button, device_name)
 	return key if pad == "" else "%s/%s" % [key, pad]
+
+
+## The pad's one-button route to a value, named only while a pad is in hand.
+func _value_button_name() -> String:
+	return "" if RealPads.none() else "%s or " % InputProfileManager.hint_for_action("battle_toggle_auto")
 
 
 ## Whole token, not a slash-plus-slot: with no pad the pad name is empty and "Del/" would dangle.

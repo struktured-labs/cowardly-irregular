@@ -1768,7 +1768,7 @@ func _open_submenu(parent_index: int, item: Dictionary) -> void:
 	submenu.expand_left = expand_left
 	submenu.expand_up = expand_up
 	submenu.z_index = z_index + 1
-	submenu._names_whole = str(item.get("id", "")) == "ability_menu"
+	submenu._names_whole = str(item.get("id", "")) == "ability_menu" or RealPads.touch_only()  # a phone's larger text cut "Slime (34 HP) ~15…"
 	_opening_items = submenu_items if submenu_items is Array else []
 	submenu._width_cap = _submenu_width_cap(submenu._names_whole)
 	submenu.screen_floor_y = screen_floor_y
@@ -1940,11 +1940,30 @@ func _is_autobattle_row(item: Dictionary) -> bool:
 ## Rows that hand the turn to the script (Auto: this turn, Trust: every turn). Never a queue slot (struktured 2026-11-12).
 const HANDS_TURN_ACTIONS := ["autobattle", "trust_toggle"]
 ## The `data.action` words a personal queue may hold. A NEW word is in neither list, so it cannot be queued until it is classified.
-const QUEUEABLE_ACTIONS := ["attack", "address"]
+const QUEUEABLE_ACTIONS := ["attack"]
+## Rows that ARE the turn. Queued they showed a "?" card and the commit dropped them, so an Advance ending in Defer took
+## full damage (struktured 2026-12-24). Row id or `data.action` -> what the refusal says.
+const WHOLE_TURN_ROWS := {"defer": "Defer can't be queued", "address": "Address can't be queued: it takes the whole turn"}
 const HANDS_TURN_REASON := "Clear the queue first: the script picks the whole turn"
 
 
-## What a command row IS to the queue: submenu / turnless / commits_alone / hands_turn / action / unclassified.
+static func _whole_turn_reason(item: Dictionary) -> String:
+	var data = item.get("data", null)
+	var word := str((data as Dictionary).get("action", "")) if data is Dictionary else ""
+	return str(WHOLE_TURN_ROWS.get(word, WHOLE_TURN_ROWS.get(str(item.get("id", "")), "")))
+
+
+## Nothing is added and no turn is spent: a press meant for the row above must not throw the turn away.
+func _refuse_whole_turn(reason: String) -> void:
+	SoundManager.play_advance_state("advance_queue_full")
+	_get_root_menu()._shake_queue_readout()
+	var label := _find_hint_label()
+	if label:
+		label.text = reason
+		_hint_showing_reason = true
+
+
+## What a command row IS to the queue: submenu / turnless / commits_alone / hands_turn / whole_turn / action / unclassified.
 static func row_kind(item: Dictionary) -> String:
 	if item.has("submenu"):
 		return "submenu"
@@ -1956,6 +1975,8 @@ static func row_kind(item: Dictionary) -> String:
 	var word := str((data as Dictionary).get("action", "")) if data is Dictionary else ""
 	if word in HANDS_TURN_ACTIONS:
 		return "hands_turn"
+	if _whole_turn_reason(item) != "":
+		return "whole_turn"
 	return "action" if (word == "" or word in QUEUEABLE_ACTIONS) else "unclassified"
 
 
@@ -2050,6 +2071,10 @@ func _handle_advance_input() -> void:
 	# A party move (formation special, all-out, and the rest) is not one slot of a personal queue.
 	if bool(current_item.get("commits_alone", false)):
 		_advance_solo_commit(current_item)
+		return
+
+	if row_kind(current_item) == "whole_turn":
+		_refuse_whole_turn(_whole_turn_reason(current_item))
 		return
 
 	# Auto and Trust can't advance — pressing Advance on one does what Confirm does.
@@ -2370,6 +2395,11 @@ func _submit_actions() -> void:
 		_reject_selection({"reject_reason": HANDS_TURN_REASON})
 		return
 
+	# With a queue held it used to send the queue and drop the Defer: asked to defend, attacked at full (cowir-battle).
+	if row_kind(current_item) == "whole_turn" and root._queued_actions.size() > 0:
+		_refuse_whole_turn("Clear the queue first: %s takes the last one off" % ("Back" if remote_only() else InputProfileManager.hint_for_action("battle_defer")))
+		return
+
 	if bool(current_item.get("commits_alone", false)) and root._queued_actions.size() > 0:
 		_reject_selection({"reject_reason": "That move uses the whole party — clear this queue first"})
 		return
@@ -2412,8 +2442,7 @@ func get_queue_count() -> int:
 	return _queued_actions.size()
 
 
-## Queued actions that actually cost AP. A defer is queueable and free, so the count and the
-## bill are two numbers; asks BattleManager rather than restating which types are free.
+## Queued actions that actually cost AP; asks BattleManager rather than restating which types are free.
 func get_queue_billable_count() -> int:
 	return BattleManager.billable_actions(_queued_actions)
 
@@ -2427,6 +2456,14 @@ func set_max_queue_size(max_size: int) -> void:
 func set_queue_budget(budget: Dictionary, cost_fn: Callable) -> void:
 	_queue_budget = budget
 	_queue_cost_fn = cost_fn
+
+
+## Whether a press on Advance would take one more action now: a battle menu is open and its queue has room.
+static func advance_has_room(tree: SceneTree) -> bool:
+	for m in tree.get_nodes_in_group("win98_menus"):
+		if m is Win98Menu and m.battle_mode and m.is_root_menu and m.is_visible_in_tree() and not m.is_queued_for_deletion():
+			return m._queued_actions.size() < m._max_queue_size
+	return false
 
 
 ## "" if the queue plus this action fits the budget, else the reason to show. MP is walked IN ORDER,

@@ -1214,7 +1214,10 @@
       "tier": "T1",
       "generator": "legacy AI-gen (pre-2026-07-02 bulk regen; identity preserved via mass revert of homogenizing regen — cowir-main msg 2516/user feedback)",
       "drawn_facing": "left",
-      "facing_reviewed": "4f80e500e10fe3dbf82ecae25fe0ac6331e535d703d89175e0ea2ea2bad3917e"
+      "facing_baked_frames": [
+        3
+      ],
+      "facing_reviewed": "ad260bc8fe2fa956979de2063207cb19076b553d613e111ec5209331d58fd2a6"
     },
     "cave_troll": {
       "path": "res://assets/sprites/monsters/cave_troll.png",
@@ -1793,7 +1796,7 @@
       "flip_h": true,
       "flip_h_reason": "idle drawn facing LEFT, away from the party at screen right, unlike the 256px convention; judged by eye at zoom 2026-10-12 (re-review if the art is redrawn)",
       "drawn_facing": "left",
-      "facing_reviewed": "81e3dfee710fa12f108ab11ead95745c66b092754cad0754f2a8515e13a5c4f9"
+      "facing_reviewed": "06f532878e468f0ac573f7d08e6e2ad212c15881613da11fb38104df4b0a287a"
     },
     "firewall_sentinel": {
       "path": "res://assets/sprites/monsters/firewall_sentinel.png",
@@ -1936,7 +1939,7 @@
       "tier": "T1",
       "generator": "legacy AI-gen (pre-2026-07-02 bulk regen; identity preserved via mass revert of homogenizing regen — cowir-main msg 2516/user feedback)",
       "source": "idle 0 shipped; idle 1, attack 2-3, hit 4-5, dead 6-7 from the paid S4 motion regen (gpt-image-2.6-sunburst, strips giant_bat__idle__1794582168, giant_bat__attack__1794582086, giant_bat__hit__1794582113, giant_bat__dead__1794582141), installed by tools/install_motion_regen.py at $0. Replaces the 2026-11-11 idle repoint (ruling 23683): the legacy frames held other creatures; these were drawn from this sheet's own idle and are the same creature. EARLIER (kept for its history; its ranges no longer apply): Playtest audit 2026-07-15: single-frame multi-subject defect fixed by clone-adjacent (fix_broken_frames pattern), no regen — main body art retained. idle 0-1 -> 0: frame 1 is a different bat (frontal vs profile) (cowir-sprites audit 2026-11-11, manifest only, PNG untouched). attack 2-3, hit 4-5, dead 6-7 -> frame 0, the idle picture: this legacy sheet holds a different creature in those frames, so the monster changed species when it acted (cowir-main ruling 23683, option a; manifest only, PNG untouched; a regen swaps the ranges back).",
-      "drawn_facing": "front",
+      "drawn_facing": "left",
       "facing_reviewed": "5fc1ae3f234502ae31da9528a93a1ee02822da86abafedceda7a3d036f795262"
     },
     "glitch_entity": {
@@ -2038,7 +2041,7 @@
         7
       ],
       "drawn_facing": "left",
-      "facing_reviewed": "f87ef57e751ea824b895b9d5d6545bf4e1f337597edd7ef0e80eb5e0a01d440e"
+      "facing_reviewed": "47624be161a358588b2a20708503bab56a88355b8f40186a075910e2eba441a8"
     },
     "ice_wolf": {
       "path": "res://assets/sprites/monsters/ice_wolf.png",
@@ -3391,7 +3394,7 @@
         7
       ],
       "drawn_facing": "right",
-      "facing_reviewed": "57e462e27fb1eb2bb16a0cffab8c531cb00a7e2056081ed1a077dd05fece04dd"
+      "facing_reviewed": "de3ed04fb5d5b473917850ba58c2171fe1e22b5921ee195ae68880843565abb3"
     },
     "shadow_knight": {
       "path": "res://assets/sprites/monsters/shadow_knight.png",
@@ -3738,7 +3741,7 @@
       "tier": "T1",
       "generator": "PLACEHOLDER 2026-09-06: The Backwards Warren boss reuses the specter sheet pending its own art (same pattern as Mordaine on shadow_knight)",
       "source": "AI-gen 2026-09-09 (gpt-image-1 medium, artist-anchored on Goblin 1 anims.aseprite, $0.042). REPLACES a shared placeholder: cartographer_wraith and specter both pointed at specter.png, so a named boss was pixel-identical to a generic mob. Brief from its own monsters.json line — The Lost Cartographer, 'fired for insisting the map was more honest than the terrain' — hence the hood and the scroll. HORIZONTALLY FLIPPED per-frame on ingest: generated facing LEFT and monsters face RIGHT; at 256px this sheet gets NO engine flip, so THE FLIP IS BAKED and is only correct above the 128px threshold (BattleScene ENEMY_SMALL_FRAME_THRESHOLD) — re-exporting at 128 would double-flip it. ⚠️ T1, NOT final: the palette is muddy olive and may read poorly against a dark dungeon; an artist pass is welcome and this is explicitly temporary. specter.png is untouched and still serves `specter`.",
-      "drawn_facing": "right",
+      "drawn_facing": "left",
       "facing_reviewed": "04df9e5318cade61281ec30cde72f3b7da83325bc93a5448303cf99876eecbf8"
     },
     "specter": {
@@ -3798,8 +3801,8 @@
       },
       "tier": "T1",
       "source": "gpt-image-1 4-pose contact-sheet anchored to artist bat reference (tools/regen_monster_artist_style.py) — bespoke prompt with EXACTLY-ONE-SUBJECT-PER-FRAME discipline. Playtest bug fix (cowir-main msgs 2560/2561): W1 multi-subject defect regen. [Tier corrected T2 -> T1 on 2026-12-18 (cowir-sprites): these pixels came from gpt-image-1, and the pipeline rule is that AI output is T1 until the artist redraws or approves it. A sprites lane had already called promoting AI art to T2 a mistake on 2026-07-12.]",
-      "drawn_facing": "front",
-      "facing_reviewed": "d0fc93e2ad7363ae3e22f15c3642b6e5f48eead29cea147493cf759a9daa9653"
+      "drawn_facing": "left",
+      "facing_reviewed": "3db55f05deafd347b0eb4183cc0aa54fffdcc7f61892d0f765b06b7deb7ec218"
     },
     "spiteful_crow": {
       "path": "res://assets/sprites/monsters/spiteful_crow.png",
@@ -4178,7 +4181,11 @@
       "tier": "T1",
       "source": "gpt-image-1 4-pose contact-sheet anchored to artist bat reference (tools/regen_monster_artist_style.py) — bespoke prompt with EXACTLY-ONE-SUBJECT-PER-FRAME discipline. Playtest bug fix (cowir-main msgs 2560/2561): W1 multi-subject defect regen. [Tier corrected T2 -> T1 on 2026-12-18 (cowir-sprites): these pixels came from gpt-image-1, and the pipeline rule is that AI output is T1 until the artist redraws or approves it. A sprites lane had already called promoting AI art to T2 a mistake on 2026-07-12.]",
       "drawn_facing": "right",
-      "facing_reviewed": "a00218b9b11ec74e772ebefbc2be5b1e5c671e25d6aa798129a1342cf4598a32"
+      "facing_baked_frames": [
+        2,
+        3
+      ],
+      "facing_reviewed": "e27cce5137f0b5f77aa90e7780f00ffa8841c6196ad17e3d12444a0cbc123807"
     },
     "the_calibrant": {
       "path": "res://assets/sprites/monsters/chancellor_mordaine.png",
@@ -4296,7 +4303,11 @@
       "tier": "T1",
       "generator": "regen_monster_artist_style.py 2026-08-22, gpt-image-1 high, anchored to the ARTIST goblin sheet (humanoid canon). Deliberately STONE-GREY with horns/tusks/maul so it does not duplicate `troll`, which is already a green axe-wielding brute — a default ogre prompt renders a third near-identical green club-troll. struktured: \"we should absolute add [a barbarian/ogre]\" (relayed by cowir-music, 2026-08-22).",
       "drawn_facing": "right",
-      "facing_reviewed": "9444e788f6ee21781f962053d82d9714ac41d6d40d1e7ada088f06b21ae6584b"
+      "facing_baked_frames": [
+        2,
+        3
+      ],
+      "facing_reviewed": "5225c63a59b2f2e6662b68507c397fe4365e68555786b6f1b5542845a434bc68"
     },
     "barbarian": {
       "path": "res://assets/sprites/monsters/barbarian.png",
@@ -4382,7 +4393,11 @@
       "generator": "AI-gen (gpt-image-1, artist-anchored). Was a PLACEHOLDER ALIAS pointing at shadow_knight.png; struktured authorised that reuse 2026-09-06 when he named the Dark Knight field elite ('sprite = shadow_knight sheet placeholder unless cowir-sprites has better'). A real battle sheet landed 2026-09-09 and this field kept saying 'no new art' -- see `source`. The OVERWORLD sheet (assets/sprites/monsters/overworld/dark_knight.png) is NOT registered here: RoamingMonster and MasteriteEncounter resolve it by PATH from the monster id, and the overworld_monster_sheets section has no consumers in src/.",
       "source": "AI-gen 2026-09-09 (gpt-image-1 medium, artist-anchored, $0.042). The W1 BD2 FIELD ELITE finally looks like itself: it shared shadow_knight.png, a placeholder cowir-main put there in .228 to clear a magenta box, so the one monster a player is meant to stop and stare at rendered as an ordinary guard. Briefed from its SHIPPED monsters.json line ('It does not wander, it does not hunt, and it does not leave. It is simply here, and it is watching you') plus struktured's 'sits there menacingly glowing' — hence the planted greatsword, the motionless stance and the violet helm-glow. ⚠️ RECOVERED FROM THE RAW, NOT THE PIPELINE OUTPUT: the generator returned a near-black background (12,12,12) behind black armour (0,0,0), L1 distance 38, and the standard cleanup keyed the subject away with it — the shipped strip came out 96% transparent, i.e. empty. Re-cut with a border-connected flood at tolerance 10, which separates them; final sheet is 60.5% transparent. HORIZONTALLY FLIPPED per-frame: generated facing left, monsters face right; at 256px there is no engine flip so THE FLIP IS BAKED and is only correct above the 128px threshold. T1, not final — the sprite is near-black and may read poorly at night; the violet eyes are its only focal point. shadow_knight.png untouched and still serves shadow_knight + castle_warden (the latter deliberately, per its own note).",
       "drawn_facing": "front",
-      "facing_reviewed": "968451da954e3e19d2a63f4af10193c954bef8218f562a40361577405dcd467d"
+      "facing_baked_frames": [
+        2,
+        3
+      ],
+      "facing_reviewed": "d4ebf48d251f865461d7ea4f76350b3bd22d6b4901cebaa2d3019d6028103e26"
     },
     "the_operator": {
       "path": "res://assets/sprites/monsters/masterite_tempo_abstract.png",
@@ -4542,7 +4557,7 @@
       "flip_h": true,
       "flip_h_reason": "idle drawn facing LEFT, away from the party at screen right, unlike the 256px convention; judged by eye at zoom 2026-10-12 (re-review if the art is redrawn)",
       "drawn_facing": "left",
-      "facing_reviewed": "81e3dfee710fa12f108ab11ead95745c66b092754cad0754f2a8515e13a5c4f9"
+      "facing_reviewed": "06f532878e468f0ac573f7d08e6e2ad212c15881613da11fb38104df4b0a287a"
     }
   },
   "npc_sheets": {
@@ -9639,13 +9654,13 @@
         }
       },
       "body": [
-        26,
-        11,
-        76,
-        117
+        20,
+        5,
+        87,
+        123
       ],
       "tier": "T1",
-      "source": "AI (T1), RetroDiffusion rd_pro__default still + rd_advanced_animation__custom_action, tools/gen_muse_sprites_rd.py, 2026-12-23. The artist may replace it at any time."
+      "source": "AI (T1), RetroDiffusion rd_pro__edit stills + rd_advanced_animation__custom_action, 2026-12-24: struktured asked for an animal shredding an 80s electric guitar. Same goat as before. The artist may replace it at any time."
     },
     "caesura": {
       "path": "res://assets/sprites/muses/caesura.png",

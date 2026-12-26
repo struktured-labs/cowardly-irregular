@@ -19,7 +19,7 @@ Loose .ogg files would blow the 1,000-file cap (201 music tracks + thousands of
 SFX). Extra pcks are the only shape that uses the higher total.
 
 This tool is a BYTE RELOCATION, not a re-encode. It reads the pck Godot just
-exported, moves every assets/audio/music/* sidecar and the .godot/imported
+exported, moves every assets/audio/music/* and music_solo/* sidecar and the .godot/imported
 oggvorbisstr it names into one or more music packs, and rewrites index.pck
 with the rest. The union of the outputs is the original file set.
 
@@ -156,17 +156,22 @@ IMPORT_PATH_RE = re.compile(r'path="res://(\.godot/imported/[^"]+)"')
 DEST_RE = re.compile(r'"res://(\.godot/imported/[^"]+)"')
 
 
+# music_solo/ holds a second take of a song with its solos lifted, about as big as the song itself. The game
+# plays the two as one pair, so they travel in the same pack(s) and stay out of index.pck.
+MUSIC_DIRS = ("assets/audio/music/", "assets/audio/music_solo/")
+
+
 def music_names(header, files):
     """Return the set of packed paths that belong in the music pack(s).
 
-    That's every assets/audio/music/* entry (the .import sidecars) plus every
+    That's every MUSIC_DIRS entry (the .import sidecars) plus every
     .godot/imported dest those sidecars name. Basename matching is NOT used:
     assets/audio/sfx shares names like ambient_cave.ogg with music.
     """
     names = set()
     dests = set()
     for e in files:
-        if e["name"].startswith("assets/audio/music/"):
+        if e["name"].startswith(MUSIC_DIRS):
             names.add(e["name"])
             text = payload_of(header, e).decode("utf-8", "replace")
             dests.update(IMPORT_PATH_RE.findall(text))
@@ -351,7 +356,7 @@ def split(index_pck, limit=PCK_LIMIT, split_at=None, patch_shell=False):
     header, files = read_pck(index_pck)
     by_name = {e["name"]: e for e in files}
     music = music_names(header, files)
-    if not music:
+    if not any(n.startswith(MUSIC_DIRS[0]) for n in music):
         raise Error("no assets/audio/music entries in this pck — refusing to invent a pack")
     music_items = []
     rest_items = []
@@ -475,6 +480,48 @@ def selftest():
             assert any(e["name"].endswith("slash.ogg-bbb.oggvorbisstr") for e in rest_ents)
 
         arm("split moves only music, leaves sfx in index.pck", _split_ok)
+
+        def _solo_travels():
+            # The pair shares its basename; only the sidecar's path tells the two dests apart.
+            solo_import = b'[remap]\npath="res://.godot/imported/cave.ogg-ccc.oggvorbisstr"\n'
+            solo_dest = b"FAKEVORBIS-SOLO" + os.urandom(1024)
+            sd = os.path.join(d, "solo")
+            os.mkdir(sd)
+            pck = os.path.join(sd, "index.pck")
+            write_pck(pck, header, items + [
+                _synthetic_entry("assets/audio/music_solo/cave.ogg.import", solo_import),
+                _synthetic_entry(".godot/imported/cave.ogg-ccc.oggvorbisstr", solo_dest),
+                _synthetic_entry("assets/audio/music_solo_notes.txt", b"not a song"),
+            ])
+            packs = split(pck, limit=PCK_LIMIT, split_at=PCK_LIMIT)
+            mh, me = read_pck(packs[0])
+            assert {e["name"] for e in me} == names | {
+                "assets/audio/music_solo/cave.ogg.import",
+                ".godot/imported/cave.ogg-ccc.oggvorbisstr"}, me
+            by = {e["name"]: payload_of(mh, e) for e in me}
+            assert by[".godot/imported/cave.ogg-ccc.oggvorbisstr"] == solo_dest
+            assert by[".godot/imported/cave.ogg-aaa.oggvorbisstr"] == cave_dest
+
+        arm("a lifted solo travels in the music pack beside its song", _solo_travels)
+
+        def _solo_alone():
+            sd = os.path.join(d, "alone")
+            os.mkdir(sd)
+            pck = os.path.join(sd, "index.pck")
+            write_pck(pck, header, [
+                _synthetic_entry("assets/audio/music_solo/cave.ogg.import",
+                                 b'path="res://.godot/imported/cave.ogg-ccc.oggvorbisstr"\n'),
+                _synthetic_entry(".godot/imported/cave.ogg-ccc.oggvorbisstr", b"solo"),
+            ])
+            try:
+                split(pck, limit=PCK_LIMIT, split_at=PCK_LIMIT)
+            except Error as e:
+                if "no assets/audio/music entries" in str(e):
+                    return
+                raise
+            raise AssertionError("solos without a single song passed as the game's music")
+
+        arm("solos alone do not count as the game's music", _solo_alone)
 
         # pack_bins: a tiny limit forces two packs
         def _bins():

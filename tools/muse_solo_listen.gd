@@ -1,20 +1,29 @@
 extends SceneTree
 
-## A real slime fight on its own music from the first note, a Muse booked, recorded off the music bus until her solos are over (#502).
-## Run via tools/muse_solo_listen.sh. -> tmp/muse_solo/fight.wav (music only), fight_full.wav (everything) + a [LISTEN] log; tools/check_muse_solo.py says whether the solos stepped forward on time.
+## A real fight on its own music from the first note, a Muse booked, recorded off the music bus until her solos are over (#502).
+## Run via tools/muse_solo_listen.sh [<stem> <foe> [foe...]], default battle_slime against three slimes. -> tmp/muse_solo/fight.wav (music only), fight_full.wav (everything) + a [LISTEN] log; tools/check_muse_solo.py says whether the solos stepped forward on time.
 
 const OUT := "res://tmp/muse_solo"
-const FOES := ["slime", "slime", "slime"]
 const SPEED := 0.375  # shown as 1.5x
-const UNTIL := 41.5
-const CAP_MS := 120000
+const SLACK := 2.5  # past the last solo, for its ring and the song coming back
 
 var _began := Time.get_ticks_msec()
+var _cap_ms := 120000
 
 
 func _init() -> void:
 	await process_frame
 	await process_frame
+	var args := OS.get_cmdline_user_args()
+	var stem: String = args[0] if args.size() > 0 else "battle_slime"
+	var foes: Array = Array(args.slice(1)) if args.size() > 1 else ["slime", "slime", "slime"]
+	var solos: Array = (load("res://src/battle/MusicRhythm.gd").tracks().get(stem, {}) as Dictionary).get("solos", [])
+	if solos.is_empty():
+		print("[LISTEN] FAIL: %s has no solos in music_rhythm.json" % stem)
+		quit(1)
+		return
+	var until := float(solos[-1]["end"]) + SLACK
+	_cap_ms = int(until * 1000.0) + 60000
 	var gs = root.get_node("GameState")
 	var bm = root.get_node("BattleManager")
 	var sm = root.get_node("SoundManager")
@@ -35,10 +44,14 @@ func _init() -> void:
 	var all := AudioEffectRecord.new()  # what a player hears, hits and all
 	AudioServer.add_bus_effect(AudioServer.get_bus_index("Master"), all)
 	all.set_recording_active(true)
-	await gl._start_battle_async(FOES, true)
+	await gl._start_battle_async(foes, true)
 	var scene := _find(root)
 	if scene == null or bus < 0:
 		print("[LISTEN] FAIL: no battle or no music bus")
+		quit(1)
+		return
+	if sm.playing_track_stem() != stem:
+		print("[LISTEN] FAIL: %s play %s, not %s" % [str(foes), sm.playing_track_stem(), stem])
 		quit(1)
 		return
 	bm.muse_answered.connect(func(id, touched): print("[LISTEN] LANDS %s at %.2f touched=%d" % [id, sm.playing_track_position(), touched.size()]))
@@ -51,14 +64,14 @@ func _init() -> void:
 	bm._book_muse("cameo")
 	print("[LISTEN] SONG %s at %.2f, stream %s" % [sm.playing_track_stem(), sm.playing_track_position(), sm._music_player.stream.get_class()])
 	var last := -1
-	while Time.get_ticks_msec() - _began < CAP_MS:
+	while Time.get_ticks_msec() - _began < _cap_ms:
 		await process_frame
 		var pos: float = sm.playing_track_position()
 		if int(pos) != last:
 			last = int(pos)
 			var pair = sm._music_player.stream
 			print("[LISTEN] %.2f round=%d speed=%.3f pitch=%.3f lifted=%.1f dB" % [pos, bm.current_round, Engine.time_scale, sm._music_player.pitch_scale, pair.get_sync_stream_volume(1) if pair is AudioStreamSynchronized else -99.0])
-		if pos >= UNTIL or pos < 0.0:
+		if pos >= until or pos < 0.0:
 			break
 	tape.set_recording_active(false)
 	all.set_recording_active(false)
@@ -76,7 +89,7 @@ func _init() -> void:
 
 ## A script error in _init leaves the engine running; this ends the run instead of holding the box.
 func _process(_delta: float) -> bool:
-	if Time.get_ticks_msec() - _began > CAP_MS + 30000:
+	if Time.get_ticks_msec() - _began > _cap_ms + 30000:
 		print("[LISTEN] FAIL: took too long")
 		return true
 	return false
