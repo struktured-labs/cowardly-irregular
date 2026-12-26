@@ -65,6 +65,7 @@ var buildings: Node2D
 var treasures: Node2D
 var props: Node2D
 var lighting: VillageLighting
+const HERO_LIGHT := Color(1.0, 0.90, 0.74)  ## smaller and dimmer than a street lamp: enough to find them on the lawn at night
 
 ## Spawn points (populated by subclass _generate_map)
 var spawn_points: Dictionary = {}
@@ -95,6 +96,8 @@ func _ready() -> void:
 	_add_ambient_walkers(_get_ambient_walkers())
 	_validate_placements()
 	_setup_player()
+	if lighting and player:
+		lighting.add_player_light(player, HERO_LIGHT, 88, 0.5)
 	_setup_camera()
 	_draw_painted_ground()
 	_setup_controller()
@@ -251,6 +254,83 @@ func _add_prop(kind: int, base_cell: Vector2i) -> VillageProp:
 	var p: VillageProp = VillagePropScript.create(kind, base_cell)
 	p.sheet_key = tile_generator._get_sheet_key()
 	p.art_path = VillagePropScript.prop_art_path(VillagePropScript.Kind.keys()[kind].to_lower(), p.sheet_key, VillagePropScript.village_art_key(_get_area_id()))
+	for c in p.footprint_cells(base_cell):
+		_prop_blocked[c] = true
+	props.add_child(p)
+	return p
+
+
+const ART_KINDS := ["gatehouse"]
+
+
+## The village's drawn gatehouse over its way out (prop_art "gatehouse_<village>"), instead of the banner frame; without the art the frame stays.
+func _stand_gatehouse() -> Node2D:
+	var way_out := transitions.get_node_or_null("Exit") as AreaTransition
+	var village: String = VillagePropScript.village_art_key(_get_area_id())
+	var path: String = VillagePropScript.prop_art_path("gatehouse", "", village)
+	if way_out == null or path == "":
+		return null
+	way_out.show_gate_visual = false
+	way_out.label_without_gate = true
+	way_out.queue_redraw()
+	# Sorted by its foot, on the exit itself: whoever walks out passes under the bridge.
+	var house := Node2D.new()
+	house.name = "Gatehouse"
+	house.position = way_out.position
+	var spr := Sprite2D.new()
+	spr.name = "Sprite"
+	spr.centered = false
+	spr.texture = load(path)
+	spr.position = Vector2(-spr.texture.get_width() / 2.0, -spr.texture.get_height())
+	house.add_child(spr)
+	props.add_child(house)
+	return house
+
+
+## A picture of its own (prop_art "<piece>_<village>") standing on `foot`, a run of cells it blocks when `solid`; null without the art.
+func _set_piece(piece: String, foot: Rect2i, solid: bool = true, lift_px: float = 0.0) -> Node2D:
+	var path: String = VillagePropScript.prop_art_path(piece, "", VillagePropScript.village_art_key(_get_area_id()))
+	if path == "":
+		return null
+	var node := Node2D.new()
+	node.name = "Piece_" + piece
+	# One pixel above the ground line, so somebody standing right in front is drawn in front.
+	node.position = Vector2((foot.position.x + foot.size.x / 2.0) * TILE_SIZE, foot.end.y * TILE_SIZE - 1)
+	node.set_meta("piece", piece)
+	var spr := Sprite2D.new()
+	spr.name = "Sprite"
+	spr.centered = false
+	spr.texture = load(path)
+	spr.position = Vector2(roundf(-spr.texture.get_width() / 2.0), 1.0 - lift_px - spr.texture.get_height())
+	node.add_child(spr)
+	props.add_child(node)
+	if solid:
+		_block_cells(foot)
+		node.set_meta("foot", foot)
+	return node
+
+
+## The cells anything standing in `props` blocks: a VillageProp knows its own, a set piece carries them, the gatehouse blocks none.
+static func cells_under(standing: Node2D) -> Array:
+	if standing is VillageProp:
+		return standing.footprint_cells(Vector2i((standing.position - Vector2(0, 1)) / TILE_SIZE))
+	var cells: Array = []
+	var foot: Rect2i = standing.get_meta("foot", Rect2i())
+	for y in range(foot.position.y, foot.end.y):
+		for x in range(foot.position.x, foot.end.x):
+			cells.append(Vector2i(x, y))
+	return cells
+
+
+## A tree or bush of a named kind (prop_art "<plant>_<village>"); without its art it is the world's usual tree or planter.
+func _plant(plant: String, base_cell: Vector2i) -> VillageProp:
+	var kind: int = VillagePropScript.Kind.PLANTER if plant.begins_with("bush") else VillagePropScript.Kind.TREE
+	var p: VillageProp = VillagePropScript.create(kind, base_cell)
+	p.sheet_key = tile_generator._get_sheet_key()
+	p.art_path = VillagePropScript.prop_art_path(plant, p.sheet_key, VillagePropScript.village_art_key(_get_area_id()))
+	if p.art_path == "":
+		p.art_path = VillagePropScript.prop_art_path(VillagePropScript.Kind.keys()[kind].to_lower(), p.sheet_key)
+	p.set_meta("plant", plant)
 	for c in p.footprint_cells(base_cell):
 		_prop_blocked[c] = true
 	props.add_child(p)
@@ -763,7 +843,11 @@ func _draw_painted_ground() -> void:
 	over.name = "TilesOverGround"
 	over.tile_set = tile_map.tile_set
 	over.collision_enabled = false
-	var letters: String = _get_ground_art_tile_letters()
+	# A picture that already shows wall, hedge, ledges and stairs has nothing drawn over it; hidden layers still stop the player.
+	var whole: bool = bool(entry.get("walls_in_picture", false))
+	cliff_map.visible = not whole
+	overlay_map.visible = not whole
+	var letters: String = "" if whole else _get_ground_art_tile_letters()
 	for c in tile_map.get_used_cells():
 		var inside: bool = c.y >= 0 and c.y < _map_rows.size() and c.x >= 0 and c.x < str(_map_rows[c.y]).length()
 		if not inside or letters.contains(str(_map_rows[c.y])[c.x]):

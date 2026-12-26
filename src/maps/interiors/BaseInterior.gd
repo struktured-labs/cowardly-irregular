@@ -56,6 +56,7 @@ func _ready() -> void:
 	if ambient_key != "" and SoundManager and SoundManager.has_method("play_ambient"):
 		SoundManager.play_ambient(ambient_key)
 	_maybe_apply_night_modulation()
+	BrightWords.watch(self, self)  # the chapel, the library and others dim themselves, whatever the hour
 
 
 func _exit_tree() -> void:
