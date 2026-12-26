@@ -1774,7 +1774,7 @@ func _maybe_trigger_mordaine_recalibrate() -> void:
 		enemy.set_meta("_calibrant_recalibrated", true)
 		var out_weakness: String = str((swap as Dictionary).get("weakness_out", ""))
 		var in_weakness: String = str((swap as Dictionary).get("weakness_in", ""))
-		if out_weakness != "" and out_weakness in enemy.elemental_weaknesses:
+		if out_weakness != "":  # she may have adapted this weakness away already; the line below still says RESISTED
 			enemy.elemental_weaknesses.erase(out_weakness)
 			if not (out_weakness in enemy.elemental_resistances):
 				enemy.elemental_resistances.append(out_weakness)
@@ -12651,7 +12651,11 @@ func _maybe_apply_elemental_adaptation(target: Combatant, element: String) -> vo
 		threshold = max(1, int(data.get("adaptation_speed", _LEARNS_FROM_THRESHOLD)))
 	if current >= threshold:
 		target.set_meta("_learned_adaptation", true)
-		if not (element in target.elemental_resistances):
+		## One step down: a weakness closes, anything else becomes a resistance. Resisting while still weak changed nothing, for weakness is read first (Pyrroth, playtest 2026-12-26).
+		if element in target.elemental_weaknesses:
+			target.elemental_weaknesses.erase(element)
+			battle_log_message.emit("[color=cyan]%s adapts — no longer weak to %s![/color]" % [target.combatant_name, element])
+		elif not (element in target.elemental_resistances):
 			target.elemental_resistances.append(element)
 			battle_log_message.emit("[color=cyan]%s adapts — now resistant to %s![/color]" % [target.combatant_name, element])
 
