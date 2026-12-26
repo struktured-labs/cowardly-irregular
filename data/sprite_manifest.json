@@ -8976,6 +8976,30 @@
       "tier": "T1",
       "source": "32x32 dark iron double door in a gold frame, its lock a gold boss holding the Big Key's red jewel; draw with no tint (replaces _door_texture tinted for the 'big_key' lock). Drawn by tools/gen_dungeon_keys.py ($0, deterministic) to replace DungeonMechanics.gd's procedural placeholder named here, which stays as the fallback. T1, awaiting artist review."
     },
+    "trap_spikes": {
+      "path": "res://assets/sprites/props/dungeon/trap_spikes.png",
+      "tier": "T1",
+      "frames": 3,
+      "source": "96x32 strip, 3 frames of 32x32: down, tips showing (the warning), up. Drawn by tools/gen_floor_traps.py ($0, deterministic) to replace the look DungeonTraps.gd draws in code, which stays as the fallback. T1, awaiting artist review."
+    },
+    "trap_dart_mouth": {
+      "path": "res://assets/sprites/props/dungeon/trap_dart_mouth.png",
+      "tier": "T1",
+      "frames": 2,
+      "source": "64x32 strip, 2 frames of 32x32: at rest, glinting (the warning). Centred, so it serves a wall on any side. Drawn by tools/gen_floor_traps.py ($0, deterministic) to replace the look DungeonTraps.gd draws in code, which stays as the fallback. T1, awaiting artist review."
+    },
+    "trap_dart": {
+      "path": "res://assets/sprites/props/dungeon/trap_dart.png",
+      "tier": "T1",
+      "frames": 1,
+      "source": "22x9, one dart flying right; quarter turns for the other ways. Drawn by tools/gen_floor_traps.py ($0, deterministic) to replace the look DungeonTraps.gd draws in code, which stays as the fallback. T1, awaiting artist review."
+    },
+    "trap_vent": {
+      "path": "res://assets/sprites/props/dungeon/trap_vent.png",
+      "tier": "T1",
+      "frames": 7,
+      "source": "224x32 strip, 7 frames of 32x32: 0 at rest, 1-2 warning wisps (loop), 3-6 gas (loop). Gas is solid pixels with a checkered rim, no half-transparency. Drawn by tools/gen_floor_traps.py ($0, deterministic) to replace the look DungeonTraps.gd draws in code, which stays as the fallback. T1, awaiting artist review."
+    },
     "timed_plate": {
       "path": "res://assets/sprites/props/dungeon/timed_plate.png",
       "tier": "T1",
@@ -9066,6 +9090,103 @@
       "frames": 6,
       "fps": 6,
       "source": "tools/gen_save_point.py (2026-12-01, art sweep item 3): 6 x 32x32, a faceted crystal over a stone seat, a light band down its facets, a 1 px bob and a turning glint. Same frame and centre as SavePoint's painted diamond, so collision, prompt and press are unchanged. Read by SavePoint._load_drawn_crystal; with no entry the painted diamond and its tint pulse stay. T1: artist veto applies."
+    },
+    "tree_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/tree.png",
+      "tier": "T1",
+      "source": "RetroDiffusion rd_pro stills, recoloured and cleaned by script to Harmonia's look (between Storybook and Lush, struktured 2026-12-24); T1, artist veto applies."
+    },
+    "tree_deep_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/tree_deep.png",
+      "tier": "T1",
+      "source": "RetroDiffusion rd_pro stills, recoloured and cleaned by script to Harmonia's look (between Storybook and Lush, struktured 2026-12-24); T1, artist veto applies."
+    },
+    "tree_gold_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/tree_gold.png",
+      "tier": "T1",
+      "source": "RetroDiffusion rd_pro stills, recoloured and cleaned by script to Harmonia's look (between Storybook and Lush, struktured 2026-12-24); T1, artist veto applies."
+    },
+    "poplar_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/poplar.png",
+      "tier": "T1",
+      "source": "RetroDiffusion rd_pro stills, recoloured and cleaned by script to Harmonia's look (between Storybook and Lush, struktured 2026-12-24); T1, artist veto applies."
+    },
+    "bush_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/bush.png",
+      "tier": "T1",
+      "source": "RetroDiffusion rd_pro stills, recoloured and cleaned by script to Harmonia's look (between Storybook and Lush, struktured 2026-12-24); T1, artist veto applies."
+    },
+    "bush_pink_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/bush_pink.png",
+      "tier": "T1",
+      "source": "RetroDiffusion rd_pro stills, recoloured and cleaned by script to Harmonia's look (between Storybook and Lush, struktured 2026-12-24); T1, artist veto applies."
+    },
+    "lamp_post_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/lamp_post.png",
+      "tier": "T1",
+      "source": "RetroDiffusion rd_pro stills, recoloured and cleaned by script to Harmonia's look (between Storybook and Lush, struktured 2026-12-24); T1, artist veto applies."
+    },
+    "signpost_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/signpost.png",
+      "tier": "T1",
+      "source": "RetroDiffusion rd_pro stills, recoloured and cleaned by script to Harmonia's look (between Storybook and Lush, struktured 2026-12-24); T1, artist veto applies."
+    },
+    "fountain_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/fountain.png",
+      "tier": "T1",
+      "frames": 12,
+      "source": "fountain_medieval's 12 frames, cut to 47 colours with hard edges for Harmonia's 24-bit look (2026-12-24). gpt-image-2 painting (tools/gen_village_buildings.py --props) + MOTION drawn on it by tools/gen_fountain_motion.py: falling stream segments, splash droplets, spreading surface rings, drifting glints; 12 frames of 96x96 at 12 fps (struktured 2026-11-01: 'looks like just lighting right now'); T1, artist veto applies.",
+      "fps": 12
+    },
+    "gatehouse_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/gatehouse.png",
+      "tier": "T1",
+      "source": "RetroDiffusion rd_pro__default still, bridge widened by script to the south gate's 128 px road (cowir-sprites, 2026-12-24); Harmonia's look, between Storybook and Lush. T1, artist veto applies."
+    },
+    "bean_rows_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/bean_rows.png",
+      "tier": "T1",
+      "source": "RetroDiffusion rd_pro still (cowir-sprites, 2026-12-24), Harmonia's look between Storybook and Lush; T1, artist veto applies."
+    },
+    "cart_broken_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/cart_broken.png",
+      "tier": "T1",
+      "source": "RetroDiffusion rd_pro still (cowir-sprites, 2026-12-24), Harmonia's look between Storybook and Lush; T1, artist veto applies."
+    },
+    "cart_mended_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/cart_mended.png",
+      "tier": "T1",
+      "source": "RetroDiffusion rd_pro still (cowir-sprites, 2026-12-24), Harmonia's look between Storybook and Lush; T1, artist veto applies."
+    },
+    "cart_wheel_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/cart_wheel.png",
+      "tier": "T1",
+      "source": "Drawn by script (cowir-sprites, 2026-12-24), no image model, Harmonia's look; T1, artist veto applies."
+    },
+    "hoop_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/hoop.png",
+      "tier": "T1",
+      "source": "Drawn by script (cowir-sprites, 2026-12-24), no image model, Harmonia's look; T1, artist veto applies."
+    },
+    "inn_notice_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/inn_notice.png",
+      "tier": "T1",
+      "source": "Drawn by script (cowir-sprites, 2026-12-24), no image model, Harmonia's look; T1, artist veto applies."
+    },
+    "kneeling_knight_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/kneeling_knight.png",
+      "tier": "T1",
+      "source": "RetroDiffusion rd_pro still (cowir-sprites, 2026-12-24), Harmonia's look between Storybook and Lush; T1, artist veto applies."
+    },
+    "washing_line_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/washing_line.png",
+      "tier": "T1",
+      "source": "RetroDiffusion rd_pro still (cowir-sprites, 2026-12-24), Harmonia's look between Storybook and Lush; T1, artist veto applies."
+    },
+    "bunting_harmonia": {
+      "path": "res://assets/sprites/props/harmonia/bunting.png",
+      "tier": "T1",
+      "source": "Drawn by script (cowir-sprites, 2026-12-24), no image model: from market stall to market stall with a pole in the middle. T1, artist veto applies."
     }
   },
   "summon_art": {
@@ -9685,6 +9806,15 @@
       ],
       "tier": "T1",
       "source": "AI (T1), RetroDiffusion rd_pro__default still + rd_advanced_animation__custom_action, tools/gen_muse_sprites_rd.py, 2026-12-23. The artist may replace it at any time."
+    }
+  },
+  "ground_art": {
+    "harmonia_village": {
+      "path": "res://assets/sprites/tiles/grounds/harmonia_village.png",
+      "map_sha256": "ca55f334116a633235221398b8f5253f9a2be2de42a1ca06ab267747f9515ea1",
+      "walls_in_picture": true,
+      "tier": "T1",
+      "source": "Drawn by script from the village's own map rows (cowir-sprites, 2026-12-24), no image model. Look picked by struktured: between Storybook and Lush. The artist may replace it at any time."
     }
   }
 }

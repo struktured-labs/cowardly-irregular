@@ -1472,6 +1472,26 @@ func play_sequence_beat(sound_key: String) -> void:
 	_try_play_sfx_from_manifest(p, sound_key, SFX_BATTLE_BASE_DB)
 
 
+const TRAP_NEAR_TILES := 2.0
+const TRAP_DB_PER_TILE := 3.0
+const TRAP_FAR_TILES := 8.0
+
+
+## How loud a floor trap is from `tiles` away; -INF is out of hearing. A trap repeats every 2-3 s, so only the ones you are walking up to may speak.
+static func trap_cue_db(tiles: float) -> float:
+	return -INF if tiles > TRAP_FAR_TILES else SFX_ABILITY_BASE_DB - TRAP_DB_PER_TILE * maxf(0.0, tiles - TRAP_NEAR_TILES)
+
+
+## A dungeon floor trap (spike_warn, spike_up, dart_fire, vent_hiss, trap_hurt) on the beat pool, so it never cuts a menu sound, a step or another trap. True when it was in hearing.
+func play_trap_cue(sound_key: String, tiles_away: float = 0.0) -> bool:
+	var db := trap_cue_db(tiles_away)
+	if db == -INF or _beat_players.is_empty():
+		return false
+	var p: AudioStreamPlayer = _beat_players[_beat_next % _beat_players.size()]
+	_beat_next += 1
+	return _try_play_sfx_from_manifest(p, sound_key, db)
+
+
 func play_flourish(sound_key: String) -> void:
 	if _flourish_player == null:
 		play_battle(sound_key)
