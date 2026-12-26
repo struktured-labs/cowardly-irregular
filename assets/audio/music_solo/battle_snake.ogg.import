@@ -2,6 +2,7 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
+uid="uid://ckhicnbe84t5u"
 path="res://.godot/imported/battle_snake.ogg-e026bca800a6ff86abdb4073eb178756.oggvorbisstr"
 
 [deps]
