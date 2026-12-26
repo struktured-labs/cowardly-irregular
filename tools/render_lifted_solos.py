@@ -113,8 +113,11 @@ def main() -> int:
         ok = ok and fine
         print("%-7s %.2f-%.2f: the voice is up %.1f dB (asked %.1f), the song %+.1f dB %s" % (
             s["instrument"], s["start"], s["end"], 20 * np.log10(1 + share), lift_db, db(back[i:j]) - db(bed[i:j]), "ok" if fine else "WRONG"))
-    i, j = int(5 * rate), int(25 * rate)
-    print("outside the solos: level %+.2f dB, corr %.4f" % (db(back[i:j]) - db(bed[i:j]), np.corrcoef(back[i:j], bed[i:j])[0, 1]))
+    keep = np.ones(n, bool)
+    for start, end in spans:
+        keep[max(0, int((start - 0.7) * rate)):int((end + 0.7) * rate)] = False
+    keep = keep[:len(back)]
+    print("outside the solos: level %+.2f dB, corr %.4f" % (db(back[:n][keep]) - db(bed[:len(back)][keep]), np.corrcoef(back[:n][keep], bed[:len(back)][keep])[0, 1]))
     return 0 if ok else 1
 
 
