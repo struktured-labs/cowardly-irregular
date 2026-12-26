@@ -195,6 +195,10 @@ func setup(game_party: Array) -> void:
 	# Party Chat opens on L or a click, and a TV remote has neither.
 	if KeyLabel.remote_only() and PartyChatSystem.has_available_chats():
 		_menu_options.insert(1, {"id": "party_chat", "label": "Party Chat", "enabled": true})
+	# The shoulders pick whose Equipment, Jobs, Status, Abilities and Auto Rules open. A remote reached only the first hero's.
+	if KeyLabel.remote_only() and party.size() > 1:
+		var before: int = _menu_options.map(func(o): return o["id"]).find("equipment")
+		_menu_options.insert(before, {"id": "whose", "label": _whose_label(), "enabled": true})
 	# At a save crystal a pad warps with R; this row is a remote's way.
 	if KeyLabel.remote_only() and is_inside_tree() and get_tree().get_nodes_in_group("save_points").any(func(c): return c is SavePoint and c.can_warp()):
 		_menu_options.insert(1, {"id": "crystal_warp", "label": "Warp", "enabled": true})
@@ -1269,10 +1273,19 @@ func _shoulder_axis_step(event: InputEvent, which: String) -> bool:
 
 ## L/R: the highlighted party card, i.e. who Equipment / Jobs / Status / Abilities open on. Was the
 ## d-pad's job; the shoulders used to cycle the overworld LEADER here, which he called "a waste".
+func _whose_label() -> String:
+	return "Hero: %s" % party[clampi(selected_character, 0, party.size() - 1)].combatant_name
+
+
 func _cycle_character(delta: int) -> void:
 	if party.size() < 2:
 		return
 	selected_character = wrapi(selected_character + delta, 0, party.size())
+	for opt in _menu_options:
+		if opt.get("id", "") == "whose":
+			opt["label"] = _whose_label()
+			_ui_built = false
+			_build_ui()
 	_update_selection()
 	SoundManager.play_ui("menu_move")
 
@@ -1453,6 +1466,8 @@ func _handle_menu_action(action_id: String) -> void:
 		"party_chat":
 			menu_action.emit("party_chat", null)
 			_close_menu()
+		"whose":
+			_cycle_character(1)
 		"crystal_warp":
 			menu_action.emit("crystal_warp", null)
 			_close_menu()
