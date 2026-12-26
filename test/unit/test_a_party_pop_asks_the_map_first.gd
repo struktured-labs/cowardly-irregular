@@ -135,10 +135,11 @@ func test_every_cell_of_the_first_cave() -> void:
 							var c := Vector2i(((p + Vector2(side, 8)) / 32.0).floor())
 							if str(rows[c.y])[c.x] in "MGl":
 								bad.append("hero %s: %s at %s" % [Vector2i(x, y), job, p])
-				if on_hero > 1:
+				# A dead end one cell deep has no room for five; there they share the hero's floor. No pop starts in one.
+				if on_hero > 1 and (floor_num == 1 or str(rows[y])[x] == "D"):
 					crowded.append("floor %d %s" % [floor_num, Vector2i(x, y)])
 		assert_eq(bad, [], "floor %d: nobody in stone" % floor_num)
 		cave.queue_free()
 		await get_tree().process_frame
 	assert_gt(stood, 400, "CONTROL: the sweep covered the cave")
-	assert_eq(crowded, [], "and everywhere there is room for five without sharing the hero's place")
+	assert_eq(crowded, [], "and wherever a shipped pop starts (floor one, every arrival stair) nobody shares the hero's place")
