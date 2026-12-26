@@ -12,10 +12,16 @@ const MAPS := {
 	"world1_throne_room_approach": "maps/dungeons/CastleHarmonia", "world1_mordaine_defeat": "maps/dungeons/CastleHarmonia",
 	"world1_spotlight_fighter_ch2": "maps/dungeons/WhisperingCave", "world1_spotlight_mage_ch3": "maps/dungeons/WhisperingCave",
 	"world1_transition": "exploration/SuburbanOverworld",
+	"world1_umbraxis_intro": "maps/dungeons/ShadowDragonCave", "world1_rat_king_intro": "maps/dungeons/WhisperingCave",
 	"world1_harmonia_after_cave": "maps/villages/HarmoniaVillage",
+	"world1_voltharion_intro": "maps/dungeons/LightningDragonCave", "world1_cartographer_wraith_intro": "maps/dungeons/ContrarianDepths",
+	"world1_chapter7": "maps/villages/HarmoniaVillage",
 	"world1_mordaine_watch_road": "exploration/OverworldScene",
+	"event_chat_cave_stair_trope": "maps/dungeons/WhisperingCave", "event_chat_first_dungeon_loot": "maps/dungeons/WhisperingCave",
 	"world2_prologue": "exploration/SuburbanOverworld", "demo_end": "exploration/SuburbanOverworld"}
-const SHOTS := 30
+## Where the hero stands when an in-place scene starts: [cave floor, cell].
+const HERO := {"event_chat_cave_stair_trope": [4, Vector2i(6, 9)], "event_chat_first_dungeon_loot": [1, Vector2i(15, 14)]}
+const SHOTS := 90
 
 
 func _init() -> void:
@@ -25,14 +31,24 @@ func _init() -> void:
 	create_timer(900.0).timeout.connect(func(): print("[shot] out of time"); quit(1))
 	await process_frame
 	await process_frame
+	for id in asked:
+		if not MAPS.has(id):
+			print("[shot] ERROR: no map is named for %s, add it to MAPS" % id)
+			quit(1)
+			return
 	var gs := root.get_node("GameState")
 	for id in MAPS:
 		if not asked.is_empty() and not id in asked:
 			continue
 		gs.current_world = 2 if str(MAPS[id]).contains("Suburban") else 1
+		if HERO.has(id):
+			gs.game_constants["whispering_cave_floor"] = HERO[id][0]
 		var v: Node = load("res://src/%s.gd" % MAPS[id]).new()
 		root.add_child(v)
 		current_scene = v
+		if HERO.has(id):
+			v._transitioning = true  # or the stair they are put on takes them to the next floor
+			v.player.teleport((Vector2(HERO[id][1]) + Vector2(0.5, 0.5)) * v.TILE_SIZE)
 		for _i in 30:
 			await process_frame
 		var d = load("res://src/cutscene/CutsceneDirector.gd").new()
@@ -48,13 +64,14 @@ func _init() -> void:
 			root.get_viewport().get_texture().get_image().save_png("%s/%s_%02d.png" % [out, id, shot])
 			if over[0]:
 				break
-			for press in 2:
-				for down in [true, false]:
-					var e := InputEventAction.new()
-					e.action = "ui_accept"
-					e.pressed = down
-					Input.parse_input_event(e)
-					await process_frame
+			await process_frame
+			await process_frame  # the save's long frame must be over: a held confirm runs it at four times the speed, and a whole fall went by unseen
+			for down in [true, false]:
+				var e := InputEventAction.new()
+				e.action = "ui_accept"
+				e.pressed = down
+				Input.parse_input_event(e)
+				await process_frame
 		print("[shot] SCREEN %s: over=%s" % [id, over[0]])
 		d.queue_free()
 		v.queue_free()
@@ -63,12 +80,30 @@ func _init() -> void:
 	quit(0)
 
 
-## The 1.5 s between two shots; while the painting is coming nearer, a frame every 0.2 s as well (<id>_zoom_<scale>.png), so a shimmer on the way in can be seen.
+## The 1.5 s between two shots; while the painting comes nearer or a figure is on the move, a frame every 0.03 s or so as well (<id>_zoom_<scale>.png, <id>_move_<ms>.png), so a shimmer or a fall can be seen.
 func _wait_and_watch_a_zoom(d: Node, stem: String) -> void:
-	var last := 1.0
-	for _i in 8:
-		await create_timer(1.5 / 8.0).timeout
-		var scale_now: float = d._background_texture.scale.x
-		if scale_now > 1.0 and scale_now != last:
-			root.get_viewport().get_texture().get_image().save_png("%s_zoom_%04d.png" % [stem, int(scale_now * 1000.0)])
-		last = scale_now
+	var began := Time.get_ticks_msec()
+	var zoom := 1.0
+	var stood := {}
+	var caught := {}  # written after the wait: a save takes long enough to miss half a fall
+	while Time.get_ticks_msec() - began < 1500:
+		await create_timer(0.03).timeout
+		var zoom_now: float = d._background_texture.scale.x
+		if zoom_now > 1.0 and zoom_now != zoom:
+			caught["%s_zoom_%04d.png" % [stem, int(zoom_now * 1000.0)]] = _picture()
+		zoom = zoom_now
+		var moved := false
+		for id in d._props:
+			if not is_instance_valid(d._props[id]):
+				continue
+			var at: Vector2 = d._props[id].position
+			moved = moved or (stood.has(id) and stood[id] != at)
+			stood[id] = at
+		if moved:
+			caught["%s_move_%08d.png" % [stem, Time.get_ticks_msec()]] = _picture()
+	for path in caught:
+		caught[path].save_png(path)
+
+
+func _picture() -> Image:
+	return root.get_viewport().get_texture().get_image()

@@ -29,8 +29,22 @@
     },
     {
       "type": "narration",
+      "text": "The air turns to frost. Ice crystals hang motionless in the dark."
+    },
+    {"type": "play_sfx", "sfx": "glacius_rise"},
+    {
+      "type": "show_figure",
+      "monster": "ice_dragon",
+      "at": [
+        0.75,
+        0.76
+      ],
+      "scale": 2,
+      "appear": 1.2
+    },
+    {
+      "type": "narration",
       "lines": [
-        "The air turns to frost. Ice crystals hang motionless in the dark.",
         "A massive dragon of living ice unfurls from the cavern wall."
       ]
     },

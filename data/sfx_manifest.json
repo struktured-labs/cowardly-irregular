@@ -46778,6 +46778,42 @@
       "whisper_heard": "I am still here, somewhere.",
       "gain_db": 3.8,
       "whisper_score": 1.0
+    },
+    "pyrroth_rise": {
+      "file": "assets/audio/sfx/pyrroth_rise.ogg",
+      "prompt": "World 1 boss introduction: the figure comes up at twice its battle size in 1.2 s (cowir-cutscenes 39211), and this peaks as it arrives: lava heaving, bubbles bursting closer together, then the surge as he clears the pool. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 2.2,
+      "source": "tools/gen_rise_cues.py pyrroth_rise"
+    },
+    "glacius_rise": {
+      "file": "assets/audio/sfx/glacius_rise.ogg",
+      "prompt": "World 1 boss introduction: the figure comes up at twice its battle size in 1.2 s (cowir-cutscenes 39211), and this peaks as it arrives: an ice wall groaning and cracking until it gives. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 2.3,
+      "source": "tools/gen_rise_cues.py glacius_rise"
+    },
+    "voltharion_rise": {
+      "file": "assets/audio/sfx/voltharion_rise.ogg",
+      "prompt": "World 1 boss introduction: the figure comes up at twice its battle size in 1.2 s (cowir-cutscenes 39211), and this peaks as it arrives: static climbing into a thunderclap. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 2.08,
+      "source": "tools/gen_rise_cues.py voltharion_rise"
+    },
+    "umbraxis_rise": {
+      "file": "assets/audio/sfx/umbraxis_rise.ogg",
+      "prompt": "World 1 boss introduction: the figure comes up at twice its battle size in 1.2 s (cowir-cutscenes 39211), and this peaks as it arrives: a low swell with almost no attack that closes instead of hitting. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 2.4,
+      "source": "tools/gen_rise_cues.py umbraxis_rise"
+    },
+    "cartographer_rise": {
+      "file": "assets/audio/sfx/cartographer_rise.ogg",
+      "prompt": "World 1 boss introduction: the figure comes up at twice its battle size in 1.2 s (cowir-cutscenes 39211), and this peaks as it arrives: dry paper lifting sheet over sheet in cold air. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 2.0,
+      "source": "tools/gen_rise_cues.py cartographer_rise"
+    },
+    "rat_king_rise": {
+      "file": "assets/audio/sfx/rat_king_rise.ogg",
+      "prompt": "World 1 boss introduction: the figure comes up at twice its battle size in 1.2 s (cowir-cutscenes 39211), and this peaks as it arrives: rubble shoved aside in three heaves, claws catching stone. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 1.8,
+      "source": "tools/gen_rise_cues.py rat_king_rise"
     }
   }
 }

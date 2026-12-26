@@ -29,8 +29,22 @@
     },
     {
       "type": "narration",
+      "text": "Static fills the air. Your hair stands on end."
+    },
+    {"type": "play_sfx", "sfx": "voltharion_rise"},
+    {
+      "type": "show_figure",
+      "monster": "lightning_dragon",
+      "at": [
+        0.25,
+        0.76
+      ],
+      "scale": 2,
+      "appear": 1.2
+    },
+    {
+      "type": "narration",
       "lines": [
-        "Static fills the air. Your hair stands on end.",
         "Lightning arcs between stalactites like a tesla coil."
       ]
     },
