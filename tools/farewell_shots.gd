@@ -21,7 +21,7 @@ const MAPS := {
 	"world2_prologue": "exploration/SuburbanOverworld", "demo_end": "exploration/SuburbanOverworld"}
 ## Where the hero stands when an in-place scene starts: [cave floor, cell].
 const HERO := {"event_chat_cave_stair_trope": [4, Vector2i(6, 9)], "event_chat_first_dungeon_loot": [1, Vector2i(15, 14)]}
-const SHOTS := 60
+const SHOTS := 90
 
 
 func _init() -> void:
@@ -47,6 +47,7 @@ func _init() -> void:
 		root.add_child(v)
 		current_scene = v
 		if HERO.has(id):
+			v._transitioning = true  # or the stair they are put on takes them to the next floor
 			v.player.teleport((Vector2(HERO[id][1]) + Vector2(0.5, 0.5)) * v.TILE_SIZE)
 		for _i in 30:
 			await process_frame
@@ -63,13 +64,14 @@ func _init() -> void:
 			root.get_viewport().get_texture().get_image().save_png("%s/%s_%02d.png" % [out, id, shot])
 			if over[0]:
 				break
-			for press in 2:
-				for down in [true, false]:
-					var e := InputEventAction.new()
-					e.action = "ui_accept"
-					e.pressed = down
-					Input.parse_input_event(e)
-					await process_frame
+			await process_frame
+			await process_frame  # the save's long frame must be over: a held confirm runs it at four times the speed, and a whole fall went by unseen
+			for down in [true, false]:
+				var e := InputEventAction.new()
+				e.action = "ui_accept"
+				e.pressed = down
+				Input.parse_input_event(e)
+				await process_frame
 		print("[shot] SCREEN %s: over=%s" % [id, over[0]])
 		d.queue_free()
 		v.queue_free()
