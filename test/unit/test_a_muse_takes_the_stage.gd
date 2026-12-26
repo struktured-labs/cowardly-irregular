@@ -211,6 +211,30 @@ func test_a_row_may_state_her_body() -> void:
 	assert_eq(MuseCameo.cut(_sheet_texture(), ROW).get_meta("body"), Rect2(30, 28, 80, 100), "CONTROL: unstated, it is measured")
 
 
+## cowir-story 2026-12-25: metal Sforza's box counted his guitar's tip and flying hair, so he lost the foes' corner and stood against the Bard.
+func test_a_muses_box_is_her_body_not_her_tips() -> void:
+	var rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/sprite_manifest.json")).get("muse_sheets", {})
+	assert_true(rows.has("sforza"), "CONTROL: the rows were read")
+	for id in rows:
+		if not (rows[id] is Dictionary and rows[id].has("body")):
+			continue
+		var b: Array = rows[id]["body"]
+		var box := Rect2i(int(b[0]), int(b[1]), int(b[2]), int(b[3]))
+		var img := Image.new()
+		img.load_png_from_buffer(FileAccess.get_file_as_bytes(str(rows[id]["path"])))
+		for i in range(int(img.get_width() / 128.0)):
+			var all := 0
+			var held := 0
+			for y in 128:
+				for x in 128:
+					if img.get_pixel(i * 128 + x, y).a > 0.15:
+						all += 1
+						held += int(box.has_point(Vector2i(x, y)))
+			assert_true(all > 0 and held >= all * 0.95, "%s frame %d: the box holds her body (%d of %d px)" % [id, i, held, all])
+	var s: Array = rows["sforza"]["body"]
+	assert_true(int(s[2]) <= 76 and int(s[3]) <= 117, "Sforza's box is no bigger than the one that fitted the foes' corner (76x117): %s" % str(s))
+
+
 func test_she_steps_clear_when_the_menu_opens() -> void:
 	var m := MuseCameo.new()
 	add_child_autofree(m)
