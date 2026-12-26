@@ -239,3 +239,28 @@ func test_the_line_under_an_auto_fight_says_how_to_stop_it() -> void:
 	assert_string_contains(by_hand, "[Right] Advance", "nobody in this party is on Auto")
 	assert_eq(on_auto, "[Back] Stop Auto and choose for yourself")
 	assert_eq(on_a_desktop, menu_line, "a desktop's line is unchanged")
+
+
+## The fight menu at 200% held four rows: Auto, Trust, Attack, Ability. Defer was below them, unseen (cowir-main's picture, 2026-12-26).
+func test_a_capped_menu_opens_with_defer_in_view() -> void:
+	var rows := [{"id": "autobattle", "label": "Auto: this turn", "skip_default": true}, {"id": "trust_toggle", "label": "Trust", "skip_default": true},
+		{"id": "attack", "label": "Attack"}, {"id": "ability_menu", "label": "Ability"}, {"id": "item_menu", "label": "Item"},
+		{"id": "defer", "label": "Defer", "data": null}, {"id": "cycle_formation", "label": "Formation", "data": null, "turnless": true}]
+	var m := Win98Menu.new()
+	m.is_root_menu = true
+	m.battle_mode = true
+	add_child_autofree(m)
+	m.anchor_position = Vector2(10, 10)
+	m.screen_floor_y = 1.0
+	m.setup("Command", rows, Vector2(10, 10), "fighter")
+	var chrome := m.size.y - m._window_px
+	m.screen_floor_y = Win98Menu.MENU_SCREEN_MARGIN * 2 + chrome + m._description_room + m._row_top(4) + 1.0
+	m._build_menu()
+	await wait_process_frames(3)
+	m._can_accept_input = true
+	assert_eq(m._max_visible_rows, 4, "PRECONDITION: four rows fit")
+	assert_eq(m._scroll_offset, 2, "it opens on Attack")
+	assert_gt(m._scroll_offset + m._max_visible_rows, 5, "so Defer is in view")
+	assert_true((m.find_child("MoreAbove", true, false) as Polygon2D).visible, "and the arrow says Auto and Trust are above")
+	_press(m, KEY_UP)
+	assert_eq(m._scroll_offset, 1, "Up brings them back")

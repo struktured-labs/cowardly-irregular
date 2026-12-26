@@ -1149,7 +1149,8 @@ func _build_menu() -> void:
 	items_container.name = "Items"
 	items_container.position = Vector2(ROW_OVERHANG, 0)
 	_items_base_y = 0.0
-	_scroll_offset = 0
+	## A capped command menu opens on the row the cursor opens on: at 200% Auto and Trust took two of its four rows and Defer was under the edge.
+	_scroll_offset = selected_index if is_root_menu and battle_mode and _max_visible_rows > 0 else 0
 	items_container.add_theme_constant_override("separation", 0)
 	item_clip.add_child(items_container)
 	_add_more_marks(menu_panel, menu_width, menu_height)
