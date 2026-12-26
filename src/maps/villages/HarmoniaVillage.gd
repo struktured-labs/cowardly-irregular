@@ -950,6 +950,10 @@ func _setup_npcs() -> void:
 		"village_knight"
 	)
 	npcs.add_child(knight)
+	for walker in npcs.get_children():
+		var later: Array = _WALKERS_LATER.get(str(walker.get("npc_name")), [])
+		if not later.is_empty():
+			walker.dialogue_hints = [{"flag": "rat_king_defeated", "text": later[0]}, {"flag": "world1_mordaine_defeated", "text": later[1]}]
 
 
 ## Spawn a QuestChicken for the one_chicken_problem 7-catch puzzle.
@@ -1006,6 +1010,27 @@ func _phil_notebook_entries() -> Array:
 		{"heading": "Entry 41", "body": "The scholar says the corruption is in the forest.\n\nHe is right. He has not said where else it is, because he has not looked at anyone recently."},
 	])
 	return pages
+
+
+## What the walkers say once the Rat King has fallen, and once the Chancellor has. Until then each keeps the line set where they are made.
+const _WALKERS_LATER := {
+	"Patroller Sven": ["Quiet road last night. I don't trust it. I'm enjoying it, but I don't trust it.",
+		"Nothing to report. I wrote that down, and then I remembered nobody collects the reports."],
+	"Apprentice Vex": ["Found my notes. The rats had been using them. They'd corrected the spelling.",
+		"The castle is giving back everything it confiscated. Eleven boxes of my notes. I'd only lost nine."],
+	"Rotha": ["The road's open again, so I've added a fifth step. Don't tell Roy.",
+		"The Chancellor had my route on file. Every step, with the times. I've started skipping."],
+	"Roy": ["Rotha has a fifth step now. We have not discussed it.",
+		"I waved at Rotha today. Rotha waved back. We will not be discussing it."],
+	"Kid Acrees": ["The cart has two wheels now. Mom changed the rule to 'as far as the wall'. She saw me looking at the wheels.",
+		"Mom says I can walk as far as the castle road. I asked if the castle can walk as far as me. She's thinking about it."],
+	"Granny Kaya": ["The fountain did something. It went 'glup'. Sixty years, and I was looking the other way.",
+		"The castle wants to know what has changed here in sixty years. I told them about the 'glup'."],
+	"Bill": ["Somebody asked me to keep walking the south wall. Officially. I nearly stopped.",
+		"The castle sent word that I can stop now. So it WAS an order, all along. I'm still walking."],
+	"Village Knight": ["The wall still hasn't moved. You went and moved a king. We each serve in our own way.",
+		"The castle asked me to come and guard something important. I told them about the wall."],
+}
 
 
 ## People with something to do, on the lawns nobody stood on; by night they have gone home and the lamplighter walks the square.
