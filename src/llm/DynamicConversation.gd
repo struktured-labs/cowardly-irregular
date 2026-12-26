@@ -71,6 +71,9 @@ const CHOICE_CANCELLED: String = ""
 ## Fallback sign-off line used when the exchange limit is reached.
 const SIGN_OFF_FALLBACK: String = "Take care, traveler. Safe journeys."
 
+## Passed as complete_json's fallback: "no answer". A canned line there comes back looking like the model's own words.
+const NO_ANSWER: Dictionary = {}
+
 ## When true, the NPC reply and next player choices are fetched in a single
 ## combined LLM call (halves round trips when the prompt budget allows).
 ## Flag-gated so both code paths remain testable in isolation.
@@ -467,12 +470,13 @@ func _fetch_npc_opening() -> String:
 	var raw: Variant = await _safe_complete_json(
 		prompt,
 		DialoguePrompts.SCHEMA_NPC_OPENING,
-		DialoguePrompts.FALLBACK_NPC_OPENING,
+		NO_ANSWER,
 	)
 	_set_thinking(false)
 
-	var validated: Dictionary = DialoguePrompts.validate_npc_opening(raw)
-	return validated.get("line", _fallback_opening_line())
+	if not _has_line(raw):
+		return _fallback_opening_line()
+	return str(DialoguePrompts.validate_npc_opening(raw)["line"])
 
 
 func _fetch_npc_sign_off() -> String:
@@ -502,12 +506,13 @@ func _fetch_npc_sign_off() -> String:
 	var raw: Variant = await _safe_complete_json(
 		prompt,
 		DialoguePrompts.SCHEMA_NPC_OPENING,
-		DialoguePrompts.FALLBACK_NPC_OPENING,
+		NO_ANSWER,
 	)
 	_set_thinking(false)
 
-	var validated: Dictionary = DialoguePrompts.validate_npc_opening(raw)
-	return validated.get("line", SIGN_OFF_FALLBACK)
+	if not _has_line(raw):
+		return SIGN_OFF_FALLBACK
+	return str(DialoguePrompts.validate_npc_opening(raw)["line"])
 
 
 func _fetch_player_choices() -> Array[String]:
@@ -592,7 +597,7 @@ func _fetch_npc_reply() -> String:
 	var raw: Variant = await _safe_complete_json(
 		prompt,
 		DialoguePrompts.SCHEMA_NPC_REPLY,
-		DialoguePrompts.FALLBACK_NPC_REPLY,
+		NO_ANSWER,
 	)
 	_set_thinking(false)
 
@@ -633,7 +638,7 @@ func _fetch_combined_reply() -> Dictionary:
 	var raw: Variant = await _safe_complete_json(
 		prompt,
 		DialoguePrompts.COMBINED_REPLY_GUARD,
-		DialoguePrompts.FALLBACK_COMBINED_REPLY,
+		NO_ANSWER,
 		DialoguePrompts.combined_reply_wire_schema(),
 	)
 	_set_thinking(false)
@@ -783,6 +788,11 @@ func _safe_complete_json(prompt: String, schema: Dictionary, fallback: Variant, 
 		opts["wire_schema"] = wire
 	var result: Variant = await svc.complete_json(prompt, schema, fallback, opts)
 	return result
+
+
+## False when the request failed or the model sent a blank line; the caller then says the authored one.
+func _has_line(raw: Variant) -> bool:
+	return raw is Dictionary and str((raw as Dictionary).get("line", "")).strip_edges() != ""
 
 
 func _fallback_npc_line() -> String:
