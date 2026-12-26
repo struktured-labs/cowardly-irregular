@@ -199,6 +199,8 @@ func _ready() -> void:
 		_run_started_ms = Time.get_ticks_msec()
 		if GameState:
 			GameState.game_constants.erase(cave_id + SKIPPED_SUFFIX)  # they came in by the door this time
+			if not restoring:
+				GameState.game_constants.erase(cave_id + WALKED_SUFFIX)
 	_generate_map_for_floor(current_floor)
 	_setup_player()
 	_setup_camera()
@@ -223,7 +225,26 @@ func _ready() -> void:
 
 
 const SKIPPED_SUFFIX := "_skipped"
-const PUZZLE_STATE_SUFFIXES := ["_floor", "_switches", "_mechanics", "_mechanics2", "_fire", SKIPPED_SUFFIX]
+## Floors already walked out of on this visit, and what is left of their encounter rate: the way back for a key costs about half the fights.
+const WALKED_SUFFIX := "_walked"
+const WALKED_RATE := 0.5
+const PUZZLE_STATE_SUFFIXES := ["_floor", "_switches", "_mechanics", "_mechanics2", "_fire", SKIPPED_SUFFIX, WALKED_SUFFIX]
+
+
+func _has_walked(floor_num: int) -> bool:
+	if GameState == null:
+		return false
+	for f in GameState.game_constants.get(cave_id + WALKED_SUFFIX, []):
+		if int(f) == floor_num:  # a save hands the numbers back as floats
+			return true
+	return false
+
+
+func _remember_walked(floor_num: int) -> void:
+	if GameState and cave_id != "" and not _has_walked(floor_num):
+		var walked: Array = GameState.game_constants.get(cave_id + WALKED_SUFFIX, []).duplicate()
+		walked.append(floor_num)
+		GameState.game_constants[cave_id + WALKED_SUFFIX] = walked
 
 
 ## True on the boss floor of a party the Skiptrotter's warp put there: every gate below is still shut, so walking back would strand them.
@@ -854,6 +875,7 @@ func _transition_to_floor(target_floor: int, direction: String = "") -> void:
 	if Engine.is_in_physics_frame():
 		await get_tree().process_frame
 
+	_remember_walked(current_floor)
 	current_floor = target_floor
 	# Persist floor across save/load. Scoped by cave_id so each dungeon
 	# tracks independently.
@@ -922,6 +944,7 @@ func puzzle_warp_to(target_floor: int, landing_px: Vector2) -> void:
 	if Engine.is_in_physics_frame():
 		await get_tree().process_frame
 	if target_floor != current_floor:
+		_remember_walked(current_floor)
 		current_floor = target_floor
 		if GameState and cave_id != "":
 			GameState.game_constants[cave_id + "_floor"] = current_floor
@@ -947,6 +970,8 @@ func _update_floor_encounters(floor_num: int) -> void:
 	# A bigger floor is more steps, so its per-step rate drops with its area and the walk across costs about the same fights.
 	var sz := floor_size(floor_num)
 	encounter_rate *= minf(1.0, float(MAP_WIDTH * MAP_HEIGHT) / float(maxi(sz.x * sz.y, 1)))
+	if _has_walked(floor_num):
+		encounter_rate *= WALKED_RATE
 	var pool = floor_encounter_pools.get(floor_num, [])
 
 	## A bossless dungeon (the Rivet Row tunnels) keeps its last floor's authored encounters.
