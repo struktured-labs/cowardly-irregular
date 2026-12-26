@@ -1722,6 +1722,24 @@ func _reset_win_condition_arms() -> void:
 				e.set_meta(meta_key, 0)
 
 
+## How far a duel that is not won by damage has come, for the enemy panel: "Hold out 3/7", "Swayed 1/3". "" when health is what counts.
+## Rounds are counted as LASTED: a duel to round eight is won as that round begins, so seven are lasted, 0/7 at the first and full at the win.
+func duel_goal(enemy: Combatant) -> String:
+	var need: int = int(_win_condition.get("value", 0))
+	if need <= 0:
+		return ""
+	match str(_win_condition.get("type", "")):
+		"survive_turns":
+			var first: int = 0 if _win_condition.has("_since_round") else 1
+			var lasted: int = current_round - int(_win_condition.get("_since_round", 0)) - first
+			return "Hold out %d/%d" % [clampi(lasted, 0, need - first), need - first]
+		"status_threshold":
+			var status_name: String = str(_win_condition.get("status", ""))
+			if status_name != "":
+				return "%s %d/%d" % [status_name.capitalize(), clampi(int(enemy.get_meta("_%s_stacks" % status_name, 0)), 0, need), need]
+	return ""
+
+
 func _describe_win_condition() -> String:
 	match str(_win_condition.get("type", "")):
 		"survive_turns":

@@ -405,5 +405,5 @@ func _get_ambient_walkers() -> Array:
 	return [
 		{"name": "Acorn Courier Fen", "archetype": "young_woman", "line": "Three hundred acorns, one address, no street names. Trees all look alike, apparently."},
 		{"name": "Old Sap-Tapper Bryn", "archetype": "old_man", "line": "Tapped this trunk for sixty years. It tapped me back once. We don't discuss it."},
-		{"name": "Moss Kid Tilly", "archetype": "child", "line": "I'm racing the snail. I'm losing. Don't tell anybody."},
+		{"name": "Moss Kid Tilly", "hours": "day", "archetype": "child", "line": "I'm racing the snail. I'm losing. Don't tell anybody."},
 	]

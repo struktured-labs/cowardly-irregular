@@ -399,6 +399,6 @@ func _place_masterite_warden() -> void:
 func _get_ambient_walkers() -> Array:
 	return [
 		{"name": "Water Carrier Asha", "archetype": "young_woman", "line": "Forty miles to the next well. I counted. Twice. Out loud."},
-		{"name": "Camel Haggler Omid", "archetype": "merchant", "line": "I sell camels. Not the camel you're thinking of. That one's the camel's idea."},
+		{"name": "Camel Haggler Omid", "hours": "day", "archetype": "merchant", "line": "I sell camels. Not the camel you're thinking of. That one's the camel's idea."},
 		{"name": "Dune Pilgrim Sefa", "archetype": "traveler", "line": "The sand says walk north. Last week it said walk south. Sand's indecisive."},
 	]

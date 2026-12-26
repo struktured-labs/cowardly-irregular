@@ -274,7 +274,7 @@ const SIDECAR_FIXTURE := "test/unit/helpers/pre_ready_sidecar_fixture.sh"
 func _fixture(mode: String) -> String:
 	var out: Array = []
 	var root := ProjectSettings.globalize_path("res://").trim_suffix("/")
-	OS.execute("bash", ["-c", "cd %s && bash %s %s 2>&1" % [_q(root), SIDECAR_FIXTURE, mode]], out, true)
+	OS.execute("bash", ["-c", "cd %s && env -u PRE_READY_PATHS -u PRE_READY_BASE bash %s %s 2>&1" % [_q(root), SIDECAR_FIXTURE, mode]], out, true)
 	return "\n".join(out)
 
 
