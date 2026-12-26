@@ -674,6 +674,15 @@ func build_command_menu_items_with_targets(combatant: Combatant) -> Array:
 		"data": null,
 		"reject_reason": "Exposed — can't Defer" if defer_locked else ""
 	})
+	# On a TV always, pad or not: with only a remote, Right was the one way to queue and nothing on the menu said so.
+	if KeyLabel.tv_remote and not RealPads.touch_pad:
+		items.append({
+			"id": Win98Menu.ADVANCE_ROW,
+			"label": Win98Menu.ADVANCE_ROW_OFF,
+			"tooltip": "Queue several actions for this turn, then Send them. Each costs 1 AP.",
+			"data": null,
+			"turnless": true,
+		})
 
 	# Formation was KEY_F only and nothing else in src/ sets current_formation, so a pad could not
 	# change formation at all. Every button in battle is bound, hence a menu row rather than a key.

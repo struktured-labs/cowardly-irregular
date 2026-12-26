@@ -227,6 +227,7 @@ func _build_ui() -> void:
 		InputProfileManager.hint_for_action("battle_defer"),
 		InputProfileManager.hint_for_action("battle_advance"),
 	]
+	sub.text = KeyLabel.on_tv(sub.text).replace("()", "").strip_edges()
 	sub.position = Vector2(16, _sub_y())
 	sub.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	sub.add_theme_color_override("font_color", DISABLED_COLOR)

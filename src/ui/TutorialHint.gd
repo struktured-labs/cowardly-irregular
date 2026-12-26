@@ -183,8 +183,8 @@ func _dismiss() -> void:
 
 
 ## A hint waits on the player, so its body re-resolves its control tokens when a pad comes, goes or is rebound.
-func follow_pad(raw_body: String, touch_body: String = "") -> void:
-	PadCaptionRefresh.watch(self, func(): _body_label.text = TutorialHints.words_of(raw_body, touch_body))
+func follow_pad(raw_body: String, touch_body: String = "", remote_body: String = "") -> void:
+	PadCaptionRefresh.watch(self, func(): _body_label.text = TutorialHints.words_of(raw_body, touch_body, remote_body))
 
 
 func _exit_tree() -> void:

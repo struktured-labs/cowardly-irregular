@@ -2778,7 +2778,7 @@ func _refresh_input_hint_bar(_connected: bool = true) -> void:
 		return
 	var lbl := find_child("HintLabel", true, false)
 	if lbl and lbl is Label:
-		(lbl as Label).text = Win98Menu.hint_text()
+		(lbl as Label).text = Win98Menu.hint_text() if active_win98_menu and is_instance_valid(active_win98_menu) else Win98Menu.idle_hint_text()
 		_fit_input_hint_bar()
 
 
@@ -2832,7 +2832,7 @@ func _build_input_hint_bar() -> void:
 	# Keep the hint text concise; pipe-separated reads quickly.
 	# Each key is derived per device (pad shoulders, keyboard keys per InputMap).
 	# One source for the bar; a second literal here drifted from Win98Menu's once already.
-	label.text = Win98Menu.hint_text()
+	label.text = Win98Menu.idle_hint_text()
 	# ...and re-derived when the pad arrives or leaves, not only when the bar is first built.
 	if InputProfileManager and not InputProfileManager.input_device_changed.is_connected(_refresh_input_hint_bar):
 		InputProfileManager.input_device_changed.connect(_refresh_input_hint_bar)
@@ -5073,7 +5073,7 @@ func _on_battle_started() -> void:
 	# Back/LB/RB and Share/L1/R1. Same defect as the hint bar these two sit beneath.
 	if Win98Menu.remote_only():
 		_show_hint("autobattle", "Choose Auto in the menu and that character's rules play the turn.")
-		_show_hint("controls", "Defer is in the menu (skip, half damage, keeps AP) | %s = Advance (queue extra actions)" % Win98Menu.REMOTE_ADVANCE)
+		_show_hint("controls", "Defer (skip, half damage) and Advance (several actions) are in the menu | %s also queues" % Win98Menu.REMOTE_ADVANCE)
 	else:
 		_show_hint("autobattle", "Press %s or F6 to enable Autobattle for all characters!"
 			% InputProfileManager.hint_for_action("battle_toggle_auto"))
