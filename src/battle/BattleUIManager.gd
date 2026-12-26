@@ -1122,10 +1122,11 @@ func _update_enemy_member_status(idx: int, enemy: Combatant) -> void:
 	# Update HP (hidden unless revealed or dead)
 	var hp_label = box.get_node_or_null("HP")
 	if hp_label and hp_label is RichTextLabel:
+		var goal: String = "" if is_dead else BattleManager.duel_goal(enemy)
 		if is_dead:
 			hp_label.text = "[color=%s]DEFEATED[/color]" % AccessibilityPalette.penalty_bbcode()
-		elif BattleManager.duel_goal(enemy) != "":
-			hp_label.text = "[color=magenta]%s[/color]" % BattleManager.duel_goal(enemy)  # "Healthy" on a wound that cannot be hurt read as failing
+		elif goal != "":
+			hp_label.text = "[color=aqua]%s[/color]" % goal  # "Healthy" on a wound that cannot be hurt read as failing
 		elif is_revealed:
 			var hp_percent = float(enemy.current_hp) / float(enemy.max_hp)
 			# Tick 230: BBCode color via AccessibilityPalette so the enemy HP tooltip matches the colorblind-aware visual HP bar palette (cyan/yellow/magenta in accessibility mode).
@@ -1147,7 +1148,7 @@ func _update_enemy_member_status(idx: int, enemy: Combatant) -> void:
 		# One line per enemy, not two: a five-enemy roster ran the panel into the TURN ORDER card. The HP node keeps its text.
 		hp_label.visible = false
 		if ap_label and ap_label is RichTextLabel:
-			ap_label.text = hp_label.text if is_dead else ap_label.text + " · " + hp_label.text
+			ap_label.text = hp_label.text if is_dead else ap_label.text + ("\n" if goal != "" else " · ") + hp_label.text  # a goal gets its own line: "Hold out" and "0/7" were split
 
 
 ## Bestiary intel for a monster you've DEFEATED before: " · Weak: Fire ·
