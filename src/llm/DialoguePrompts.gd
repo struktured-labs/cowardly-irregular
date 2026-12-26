@@ -210,22 +210,6 @@ const FALLBACK_NPC_REPLY_LINES: Array = [
 	"Perhaps you have a point.",
 ]
 
-## Default fallback envelope for a single NPC reply.
-const FALLBACK_NPC_REPLY: Dictionary = {
-	"line": "Hmm... go on.",
-}
-
-## Default fallback envelope for the combined reply+choices payload.
-const FALLBACK_COMBINED_REPLY: Dictionary = {
-	"reply": "Hmm... go on.",
-	"choices": [
-		"Tell me more.",
-		"What's going on around here?",
-		"Do you need help?",
-		"Farewell.",
-	],
-}
-
 ## Fallback boss intent envelope. intent_id is intentionally empty here —
 ## validate_boss_intent's caller treats empty intent_id as "use the
 ## deterministic weighted-random picker" so the existing strategy layer
