@@ -125,3 +125,50 @@ func test_the_caption_keeps_off_both_side_panels() -> void:
 					wrapped += 1
 	assert_gt(moved, 0, "CONTROL: some caption had to move")
 	assert_gt(wrapped, 0, "CONTROL: some caption had to wrap")
+
+
+## A fighter whose drawn figure is exactly `at`, added to the party or the foes.
+func _stand(at: Rect2, party: bool) -> void:
+	var img := Image.create(int(at.size.x), int(at.size.y), false, Image.FORMAT_RGBA8)
+	img.fill(Color.WHITE)
+	var frames := SpriteFrames.new()
+	frames.add_animation(&"idle")
+	frames.add_frame(&"idle", ImageTexture.create_from_image(img))
+	var s := AnimatedSprite2D.new()
+	s.sprite_frames = frames
+	s.animation = &"idle"
+	s.position = at.get_center()
+	_scene.add_child(s)
+	if party:
+		_scene.party_sprite_nodes.append(s)
+	else:
+		_scene.enemy_sprite_nodes.append(s)
+
+
+## struktured's .939 pictures: "Sforza the shaggy goat plays the guitar!" lay over the top hero's hair.
+func test_the_caption_leaves_the_top_heros_head_alone() -> void:
+	var usual: Rect2 = _banner("sforza", 1.0)["rect"]
+	var whole: String = _banner("sforza", 1.0)["text"]
+	var hero := Rect2(usual.get_center().x - 30.0, usual.end.y - 12.0, 170.0, 160.0)
+	assert_true(hero.intersects(usual), "CONTROL: the hero's head is under the usual spot")
+	_stand(hero, true)
+	var b := _banner("sforza", 1.0)
+	var r: Rect2 = b["rect"]
+	assert_false(r.intersects(hero), "the caption at %s covers no part of the hero at %s" % [r, hero])
+	assert_gte(r.position.x, 0.0, "it is still on screen")
+	assert_lte(r.end.x, SCREEN.x, "it is still on screen")
+	assert_eq(str(b["text"]), whole, "with room beside him the caption keeps every word")
+
+
+func test_a_tight_gap_gets_the_short_caption_and_no_gap_the_usual_one() -> void:
+	var usual := _banner("sforza", 1.0)
+	var w: float = (usual["rect"] as Rect2).size.x
+	var y: float = (usual["rect"] as Rect2).position.y
+	_stand(Rect2(w * 0.8, y, SCREEN.x - w * 0.8, 200.0), true)
+	var tight := _banner("sforza", 1.0)
+	assert_true(str(tight["text"]).begins_with("Sforza plays the "), "a gap too small for the whole line gets the short one: '%s'" % tight["text"])
+	assert_lt((tight["rect"] as Rect2).end.x, w * 0.8, "and it stands in that gap")
+	_stand(Rect2(0.0, y, w * 0.8, 200.0), false)
+	var full := _banner("sforza", 1.0)
+	assert_eq(str(full["text"]), str(usual["text"]), "with no gap at all it says the whole line")
+	assert_eq(full["rect"], usual["rect"], "in the usual spot")
