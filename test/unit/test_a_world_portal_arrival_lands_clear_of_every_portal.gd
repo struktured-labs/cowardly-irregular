@@ -6,9 +6,13 @@ const MapTable := preload("res://test/unit/helpers/gameloop_map_table.gd")
 
 var _vp: SubViewport = null
 var _worlds_was := 0
+var _sound_area_was: String = ""
+var _sound_suffix_was: String = ""
 
 
 func before_each() -> void:
+	_sound_area_was = SoundManager._current_area
+	_sound_suffix_was = SoundManager._current_world_suffix
 	_worlds_was = GameState.worlds_unlocked
 	GameState.worlds_unlocked = 6
 
@@ -19,6 +23,9 @@ func after_each() -> void:
 		_vp.free()
 	_vp = null
 	await get_tree().process_frame
+	## Building worlds and villages changes the music world; later tests (the boss-music check) must see the one we found.
+	SoundManager._current_area = _sound_area_was
+	SoundManager._current_world_suffix = _sound_suffix_was
 
 
 ## A portal joins two worlds: W1 is "overworld", W2-W6 are "<world>_overworld".
