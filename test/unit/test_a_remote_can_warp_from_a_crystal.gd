@@ -3,8 +3,7 @@ extends GutTest
 ## At a save crystal the warp menu opens on R or the W key. A TV remote has neither, and the crystal told it to press W.
 
 var _was: bool
-var _held: Array
-
+var _held: Dictionary
 
 
 func before_each() -> void:
@@ -12,16 +11,14 @@ func before_each() -> void:
 	KeyLabel.tv_remote = true
 	RealPads.fake_devices = {}
 	RealPads.remote_in_hand = false
-	_held = GameState.activated_crystals.duplicate()
-	GameState.activated_crystals.clear()
+	_held = GameState.activated_crystals
+	GameState.activated_crystals = {}
 
 
 func after_each() -> void:
 	KeyLabel.tv_remote = _was
 	RealPads.fake_devices = null
-	GameState.activated_crystals.clear()
-	for id in _held:
-		GameState.activated_crystals.append(id)
+	GameState.activated_crystals = _held
 	InputLockManager.pop_all()
 
 
@@ -42,7 +39,7 @@ func _rows() -> Array:
 func test_the_row_is_there_only_while_standing_at_a_crystal_with_somewhere_to_go() -> void:
 	var c := _crystal()
 	assert_does_not_have(_rows(), "crystal_warp", "nowhere to go")
-	GameState.activated_crystals.append("far_away")
+	GameState.activated_crystals["far_away"] = true
 	assert_has(_rows(), "crystal_warp")
 	c._player_in_zone = false
 	assert_does_not_have(_rows(), "crystal_warp", "walked off it")
@@ -52,14 +49,14 @@ func test_the_row_is_there_only_while_standing_at_a_crystal_with_somewhere_to_go
 
 
 func test_the_prompt_names_only_what_a_remote_has() -> void:
-	GameState.activated_crystals.append("far_away")
+	GameState.activated_crystals["far_away"] = true
 	assert_eq(_crystal()._indicator_text(), "OK Save · Back for the menu: Warp")
 	KeyLabel.tv_remote = false
 	assert_string_contains(_crystal()._indicator_text(), "W Warp", "CONTROL: a keyboard is told its key")
 
 
 func test_choosing_it_opens_the_warp_menu_once_the_field_menu_is_gone() -> void:
-	GameState.activated_crystals.append("far_away")
+	GameState.activated_crystals["far_away"] = true
 	_crystal()
 	var gl = load("res://src/GameLoop.gd").new()
 	add_child_autofree(gl)
