@@ -1027,7 +1027,7 @@ const _WALKERS_LATER := {
 	"Granny Kaya": ["The fountain did something. It went 'glup'. Sixty years, and I was looking the other way.",
 		"The castle wants to know what has changed here in sixty years. I told them about the 'glup'."],
 	"Bill": ["Somebody asked me to keep walking the south wall. Officially. I nearly stopped.",
-		"The castle sent word that I can stop now. So it WAS an order, all along. I'm still walking."],
+		"The castle sent word that I can stop now. Nobody ever asked me to stop before. I'm thinking it over. While walking."],
 	"Village Knight": ["The wall still hasn't moved. You went and moved a king. We each serve in our own way.",
 		"The castle asked me to come and guard something important. I told them about the wall."],
 }
