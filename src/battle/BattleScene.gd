@@ -61,7 +61,9 @@ const SIGNATURE_CARD_EDGE := 16.0  # the title card keeps this far from each sid
 const SIGNATURE_CARD_TOP := 84.0
 const CHEESE_POPUP_NAME := "CheeseItPopup"
 const CHEESE_POPUP_SECS := 1.0
-const CHEESE_POPUP_SCALE := 3.0  # the 64px wedge reads as a chunky ~192px splash
+const CHEESE_POPUP_SCALE := 2.0  # 3.0 was wider than the Rat King and hid his head and chest (playtest 2026-12-26)
+const CHEESE_WEDGE_FOOT := 25.0  # texture px from the wedge's centre down to its lowest drawn row
+const CHEESE_HEAD_GAP := 14.0  # room for the squash and stretch between the wedge and his crown
 const SUMMON_RISE := 0.9  # battle seconds for a summon to rise out of its circle before it acts
 const SIGNATURE_WINDUP := 0.55  # battle seconds of title card and camera push before a boss's signature sequence
 const SIGNATURE_PUSH := 0.12  # camera push-in for a signature (a crit's is 0.04)
@@ -4012,7 +4014,7 @@ func _show_cheese_it_popup(combatant: Combatant) -> void:
 		return
 	var root := Node2D.new()
 	root.name = CHEESE_POPUP_NAME
-	root.z_index = 91
+	root.z_index = 89  # under the title card (90): at a large Text Size the card reaches down to it
 	root.position = _cheese_it_popup_anchor(combatant, ui)
 	ui.add_child(root)
 
@@ -4031,11 +4033,14 @@ func _show_cheese_it_popup(combatant: Combatant) -> void:
 	_drive_cheese_popup(root, wedge, s)
 
 
-## Over the Rat King when his sprite is on the field; otherwise just below the signature card, mid-screen.
+## Above the Rat King's crown, over the spot he steps back to, so it hides nobody; with no sprite, just below the signature card, mid-screen.
 func _cheese_it_popup_anchor(combatant: Combatant, ui: Node) -> Vector2:
 	var sprite: Node2D = _get_combatant_sprite(combatant)
 	if sprite != null and is_instance_valid(sprite) and ui is CanvasItem:
-		var at: Vector2 = sprite.get_global_transform_with_canvas().origin + Vector2(0, -48)
+		var figure := AdvanceAuraClass.figure_rect_in_sprite(sprite as AnimatedSprite2D, &"idle") if sprite is AnimatedSprite2D else Rect2()
+		var top := Vector2(figure.get_center().x, figure.position.y) if figure.size.y > 0.0 else Vector2(0, -48)
+		var rest: Vector2 = _stable_sprite_anchor(sprite) - sprite.global_position
+		var at: Vector2 = sprite.get_global_transform_with_canvas().origin + rest + top - Vector2(0, CHEESE_WEDGE_FOOT * CHEESE_POPUP_SCALE + CHEESE_HEAD_GAP)
 		return (ui as CanvasItem).get_global_transform_with_canvas().affine_inverse() * at
 	var vp := get_viewport_rect().size
 	return Vector2(vp.x * 0.5, maxf(SIGNATURE_CARD_TOP + 140.0, vp.y * 0.42))
