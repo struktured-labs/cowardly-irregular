@@ -95,6 +95,14 @@ func test_a_full_partys_buffs_are_told_at_every_text_size() -> void:
 			var why: String = _told(b[2], 3, 1 if ill else 0)
 			if why != "":
 				bad.append("@%s tier %d ill=%s: %s" % [s, tier, ill, why])
+			## cowir-main 39562: the count gives way before the AP number does.
+			var ap := UIM.party_ap_label(b[2]) as RichTextLabel
+			var suffix := UIM.party_ap_suffix_label(b[2]) as RichTextLabel
+			var edge: float = (b[0].get_node("UI/PartyStatusPanel") as Control).get_global_rect().end.x
+			if ap.get_content_width() < 1 or ap.get_content_width() > ap.size.x + 0.5 or ap.get_global_rect().end.x > edge + 0.5:
+				bad.append("@%s tier %d ill=%s: AP needs %d px, has %d" % [s, tier, ill, ap.get_content_width(), int(ap.size.x)])
+			if suffix.get_global_rect().position.x < ap.get_global_rect().end.x - 0.5:
+				bad.append("@%s tier %d ill=%s: the buffs run over the AP number" % [s, tier, ill])
 			var end_y: float = (b[0].get_node("UI/PartyStatusPanel") as Control).get_global_rect().end.y
 			if end_y > b[0].party_panel_floor_y() + 0.5:
 				bad.append("@%s ill=%s: the panel ends under its floor" % [s, ill])
