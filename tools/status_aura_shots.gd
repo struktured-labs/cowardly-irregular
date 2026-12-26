@@ -21,6 +21,10 @@ func _init() -> void:
 		quit(1)
 		return
 	gs.current_world = 1
+	var buffs := OS.get_cmdline_user_args().has("buffs")
+	var big := OS.get_cmdline_user_args().has("x2")
+	if big:
+		gs.text_size_scale = 2.0
 	var hints = load("res://src/ui/TutorialHints.gd")
 	for id in (hints.HINTS.keys() if hints and ("HINTS" in hints) else []):
 		gs.game_constants["tutorial_" + str(id)] = true
@@ -41,12 +45,14 @@ func _init() -> void:
 		return
 	await create_timer(1.0, true, false, true).timeout
 	var applied := 0
-	for i in scene.party_members.size():
+	if buffs:
+		applied = _buff_everyone(scene.party_members, root.get_node("BattleManager").enemy_party)
+	for i in (0 if buffs else scene.party_members.size()):
 		for s in PARTY_SETS[i % PARTY_SETS.size()]:
 			scene.party_members[i].add_status(s, 3)
 			applied += 1
 	var enemies: Array = root.get_node("BattleManager").enemy_party
-	for i in enemies.size():
+	for i in (0 if buffs else enemies.size()):
 		for s in ENEMY_SETS[i % ENEMY_SETS.size()]:
 			enemies[i].add_status(s, 3)
 			applied += 1
@@ -56,12 +62,41 @@ func _init() -> void:
 	for c in scene._status_auras.keys():
 		if is_instance_valid(scene._status_auras[c]) and scene._status_auras[c].visible:
 			auras += 1
+	if buffs:
+		_speak_and_aim(scene)
+		await create_timer(0.5, true, false, true).timeout
 	print("[SHOT] statuses applied %d · auras showing %d" % [applied, auras])
-	var ok := ShotGuard.save_or_refuse(root.get_viewport().get_texture().get_image(), ProjectSettings.globalize_path(OUT + "/frame.png"))
+	var ok := ShotGuard.save_or_refuse(root.get_viewport().get_texture().get_image(), ProjectSettings.globalize_path(OUT + ("/buffs_200.png" if big else "/buffs_100.png" if buffs else "/frame.png")))
 	for f in 12:
 		await create_timer(0.1, true, false, true).timeout
 		ok = ShotGuard.save_or_refuse(root.get_viewport().get_texture().get_image(), ProjectSettings.globalize_path(OUT + "/seq_%02d.png" % f)) and ok
 	quit(0 if ok and auras >= 5 else 1)
+
+
+## The crowded case: a whole party under two songs and Protect, one hero with all five stats up, enemies lowered.
+func _buff_everyone(party: Array, enemies: Array) -> int:
+	var n := 0
+	for i in party.size():
+		for stat in (["attack", "defense", "magic", "speed", "magic_defense"] if i == 0 else ["attack", "defense", "magic"]):
+			party[i].add_buff("shot_" + stat, stat, 1.5, 3)
+			n += 1
+	for e in enemies:
+		for stat in ["attack", "defense"]:
+			e.add_debuff("shot_" + stat, stat, 0.7, 3)
+			n += 1
+	return n
+
+
+## What else stands over the figures in a real turn: somebody talking and the target box on an enemy.
+func _speak_and_aim(scene: Node) -> void:
+	var pc = scene.party_members[1]
+	scene._spawn_quip_bubble(scene.party_sprite_nodes[1], pc.combatant_name, "Hold the line, I have you!", scene._get_job_quip_color(pc), 30.0)
+	var menu = scene.active_win98_menu
+	if menu == null or not is_instance_valid(menu) or menu._target_highlight == null:
+		print("[SHOT] NO TARGET BOX: no command menu was open")
+		return
+	menu._build_target_highlight_box(scene.enemy_sprite_nodes[0].global_position)
+	menu._target_highlight.visible = true
 
 
 func _find(n: Node) -> Node:

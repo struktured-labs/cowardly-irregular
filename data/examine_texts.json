@@ -14,7 +14,7 @@
       "scene": "harmonia_village",
       "prop": "statue",
       "name": "Kneeling Knight",
-      "text": "A stone knight kneels, sword sheathed. The plaque reads: 'He sheathed his sword once, and the kingdom survived one more day. That is all we ask of statues: a day.'"
+      "text": "A stone knight kneels, both hands on a sword that points at the ground. The plaque reads: 'He put his sword down once, and the kingdom survived one more day. That is all we ask of statues: a day.'"
     },
     "harmonia_inn_notice": {
       "world": 1,
@@ -58,11 +58,11 @@
       "scene": "harmonia_village",
       "prop": "cart",
       "name": "Marta's Cart",
-      "text": "One wheel is new. The other three have been chewed. The delivery slip is made out to the Sleepy Slime Inn, for eleven sacks of oats. There are four, and one is moving.",
+      "text": "One wheel is off, and it has not cracked: it has been chewed. The delivery slip is made out to the Sleepy Slime Inn, for eleven sacks of turnips. There are five, and one is moving.",
       "after": [
         {
           "flag": "rat_king_defeated",
-          "text": "Four good wheels and eleven sacks of oats, all of them holding still. Someone has tied a ribbon on the handle. Nobody will admit to it."
+          "text": "Two good wheels, one of them brand new, and every last turnip is holding still. Someone has tied ribbons on the handles. Nobody will admit to it."
         }
       ]
     },

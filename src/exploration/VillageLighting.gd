@@ -9,6 +9,9 @@ var _lamps: Array = []
 ## Lit panes laid over a drawn house, one sprite each; on when the lamps are.
 var _windows: Array = []
 var _light_tex: ImageTexture
+## The light the hero carries. A child of this node like every lamp, moved to them each frame; out of _lamps, which a cave clears per floor.
+var _player_light: PointLight2D = null
+var _player_light_target: Node2D = null
 ## Tooling hook (screenshots): >= 0 pins the phase instead of reading GameState
 var phase_override: float = -1.0
 
@@ -25,6 +28,7 @@ static func lamp_energy_for(tint: Color, max_energy: float) -> float:
 func _ready() -> void:
 	color = Color.WHITE
 	_light_tex = _make_light_texture(96)
+	BrightWords.watch(get_parent(), self)
 
 
 func _process(_delta: float) -> void:
@@ -35,6 +39,28 @@ func _process(_delta: float) -> void:
 	for w in _windows:
 		if is_instance_valid(w):
 			_light_window(w)
+	if is_instance_valid(_player_light) and is_instance_valid(_player_light_target):
+		_player_light.position = _player_light_target.position
+		_player_light.energy = _carried_energy(float(_player_light.get_meta("max_energy", 0.85)))
+
+
+## How bright the hero's light burns now: outdoors it comes up with the lamps.
+func _carried_energy(max_energy: float) -> float:
+	return lamp_energy_for(color, max_energy)
+
+
+## A soft light that goes where the player goes, so they and what they stand beside can be seen.
+func add_player_light(target: Node2D, lamp_color: Color = Color(1.0, 0.93, 0.80), radius: int = 150, energy: float = 0.85) -> PointLight2D:
+	var l := PointLight2D.new()
+	l.position = target.position
+	l.color = lamp_color
+	l.texture = _make_light_texture(radius)
+	l.set_meta("max_energy", energy)
+	l.energy = _carried_energy(energy)
+	add_child(l)
+	_player_light = l
+	_player_light_target = target
+	return l
 
 
 func add_window_lights(sprite: Sprite2D) -> void:

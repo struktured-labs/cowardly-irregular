@@ -4,6 +4,7 @@
   "world": 1,
   "trigger": "boss_cave_rat_king",
   "background": "cave_entrance",
+  "live_backdrop": true,
   "description": "Boss intro for the Cave Rat King in the Whispering Cave. Fourth-wall-breaking rat with a tiny crown.",
   "steps": [
     {
@@ -24,8 +25,22 @@
     },
     {
       "type": "narration",
+      "text": "The party reaches the deepest chamber of the Whispering Cave."
+    },
+    {"type": "play_sfx", "sfx": "rat_king_rise"},
+    {
+      "type": "show_figure",
+      "monster": "cave_rat_king",
+      "at": [
+        0.75,
+        0.76
+      ],
+      "scale": 2,
+      "appear": 1.2
+    },
+    {
+      "type": "narration",
       "lines": [
-        "The party reaches the deepest chamber of the Whispering Cave.",
         "A massive rat sits on a throne of cheese wheels, wearing a crown far too small for the dignity it aspires to."
       ]
     },
