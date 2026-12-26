@@ -28,9 +28,10 @@ func _get_music_area_id() -> String:
 	return "harmonia_village"
 
 
-## #764: the prologue fires on first entry and plays cutscene_w1_conscription; starting the town bed first meant two songs fighting. Pick the prologue's lane from the load.
 ## Every prop_art piece this village stands up by name (test_a_prop_is_drawn_not_painted asks), so art nothing draws still reds.
 const NAMED_PIECES := ["kneeling_knight", "cart_broken", "cart_mended", "cart_wheel", "washing_line", "bean_rows", "inn_notice", "bunting", "hoop", "tree_deep", "tree_gold", "poplar", "bush", "bush_pink", "cellar_hatch", "sword_rack"]
+
+## #764: the prologue fires on first entry and plays cutscene_w1_conscription; starting the town bed first meant two songs fighting. Pick the prologue's lane from the load.
 const PROLOGUE_MUSIC_TRACK := "cutscene_w1_conscription"
 
 func _get_entry_music_track() -> String:
