@@ -220,6 +220,23 @@ func test_expand_step_out_dialogue_collapse_in_that_order_and_nothing_cuts() -> 
 	assert_false(d.is_active())
 
 
+func test_the_listeners_look_at_whoever_opened() -> void:
+	var fake := _fake()
+	var d := _director(fake)
+	var checked := [0]
+	fake.on_show = func():
+		var opener: CutsceneActor = d._get_actor("pop_rogue")
+		assert_eq(opener._facing, CutsceneActor.Dir.DOWN, "the opener talks to the player")
+		for job in ["cleric", "mage", "bard"]:
+			var a: CutsceneActor = d._get_actor("pop_%s" % job)
+			var to: Vector2 = opener.global_position - a.global_position
+			var want: int = (CutsceneActor.Dir.RIGHT if to.x > 0 else CutsceneActor.Dir.LEFT) if absf(to.x) > absf(to.y) else CutsceneActor.Dir.DOWN
+			assert_eq(a._facing, want, "%s looks toward the rogue" % job)
+			checked[0] += 1
+	await _play(d, _scene())
+	assert_eq(checked[0], 3, "CONTROL: all three listeners were looked at")
+
+
 func test_a_pop_leaves_the_music_alone() -> void:
 	var d := _director()
 	assert_false(d._should_fade_music_for(_scene()), "a pop never fades the bed")
