@@ -16,6 +16,20 @@
       "track": "boss_warden_medieval"
     },
     {
+      "type": "play_sfx",
+      "sfx": "armor_clank"
+    },
+    {
+      "type": "show_figure",
+      "monster": "masterite_warden_medieval",
+      "at": [
+        0.25,
+        0.76
+      ],
+      "scale": 2,
+      "appear": 0.6
+    },
+    {
       "type": "branch",
       "condition": "playstyle",
       "cases": {
