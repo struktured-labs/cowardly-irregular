@@ -9,7 +9,8 @@ so both must be the same length and identical outside the solos. The solo is the
   3. out = bed, with the take's own audio + (gain - 1) x that voice inside the windows.
 
 Solo times come from music_rhythm.json. Local, free. Needs torch + demucs: run it with ~/projects/suno-ai/.venv/bin/python.
-  tools/render_lifted_solos.py battle_slime ORIGINAL_TAKE [--lift-db 4]
+  tools/render_lifted_solos.py battle_slime ORIGINAL_TAKE [--lift-db 4] [--voices other]
+No original kept? Give the shipped ogg as the take. --voices raises only those stems, when another one holds a harmony.
 """
 import json
 import subprocess
@@ -50,6 +51,9 @@ def windows(solos):
 def main() -> int:
     stem, take_path = sys.argv[1], sys.argv[2]
     lift_db = float(sys.argv[sys.argv.index("--lift-db") + 1]) if "--lift-db" in sys.argv else 4.0
+    voices = tuple(sys.argv[sys.argv.index("--voices") + 1].split(",")) if "--voices" in sys.argv else MELODIC
+    if not set(voices) <= set(MELODIC):
+        sys.exit("--voices takes any of " + ",".join(MELODIC))
     import torch
     import torchaudio
     from demucs.apply import apply_model
@@ -82,7 +86,7 @@ def main() -> int:
 
     lead = np.zeros(n)
     for start, end in spans:
-        lead += sum(parts[name] for name in MELODIC) * window(n, rate, start, end)
+        lead += sum(parts[name] for name in voices) * window(n, rate, start, end)
     ## The take replaces the bed only around the solos, so they are not compressed twice; a slow blend hides the joins.
     edge = window(n, rate, 0, 1e9) * np.clip((np.arange(n) / rate - (first / rate - 0.6)) / 0.5, 0, 1) * np.clip(((last / rate + 0.6) - np.arange(n) / rate) / 0.5, 0, 1)
     base = bed * (1 - edge) + take * gain * edge
@@ -113,8 +117,11 @@ def main() -> int:
         ok = ok and fine
         print("%-7s %.2f-%.2f: the voice is up %.1f dB (asked %.1f), the song %+.1f dB %s" % (
             s["instrument"], s["start"], s["end"], 20 * np.log10(1 + share), lift_db, db(back[i:j]) - db(bed[i:j]), "ok" if fine else "WRONG"))
-    i, j = int(5 * rate), int(25 * rate)
-    print("outside the solos: level %+.2f dB, corr %.4f" % (db(back[i:j]) - db(bed[i:j]), np.corrcoef(back[i:j], bed[i:j])[0, 1]))
+    keep = np.ones(n, bool)
+    for start, end in spans:
+        keep[max(0, int((start - 0.7) * rate)):int((end + 0.7) * rate)] = False
+    keep = keep[:len(back)]
+    print("outside the solos: level %+.2f dB, corr %.4f" % (db(back[:n][keep]) - db(bed[:len(back)][keep]), np.corrcoef(back[:n][keep], bed[:len(back)][keep])[0, 1]))
     return 0 if ok else 1
 
 
