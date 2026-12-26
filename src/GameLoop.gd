@@ -2356,6 +2356,19 @@ func _on_overworld_menu_action(action: String, target: Combatant) -> void:
 		"party_chat":
 			# Deferred past the menu's `closed`, which resumes the field; opening pauses it again, as the L key does.
 			_open_party_chat_menu.call_deferred()
+		"crystal_warp":
+			_warp_from_the_menu()
+
+
+## The menu's lock and pause go with it at the end of the frame; the crystal refuses while either is held.
+func _warp_from_the_menu() -> void:
+	for i in 2:
+		await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	for crystal in get_tree().get_nodes_in_group("save_points"):
+		if crystal is SavePoint and crystal.warp_from_here():
+			return
 
 
 func _open_autobattle_for_character(char_id: String, char_name: String, combatant: Combatant) -> void:

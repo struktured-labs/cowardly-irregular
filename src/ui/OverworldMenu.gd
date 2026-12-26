@@ -195,6 +195,9 @@ func setup(game_party: Array) -> void:
 	# Party Chat opens on L or a click, and a TV remote has neither.
 	if KeyLabel.remote_only() and PartyChatSystem.has_available_chats():
 		_menu_options.insert(1, {"id": "party_chat", "label": "Party Chat", "enabled": true})
+	# At a save crystal a pad warps with R; this row is a remote's way.
+	if KeyLabel.remote_only() and is_inside_tree() and get_tree().get_nodes_in_group("save_points").any(func(c): return c is SavePoint and c.can_warp()):
+		_menu_options.insert(1, {"id": "crystal_warp", "label": "Warp", "enabled": true})
 	# struktured 2026-08-22: always visible. Whether it should be player-facing is DEFERRED.
 	_menu_options.append({"id": "teleport", "label": "Teleport", "enabled": true})
 	_refresh_auto_heal_row()
@@ -1449,6 +1452,9 @@ func _handle_menu_action(action_id: String) -> void:
 			_open_companion_ask()
 		"party_chat":
 			menu_action.emit("party_chat", null)
+			_close_menu()
+		"crystal_warp":
+			menu_action.emit("crystal_warp", null)
 			_close_menu()
 		_:
 			## A row with no arm is a DEAD ROW: the player selects it and nothing happens, silently.
