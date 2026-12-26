@@ -144,7 +144,6 @@ const AWAITING := {
 	"vertex_monolith": "a MONOLITH prop",
 }
 ## Anchored by a village's own _examine_anchor_cell override rather than a BaseVillage table.
-## harmonia_statue has a fixed place by the fountain, but still no drawn statue (asked of cowir-sprites, 2026-12-23).
 const BY_OVERRIDE := {
 	"harmonia_well": "res://src/maps/villages/HarmoniaVillage.gd",
 	"harmonia_inn_notice": "res://src/maps/villages/HarmoniaVillage.gd",

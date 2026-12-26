@@ -11,6 +11,8 @@ const QUEST_ID := "world1_untested_edge"
 const FLAG := "quest_world1_untested_edge_inscription_read"
 const TILE_SIZE: int = 32
 
+## The rack as the village has it drawn (32x64); null paints it here. Set before it enters the tree.
+var rack_art: Texture2D = null
 var _sprite: Sprite2D
 var _indicator: Label
 var _player_in_zone: bool = false
@@ -29,6 +31,12 @@ func _ready() -> void:
 func _setup_sprite() -> void:
 	_sprite = Sprite2D.new()
 	_sprite.name = "SwordRack"
+	_sprite.texture = rack_art if rack_art != null else _painted_rack()
+	_sprite.centered = true
+	add_child(_sprite)
+
+
+func _painted_rack() -> Texture2D:
 	var img := Image.create(TILE_SIZE, TILE_SIZE * 2, false, Image.FORMAT_RGBA8)
 	img.fill(Color.TRANSPARENT)
 	var wood := Color(0.42, 0.28, 0.15)
@@ -61,9 +69,7 @@ func _setup_sprite() -> void:
 	# faint inscription glint on the flat (the wrongness, barely visible)
 	img.set_pixel(14, 42, Color(0.9, 0.95, 1.0, 0.8))
 	img.set_pixel(16, 38, Color(0.9, 0.95, 1.0, 0.6))
-	_sprite.texture = ImageTexture.create_from_image(img)
-	_sprite.centered = true
-	add_child(_sprite)
+	return ImageTexture.create_from_image(img)
 
 
 func _setup_collision() -> void:

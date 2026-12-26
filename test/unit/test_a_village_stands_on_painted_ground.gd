@@ -58,6 +58,38 @@ func test_the_picture_replaces_the_ground_and_nothing_else() -> void:
 	assert_gt(int(seen.get("H", 0)), 0, "control: and building blocks, which the picture runs under")
 
 
+class WholePicture extends "res://src/maps/villages/HarmoniaVillage.gd":
+	func _ground_art_entry() -> Dictionary:
+		return {"path": "res://assets/sprites/buildings/medieval/harmonia_library.png",
+			"map_sha256": ground_rows_hash(_map_rows), "walls_in_picture": true}
+
+
+## Harmonia's picture already shows its wall, hedge, ledges and stairs: the old ones must not cover them, and must still stop the player.
+func test_a_picture_with_its_own_walls_has_nothing_drawn_over_it() -> void:
+	var v := _build(WholePicture.new())
+	var over: TileMapLayer = v.get_node_or_null("TilesOverGround")
+	assert_not_null(over, "control: the picture is drawn")
+	if over == null:
+		return
+	for y in v._map_rows.size():
+		for x in str(v._map_rows[y]).length():
+			if over.get_cell_source_id(Vector2i(x, y)) != -1:
+				assert_true(false, "a tile covers the picture at %d,%d" % [x, y])
+	assert_false(v.cliff_map.visible, "the ledges are in the picture")
+	assert_false(v.overlay_map.visible, "and so are the stairs and their shadows")
+	var part := _build(PaintedHarmonia.new())
+	assert_true(part.cliff_map.visible and part.overlay_map.visible, "control: a picture of the ground alone keeps them")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var faces := 0
+	for c in v._face_cells:
+		faces += 1
+		var q := PhysicsPointQueryParameters2D.new()
+		q.position = (Vector2(c) + Vector2(0.5, 0.5)) * 32.0
+		assert_gt(v.get_world_2d().direct_space_state.intersect_point(q).size(), 0, "the unseen ledge at %s still stops the body" % str(c))
+	assert_gt(faces, 50, "control: Harmonia has two ledges")
+
+
 func test_walking_does_not_change() -> void:
 	var painted := _build(PaintedHarmonia.new())
 	var tiled := _build(TiledHarmonia.new())
@@ -95,13 +127,14 @@ func test_every_shipped_picture_matches_todays_map() -> void:
 	pass_test("%d ground pictures checked" % rows.size())
 
 
-## The 8x6 pond became a paved square: people cross it, and only the fountain's basin stops them.
+## The 8x6 pond became a paved square: people cross it, and only the fountain's basin and the kneeling knight stop them.
 func test_the_fountain_square_can_be_crossed() -> void:
 	var v := _build(TiledHarmonia.new())
 	for y in range(10, 15):
 		for x in range(16, 24):
 			var basin: bool = x >= 18 and x <= 21 and (y == 12 or y == 13)
-			assert_eq(v._is_cell_walkable(Vector2i(x, y)), not basin, "square cell %d,%d" % [x, y])
+			var knight: bool = y == 10 and x <= 18
+			assert_eq(v._is_cell_walkable(Vector2i(x, y)), not (basin or knight), "square cell %d,%d" % [x, y])
 	var query := PhysicsPointQueryParameters2D.new()
 	query.position = Vector2(20, 13) * 32.0
 	await get_tree().physics_frame
@@ -116,3 +149,27 @@ func test_the_fountain_square_can_be_crossed() -> void:
 	var reach := Rect2(fountain.position - fountain.reach_tiles * 16.0, fountain.reach_tiles * 32.0)
 	for c in [Vector2(17, 12), Vector2(22, 13), Vector2(19, 11), Vector2(20, 14)]:
 		assert_true(reach.has_point((c + Vector2(0.5, 0.5)) * 32.0), "the fountain can be read from beside it, at %s" % str(c))
+
+
+## The painter's little path to the green house ran one row below its door, so the door opened onto grass.
+func test_the_green_house_door_opens_onto_its_path() -> void:
+	var v := _build(TiledHarmonia.new())
+	var picture: Image = (load("res://assets/sprites/tiles/grounds/harmonia_village.png") as Texture2D).get_image()
+	var door: Vector2i = v._examine_anchor_cell("harmonia_green_house")
+	assert_eq(str(v._map_rows[door.y - 1])[door.x], "H", "control: the house stands right above the cell")
+	var road := door
+	while str(v._map_rows[road.y])[road.x] != "d" and road.x < 30:
+		assert_true(_is_dirt(picture, road), "cell %s between the door and the road is painted as path" % str(road))
+		road.x += 1
+	assert_eq(str(v._map_rows[road.y])[road.x], "d", "control: the walk reached the road")
+	assert_gt(road.x, door.x, "control: and there was a walk")
+	assert_false(_is_dirt(picture, door + Vector2i(0, 2)), "control: the lawn below is not path")
+
+
+func _is_dirt(picture: Image, cell: Vector2i) -> bool:
+	var hits := 0
+	for dy in range(12, 20, 2):
+		for dx in range(12, 20, 2):
+			var c := picture.get_pixel(cell.x * 32 + dx, cell.y * 32 + dy)
+			hits += int(c.r > c.g + 0.1)
+	return hits >= 12
