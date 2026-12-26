@@ -260,6 +260,9 @@ func _add_prop(kind: int, base_cell: Vector2i) -> VillageProp:
 	return p
 
 
+const ART_KINDS := ["gatehouse"]
+
+
 ## The village's drawn gatehouse over its way out (prop_art "gatehouse_<village>"), instead of the banner frame; without the art the frame stays.
 func _stand_gatehouse() -> Node2D:
 	var way_out := transitions.get_node_or_null("Exit") as AreaTransition
@@ -303,7 +306,20 @@ func _set_piece(piece: String, foot: Rect2i, solid: bool = true, lift_px: float 
 	props.add_child(node)
 	if solid:
 		_block_cells(foot)
+		node.set_meta("foot", foot)
 	return node
+
+
+## The cells anything standing in `props` blocks: a VillageProp knows its own, a set piece carries them, the gatehouse blocks none.
+static func cells_under(standing: Node2D) -> Array:
+	if standing is VillageProp:
+		return standing.footprint_cells(Vector2i((standing.position - Vector2(0, 1)) / TILE_SIZE))
+	var cells: Array = []
+	var foot: Rect2i = standing.get_meta("foot", Rect2i())
+	for y in range(foot.position.y, foot.end.y):
+		for x in range(foot.position.x, foot.end.x):
+			cells.append(Vector2i(x, y))
+	return cells
 
 
 ## A tree or bush of a named kind (prop_art "<plant>_<village>"); without its art it is the world's usual tree or planter.

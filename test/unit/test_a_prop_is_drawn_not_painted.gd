@@ -150,6 +150,11 @@ func test_every_shipped_entry_names_a_real_prop_world_and_file() -> void:
 		kinds.append("shop_stall_" + VillageShop.stall_key_for(t))
 	## Dungeon readers (2026-11-30): each layer names the kinds it reads, so a key nothing reads still reds.
 	kinds.append_array(DungeonFire.ART_KINDS + DungeonTraps.ART_KINDS + DungeonMechanics.ART_KINDS + DungeonPuzzleLayer.ART_KINDS + SavePoint.ART_KINDS)
+	## Harmonia stands pieces up by name; each one it declares must be named again where it is placed.
+	var harmonia: GDScript = load(HARMONIA)
+	for k in harmonia.NAMED_PIECES:
+		assert_gt(harmonia.source_code.count('"%s"' % k), 1, "HarmoniaVillage declares '%s' and never places it" % k)
+	kinds.append_array(harmonia.NAMED_PIECES + BaseVillage.ART_KINDS)
 	## A third reader (2026-11-12): CutsceneDirector's `show_prop` step draws a prop_art strip over a panel scene.
 	var scene_props := _props_shown_by_cutscenes()
 	for key in sec:

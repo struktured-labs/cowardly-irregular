@@ -9178,11 +9178,6 @@
       "tier": "T1",
       "source": "RetroDiffusion rd_pro still (cowir-sprites, 2026-12-24), Harmonia's look between Storybook and Lush; T1, artist veto applies."
     },
-    "ribbons_harmonia": {
-      "path": "res://assets/sprites/props/harmonia/ribbons.png",
-      "tier": "T1",
-      "source": "Drawn by script (cowir-sprites, 2026-12-24), no image model, Harmonia's look; T1, artist veto applies."
-    },
     "washing_line_harmonia": {
       "path": "res://assets/sprites/props/harmonia/washing_line.png",
       "tier": "T1",

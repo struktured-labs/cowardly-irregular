@@ -105,7 +105,7 @@ func test_harmonia_is_dressed_and_lit() -> void:
 			lamps += 1
 	assert_gte(lamps, 4, "lamp posts light the approach and the gate")
 	for p in _v.props.get_children():
-		for cell in p.footprint_cells(_cell(p.position - Vector2(0, 1))):
+		for cell in BaseVillage.cells_under(p):
 			assert_false(_v._face_cells.has(cell), "prop %s stands on a cliff face" % p.name)
 			assert_false(_v._stair_cells.has(cell), "prop %s blocks a stair" % p.name)
 	assert_true(_v._is_cell_walkable(_cell(_v.spawn_points["default"])), "entrance spawn kept clear")

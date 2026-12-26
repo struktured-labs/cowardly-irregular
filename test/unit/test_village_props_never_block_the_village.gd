@@ -162,7 +162,7 @@ func test_no_prop_stands_inside_a_wall() -> void:
 			continue
 		for p in v.props.get_children():
 			checked += 1
-			for c in p.footprint_cells(_prop_base(p)):
+			for c in BaseVillage.cells_under(p):
 				if not v._tile_is_open(c):
 					embedded.append("%s: %s at %s is inside solid ground" % [label, str(p.name), str(c)])
 	assert_gt(checked, 60, "CONTROL: only %d props inspected across every village" % checked)
