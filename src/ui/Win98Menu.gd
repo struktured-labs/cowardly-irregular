@@ -466,7 +466,7 @@ func _flip_one_and_all() -> void:
 		selected_index = all
 	else:
 		selected_index = _one_index if _one_index >= 0 and _one_index < menu_items.size() and _one_index != all else _opening_index()
-	_play_move_sound()
+	SoundManager.play_ui("menu_aim_all" if selected_index == all else "menu_aim_one")
 	_update_selection()
 
 
