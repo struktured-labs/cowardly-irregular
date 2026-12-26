@@ -36,6 +36,8 @@ var cave_id: String = "whispering_cave"
 var total_floors: int = 6
 ## Optional annex off floor 3. Not part of the main descent; the Cave Rat King stays on floor 6.
 const SIDE_FLOOR: int = 7
+const CAVE_ID := "whispering_cave"
+const WALKED_KEY := CAVE_ID + DragonCave.WALKED_SUFFIX
 ## Floor 3 save crystal, west of the down-stair (same side as the lever) so reaching it does not recross the stair.
 const SAVE_CRYSTAL_OFFSET := Vector2i(-2, 0)
 const STAIR_TROPE_FLAG := "event_flag_cave_stair_trope"
@@ -268,6 +270,8 @@ func _ready() -> void:
 	if not restoring and boss_defeated and current_floor != 1 and GameState:
 		current_floor = 1
 		GameState.game_constants["whispering_cave_floor"] = 1
+	if not restoring and current_floor == 1 and GameState:
+		GameState.game_constants.erase(WALKED_KEY)
 
 	_generate_map_for_floor(current_floor)
 	_setup_player()
@@ -697,6 +701,8 @@ func _transition_to_floor(target_floor: int, direction: String = "") -> void:
 		await get_tree().process_frame
 
 	# Update floor
+	if direction != "side":  # a look into the annex is not a crossing of floor 3
+		DragonCave.remember_walked(CAVE_ID, current_floor)
 	current_floor = target_floor
 	# Quest-tracking flag — set once the player descends past floor 2.
 	if current_floor >= 3 and GameState:
@@ -767,6 +773,8 @@ func _update_floor_encounters(floor: int) -> void:
 	if floor == 5:
 		encounter_rate = 0.05
 		enemy_pool_id = "cave_floor_5"
+	if DragonCave.has_walked(CAVE_ID, floor):
+		encounter_rate *= DragonCave.WALKED_RATE
 
 	# Floor 6 is boss-only - no random encounters
 	# The annex is skippable and must not change main-path EXP; no random fights there.
@@ -1059,6 +1067,7 @@ func _on_transition_triggered(target_map: String, spawn_point: String) -> void:
 	# back to whichever floor they previously left at.
 	if target_map != "" and target_map != "whispering_cave" and GameState:
 		GameState.game_constants.erase("whispering_cave_floor")
+		GameState.game_constants.erase(WALKED_KEY)
 	area_transition.emit(target_map, spawn_point)
 
 
