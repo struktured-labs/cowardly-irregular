@@ -108,6 +108,9 @@ var _mechanics_layer: DungeonMechanics = null
 ## DungeonFire opt-in (struktured 2026-11-30): F eternal / N cold braziers and carried flame. Brazier id -> {"crust": [[x,y],...]}.
 var brazier_effects: Dictionary = {}
 var _fire_layer: DungeonFire = null
+## DungeonTraps opt-in (struktured 2026-12-24): floor number -> Array of trap specs. Empty by default.
+var floor_traps: Dictionary = {}
+var _trap_layer: DungeonTraps = null
 ## Round 2 (struktured 2026-10-07 ruling): mirror lever id (DungeonMechanics MIRROR_LEVER_CHAR scan order) -> {"a":[[x,y],...], "b":[[x,y],...]}.
 var mirror_effects: Dictionary = {}
 ## Maze-density guard exemption (struktured 2026-10-07, "more maze complexity"): floor number ->
@@ -187,11 +190,14 @@ func _ready() -> void:
 			current_floor = total_floors
 			GameState.game_constants[floor_key] = total_floors
 			GameState.game_constants["meta_dungeon_skip_pending"] = false
+			GameState.game_constants[cave_id + SKIPPED_SUFFIX] = true
 			print("[DUNGEON_SKIP] meta-ability consumed — warped to boss floor %d of %s" % [current_floor, cave_id])
 	## Only a run that starts at the entrance is timed: a reload mid-dungeon restores a deeper
 	## floor, and the Skiptrotter warp above sets current_floor = total_floors.
 	if current_floor == 1:
 		_run_started_ms = Time.get_ticks_msec()
+		if GameState:
+			GameState.game_constants.erase(cave_id + SKIPPED_SUFFIX)  # they came in by the door this time
 	_generate_map_for_floor(current_floor)
 	_setup_player()
 	_setup_camera()
@@ -210,10 +216,33 @@ func _ready() -> void:
 	# struktured 2026-07-15: out-of-league warning — a party remark, never a block ("you should be allowed to fight it of course").
 	_maybe_warn_out_of_league()
 
+	if warped_here():
+		_hold_the_exits()
 	exploration_ready.emit()
 
 
-const PUZZLE_STATE_SUFFIXES := ["_floor", "_switches", "_mechanics", "_mechanics2", "_fire"]
+const SKIPPED_SUFFIX := "_skipped"
+const PUZZLE_STATE_SUFFIXES := ["_floor", "_switches", "_mechanics", "_mechanics2", "_fire", SKIPPED_SUFFIX]
+
+
+## True on the boss floor of a party the Skiptrotter's warp put there: every gate below is still shut, so walking back would strand them.
+func warped_here() -> bool:
+	return GameState != null and current_floor == total_floors and total_floors > 1 \
+		and bool(GameState.game_constants.get(cave_id + SKIPPED_SUFFIX, false))
+
+
+## The Warren sets a warped party down ON its portal: the way out answers only once their arrival is over, as after any stair.
+func _hold_the_exits() -> void:
+	_transitioning = true
+	await get_tree().create_timer(0.5).timeout
+	_transitioning = false
+
+
+## What leads off the boss floor takes a warped party to the entrance, the way they came in.
+func leave_as_they_came() -> void:
+	GameState.game_constants.erase(cave_id + SKIPPED_SUFFIX)
+	Toast.show(self, "You skipped the way up, so you leave by the way in.")
+	_transition_to_floor(1, "down")
 
 
 ## A save made against an older layout of this cave: its floor number and puzzle ids name cells that moved, so the
@@ -312,6 +341,11 @@ func _setup_scene() -> void:
 	_fire_layer.name = "FireLayer"
 	add_child(_fire_layer)
 	_fire_layer.attach(self)
+
+	_trap_layer = DungeonTraps.new()
+	_trap_layer.name = "TrapLayer"
+	add_child(_trap_layer)
+	_trap_layer.attach(self)
 
 
 ## Authored entrances stay at the tile's top-left. An unauthored floor whose fixed fallback tile is a wall or a stair sensor lands on the crystal tile instead (two tiles west of the up stair).
@@ -496,6 +530,8 @@ func _generate_map_for_floor(floor_num: int) -> void:
 		_mechanics_layer.rebuild_floor(floor_num)
 	if _fire_layer:
 		_fire_layer.rebuild_floor(floor_num)
+	if _trap_layer:
+		_trap_layer.rebuild_floor(floor_num)
 
 
 ## Cave ambient. Elemental caves override to tint their own dark.
@@ -790,6 +826,9 @@ func _on_stairs_up_entered(body: Node2D) -> void:
 
 func _on_stairs_down_entered(body: Node2D) -> void:
 	if body.has_method("set_can_move") and not _transitioning:
+		if warped_here():
+			leave_as_they_came()
+			return
 		_transition_to_floor(current_floor - 1, "down")
 
 
@@ -1147,7 +1186,22 @@ var _sign_taken: Dictionary = {}
 ## Centre of the nearest free plain-floor cell to `mark` on this floor (see Signpost.floor_spot); subclasses' lore signs use it too.
 func _sign_position(mark: Vector2i, floor_num: int) -> Vector2:
 	var rows: Array = floor_layouts.get(floor_num, floor_layouts.get(1, []))
-	return Signpost.floor_spot(rows, mark, TILE_SIZE, _sign_taken)
+	var kept := _sign_taken.duplicate()
+	kept.merge(_under_traps(floor_num))
+	var spot := Signpost.floor_spot(rows, mark, TILE_SIZE, kept)
+	_sign_taken[_cell_of(spot)] = true
+	return spot
+
+
+## Cells just below a trap: a sign's words rise above it, and there they were read across the spikes.
+func _under_traps(floor_num: int) -> Dictionary:
+	var out := {}
+	for spec in floor_traps.get(floor_num, []):
+		for cell in spec["cells"]:
+			for down in range(1, 4):
+				for aside in range(-3, 4):
+					out[Vector2i(int(cell[0]) + aside, int(cell[1]) + down)] = true
+	return out
 
 
 ## ⛔ A SAVE CRYSTAL MAY NOT BE APPROACHABLE FROM A CELL THAT TELEPORTS YOU. `_sign_position`

@@ -50,6 +50,7 @@ const NOT_A_REWRITER := {
 	"gen_timed_gate_cues.py": "GENERATES the timed gate's tick and slam from numpy synthesis at 44.1 kHz (gen_sequence_beats.SR), the rate the samples are MADE at; no master is its input, and its encode passes no -ar",
 	"gen_freight_lift.sh": "GENERATES freight_lift.ogg from sox synthesis; 44.1 kHz is the rate the samples are MADE at, so no master's rate can disagree with it. Its `sox -R` seed is load-bearing for provenance, not its rate",
 	"gen_block_seat.sh": "GENERATES block_seat.ogg from sox synthesis; 44.1 kHz is the rate the samples are MADE at, so no master's rate can disagree with it",
+	"gen_trap_cues.py": "GENERATES the dragon caves' five floor-trap cues from numpy synthesis at 44.1 kHz (gen_sequence_beats.SR), the rate the samples are MADE at; no master is its input",
 	"gen_great_door_cues.py": "GENERATES the Big Key pickup and the great door from numpy synthesis at 44.1 kHz (gen_sequence_beats.SR), the rate the samples are MADE at; no master is its input, and its encode passes no -ar",
 	"gen_passage_grind.sh": "GENERATES passage_grind.ogg from sox synthesis; same",
 	"gen_quest_accept_jingle.sh": "GENERATES quest_accept.ogg from sox synthesis; 44.1 kHz is the rate the samples are MADE at, so no master can disagree with it",

@@ -128,7 +128,6 @@ var _billboard_sprites: Dictionary = {}  # instance_id -> Sprite2D on overlay
 const BILLBOARD_GROUP := &"mode7_billboard"
 ## A member with this mark is a person, drawn on the player's scale: at ground scale, one beside him is a doll.
 const BILLBOARD_PERSON := &"mode7_person"
-const BILLBOARD_MAX_DIST: float = 400.0
 const GROUND_EDGE := 0.06  ## the shader's own edge_margin
 ## Height of a hero's frame on the map; the drawn hero's own picture wins once there is one.
 const HERO_ART_PX := 48.0
@@ -150,6 +149,7 @@ const SWAY_PIXELS: float = 16.0
 const BOB_AMPLITUDE: float = 2.5
 const BOB_SPEED: float = 10.0
 var _bob_timer: float = 0.0
+var _bob_y: float = 0.0  ## the hero's step, taken out of the ground's reckoning or every sign and chest hops along
 var _last_player_pos: Vector2 = Vector2.ZERO
 var _player_moving: bool = false
 
@@ -421,6 +421,7 @@ func process_frame() -> void:
 		bob_y = sin(_bob_timer) * BOB_AMPLITUDE
 	else:
 		_bob_timer = 0.0
+	_bob_y = bob_y
 
 	var sway_offset = Vector2(
 		lerp(_player_overlay_sprite.position.x - player_screen_pos.x, sway_x, 6.0 * delta),
@@ -515,9 +516,8 @@ func _update_billboards() -> void:
 	var vp: Vector2 = _player_ref.get_viewport_rect().size
 	if vp.x <= 0.0 or vp.y <= 0.0:
 		return
-	var player_pos: Vector2 = _player_ref.global_position
 	## The drawn player stands MODE7_GROUND_DISPLACEMENT_PX north of his true spot; props shift with him so they agree.
-	var feet_uv_y: float = (_player_overlay_sprite.position.y + player_display_size * 0.5) / vp.y if _player_overlay_sprite else 0.75
+	var feet_uv_y: float = (_player_overlay_sprite.position.y - _bob_y + player_display_size * 0.5) / vp.y if _player_overlay_sprite else 0.75
 	## Where the player sits once the camera settles, so a lagging (smoothed) camera cannot slide props off their ground.
 	var settled_y: float = 0.5
 	var cam: Camera2D = _player_ref.get_viewport().get_camera_2d()
@@ -540,17 +540,17 @@ func _update_billboards() -> void:
 		var painted: bool = obj.is_in_group(PAINTED_BILLBOARD_GROUP)
 		if painted and not src.visible:
 			continue
-		if not painted and obj.global_position.distance_to(player_pos) > BILLBOARD_MAX_DIST:
-			continue
+		## Hidden before any test of place: the lying copy is drawn at another spot, so showing it far off made a chest jump.
+		if not painted:
+			src.visible = false
 		var tex_h: float = src.region_rect.size.y if src.region_enabled else float(src.texture.get_height())
 		var base_world: Vector2 = src.global_position + Vector2(0.0, (src.offset.y + tex_h * 0.5) * src.global_scale.y)
 		var canvas: Transform2D = obj.get_global_transform_with_canvas()
 		var base_flat: Vector2 = (canvas * obj.to_local(base_world)) / vp - Vector2(0.0, 0.0 if painted else shift_y)
 		var g: Vector3 = ground_to_screen(base_flat, near_scale, ground_y, horizon, curvature)
-		var margin: float = 0.3 if painted else 0.1
-		if base_flat.y <= 0.0 or g.y < horizon_band or g.y > (1.3 if painted else 1.05) or g.x < -margin or g.x > 1.0 + margin:
+		if base_flat.y <= 0.0 or g.y < horizon_band or g.y > 1.3 or g.x < -0.3 or g.x > 1.3:
 			continue
-		entries.append({"obj": obj, "src": src, "g": g, "zoom": absf(canvas.get_scale().y), "painted": painted, "seen": ground_seen(base_flat.y)})
+		entries.append({"obj": obj, "src": src, "g": g, "zoom": absf(canvas.get_scale().y), "painted": painted, "seen": ground_seen(base_flat.y) * ground_seen(base_flat.x) * ground_seen(1.0 - base_flat.x)})
 	entries.sort_custom(func(a, b): return a["g"].y < b["g"].y)
 	for i in range(entries.size()):
 		var e: Dictionary = entries[i]
@@ -577,6 +577,7 @@ func _update_billboards() -> void:
 		if obj.has_meta(BILLBOARD_PERSON):  # as tall as the drawn player beside him, smaller with distance
 			s = player_display_size / tex_h * g.z / maxf(ground_to_screen(Vector2(0.5, flat_row_for(feet_uv_y, near_scale, ground_y, horizon)), near_scale, ground_y, horizon, curvature).z, 0.001)
 		bb.modulate = obj.modulate
+		bb.modulate.a *= float(e["seen"])
 		bb.scale = Vector2(s, s)
 		if e["painted"]:
 			## The roamer owns `visible` (fades, respawns), so its warped copy is hidden through self_modulate instead.
@@ -590,8 +591,6 @@ func _update_billboards() -> void:
 			bb.modulate = src.modulate
 			bb.modulate.a *= float(e["seen"])
 			_mirror_mark(obj_id, obj.get_node_or_null("MoodTell") as Label, bb, tex_h, 101 + entries.size() + i)
-		else:
-			src.visible = false
 		## Far first; a prop nearer the camera than the drawn player's feet draws over him.
 		bb.z_index = i if g.y < feet_uv_y else 101 + i
 		bb.visible = true
