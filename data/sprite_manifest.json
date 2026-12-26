@@ -3416,8 +3416,10 @@
       },
       "tier": "T1",
       "generator": "legacy AI-gen (pre-2026-07-02 bulk regen; identity preserved via mass revert of homogenizing regen — cowir-main msg 2516/user feedback)",
-      "drawn_facing": "front",
+      "drawn_facing": "right",
       "facing_baked_frames": [
+        0,
+        1,
         2,
         3,
         4,
@@ -3426,12 +3428,12 @@
         7
       ],
       "frame_facing": {
-        "idle": "ff",
+        "idle": "rr",
         "attack": "rr",
         "hit": "rr",
         "dead": "rr"
       },
-      "facing_reviewed": "cf963b3cb68903d1f59d8edbb74b0e094fd6522dfbb36605b63bbe2a9c719f54"
+      "facing_reviewed": "41b0b9cc4ac060b14e3aa8c8a2c9f2cedfdc7c32414e536518b3b6589fc674e9"
     },
     "null_entity": {
       "path": "res://assets/sprites/monsters/null_entity.png",
