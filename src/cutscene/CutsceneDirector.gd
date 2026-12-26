@@ -2973,6 +2973,7 @@ func _step_move_figure(step: Dictionary) -> void:
 		var ground: float = spr.offset.y
 		var dust: CPUParticles2D = _kick_up_dust(spr) if strides > 0 else null
 		if strides > 0:
+			tween.bind_node(spr)  # a scene cut off in the middle of a run takes the hops with it
 			tween.parallel().tween_method(func(gone: float):
 				if is_instance_valid(spr):
 					spr.offset.y = ground - STRIDE_HOP * absf(sin(gone * PI * strides))

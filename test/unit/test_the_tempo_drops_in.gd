@@ -76,6 +76,22 @@ func test_a_runner_hops_and_kicks_up_dust_then_stands_level() -> void:
 	assert_almost_eq(spr.offset.y, ground, 0.01, "and stands level when it stops")
 
 
+func test_a_scene_cut_off_in_the_middle_of_a_run_lets_go() -> void:
+	_d._step_show_figure({"monster": T, "at": [0.68, 0.76], "scale": 2})
+	var done := [false]
+	var run := func():
+		await _d._step_move_figure({"monster": T, "to": [-0.25, 0.76], "duration": 30.0, "strides": 3})
+		done[0] = true
+	run.call()
+	await get_tree().process_frame
+	assert_true(_d._props.has("dust"), "CONTROL: it is running")
+	assert_false(done[0], "CONTROL: and not there yet")
+	_d._clear_background()
+	for _i in 5:
+		await get_tree().process_frame
+	assert_true(done[0], "the step ends with the figure, not 30 seconds later")
+
+
 func test_a_fall_has_no_hops() -> void:
 	for step in JSON.parse_string(FileAccess.get_file_as_string("res://data/cutscenes/world1_chapter7.json"))["steps"]:
 		if step["type"] == "move_figure":
