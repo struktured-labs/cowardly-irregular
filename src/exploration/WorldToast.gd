@@ -111,6 +111,27 @@ static func on_screen_origin(at: Vector2, screen_top: float, scale_y: float,
 	return Vector2(at.x, at.y + (margin - screen_top) / scale_y)
 
 
+## How wide the words themselves draw, wrapped at `width`: a short toast fills only the middle of its box.
+static func words_width(text: String, width: float, px: int) -> float:
+	var probe := Label.new()
+	var font: Font = probe.get_theme_font("font")
+	var w: float = width if font == null else minf(width, font.get_multiline_string_size(
+		text, HORIZONTAL_ALIGNMENT_CENTER, width, px, -1, BREAK_FLAGS).x)
+	probe.free()
+	return w
+
+
+## World px to slide words centred at screen x `centre_x` so both ends show. By a side wall the camera stops and the owner does not stay
+## in the middle, so its words ran off the edge (Whispering Cave floor 4, 2026-12-26). An owner that is off screen itself is left alone.
+static func side_shift(centre_x: float, words_w: float, scale_x: float, view_w: float, margin: float = VIEW_MARGIN_PX) -> float:
+	if scale_x <= 0.0 or centre_x < 0.0 or centre_x > view_w:
+		return 0.0
+	var half: float = words_w * scale_x * 0.5
+	if half + margin > view_w * 0.5:
+		return (view_w * 0.5 - centre_x) / scale_x
+	return (clampf(centre_x, margin + half, view_w - margin - half) - centre_x) / scale_x
+
+
 ## The measuring entry points. Both route through `origin_for_height`, so a change to the rule
 ## reaches `show` and cowir-story's delegated `toast_position_for` together or not at all.
 static func origin_for(text: String, width: float, baseline_top: float, min_h: float,
@@ -171,6 +192,7 @@ static func show(host: Node2D, text: String, width: float, baseline_top: float, 
 	## AFTER stacking: a stacked toast sits higher still, so it is the one most likely to escape.
 	var xf: Transform2D = host.get_global_transform_with_canvas()
 	at = on_screen_origin(at, (xf * Vector2(0.0, at.y - rise)).y, xf.get_scale().y)
+	at.x += side_shift(xf.origin.x, words_width(text, width, font_size(base_font)), xf.get_scale().x, host.get_viewport_rect().size.x)
 	lbl.position = at
 	var tw := host.create_tween()
 	tw.set_parallel(true)

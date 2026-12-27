@@ -117,8 +117,12 @@ func test_dusk_indoors_is_settled_when_you_step_out() -> void:
 
 
 func _flora() -> Node:
+	return _person("Flora")
+
+
+func _person(who: String) -> Node:
 	for n in _v.npcs.get_children():
-		if str(n.get("npc_name")) == "Flora":
+		if str(n.get("npc_name")) == who:
 			return n
 	return null
 
@@ -139,3 +143,23 @@ func test_flora_says_what_the_hour_says() -> void:
 	GameState.day_phase = DAY
 	_v._change_shift()
 	assert_eq(_flora().dialogue_lines, by_day, "and the day's in the morning")
+
+
+## Boris had lines for the night too, and kept them past sunrise: "the gate is closed at sundown", said at noon. Before the cave and after it.
+func test_boris_says_what_the_hour_says() -> void:
+	var before_cave: Array = []
+	for cave_done in [false, true]:
+		GameState.game_constants["cutscene_flag_world1_harmonia_after_cave_complete"] = cave_done
+		await _enter(DAY)
+		var by_day: Array = _person("Guard Boris").dialogue_lines
+		await _enter(NIGHT)
+		var by_night: Array = _person("Guard Boris").dialogue_lines
+		assert_ne(by_day, before_cave, "control: the cave changed what he says")
+		before_cave = by_day
+		assert_ne(by_day, by_night, "control: he has lines of his own for the night (cave done: %s)" % cave_done)
+		GameState.day_phase = DAY
+		_v._change_shift()
+		assert_eq(_person("Guard Boris").dialogue_lines, by_day, "the sun comes up and he says the day's (cave done: %s)" % cave_done)
+		GameState.day_phase = NIGHT
+		_v._change_shift()
+		assert_eq(_person("Guard Boris").dialogue_lines, by_night, "and the night's when it falls (cave done: %s)" % cave_done)

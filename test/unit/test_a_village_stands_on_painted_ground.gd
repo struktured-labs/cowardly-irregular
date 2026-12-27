@@ -149,3 +149,27 @@ func test_the_fountain_square_can_be_crossed() -> void:
 	var reach := Rect2(fountain.position - fountain.reach_tiles * 16.0, fountain.reach_tiles * 32.0)
 	for c in [Vector2(17, 12), Vector2(22, 13), Vector2(19, 11), Vector2(20, 14)]:
 		assert_true(reach.has_point((c + Vector2(0.5, 0.5)) * 32.0), "the fountain can be read from beside it, at %s" % str(c))
+
+
+## The painter's little path to the green house ran one row below its door, so the door opened onto grass.
+func test_the_green_house_door_opens_onto_its_path() -> void:
+	var v := _build(TiledHarmonia.new())
+	var picture: Image = (load("res://assets/sprites/tiles/grounds/harmonia_village.png") as Texture2D).get_image()
+	var door: Vector2i = v._examine_anchor_cell("harmonia_green_house")
+	assert_eq(str(v._map_rows[door.y - 1])[door.x], "H", "control: the house stands right above the cell")
+	var road := door
+	while str(v._map_rows[road.y])[road.x] != "d" and road.x < 30:
+		assert_true(_is_dirt(picture, road), "cell %s between the door and the road is painted as path" % str(road))
+		road.x += 1
+	assert_eq(str(v._map_rows[road.y])[road.x], "d", "control: the walk reached the road")
+	assert_gt(road.x, door.x, "control: and there was a walk")
+	assert_false(_is_dirt(picture, door + Vector2i(0, 2)), "control: the lawn below is not path")
+
+
+func _is_dirt(picture: Image, cell: Vector2i) -> bool:
+	var hits := 0
+	for dy in range(12, 20, 2):
+		for dx in range(12, 20, 2):
+			var c := picture.get_pixel(cell.x * 32 + dx, cell.y * 32 + dy)
+			hits += int(c.r > c.g + 0.1)
+	return hits >= 12
