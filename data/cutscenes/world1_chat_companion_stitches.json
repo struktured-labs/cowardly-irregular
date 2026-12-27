@@ -11,6 +11,16 @@
       "duration": 0.3
     },
     {
+      "type": "show_figure",
+      "monster": "prince_snary",
+      "at": [
+        0.707,
+        0.504
+      ],
+      "scale": 1,
+      "appear": 0.4
+    },
+    {
       "type": "play_music",
       "track": "theme_snary"
     },
