@@ -27,6 +27,11 @@ static func remote_pressed(event: InputEvent, key: Key) -> bool:
 	return event is InputEventKey and event.keycode == key
 
 
+## Left/Right on a remote as -1/+1, else 0: its way to do what a pad's shoulders do on a screen where they are free.
+static func remote_step(event: InputEvent) -> int:
+	return int(remote_pressed(event, KEY_RIGHT)) - int(remote_pressed(event, KEY_LEFT))
+
+
 ## What a player calls Escape here.
 static func escape_name() -> String:
 	return REMOTE_NAMES[KEY_ESCAPE] if tv_remote else "Esc"
