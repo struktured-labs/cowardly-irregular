@@ -52,6 +52,10 @@ Per line: `skip_if_absent: true` drops that line when its own speaker is benched
 
 Every member whose speaker label appears in `lines` and is on stage steps out (the opener first); the others stay in formation.
 
+`spacing_px` and `step_out_px` are what the scene asks for, not a promise: `PartyPopGround` asks the live map first. Nobody
+stands in a wall, on a stair, chest, sign, crystal, person or trap, or anywhere the hero could not walk straight to. In a
+corridor the party queues along it, and a speaker with no floor in front talks from its place.
+
 ### Once only
 The scene ends with `{"type":"set_flag","flag":"<id>"}`. The director stores it as **`cutscene_flag_<id>`**
 (it adds the `cutscene_flag_` prefix itself; do not write the prefix in the step). Registry rows read the same flag

@@ -62,6 +62,9 @@ var _details_panel: Control
 var _keyboard: Control = null
 var _reset_confirm: Control = null
 const VirtualKeyboardClass = preload("res://src/ui/VirtualKeyboard.gd")
+const CellMenu := preload("res://src/ui/autogrind/AutogrindCellMenu.gd")
+var _cell_menu: CellMenu = null
+var _cell_repeat := MenuRepeat.new()
 var _rule_composer_overlay: Control = null # RuleComposerOverlay instance; blocks grid input while open
 ## Set when a pad connects/disconnects while the composer holds the screen; applied when it closes.
 var _pad_change_pending: bool = false
@@ -142,7 +145,7 @@ func _on_joy_connection_changed(_device: int, _connected: bool) -> void:
 
 ## The overlays _input yields to, the same set the autobattle editor's _modal_open guards.
 func _modal_open() -> bool:
-	for m in [_rule_composer_overlay, _keyboard, _reset_confirm]:
+	for m in [_rule_composer_overlay, _keyboard, _reset_confirm, _cell_menu]:
 		if m and is_instance_valid(m):
 			return true
 	return false
@@ -285,7 +288,7 @@ func _build_ui() -> void:
 		InputProfileManager.hint_for_action("battle_defer"),
 		InputProfileManager.hint_for_action("battle_advance"),
 	]
-	help1.text = KeyLabel.on_tv(help1.text)
+	help1.text = REMOTE_LEGEND if KeyLabel.remote_only() else KeyLabel.on_tv(help1.text)
 	help1.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	help1.add_theme_color_override("font_color", style.text.darkened(0.2))
 	add_child(help1)
@@ -298,6 +301,8 @@ func _build_ui() -> void:
 	help2.text = "%s:Cycle  -/= or %sRStick:Adjust  %s:Toggle  Sh+Tab:Profile  Sh+D:Defaults  K:Compose%s" % [_key_and_pad("C", JOY_BUTTON_Y), _value_button_name(), _key_and_pad("Tab", JOY_BUTTON_Y), _pad_only_token("ui_menu", "Save")]
 	if not LLMContext.compose_offered():
 		help2.text = help2.text.replace("  K:Compose", "")
+	if KeyLabel.remote_only():
+		help2.text = ""  # every word of it is a key a remote has not got; OK opens them as a list
 	help2.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	help2.add_theme_color_override("font_color", style.text.darkened(0.2))
 	add_child(help2)
@@ -1202,12 +1207,18 @@ func _row_nav_blocked() -> bool:
 		return true
 	if _reset_confirm and is_instance_valid(_reset_confirm):
 		return true
-	if is_editing:
+	if is_editing or _cell_menu_up():
 		return true
 	return false
 
 
 func _process(delta: float) -> void:
+	if _cell_menu_up() and visible and not TutorialHint.is_any_active():
+		var held := _cell_repeat.tick(delta)
+		if held != "":
+			_cell_menu.nav(held)
+	else:
+		_cell_repeat.reset()
 	if _row_nav_blocked():
 		_nav_repeat.reset()
 		return
@@ -1254,6 +1265,15 @@ func _input(event: InputEvent) -> void:
 			_dismiss_reset_confirm()
 			SoundManager.play_ui("menu_cancel")
 		if event.is_pressed():
+			get_viewport().set_input_as_handled()
+		return
+
+	if _cell_menu_up():
+		if nav != "":
+			_cell_menu.nav(nav)
+		else:
+			_cell_menu.press(event)
+		if event.is_pressed() or nav != "":
 			get_viewport().set_input_as_handled()
 		return
 
@@ -1427,6 +1447,10 @@ func _edit_current_cell() -> void:
 
 	var cell_type = cell.get_meta("cell_type")
 
+	if KeyLabel.remote_only() and str(cell_type) in ["condition", "action"]:
+		_open_cell_menu(cell)
+		return
+
 	if cell_type == "condition":
 		_cycle_condition_type()
 	elif cell_type == "action":
@@ -1442,7 +1466,94 @@ func _edit_current_cell() -> void:
 	SoundManager.play_ui("menu_select")
 
 
-func _cycle_condition_type() -> void:
+const REMOTE_LEGEND := "↑↓←→:Navigate  OK:Edit, add or delete  Back:Save and close"
+
+
+func _cell_menu_up() -> bool:
+	return _cell_menu != null and is_instance_valid(_cell_menu) and not _cell_menu.is_queued_for_deletion()
+
+
+func _open_cell_menu(cell: Control) -> void:
+	_cell_menu = CellMenu.new()
+	add_child(_cell_menu)
+	_cell_menu.size = size
+	_cell_menu.beside = Rect2(cell.global_position - global_position, cell.size)
+	_cell_menu.stepped.connect(_step_cell)
+	_cell_menu.done.connect(func():
+		_close_cell_menu()
+		SoundManager.play_ui("menu_cancel"))
+	_cell_menu.show_rows(_cell_title(), _cell_rows())
+	SoundManager.play_ui("menu_expand")
+
+
+func _close_cell_menu() -> void:
+	if _cell_menu_up():
+		_cell_menu.queue_free()
+	_cell_menu = null
+	_apply_pending_pad_change()
+
+
+func _cell_title() -> String:
+	var rule: Dictionary = rules[cursor_row]
+	var said: String = _format_condition(rule["conditions"][cursor_col]) if _is_on_condition_cell() else _format_action(rule["actions"][_get_current_action_index()])
+	return said.replace("\n", " ")
+
+
+## A row per thing this cell can change. Each calls what the key calls, so a refusal says the same words.
+func _cell_rows() -> Array:
+	var rule: Dictionary = rules[cursor_row]
+	var out: Array = []
+	if _is_on_condition_cell():
+		var type := str(rule["conditions"][cursor_col].get("type", "always"))
+		out.append({"id": "type", "label": "What it checks", "dial": true})
+		if not AutogrindSystem.NULLARY_CONDITIONS.has(type):
+			if not AutogrindSystem.NAMED_VALUE_CONDITIONS.has(type):
+				out.append({"id": "operator", "label": "Comparison", "dial": true})
+			out.append({"id": "value", "label": "Value", "dial": true})
+	else:
+		var stops: bool = str(rule["actions"][_get_current_action_index()].get("type", "")) == "stop_grinding"
+		if not stops:
+			out.append({"id": "character", "label": "Who", "dial": true})
+			out.append({"id": "profile", "label": "Profile", "dial": true})
+		out.append({"id": "kind", "label": "Switch a profile instead" if stops else "Stop grinding instead", "dial": false})
+	out.append({"id": "rule", "label": "This rule: %s" % ("ON" if bool(rule.get("enabled", true)) else "OFF"), "dial": true})
+	out.append({"id": "delete", "label": "Delete this %s" % ("condition" if _is_on_condition_cell() else "action"), "dial": false})
+	return out
+
+
+func _step_cell(id: String, dir: int) -> void:
+	match id:
+		"type":
+			_cycle_condition_type(dir)
+			SoundManager.play_ui("menu_select")
+		"operator":
+			_cycle_condition_operator(dir)
+		"value":
+			_dial_condition(dir)
+		"character":
+			_cycle_action_character(dir)
+		"profile":
+			_cycle_action_profile(dir)
+		"kind":
+			var action: Dictionary = rules[cursor_row]["actions"][_get_current_action_index()]
+			if str(action.get("type", "")) == "stop_grinding":
+				_make_it_switch(action)
+			else:
+				_make_it_stop(action)
+			SoundManager.play_ui("menu_select")
+			_refresh_grid()
+		"rule":
+			_toggle_row_enabled()
+			SoundManager.play_ui("menu_select")
+		"delete":
+			_close_cell_menu()
+			_delete_current_cell()
+			return
+	if _cell_menu_up():
+		_cell_menu.show_rows(_cell_title(), _cell_rows())
+
+
+func _cycle_condition_type(dir: int = 1) -> void:
 	"""Cycle through party condition types (A button)"""
 	var rule = rules[cursor_row]
 	var conditions = rule.get("conditions", [])
@@ -1464,7 +1575,7 @@ func _cycle_condition_type() -> void:
 	var types: Array = AutogrindSystem.party_level_condition_ids()
 	var current_type = cond.get("type", "always")
 	var idx = types.find(current_type)
-	idx = (idx + 1) % types.size()
+	idx = wrapi(idx + dir, 0, types.size())
 	var new_type: String = str(types[idx])
 	cond["type"] = new_type
 
@@ -1491,7 +1602,7 @@ func _flash_status(msg: String) -> void:
 		_status_label.text = STATUS_DEFAULT_TEXT
 
 
-func _cycle_condition_operator() -> void:
+func _cycle_condition_operator(dir: int = 1) -> void:
 	"""Cycle through operators (C key)"""
 	var rule = rules[cursor_row] if cursor_row >= 0 and cursor_row < rules.size() else {}
 	var conditions = rule.get("conditions", [])
@@ -1509,7 +1620,7 @@ func _cycle_condition_operator() -> void:
 	var operators = ["<", "<=", "==", ">=", ">", "!="]
 	var current_op = cond.get("op", "<")
 	var idx = operators.find(current_op)
-	idx = (idx + 1) % operators.size()
+	idx = wrapi(idx + dir, 0, operators.size())
 	cond["op"] = operators[idx]
 
 	SoundManager.play_ui("menu_select")
@@ -1651,19 +1762,27 @@ func _cycle_action_type() -> void:
 				action["profile_index"] = 0
 			else:
 				# After last character, switch to stop_grinding
-				action["type"] = "stop_grinding"
-				action.erase("character_id")
-				action.erase("profile_index")
+				_make_it_stop(action)
 	else:
 		# Back to switch_profile with first character
-		action["type"] = "switch_profile"
-		action["character_id"] = known_characters[0] if known_characters.size() > 0 else "hero"
-		action["profile_index"] = 0
+		_make_it_switch(action)
 
 	_refresh_grid()
 
 
-func _cycle_action_character() -> void:
+func _make_it_stop(action: Dictionary) -> void:
+	action["type"] = "stop_grinding"
+	action.erase("character_id")
+	action.erase("profile_index")
+
+
+func _make_it_switch(action: Dictionary) -> void:
+	action["type"] = "switch_profile"
+	action["character_id"] = known_characters[0] if known_characters.size() > 0 else "hero"
+	action["profile_index"] = 0
+
+
+func _cycle_action_character(dir: int = 1) -> void:
 	"""Cycle the target character on an action cell (C key)"""
 	var rule = rules[cursor_row]
 	var actions = rule.get("actions", [])
@@ -1678,7 +1797,7 @@ func _cycle_action_character() -> void:
 
 	var char_id = action.get("character_id", "hero")
 	var char_idx = known_characters.find(char_id)
-	char_idx = (char_idx + 1) % known_characters.size()
+	char_idx = wrapi(char_idx + dir, 0, known_characters.size())
 	action["character_id"] = known_characters[char_idx]
 	# Reset profile to 0 when switching character
 	action["profile_index"] = 0

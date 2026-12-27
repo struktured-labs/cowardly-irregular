@@ -273,7 +273,7 @@ func test_no_sign_is_read_across_a_trap() -> void:
 				sign._keep_flat_label_on_screen()
 				var l: Label = sign._label
 				## The box is as wide as the longest line may be; a short sign's words fill only its middle.
-				var wide := minf(l.size.x, l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x)
+				var wide := WorldToast.words_width(l.text, l.size.x, l.get_theme_font_size("font_size"))
 				var words := Rect2(sign.position + l.position + Vector2((l.size.x - wide) * 0.5, 0), Vector2(wide, l.size.y))
 				assert_gt(words.get_area(), 100.0, "CONTROL: %s: the sign has words" % key)
 				for spec in cave.floor_traps[row[1]]:
