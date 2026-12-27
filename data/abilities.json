@@ -42,6 +42,7 @@
   },
   "cure": {
     "id": "cure",
+    "one_or_all": true,
     "name": "Sanatio",
     "family": "cure",
     "tier": 1,
@@ -57,6 +58,7 @@
   },
   "cura": {
     "id": "cura",
+    "one_or_all": true,
     "name": "Sanatio Maior",
     "family": "cure",
     "tier": 2,
@@ -85,6 +87,7 @@
   },
   "esuna": {
     "id": "esuna",
+    "one_or_all": true,
     "name": "Purgatio",
     "type": "support",
     "animation": "heal",
@@ -98,6 +101,7 @@
   },
   "regen": {
     "id": "regen",
+    "one_or_all": true,
     "name": "Recreatio Lenta",
     "type": "support",
     "animation": "heal",
@@ -112,6 +116,7 @@
   },
   "protect": {
     "id": "protect",
+    "one_or_all": true,
     "name": "Praesidium",
     "type": "support",
     "animation": "buff",
@@ -127,6 +132,7 @@
   },
   "shell": {
     "id": "shell",
+    "one_or_all": true,
     "name": "Velamen",
     "type": "support",
     "animation": "buff",
@@ -142,6 +148,7 @@
   },
   "fire": {
     "id": "fire",
+    "one_or_all": true,
     "name": "Ignis",
     "family": "fire",
     "tier": 1,
@@ -158,6 +165,7 @@
   },
   "fira": {
     "id": "fira",
+    "one_or_all": true,
     "name": "Ignis Maior",
     "family": "fire",
     "tier": 2,
@@ -174,6 +182,7 @@
   },
   "blizzard": {
     "id": "blizzard",
+    "one_or_all": true,
     "name": "Glacies",
     "family": "ice",
     "tier": 1,
@@ -190,6 +199,7 @@
   },
   "blizzara": {
     "id": "blizzara",
+    "one_or_all": true,
     "name": "Glacies Maior",
     "family": "ice",
     "tier": 2,
@@ -206,6 +216,7 @@
   },
   "thunder": {
     "id": "thunder",
+    "one_or_all": true,
     "name": "Fulmen",
     "family": "lightning",
     "tier": 1,
@@ -222,6 +233,7 @@
   },
   "thundara": {
     "id": "thundara",
+    "one_or_all": true,
     "name": "Fulmen Maius",
     "family": "lightning",
     "tier": 2,
@@ -2000,6 +2012,7 @@
   },
   "dark_bolt": {
     "id": "dark_bolt",
+    "one_or_all": true,
     "name": "Telum Umbrae",
     "type": "magic",
     "animation": "cast_dark",

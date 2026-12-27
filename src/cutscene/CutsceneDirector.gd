@@ -387,7 +387,7 @@ func play_cutscene(cutscene_id: String, replay: bool = false) -> void:
 	if _skip_label:
 		_skip_label.text = skip_prompt_text()  # re-resolved per scene: a pad plugged in after boot changes the answer
 	_current_world = data.get("world", 0)
-	_people_of_world = int(data.get("people_of_world", -1))
+	_people_of_world = _whose_names(data)
 	visible = true
 	TutorialHints.hold_for(self)
 
@@ -465,7 +465,7 @@ func play_cutscene_from_data(cutscene_id: String, data: Dictionary, replay: bool
 	if _skip_label:
 		_skip_label.text = skip_prompt_text()  # re-resolved per scene: a pad plugged in after boot changes the answer
 	_current_world = data.get("world", 0)
-	_people_of_world = int(data.get("people_of_world", -1))
+	_people_of_world = _whose_names(data)
 	visible = true
 	TutorialHints.hold_for(self)
 
@@ -580,6 +580,8 @@ func _execute_step(step: Dictionary) -> void:
 		"show_figure":
 			_step_show_figure(step)
 			await _step_appear_prop(step)
+		"move_figure":
+			await _step_move_figure(step)
 		"hide_prop":
 			await _step_fade_prop(step)
 			_step_hide_prop(step)
@@ -1066,6 +1068,11 @@ func _armed_bed() -> Dictionary:
 	if SoundManager and SoundManager.has_method("armed_area_state"):
 		return SoundManager.armed_area_state()
 	return {}
+
+
+## A scene that plays as it happens speaks as the world underfoot, unless it says otherwise. The Theater plays one long after, from any world, so there the scene's own world decides.
+func _whose_names(data: Dictionary) -> int:
+	return int(data.get("people_of_world", data.get("world", -1) if _replay else -1))
 
 
 func _take_the_owed_bed(data: Dictionary) -> void:
@@ -1863,7 +1870,7 @@ func _step_party_pop(step: Dictionary) -> void:
 	var speakers: Array = plan["speakers"]
 	var center: Vector2 = player.global_position
 	var player_was_visible: bool = player.visible
-	var offsets := PartyPop.formation_offsets(puppets.size(), spacing)
+	var places: Dictionary = PartyPopGround.new(stage, player).place(puppets, speakers, spacing, out_px)  # a corridor has no room for the row
 	var ids: Array = []
 	if player_was_visible:
 		player.visible = false
@@ -1875,12 +1882,12 @@ func _step_party_pop(step: Dictionary) -> void:
 	pop_trace.append("expand")
 	var row := {}
 	for i in puppets.size():
-		row["pop_%s" % str(puppets[i])] = center + offsets[i]
+		row["pop_%s" % str(puppets[i])] = places["row"][puppets[i]]
 	await _pop_walk(row, expand_sec)
 	var forward := {}
 	for job in speakers:
 		var id := "pop_%s" % str(job)
-		forward[id] = (row[id] as Vector2) + Vector2(0.0, out_px)
+		forward[id] = places["out"][job]
 		var a := _get_actor(id)
 		if a:
 			a.set_facing_name("down")
@@ -2897,6 +2904,11 @@ func _step_show_figure(step: Dictionary) -> void:
 		push_warning("[CutsceneDirector] show_figure: no monster sheet '%s'" % id)
 		return
 	_step_hide_prop({"prop": id})
+	if _in_the_place and _get_live_stage() != null:  # not a big one and the small one that waits on its tile
+		for small in _get_live_stage().find_children("BossMarker*", "Node2D", true, false):
+			if small.visible:
+				small.visible = false
+				_stage_hidden.append(small)
 	var tex: Texture2D = load(path)
 	var cell := Vector2(float(row.get("frame_width", 256)), float(row.get("frame_height", 256)))
 	var pose := str(step.get("pose", "idle"))
@@ -2938,6 +2950,22 @@ func _step_appear_prop(step: Dictionary) -> void:
 	await _await_tween_hold(tween)
 	if is_instance_valid(spr):
 		spr.modulate.a = 1.0
+
+
+## {"type":"move_figure","monster":"masterite_tempo_medieval","to":[-0.25,0.76],"duration":0.5}: a figure that is up goes from where it stands to `to`, gathering speed; a share outside 0..1 is off the screen. A skip has it there.
+func _step_move_figure(step: Dictionary) -> void:
+	var spr = _props.get(str(step.get("monster", "")), null)
+	var to = step.get("to", null)
+	if spr == null or not is_instance_valid(spr) or not to is Array or to.size() < 2:
+		return
+	var goal: Vector2 = (get_viewport().get_visible_rect().size * Vector2(float(to[0]), float(to[1]))).round()
+	var duration: float = float(step.get("duration", 0.5))
+	if duration > 0.0 and not _skipping:
+		var tween := create_tween()
+		tween.tween_property(spr, "position", goal, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		await _await_tween_hold(tween)
+	if is_instance_valid(spr):
+		spr.position = goal
 
 
 ## `fade` seconds on hide_prop: it goes out slowly instead of blinking away. A skip ends it.

@@ -77,7 +77,7 @@ func test_arrows_stack_in_columns_that_never_overlap() -> void:
 		xs.append(a.arrow_x(slot, 4))
 	for i in range(1, xs.size()):
 		assert_gt(float(xs[i]) - float(xs[i - 1]), 11.9, "arrow columns %d and %d overlap: %s" % [i - 1, i, str(xs)])
-	assert_eq(a.shown_kinds().count("arrow"), 4, "four stat statuses, four arrows")
+	assert_eq(a.shown_kinds().count("arrow"), StatusAura.MAX_ARROWS, "four stat statuses, and only the newest arrows are drawn")
 	assert_true(a.shown_kinds().has("zzz"), "the sleep motif shows beside the arrows")
 
 

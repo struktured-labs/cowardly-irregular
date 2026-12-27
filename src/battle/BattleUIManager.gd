@@ -220,6 +220,9 @@ func _update_auto_toggle_button() -> void:
 	else:
 		_auto_toggle_button.text = "AUTO: OFF"
 		_auto_toggle_button.add_theme_color_override("font_color", Color(0.85, 0.85, 0.95))
+	## A fight that starts on Auto opens no menu, so nothing else told a remote that Back stops it. An open menu writes its own line.
+	if KeyLabel.remote_only() and _scene.has_method("_refresh_input_hint_bar") and not is_instance_valid(_scene.active_win98_menu):
+		_scene._refresh_input_hint_bar()
 
 
 func _on_auto_toggle_pressed() -> void:
@@ -303,6 +306,36 @@ func _ensure_party_status_boxes() -> void:
 		_party_status_boxes.append(box)
 
 
+## Who the target cursor is on. Their panels light up (struktured 2026-12-25): a pale fill, two rules and an arrowhead, so it does not rest on colour.
+var _aimed_at: Array = []
+const AIM_FILL := Color(1.0, 1.0, 1.0, 0.16)
+const AIM_LINE := Color(1.0, 0.95, 0.55)
+
+
+func mark_targets(who: Array) -> void:
+	_aimed_at = who
+	for box in _party_status_boxes + _enemy_status_boxes:
+		if is_instance_valid(box):
+			box.queue_redraw()
+	var scroll := _enemy_scroll()
+	for box in _enemy_status_boxes:
+		if scroll != null and is_instance_valid(box) and box.has_meta("panel_enemy") and box.get_meta("panel_enemy") in who:
+			_ensure_enemy_box_visible.call_deferred(scroll, box)
+			return
+
+
+## True when it drew.
+func _draw_aim(box: Control, who: Combatant) -> bool:
+	if not (who in _aimed_at):
+		return false
+	box.draw_rect(Rect2(Vector2.ZERO, box.size), AIM_FILL)
+	box.draw_rect(Rect2(0, 0, box.size.x, 2), AIM_LINE)
+	box.draw_rect(Rect2(0, box.size.y - 2, box.size.x, 2), AIM_LINE)
+	var h: float = minf(TextScale.scaled(8), box.size.y / 3.0)
+	box.draw_colored_polygon(PackedVector2Array([Vector2(box.size.x, 3), Vector2(box.size.x, 3 + h * 2.0), Vector2(box.size.x - h, 3 + h)]), AIM_LINE)
+	return true
+
+
 func _create_character_status_box(idx: int, member: Combatant) -> VBoxContainer:
 	"""Create a status box for a party member.
 
@@ -325,6 +358,7 @@ func _create_character_status_box(idx: int, member: Combatant) -> VBoxContainer:
 	mp_bar_h = bar_height_for_text(mp_bar_h, MP_NUMBER_PX)
 	var box = VBoxContainer.new()
 	box.name = "Character%d" % (idx + 1)
+	box.draw.connect(_draw_aim.bind(box, member))
 
 	# Header row with portrait and name
 	var header = HBoxContainer.new()
@@ -768,10 +802,23 @@ func _update_member_status(idx: int, member: Combatant) -> void:
 				ap_label.add_theme_color_override("font_color", Color(0.55, 0.55, 0.55))
 			if suffix_label is RichTextLabel:
 				suffix_label.text = ""
+				suffix_label.custom_minimum_size.x = 0.0
 			_sync_party_ap_fx(ap_label, ap_value, false)
 			return
 
 		var suffix_text := _party_ap_suffix_bbcode(member, ap_value, queued_count, queued_billable, committed_count, committed_billable, is_deferring)
+		if suffix_label is RichTextLabel and party_compact_tier >= 1:
+			var forms := party_buff_forms(member)
+			var line: String = ""
+			for form in forms:
+				if line == "" and suffix_text_width(suffix_label, suffix_text + form) <= suffix_label.size.x:
+					line = suffix_text + form
+			if line == "" and not forms.is_empty():
+				## No room after the statuses: the counts go ahead of them, so the clipped end is never the buffs.
+				line = forms[-1] + suffix_text if party_compact_tier >= 2 else _party_ap_suffix_bbcode(member, ap_value, queued_count, queued_billable, committed_count, committed_billable, is_deferring, forms[-1])
+			if line != "":
+				suffix_text = line
+			suffix_label.custom_minimum_size.x = suffix_text_width(suffix_label, forms[-1]) if party_compact_tier >= 2 and not forms.is_empty() else 0.0
 
 		if ap_label is RichTextLabel:
 			# Ensure BBCode is enabled
@@ -804,6 +851,40 @@ func _update_member_status(idx: int, member: Combatant) -> void:
 	var stat_label = box.get_node_or_null("StatMods")
 	if stat_label:
 		_update_stat_mods_label(stat_label, member)
+
+
+## A member's buffs for the AP row once StatMods is dropped, widest first: each with its size and turns, each by name, then a bare count.
+static func party_buff_forms(member: Combatant) -> Array[String]:
+	var full: String = ""
+	var named: String = ""
+	var ups: int = 0
+	var downs: int = 0
+	for mod in member.active_buffs + member.active_debuffs:
+		var stat: String = str(mod.get("stat", ""))
+		var modifier: float = float(mod.get("modifier", 1.0))
+		if stat == "" or modifier == 1.0:
+			continue
+		var up: bool = modifier > 1.0
+		var color: String = "aqua" if up else AccessibilityPalette.penalty_bbcode()
+		var code: String = StatNames.short_code(stat)
+		full += " [color=%s]%s%+d%%(%d)[/color]" % [color, code, roundi((modifier - 1.0) * 100.0), int(mod.get("remaining_turns", 0))]
+		named += " [color=%s]%s%s[/color]" % [color, code, "▲" if up else "▼"]
+		ups += 1 if up else 0
+		downs += 0 if up else 1
+	var out: Array[String] = []
+	if ups + downs == 0:
+		return out
+	var count: String = " [color=aqua]▲%d[/color]" % ups if ups > 0 else ""
+	if downs > 0:
+		count += " [color=%s]▼%d[/color]" % [AccessibilityPalette.penalty_bbcode(), downs]
+	out.assign([full, named, count])
+	return out
+
+
+## How wide a line of the suffix draws, its colour tags left out.
+static func suffix_text_width(label: RichTextLabel, bbcode: String) -> float:
+	var plain: String = RegEx.create_from_string("\\[/?color[^\\]]*\\]").sub(bbcode, "", true)
+	return ceilf(label.get_theme_font("normal_font").get_string_size(plain, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("normal_font_size")).x)
 
 
 func _update_stat_mods_label(label: RichTextLabel, member: Combatant) -> void:
@@ -1038,6 +1119,7 @@ func _create_enemy_status_box(idx: int, enemy: Combatant) -> VBoxContainer:
 	"""Create a status box for an enemy"""
 	var box = VBoxContainer.new()
 	box.name = "Enemy%d" % (idx + 1)
+	box.draw.connect(_draw_aim.bind(box, enemy))
 
 	# Name label
 	var name_label = RichTextLabel.new()
@@ -1122,10 +1204,11 @@ func _update_enemy_member_status(idx: int, enemy: Combatant) -> void:
 	# Update HP (hidden unless revealed or dead)
 	var hp_label = box.get_node_or_null("HP")
 	if hp_label and hp_label is RichTextLabel:
+		var goal: String = "" if is_dead else BattleManager.duel_goal(enemy)
 		if is_dead:
 			hp_label.text = "[color=%s]DEFEATED[/color]" % AccessibilityPalette.penalty_bbcode()
-		elif BattleManager.duel_goal(enemy) != "":
-			hp_label.text = "[color=magenta]%s[/color]" % BattleManager.duel_goal(enemy)  # "Healthy" on a wound that cannot be hurt read as failing
+		elif goal != "":
+			hp_label.text = "[color=aqua]%s[/color]" % goal  # "Healthy" on a wound that cannot be hurt read as failing
 		elif is_revealed:
 			var hp_percent = float(enemy.current_hp) / float(enemy.max_hp)
 			# Tick 230: BBCode color via AccessibilityPalette so the enemy HP tooltip matches the colorblind-aware visual HP bar palette (cyan/yellow/magenta in accessibility mode).
@@ -1147,7 +1230,7 @@ func _update_enemy_member_status(idx: int, enemy: Combatant) -> void:
 		# One line per enemy, not two: a five-enemy roster ran the panel into the TURN ORDER card. The HP node keeps its text.
 		hp_label.visible = false
 		if ap_label and ap_label is RichTextLabel:
-			ap_label.text = hp_label.text if is_dead else ap_label.text + " · " + hp_label.text
+			ap_label.text = hp_label.text if is_dead else ap_label.text + ("\n" if goal != "" else " · ") + hp_label.text  # a goal gets its own line: "Hold out" and "0/7" were split
 
 
 ## Bestiary intel for a monster you've DEFEATED before: " · Weak: Fire ·
@@ -1640,7 +1723,7 @@ func _ctb_hp_bar(combatant: Combatant, is_player: bool) -> Control:
 	return bg
 
 
-func _party_ap_suffix_bbcode(member: Combatant, ap_value: int, queued_count: int, queued_billable: int, committed_count: int, committed_billable: int, is_deferring: bool) -> String:
+func _party_ap_suffix_bbcode(member: Combatant, ap_value: int, queued_count: int, queued_billable: int, committed_count: int, committed_billable: int, is_deferring: bool, before_statuses: String = "") -> String:
 	var suffix_text := ""
 	if queued_count > 0:
 		# Currently selecting with queue: "AP: +1→-2 [3]" — the arrow sits in the suffix so it does not pulse.
@@ -1658,6 +1741,7 @@ func _party_ap_suffix_bbcode(member: Combatant, ap_value: int, queued_count: int
 	elif committed_count > 0:
 		# Already committed actions: "AP: +1 (-4)"
 		suffix_text = " [color=gray](-%d)[/color]" % BattleManager.billed_ap(ap_value, committed_count, committed_billable)
+	suffix_text += before_statuses
 	if member.status_effects.size() > 0:
 		suffix_text += " ["
 		for si in range(member.status_effects.size()):

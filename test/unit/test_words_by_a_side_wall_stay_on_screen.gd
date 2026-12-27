@@ -116,6 +116,7 @@ func test_every_sign_in_the_whispering_cave_can_be_read() -> void:
 		cave.current_floor = floor_num
 		cave.set_meta("restoring_floor", true)
 		vp.add_child(cave)
+		cave._transitioning = true  # a sign beside a stair must not take the reader to another floor
 		for sign in cave.transitions.get_children():
 			if not sign is Signpost or sign.is_queued_for_deletion():
 				continue
@@ -130,4 +131,4 @@ func test_every_sign_in_the_whispering_cave_can_be_read() -> void:
 			assert_lte(ends.y, float(VIEW.x), "floor %d, '%s' ends on it" % [floor_num, sign.sign_text])
 			sign._player_nearby = false
 		vp.queue_free()
-	assert_gt(judged, 3, "CONTROL: the cave's signs were read")
+	assert_gt(judged, 3, "CONTROL: the cave's signs were read, on every floor (%d)" % judged)

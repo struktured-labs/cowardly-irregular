@@ -67,6 +67,8 @@ func _build_ui() -> void:
 	footer.name = "ScreenFooter"
 	footer.text = "%s/RClick: Back" % InputProfileManager.hint_for_action("ui_cancel") + ("  %s/%s: Member" % [InputProfileManager.hint_for_action("battle_defer"), InputProfileManager.hint_for_action("battle_advance")] if party.size() > 1 else "")
 	footer.text = KeyLabel.on_tv(footer.text)
+	if KeyLabel.remote_only() and party.size() > 1:
+		footer.text += "  ←→: Member"
 	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
 	add_child(footer)
@@ -561,6 +563,9 @@ func _input(event: InputEvent) -> void:
 
 	if event.is_action_pressed("ui_cancel"):
 		_close_menu()
+		get_viewport().set_input_as_handled()
+	elif KeyLabel.remote_step(event) != 0:
+		_cycle_character(KeyLabel.remote_step(event))
 		get_viewport().set_input_as_handled()
 	# L/R = previous/next member, as on every overworld-menu screen.
 	elif event.is_action_pressed("battle_defer") and not event.is_echo():
