@@ -202,7 +202,7 @@ const _LORE := {
 		{"pos": Vector2(23, 3), "text": "A sealed vault. No lever on this floor opens it."},
 	],
 	4: [
-		{"pos": Vector2(1, 5), "text": "The plate opens the gate for a few seconds, no more. Run."},
+		{"pos": Vector2(1, 5), "text": "The plate opens the gate.\nBriefly. Run."},
 		{"pos": Vector2(10, 7), "text": "This lever's chain runs down through the floor."},
 	],
 	5: [

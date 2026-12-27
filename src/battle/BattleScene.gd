@@ -61,7 +61,9 @@ const SIGNATURE_CARD_EDGE := 16.0  # the title card keeps this far from each sid
 const SIGNATURE_CARD_TOP := 84.0
 const CHEESE_POPUP_NAME := "CheeseItPopup"
 const CHEESE_POPUP_SECS := 1.0
-const CHEESE_POPUP_SCALE := 3.0  # the 64px wedge reads as a chunky ~192px splash
+const CHEESE_POPUP_SCALE := 2.0  # 3.0 was wider than the Rat King and hid his head and chest (playtest 2026-12-26)
+const CHEESE_WEDGE_FOOT := 25.0  # texture px from the wedge's centre down to its lowest drawn row
+const CHEESE_HEAD_GAP := 14.0  # room for the squash and stretch between the wedge and his crown
 const SUMMON_RISE := 0.9  # battle seconds for a summon to rise out of its circle before it acts
 const SIGNATURE_WINDUP := 0.55  # battle seconds of title card and camera push before a boss's signature sequence
 const SIGNATURE_PUSH := 0.12  # camera push-in for a signature (a crit's is 0.04)
@@ -2800,7 +2802,7 @@ func _refresh_input_hint_bar(_connected: bool = true) -> void:
 		return
 	var lbl := find_child("HintLabel", true, false)
 	if lbl and lbl is Label:
-		(lbl as Label).text = Win98Menu.hint_text()
+		(lbl as Label).text = Win98Menu.hint_text() if active_win98_menu and is_instance_valid(active_win98_menu) else Win98Menu.idle_hint_text()
 		_fit_input_hint_bar()
 
 
@@ -2854,7 +2856,7 @@ func _build_input_hint_bar() -> void:
 	# Keep the hint text concise; pipe-separated reads quickly.
 	# Each key is derived per device (pad shoulders, keyboard keys per InputMap).
 	# One source for the bar; a second literal here drifted from Win98Menu's once already.
-	label.text = Win98Menu.hint_text()
+	label.text = Win98Menu.idle_hint_text()
 	# ...and re-derived when the pad arrives or leaves, not only when the bar is first built.
 	if InputProfileManager and not InputProfileManager.input_device_changed.is_connected(_refresh_input_hint_bar):
 		InputProfileManager.input_device_changed.connect(_refresh_input_hint_bar)
@@ -3327,12 +3329,13 @@ func _execute_ability(ability_id: String, target: Combatant, target_all: bool = 
 	BattleManager.player_use_ability(ability_id, targets, forced)
 
 
-## Both menus pass one focus and set target_all only for all_enemies, so an all_allies spell buffed the caster alone.
-func _targets_for_queued_ability(ability_id: String, focus: Combatant, hit_all_enemies: bool) -> Array:
-	if hit_all_enemies:
-		return _get_alive_enemies()
+## `hit_all` is the whole side the ability aims at: an all_enemies row, or a one-or-all spell cast on everyone.
+func _targets_for_queued_ability(ability_id: String, focus: Combatant, hit_all: bool) -> Array:
 	var ability: Dictionary = JobSystem.get_ability(ability_id) if JobSystem else {}
-	if str(ability.get("target_type", "")) == "all_allies":
+	var aim := str(ability.get("target_type", ""))
+	if hit_all and aim != "single_ally":
+		return _get_alive_enemies()
+	if aim == "all_allies" or (hit_all and aim == "single_ally"):
 		var allies: Array = []
 		for m in party_members:
 			if is_instance_valid(m) and m.is_alive:
@@ -4034,7 +4037,7 @@ func _show_cheese_it_popup(combatant: Combatant) -> void:
 		return
 	var root := Node2D.new()
 	root.name = CHEESE_POPUP_NAME
-	root.z_index = 91
+	root.z_index = 89  # under the title card (90): at a large Text Size the card reaches down to it
 	root.position = _cheese_it_popup_anchor(combatant, ui)
 	ui.add_child(root)
 
@@ -4053,11 +4056,14 @@ func _show_cheese_it_popup(combatant: Combatant) -> void:
 	_drive_cheese_popup(root, wedge, s)
 
 
-## Over the Rat King when his sprite is on the field; otherwise just below the signature card, mid-screen.
+## Above the Rat King's crown, over the spot he steps back to, so it hides nobody; with no sprite, just below the signature card, mid-screen.
 func _cheese_it_popup_anchor(combatant: Combatant, ui: Node) -> Vector2:
 	var sprite: Node2D = _get_combatant_sprite(combatant)
 	if sprite != null and is_instance_valid(sprite) and ui is CanvasItem:
-		var at: Vector2 = sprite.get_global_transform_with_canvas().origin + Vector2(0, -48)
+		var figure := AdvanceAuraClass.figure_rect_in_sprite(sprite as AnimatedSprite2D, &"idle") if sprite is AnimatedSprite2D else Rect2()
+		var top := Vector2(figure.get_center().x, figure.position.y) if figure.size.y > 0.0 else Vector2(0, -48)
+		var rest: Vector2 = _stable_sprite_anchor(sprite) - sprite.global_position
+		var at: Vector2 = sprite.get_global_transform_with_canvas().origin + rest + top - Vector2(0, CHEESE_WEDGE_FOOT * CHEESE_POPUP_SCALE + CHEESE_HEAD_GAP)
 		return (ui as CanvasItem).get_global_transform_with_canvas().affine_inverse() * at
 	var vp := get_viewport_rect().size
 	return Vector2(vp.x * 0.5, maxf(SIGNATURE_CARD_TOP + 140.0, vp.y * 0.42))
@@ -5098,7 +5104,7 @@ func _on_battle_started() -> void:
 	# Back/LB/RB and Share/L1/R1. Same defect as the hint bar these two sit beneath.
 	if Win98Menu.remote_only():
 		_show_hint("autobattle", "Choose Auto in the menu and that character's rules play the turn.")
-		_show_hint("controls", "Defer is in the menu (skip, half damage, keeps AP) | %s = Advance (queue extra actions)" % Win98Menu.REMOTE_ADVANCE)
+		_show_hint("controls", "Defer (skip, half damage) and Advance (several actions) are in the menu | %s also queues" % Win98Menu.REMOTE_ADVANCE)
 	else:
 		_show_hint("autobattle", "Press %s or F6 to enable Autobattle for all characters!"
 			% InputProfileManager.hint_for_action("battle_toggle_auto"))
@@ -6058,7 +6064,7 @@ func _on_selection_turn_started(combatant: Combatant) -> void:
 		# Play da-ding sound for player turn
 		SoundManager.play_ui("player_turn")
 		if combatant.current_ap > 0:
-			_show_hint("advance", "You have %d AP! Press %s to queue extra actions." % [combatant.current_ap, Win98Menu.REMOTE_ADVANCE if Win98Menu.remote_only() else ("Advance" if RealPads.touch_only() else InputProfileManager.hint_for_action("battle_advance"))])
+			_show_hint("advance", "%d AP banked. %s queues more." % [combatant.current_ap, Win98Menu.REMOTE_ADVANCE] if Win98Menu.remote_only() else "You have %d AP! Press %s to queue extra actions." % [combatant.current_ap, ("Advance" if RealPads.touch_only() else InputProfileManager.hint_for_action("battle_advance"))])
 			TutorialHints.show(self, "advance_defer")
 		# BDFFHD signature step-out toward the enemies — clear who's-up cue.
 		_step_active_pc(combatant, true)
