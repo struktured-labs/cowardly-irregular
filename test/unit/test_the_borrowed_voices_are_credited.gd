@@ -69,6 +69,16 @@ func test_the_terms_themselves_ship() -> void:
 	assert_true(mit.begins_with("Permission is hereby granted") and mit.contains("WITHOUT WARRANTY OF ANY KIND"), "MIT asks for its notice in every copy")
 
 
+## The boot screen shows our own picture instead of the Godot logo (#1188), so the engine is named where a player can read it.
+func test_the_engine_is_credited_with_its_own_notice() -> void:
+	var row: Dictionary = _works().get("godot", {})
+	var spaces := RegEx.create_from_string("\\s+")
+	var shipped := spaces.sub(str(row.get("license_text", "")), " ", true)
+	assert_true(shipped.length() > 900 and spaces.sub(Engine.get_license_text(), " ", true).contains(shipped), "the notice is the engine's own text")
+	for world in [0, 1, 6]:
+		assert_true(_roll(world).contains("Juan Linietsky, Ariel Manzur") and _roll(world).contains("godotengine.org/license"), "world %d credits name the engine's authors" % world)
+
+
 var _cached: Dictionary = {}
 
 
