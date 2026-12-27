@@ -106,6 +106,10 @@ PREV_TAG="$(git describe --tags --abbrev=0 --match 'v3.33.*-alpha' origin/main 2
 if [ -n "$PREV_TAG" ]; then tools/check_new_assets_have_sidecars.sh "$PREV_TAG" HEAD > tmp/sidecars@NNN@.log 2>&1; CE=$?; else echo "no previous tag found" > tmp/sidecars@NNN@.log; CE=2; fi
 echo "new-asset sidecars EC=$CE (since ${PREV_TAG:-?})"; tail -1 tmp/sidecars@NNN@.log
 
+# Every solo must loop with its song (.939 went live on desktop and stopped on web over one pair).
+tools/make_web_solo.sh --masters > tmp/solomasters@NNN@.log 2>&1; ME=$?
+echo "solo masters EC=$ME"; tail -1 tmp/solomasters@NNN@.log
+
 PRE_READY_BASE="${PRE_READY_BASE:-origin/main}" tools/pre_ready_guards.sh > tmp/preready@NNN@.log 2>&1
 PE=$?; echo "pre_ready EC=$PE"
 command grep -a -E 'distinct guards|^ *(Passing|Failing)' tmp/preready@NNN@.log
@@ -128,6 +132,7 @@ WHY=""
 [ "$AE" -eq 0 ] || WHY="$WHY ambient-pitch"
 [ "$PE" -eq 0 ] || WHY="$WHY sweep"
 [ "$CE" -eq 0 ] || WHY="$WHY new-asset-sidecars"
+[ "$ME" -eq 0 ] || WHY="$WHY solo-masters"
 [ -z "$(git status --porcelain)" ] || WHY="$WHY dirty"
 [ "$(git rev-parse HEAD)" = "$START_SHA" ] || WHY="$WHY tree-moved"
 if [ -n "$WHY" ]; then
