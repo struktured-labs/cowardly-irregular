@@ -104,11 +104,11 @@ const HINTS = {
 	},
 	"spotlight_hint_fighter_2": {
 		"title": "The Skeleton Knight — II",
-		"body": "Sooner or later it raises Iron Guard. Guarded turns are yours to prepare. Open turns are yours to spend.",
+		"body": "It winds up before the heavy blow, and says so. Defer on your next turn and the blow lands at half. It holds its other blows while you guard, but not forever.",
 	},
 	"spotlight_hint_fighter_3": {
 		"title": "The Skeleton Knight — III",
-		"body": "Power Strike while it stands open. When Iron Guard goes up, Defer: you take half damage and keep your AP. When it drops, spend what you kept: Advance, hardest strike first, for a hit can bring the guard back. Rhythm beats reflex.",
+		"body": "Two plain turns, a wind-up, the heavy blow. Then it begins again. Defer through the blow and keep your AP. After it, if Iron Guard is down, Advance: hardest strike first, for a hit can bring the guard back. Rhythm beats reflex.",
 	},
 
 	"spotlight_hint_cleric_1": {
