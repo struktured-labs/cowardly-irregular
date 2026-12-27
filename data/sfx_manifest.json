@@ -29449,6 +29449,12 @@
       "duration_seconds": 1.2,
       "source": "tools/gen_sequence_beats.py beat_pyrroth_magma_tell"
     },
+    "beat_skeleton_knight_windup": {
+      "file": "assets/audio/sfx/beat_skeleton_knight_windup.ogg",
+      "prompt": "The Skeleton Knight's wind-up turn (main 39685, battle 39689): plate settling twice under a blade dragged up, climbing and swelling, then stopping without a hit, because the heavy blow lands a turn later with its own sound. He has no wind-up pose (sprites 39691), so this and his lean carry the warning. Built from armor_clank.ogg and sword_draw_heavy.ogg, levelled to beat_pyrroth_magma_tell; not heard by struktured yet.",
+      "duration_seconds": 0.95,
+      "source": "tools/gen_knight_windup.py"
+    },
     "beat_pyrroth_magma_impact": {
       "file": "assets/audio/sfx/beat_pyrroth_magma_impact.ogg",
       "prompt": "One beat of Pyrroth's signature kit (main 29781, battle 29770), fired by a phase's \"sfx\" key in battle time. Magma Eruption landing: low boom on a 70->24 Hz fall, rock grit, a cooling hiss. Driven and darkened at 3 kHz like the fire tier. numpy synthesis, deterministic per seed; not heard by struktured yet.",
