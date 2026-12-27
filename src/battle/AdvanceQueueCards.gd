@@ -12,6 +12,11 @@ const CARD_H := 30.0
 const STEP := Vector2(22.0, -24.0)
 const BADGES := ["①", "②", "③", "④", "⑤"]
 
+const TEXT_PX := 14
+const PANEL_GAP := 8.0  # between a card and the screen edge or the party panel
+
+## Where the field ends: the party panel's left edge, or the screen's.
+var _right: float = INF
 var _cards: Array[PanelContainer] = []
 var _keys: Array[String] = []
 ## A fired step's text, kept after _take vacates its slot. `card_text` is how a caller
@@ -49,6 +54,8 @@ static func describe(data, scene, label: String = "") -> Dictionary:
 
 
 static func _target_name(d: Dictionary, scene) -> String:
+	if bool(d.get("target_all", false)):
+		return "All enemies" if str(d.get("target_type", "enemy")) == "enemy" else "All allies"
 	if not d.has("target_idx") or scene == null:
 		return ""
 	var idx := int(d["target_idx"])
@@ -65,6 +72,7 @@ static func _target_name(d: Dictionary, scene) -> String:
 
 ## Rebuild from the queue: keep the cards that still match, pop the ones undone, add the new ones.
 func show_queue(entries: Array, anchor: Rect2, scene, animate: bool) -> void:
+	_right = _field_right(scene)
 	var keys: Array[String] = []
 	for e in entries:
 		keys.append(str(e.get("id", "")) + "|" + str(e.get("data", {})))
@@ -77,12 +85,40 @@ func show_queue(entries: Array, anchor: Rect2, scene, animate: bool) -> void:
 	for i in range(keep, entries.size()):
 		var card := _make_card(i, describe(entries[i].get("data", {}), scene, str(entries[i].get("label", ""))))
 		add_child(card)
+		_fit(card)
 		_cards.append(card)
 		_keys.append(keys[i])
 		_place(card, i, anchor, animate)
 	for i in range(keep):
 		if is_instance_valid(_cards[i]):
-			_cards[i].position = _slot(i, anchor)
+			_cards[i].position = _slot(i, anchor, _cards[i].custom_minimum_size.x)
+
+
+## How much larger than authored the card text is drawn; the card, its icon and the step between cards grow with it.
+static func _grow() -> float:
+	return maxf(1.0, float(TextScale.scaled(TEXT_PX)) / TEXT_PX)
+
+
+func _field_right(scene) -> float:
+	var panel: Control = scene.get_node_or_null("UI/PartyStatusPanel") as Control if is_instance_valid(scene) else null
+	return panel.get_global_rect().position.x if panel != null and panel.is_visible_in_tree() else get_viewport_rect().size.x
+
+
+## A card is as wide as its words need: never under the authored width, never wider than the field.
+func _fit(card: PanelContainer) -> void:
+	var text: Label = card.find_child("Text", true, false)
+	card.custom_minimum_size = Vector2(0.0, CARD_H * _grow())
+	var words: float = text.get_theme_font("font").get_string_size(text.text, HORIZONTAL_ALIGNMENT_LEFT, -1, text.get_theme_font_size("font_size")).x
+	var need: float = ceilf(card.get_combined_minimum_size().x + words) + 2.0
+	card.custom_minimum_size.x = clampf(need, CARD_W, maxf(CARD_W, _right - PANEL_GAP * 2.0))
+	card.size = card.custom_minimum_size
+
+
+## The words changed under a placed card: refit it, holding the edge that faces its hero.
+func _refit(card: PanelContainer) -> void:
+	var edge: float = card.position.x + card.size.x
+	_fit(card)
+	card.position.x = maxf(PANEL_GAP, edge - card.size.x)
 
 
 func clear(animate: bool = false) -> void:
@@ -106,27 +142,29 @@ func card_text(i: int) -> String:
 const TOP_LIMIT := 64.0
 
 
-func _slot(i: int, anchor: Rect2) -> Vector2:
+func _slot(i: int, anchor: Rect2, width: float = CARD_W) -> Vector2:
 	var vp := get_viewport_rect().size
-	var need := CARD_H + 6.0 + absf(STEP.y) * float(BADGES.size() - 1)
+	var h := CARD_H * _grow()
+	var step := STEP * _grow()
+	var need := h + 6.0 + absf(step.y) * float(BADGES.size() - 1)
 	var up := anchor.position.y - need >= TOP_LIMIT
 	var p: Vector2
 	if up:
-		p = Vector2(anchor.end.x - CARD_W * 0.5, anchor.position.y - CARD_H - 6.0) + STEP * float(i)
+		p = Vector2(anchor.end.x - CARD_W * 0.5, anchor.position.y - h - 6.0) + step * float(i)
 	else:
-		p = Vector2(anchor.end.x - CARD_W * 0.5, anchor.end.y + 6.0) + Vector2(STEP.x, -STEP.y) * float(i)
-	p.x = clampf(p.x, 8.0, vp.x - CARD_W - 8.0)
-	p.y = clampf(p.y, TOP_LIMIT, vp.y - CARD_H - 8.0)
+		p = Vector2(anchor.end.x - CARD_W * 0.5, anchor.end.y + 6.0) + Vector2(step.x, -step.y) * float(i)
+	p.x = maxf(PANEL_GAP, minf(p.x, minf(_right, vp.x) - width - PANEL_GAP))
+	p.y = clampf(p.y, TOP_LIMIT, vp.y - h - PANEL_GAP)
 	return p
 
 
 func _place(card: Control, i: int, anchor: Rect2, animate: bool) -> void:
-	var rest := _slot(i, anchor)
+	var rest := _slot(i, anchor, card.custom_minimum_size.x)
 	if not animate:
 		card.position = rest
 		return
 	## Out of the menu's corner to its slot, so each Advance visibly LEAVES a card behind.
-	card.position = Vector2(rest.x, anchor.position.y if rest.y < anchor.position.y else anchor.end.y - CARD_H)
+	card.position = Vector2(rest.x, anchor.position.y if rest.y < anchor.position.y else anchor.end.y - card.custom_minimum_size.y)
 	card.modulate.a = 0.0
 	var t: Tween = card.create_tween()
 	t.set_parallel(true)
@@ -169,7 +207,7 @@ func _pop(card, animate: bool) -> void:  # untyped: a freed card must reach the 
 
 func _make_card(i: int, info: Dictionary) -> PanelContainer:
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(CARD_W, CARD_H)
+	card.custom_minimum_size = Vector2(CARD_W, CARD_H) * _grow()
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.08, 0.06, 0.15, 0.62)
@@ -190,7 +228,7 @@ func _make_card(i: int, info: Dictionary) -> PanelContainer:
 	if info.get("icon") is Texture2D:
 		var icon := TextureRect.new()
 		icon.texture = info["icon"]
-		icon.custom_minimum_size = Vector2(18, 18)
+		icon.custom_minimum_size = Vector2(18, 18) * _grow()
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -208,7 +246,7 @@ func _make_card(i: int, info: Dictionary) -> PanelContainer:
 
 
 static func _style_label(l: Label, color: Color) -> void:
-	l.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	l.add_theme_font_size_override("font_size", TextScale.scaled(TEXT_PX))
 	l.add_theme_color_override("font_color", color)
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	l.add_theme_constant_override("outline_size", 4)
@@ -272,17 +310,22 @@ func run_begin(actions: Array, beside: Rect2, animate: bool) -> void:
 	_taken_text.clear()
 	_run_planned.clear()
 	_run_actions = actions.duplicate()
+	_right = _field_right(get_parent())
 	var vp := get_viewport_rect().size
+	var h := CARD_H * _grow()
+	var top := maxf(TOP_LIMIT, minf(beside.position.y, vp.y - PANEL_GAP - actions.size() * (h + 4.0)))
 	for i in actions.size():
 		var info := describe_action(actions[i])
 		_run_planned.append(str(info["target"]))
 		var card := _make_card(i, info)
 		add_child(card)
+		_fit(card)
 		_cards.append(card)
 		_keys.append("run%d" % i)
-		var p := Vector2(beside.position.x - CARD_W - 12.0 - 10.0 * i, beside.position.y + i * (CARD_H + 4.0))
-		p.x = clampf(p.x, 8.0, vp.x - CARD_W - 8.0)
-		p.y = clampf(p.y, TOP_LIMIT, vp.y - CARD_H - 8.0)
+		var w: float = card.custom_minimum_size.x
+		var p := Vector2(beside.position.x - w - 12.0 - 10.0 * i, top + i * (h + 4.0))
+		p.x = maxf(PANEL_GAP, minf(p.x, minf(_right, vp.x) - w - PANEL_GAP))
+		p.y = clampf(p.y, TOP_LIMIT, vp.y - h - PANEL_GAP)
 		card.position = p
 		card.modulate.a = 0.55
 	_run_index = 0
@@ -313,6 +356,8 @@ func run_step(targets: Array, animate: bool, action = null) -> void:
 		l.text = l.text.split("  → ")[0] + "  → " + hit + " (retarget)"
 	elif l and hit != "":
 		l.text = l.text.split("  → ")[0] + "  → " + hit
+	if l:
+		_refit(_cards[i])
 	_peel(_take(i), animate)
 	_run_index += 1
 	if _run_index < _cards.size():
@@ -341,6 +386,7 @@ func _mark_held(i: int) -> void:
 	if l:
 		l.text = l.text.split("  → ")[0] + "  — held"
 		l.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
+		_refit(_cards[i])
 
 
 func is_running() -> bool:
