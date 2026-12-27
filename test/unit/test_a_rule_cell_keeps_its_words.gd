@@ -12,7 +12,10 @@ const GRIND_RULES: Array = [{"enabled": true,
 	"actions": [{"type": "switch_profile", "character_id": "hero", "profile_index": 0}]}]
 const BATTLE_RULES: Array = [{"enabled": true,
 	"conditions": [{"type": "hp_percent", "op": "<", "value": 50}],
-	"actions": [{"type": "defer"}, {"type": "ability", "id": "protect", "target": "lowest_hp_ally"}]}]
+	"actions": [{"type": "ability", "id": "protect", "target": "lowest_hp_ally"}, {"type": "defer"}]}]  # nothing is drawn after a defer
+
+## A word of each editor's rules too wide for its cell at 200%.
+const LONG_WORDS := {GRIND: "Default", BATTLE: "Praesidium"}
 
 var _ag: Dictionary
 var _scale: float = 1.0
@@ -80,6 +83,8 @@ func test_no_word_is_split_at_any_text_size() -> void:
 	for scale in presets:
 		for pair in [[GRIND, GRIND_RULES], [BATTLE, BATTLE_RULES]]:
 			var ed: Control = await _open(pair[0], float(scale), pair[1])
+			var drawn: String = " ".join(_word_labels(ed).map(func(l: Label) -> String: return l.text))
+			assert_true(drawn.contains(LONG_WORDS[pair[0]]), "CONTROL: the cell with the long word is drawn: %s" % drawn)
 			for l: Label in _word_labels(ed):
 				var px: int = l.get_theme_font_size("font_size")
 				var fnt: Font = l.get_theme_font("font")
@@ -93,6 +98,16 @@ func test_no_word_is_split_at_any_text_size() -> void:
 	assert_gt(judged, 20, "FLOOR: %d words judged" % judged)
 	assert_eq(split, [], "a word wider than its cell is split in two")
 	assert_eq(too_small, [], "keeping a word whole must not take it under its authored size")
+
+
+## A word too wide even at the authored size wraps there; the text does not shrink away to nothing.
+func test_a_word_that_never_fits_stops_at_the_authored_size() -> void:
+	GameState.text_size_scale = 2.0
+	var probe := Label.new()
+	add_child_autofree(probe)
+	var fnt: Font = probe.get_theme_font("font")
+	assert_gt(fnt.get_string_size("Unbreakablethaumaturgy", HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x, 82.0, "CONTROL: it does not fit at 14 px")
+	assert_eq(TextScale.scaled_to_words("Unbreakablethaumaturgy", 14, 82.0, fnt), 14)
 
 
 ## Only a cell with a long word gives way: one whose words fit keeps the whole Text Size.
