@@ -110,7 +110,7 @@
     },
     {
       "step": 2,
-      "description": "Meet the man on the road east of Sandrift. Present a story he can accept.",
+      "description": "Meet the man in gold armor by Sandrift's south gate. Present a story he can accept.",
       "type": "custom",
       "required_flag": "quest_w1_sandrift_water_on_the_road_accepted",
       "flag_on_complete": "w1_warden_defeated"
