@@ -220,6 +220,9 @@ func _update_auto_toggle_button() -> void:
 	else:
 		_auto_toggle_button.text = "AUTO: OFF"
 		_auto_toggle_button.add_theme_color_override("font_color", Color(0.85, 0.85, 0.95))
+	## A fight that starts on Auto opens no menu, so nothing else told a remote that Back stops it. An open menu writes its own line.
+	if KeyLabel.remote_only() and _scene.has_method("_refresh_input_hint_bar") and not is_instance_valid(_scene.active_win98_menu):
+		_scene._refresh_input_hint_bar()
 
 
 func _on_auto_toggle_pressed() -> void:
