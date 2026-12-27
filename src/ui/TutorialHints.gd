@@ -49,7 +49,7 @@ const HINTS = {
 	},
 	"on_the_beat": {
 		"title": "On the Beat",
-		"body": "You keep confirming attacks right on the music's beat. Each one gets a better chance of a critical hit. The first beat of a bar gives the most, when the song has a clear one: that's a Downbeat. Physical attacks you choose yourself only; spells and Auto don't count.",
+		"body": "That wasn't luck. Confirm an attack right on the music's beat and it is likelier to crit. The first beat of a bar, the Downbeat, pays the most, in songs that make it plain. Only physical attacks you choose by hand count, not spells and not Auto. A script can keep perfect time. It just can't feel it.",
 	},
 	"quest_log": {
 		"title": "Quest Log",
