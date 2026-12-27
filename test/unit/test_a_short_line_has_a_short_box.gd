@@ -74,7 +74,11 @@ func test_no_authored_line_is_drawn_taller_than_the_smaller_box() -> void:
 		var full: float = _box([]).size.y
 		var cut: Array = []
 		var smaller := 0
+		var drawn := 0
 		for talk in talks:
+			drawn += 1
+			if drawn % 20 == 0:
+				await get_tree().process_frame  # each box frees the last one at the end of a frame; without one they pile up to 8 GB
 			if _box(talk).size.y >= full:
 				continue
 			smaller += 1
