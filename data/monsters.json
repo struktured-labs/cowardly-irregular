@@ -5494,7 +5494,7 @@
     ],
     "one_shot": {
       "hp_threshold": 515,
-      "setup_hint": "Do not attack. Heal, Pray, and endure. The villager must live to the eighth round.",
+      "setup_hint": "Do not attack. Sanatio, Pray, and endure: be standing when the eighth round begins.",
       "reward_item": "boss_trophy"
     },
     "dialogue": {
@@ -5565,7 +5565,7 @@
     ],
     "one_shot": {
       "hp_threshold": 162,
-      "setup_hint": "Wait for the flank to expose. Steal breaks its guard; Backstab lands the answer. Speed matters more than power.",
+      "setup_hint": "Do not wait. Steal first: that try never misses, and without its key the plate cracks. Then Backstab; every one widens the crack.",
       "reward_item": "boss_trophy"
     },
     "dialogue": {
@@ -5596,7 +5596,7 @@
     "id": "mage_prismatic_construct",
     "music_track": "boss_spotlight_mage_prismatic_construct",
     "name": "Prismatic Construct",
-    "description": "A crystal automaton whose elemental core rotates each round — fire, then ice, then lightning. The Mage must READ which face is showing and cast the opposing element. Logic as correctable reading.",
+    "description": "A crystal automaton whose elemental core rotates each round — fire, then ice, then lightning. The Mage must READ which face is showing and cast the element it shows. Logic as correctable reading.",
     "level": 6,
     "boss": true,
     "spotlight_duel": true,
@@ -5721,7 +5721,7 @@
     ],
     "one_shot": {
       "hp_threshold": 1495,
-      "setup_hint": "Blades will do nothing. Sing to him. Discord loosens his composure; Lullaby lands the truth. Three sways and he yields.",
+      "setup_hint": "Steel is wasted on him. Sing at him: every Lullaby counts, asleep or not, and so does every Discord. Three sways and he yields.",
       "reward_item": "boss_trophy"
     },
     "dialogue": {
