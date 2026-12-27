@@ -199,8 +199,6 @@ func _ready() -> void:
 		_run_started_ms = Time.get_ticks_msec()
 		if GameState:
 			GameState.game_constants.erase(cave_id + SKIPPED_SUFFIX)  # they came in by the door this time
-			if not restoring:
-				GameState.game_constants.erase(cave_id + WALKED_SUFFIX)
 	_generate_map_for_floor(current_floor)
 	_setup_player()
 	_setup_camera()
@@ -225,7 +223,7 @@ func _ready() -> void:
 
 
 const SKIPPED_SUFFIX := "_skipped"
-## Floors already walked out of on this visit, and what is left of their encounter rate: the way back for a key costs about half the fights.
+## Floors already walked out of on this visit (GameLoop forgets them on the way in; a fight on floor 1 rebuilds the cave like a new visit), and what is left of their encounter rate: the way back for a key costs about half the fights.
 const WALKED_SUFFIX := "_walked"
 const WALKED_RATE := 0.5
 const PUZZLE_STATE_SUFFIXES := ["_floor", "_switches", "_mechanics", "_mechanics2", "_fire", SKIPPED_SUFFIX, WALKED_SUFFIX]

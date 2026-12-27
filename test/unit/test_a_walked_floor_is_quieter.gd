@@ -61,11 +61,36 @@ func test_it_outlives_a_fight_and_a_save() -> void:
 	assert_almost_eq(quiet, cave.controller._encounter_rate * DragonCave.WALKED_RATE, 0.0001, "still half after the fight")
 
 
+## GameLoop marks a rebuilt cave only from floor 2 up, so after a fight on floor 1 the cave opens just like a new visit.
+func test_a_fight_on_floor_one_forgets_nothing() -> void:
+	GameState.game_constants[KEY] = [1, 2]
+	GameState.game_constants[FIRST_KEY] = [1, 2]
+	var cave := _cave()
+	var quiet: float = cave.controller._encounter_rate
+	var first := _first_cave()
+	var first_quiet: float = first.controller._encounter_rate
+	GameState.game_constants.erase(KEY)
+	GameState.game_constants.erase(FIRST_KEY)
+	cave._update_floor_encounters(1)
+	first._update_floor_encounters(1)
+	assert_gt(first_quiet, 0.0, "CONTROL: floor 1 has fights")
+	assert_almost_eq(quiet, cave.controller._encounter_rate * DragonCave.WALKED_RATE, 0.0001)
+	assert_almost_eq(first_quiet, first.controller._encounter_rate * DragonCave.WALKED_RATE, 0.0001)
+
+
 func test_coming_in_by_the_door_starts_afresh() -> void:
 	GameState.game_constants[KEY] = [1, 2, 3]
-	var cave := _cave()
+	GameState.game_constants[FIRST_KEY] = [1, 2]
+	var gl: Node = (load("res://src/GameLoop.gd") as GDScript).new()
+	autofree(gl)
+	gl._forget_walked_floors("fire_dragon_cave")
 	assert_false(GameState.game_constants.has(KEY), "a new visit, and whoever comes to train gets every fight")
-	assert_false(DragonCave.has_walked(cave.cave_id, 3), "floor 3 is new again")
+	assert_true(GameState.game_constants.has(FIRST_KEY), "CONTROL: only the dungeon you walk into")
+	gl._forget_walked_floors("whispering_cave")
+	assert_false(GameState.game_constants.has(FIRST_KEY))
+	var src := FileAccess.get_file_as_string("res://src/GameLoop.gd")
+	var start := src.find("func _on_area_transition(")
+	assert_true(src.substr(start, src.find("\nfunc ", start + 1) - start).contains("\t_forget_walked_floors(target_map)"), "walking into a map asks for it")
 
 
 func test_the_boss_floor_stays_without_fights() -> void:
@@ -107,11 +132,3 @@ func test_the_annex_does_not_make_floor_three_quieter() -> void:
 	assert_eq(cave.controller._encounter_rate, 0.0, "CONTROL: we did go to the annex")
 	await cave._transition_to_floor(3, "side")
 	assert_almost_eq(cave.controller._encounter_rate, third, 0.0001)
-
-
-func test_leaving_the_whispering_cave_forgets_the_walk() -> void:
-	GameState.game_constants[FIRST_KEY] = [1, 2]
-	var cave := _first_cave(1, true)
-	assert_true(GameState.game_constants.has(FIRST_KEY), "CONTROL: a fight on floor 1 does not forget it")
-	cave._on_transition_triggered("overworld", "default")
-	assert_false(GameState.game_constants.has(FIRST_KEY), "every fight is back next time")
