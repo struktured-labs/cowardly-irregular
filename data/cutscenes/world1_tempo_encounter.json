@@ -17,6 +17,28 @@
       "track": "boss_tempo_medieval"
     },
     {
+      "type": "play_sfx",
+      "sfx": "rooftop_drop"
+    },
+    {
+      "type": "show_figure",
+      "monster": "masterite_tempo_medieval",
+      "at": [
+        0.68,
+        -0.05
+      ],
+      "scale": 2
+    },
+    {
+      "type": "move_figure",
+      "monster": "masterite_tempo_medieval",
+      "to": [
+        0.68,
+        0.76
+      ],
+      "duration": 0.35
+    },
+    {
       "type": "branch",
       "condition": "playstyle",
       "cases": {
