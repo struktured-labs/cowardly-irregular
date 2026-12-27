@@ -119,6 +119,8 @@ const WORLD_BACKDROP_COLORS = {
 
 ## Current cutscene world (for backdrop color fallback)
 var _current_world: int = 0
+## `people_of_world` on a scene: whose names and faces the party speaks with, where that is not the world underfoot (the crossing plays after the map has changed).
+var _people_of_world: int = -1
 
 ## Pre-cutscene music state (restored after the cutscene). Captured via
 ## SoundManager.capture_music_state() rather than reading _current_music
@@ -385,6 +387,7 @@ func play_cutscene(cutscene_id: String, replay: bool = false) -> void:
 	if _skip_label:
 		_skip_label.text = skip_prompt_text()  # re-resolved per scene: a pad plugged in after boot changes the answer
 	_current_world = data.get("world", 0)
+	_people_of_world = _whose_names(data)
 	visible = true
 	TutorialHints.hold_for(self)
 
@@ -462,6 +465,7 @@ func play_cutscene_from_data(cutscene_id: String, data: Dictionary, replay: bool
 	if _skip_label:
 		_skip_label.text = skip_prompt_text()  # re-resolved per scene: a pad plugged in after boot changes the answer
 	_current_world = data.get("world", 0)
+	_people_of_world = _whose_names(data)
 	visible = true
 	TutorialHints.hold_for(self)
 
@@ -571,9 +575,13 @@ func _execute_step(step: Dictionary) -> void:
 			_step_set_background(step)
 		"show_prop":
 			_step_show_prop(step)
+		"zoom_background":
+			await _step_zoom_background(step)
 		"show_figure":
 			_step_show_figure(step)
 			await _step_appear_prop(step)
+		"move_figure":
+			await _step_move_figure(step)
 		"hide_prop":
 			await _step_fade_prop(step)
 			_step_hide_prop(step)
@@ -858,6 +866,7 @@ func _step_fade_from_black(step: Dictionary) -> void:
 const FAST_FORWARD_RATE: float = 4.0
 ## A beat counts at most this much of one frame, so a load hitch cannot end a pause or a speech bubble on its first tick.
 const MAX_BEAT_STEP_SEC: float = 0.25
+const STRIDE_HOP: float = 14.0  # pixels of the figure's own art
 
 
 static func beat_step(delta: float) -> float:
@@ -1060,6 +1069,11 @@ func _armed_bed() -> Dictionary:
 	if SoundManager and SoundManager.has_method("armed_area_state"):
 		return SoundManager.armed_area_state()
 	return {}
+
+
+## A scene that plays as it happens speaks as the world underfoot, unless it says otherwise. The Theater plays one long after, from any world, so there the scene's own world decides.
+func _whose_names(data: Dictionary) -> int:
+	return int(data.get("people_of_world", data.get("world", -1) if _replay else -1))
 
 
 func _take_the_owed_bed(data: Dictionary) -> void:
@@ -1857,7 +1871,7 @@ func _step_party_pop(step: Dictionary) -> void:
 	var speakers: Array = plan["speakers"]
 	var center: Vector2 = player.global_position
 	var player_was_visible: bool = player.visible
-	var offsets := PartyPop.formation_offsets(puppets.size(), spacing)
+	var places: Dictionary = PartyPopGround.new(stage, player).place(puppets, speakers, spacing, out_px)  # a corridor has no room for the row
 	var ids: Array = []
 	if player_was_visible:
 		player.visible = false
@@ -1869,17 +1883,22 @@ func _step_party_pop(step: Dictionary) -> void:
 	pop_trace.append("expand")
 	var row := {}
 	for i in puppets.size():
-		row["pop_%s" % str(puppets[i])] = center + offsets[i]
+		row["pop_%s" % str(puppets[i])] = places["row"][puppets[i]]
 	await _pop_walk(row, expand_sec)
 	var forward := {}
 	for job in speakers:
 		var id := "pop_%s" % str(job)
-		forward[id] = (row[id] as Vector2) + Vector2(0.0, out_px)
+		forward[id] = places["out"][job]
 		var a := _get_actor(id)
 		if a:
 			a.set_facing_name("down")
 		pop_trace.append("step_out:%s" % str(job))
 	await _pop_walk(forward, expand_sec * 0.5)
+	var opener := _get_actor("pop_%s" % str(speakers[0])) if not speakers.is_empty() else null
+	for job in puppets:
+		var listener := _get_actor("pop_%s" % str(job))
+		if opener != null and listener != null and not speakers.has(job):
+			listener.face_toward(opener.global_position)  # they walked outward, so the ends of the row had their backs to the talk
 	if not _skipping:
 		pop_trace.append("dialogue")
 		await _step_dialogue({"lines": lines})
@@ -2798,6 +2817,7 @@ func _step_set_background(step: Dictionary) -> void:
 	Usage: {"type": "set_background", "color": "#1a2030"}
 	   or: {"type": "set_background", "top": "#1a2030", "bottom": "#2a3040"}
 	   or: {"type": "set_background", "still": "kings_small_room"}, a cutscene_backdrops picture; the colours beside it are its fallback."""
+	_unzoom_painting()
 	if step.has("still") and _try_load_backdrop_image({"background": step["still"], "dim": step.get("dim", STILL_DIM)}):
 		return
 	if step.has("color"):
@@ -2890,6 +2910,11 @@ func _step_show_figure(step: Dictionary) -> void:
 		push_warning("[CutsceneDirector] show_figure: no monster sheet '%s'" % id)
 		return
 	_step_hide_prop({"prop": id})
+	if _in_the_place and _get_live_stage() != null:  # not a big one and the small one that waits on its tile
+		for small in _get_live_stage().find_children("BossMarker*", "Node2D", true, false):
+			if small.visible:
+				small.visible = false
+				_stage_hidden.append(small)
 	var tex: Texture2D = load(path)
 	var cell := Vector2(float(row.get("frame_width", 256)), float(row.get("frame_height", 256)))
 	var pose := str(step.get("pose", "idle"))
@@ -2933,6 +2958,85 @@ func _step_appear_prop(step: Dictionary) -> void:
 		spr.modulate.a = 1.0
 
 
+## {"type":"move_figure","monster":"masterite_tempo_medieval","to":[-0.25,0.76],"duration":0.5}: a figure that is up goes from where it stands to `to`, gathering speed; a share outside 0..1 is off the screen. A skip has it there. `strides` is for somebody who runs on foot: that many hops on the way, with dust at the feet.
+func _step_move_figure(step: Dictionary) -> void:
+	var spr = _props.get(str(step.get("monster", "")), null)
+	var to = step.get("to", null)
+	if spr == null or not is_instance_valid(spr) or not to is Array or to.size() < 2:
+		return
+	var goal: Vector2 = (get_viewport().get_visible_rect().size * Vector2(float(to[0]), float(to[1]))).round()
+	var duration: float = float(step.get("duration", 0.5))
+	if duration > 0.0 and not _skipping:
+		var tween := create_tween()
+		tween.tween_property(spr, "position", goal, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		var strides: int = maxi(0, int(step.get("strides", 0)))
+		var ground: float = spr.offset.y
+		var feet: Vector2 = _feet_of(spr) if strides > 0 else Vector2.ZERO
+		var dust: CPUParticles2D = _kick_up_dust(spr, feet) if strides > 0 else null
+		if strides > 0:
+			tween.bind_node(spr)  # a scene cut off in the middle of a run takes the hops with it
+			tween.parallel().tween_method(func(gone: float):
+				if is_instance_valid(spr):
+					spr.offset.y = ground - STRIDE_HOP * absf(sin(gone * PI * strides))
+				if is_instance_valid(dust) and is_instance_valid(spr):
+					dust.position = spr.position + feet
+			, 0.0, 1.0, duration)
+		await _await_tween_hold(tween)
+		if is_instance_valid(spr):
+			spr.offset.y = ground
+		if is_instance_valid(dust):  # a cut-off scene has freed it, and Godot refuses a freed argument at the call
+			_let_dust_settle(dust)
+	if is_instance_valid(spr):
+		spr.position = goal
+
+
+## From a figure's place (its cell's bottom-centre) to its feet: a battle sheet leaves empty rows under them.
+func _feet_of(spr: AnimatedSprite2D) -> Vector2:
+	var tex: Texture2D = spr.sprite_frames.get_frame_texture(&"idle", 0)
+	var img: Image = tex.get_image() if tex != null else null
+	if img == null:
+		return Vector2.ZERO
+	return Vector2(0, float(img.get_used_rect().end.y - img.get_height()) * spr.scale.y)
+
+
+## The dust a running figure leaves: it stays where it was kicked up, so the figure outruns it.
+func _kick_up_dust(spr: Node2D, feet: Vector2) -> CPUParticles2D:
+	var dust := CPUParticles2D.new()
+	dust.name = "Dust"
+	dust.local_coords = false
+	dust.amount = 40
+	dust.lifetime = 0.5
+	dust.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	dust.emission_rect_extents = Vector2(70, 5)
+	dust.direction = Vector2.UP
+	dust.spread = 60.0
+	dust.gravity = Vector2(0, 60)
+	dust.initial_velocity_min = 20.0
+	dust.initial_velocity_max = 70.0
+	dust.scale_amount_min = 8.0
+	dust.scale_amount_max = 18.0
+	dust.color = Color(0.8, 0.69, 0.52, 0.75)
+	var thins := Gradient.new()
+	thins.set_color(0, Color.WHITE)
+	thins.set_color(1, Color(1, 1, 1, 0))
+	dust.color_ramp = thins
+	dust.position = spr.position + feet
+	add_child(dust)
+	move_child(dust, spr.get_index())
+	_props["dust"] = dust
+	return dust
+
+
+func _let_dust_settle(dust: CPUParticles2D) -> void:
+	dust.emitting = false
+	if _skipping:
+		dust.queue_free()
+		return
+	var settle := dust.create_tween()
+	settle.tween_interval(dust.lifetime)
+	settle.tween_callback(dust.queue_free)
+
+
 ## `fade` seconds on hide_prop: it goes out slowly instead of blinking away. A skip ends it.
 func _step_fade_prop(step: Dictionary) -> void:
 	var spr = _props.get(str(step.get("prop", "")), null)
@@ -2942,6 +3046,34 @@ func _step_fade_prop(step: Dictionary) -> void:
 	var tween := create_tween()
 	tween.tween_property(spr, "modulate:a", 0.0, duration)
 	await _await_tween_hold(tween)
+
+
+## {"type":"zoom_background","to":[0.67,0.28],"scale":4.0,"duration":2.2}: the painting comes nearer until the point `to` (a share of the screen) is at its middle. The next set_background or the scene's end undoes it.
+func _step_zoom_background(step: Dictionary) -> void:
+	var at = step.get("to", [0.5, 0.5])
+	var share := Vector2(float(at[0]), float(at[1])) if at is Array and at.size() >= 2 else Vector2(0.5, 0.5)
+	var scale_to: float = clampf(float(step.get("scale", 2.0)), 1.0, 8.0)
+	var duration: float = float(step.get("duration", 1.0))
+	_background_texture.pivot_offset = _background_texture.size * share
+	if _skipping or duration <= 0.0:
+		_zoom_painting(1.0, share, scale_to)
+		return
+	var tween := create_tween()
+	tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.tween_method(_zoom_painting.bind(share, scale_to), 0.0, 1.0, duration)
+	await _await_tween_hold(tween)
+	if _skipping:
+		_zoom_painting(1.0, share, scale_to)
+
+
+func _zoom_painting(k: float, share: Vector2, scale_to: float) -> void:
+	_background_texture.scale = Vector2.ONE * lerpf(1.0, scale_to, k)
+	_background_texture.position = _background_texture.size * (Vector2(0.5, 0.5) - share) * k
+
+
+func _unzoom_painting() -> void:
+	_background_texture.scale = Vector2.ONE
+	_background_texture.position = Vector2.ZERO
 
 
 const GLIMPSE_SEC := 0.14
@@ -2980,6 +3112,7 @@ func _clear_background() -> void:
 		if is_instance_valid(_props[id]):
 			_props[id].queue_free()
 	_props.clear()
+	_unzoom_painting()
 	_background_texture.visible = false
 	_background_dim.visible = false
 	_background_dim.color.a = STILL_DIM
@@ -2996,6 +3129,7 @@ func _get_or_create_dialogue() -> Node:
 
 	var CutsceneDialogueClass = load("res://src/cutscene/CutsceneDialogue.gd")
 	_dialogue = CutsceneDialogueClass.new()
+	_dialogue.people_of_world = _people_of_world
 	add_child(_dialogue)
 	return _dialogue
 

@@ -15,6 +15,7 @@ const CATALOG := {
 	"advance": {"key": "battle_advance", "button": JOY_BUTTON_RIGHT_SHOULDER, "word": "Advance", "tone": "turn"},
 	"chat": {"key": "battle_defer", "button": JOY_BUTTON_LEFT_SHOULDER, "word": "Chat", "tone": "calm"},
 	"menu": {"key": "joy_3", "button": JOY_BUTTON_Y, "word": "Menu", "tone": "calm"},
+	"heal": {"key": "field_auto_heal", "button": JOY_BUTTON_INVALID, "word": "Heal", "tone": "turn"},
 	"speed": {"key": "joy_3", "button": JOY_BUTTON_Y, "word": "Speed", "tone": "calm"},
 	"turbo": {"key": "joy_3", "button": JOY_BUTTON_Y, "word": "Turbo", "tone": "calm"},
 	"repeat": {"key": "joy_2", "button": JOY_BUTTON_X, "word": "Repeat", "tone": "calm"},
@@ -35,6 +36,8 @@ const CONTEXTS := {
 	"battle": {"left_top": ["auto", "speed"], "left_bottom": ["back", "defer"], "right_top": ["rules", "repeat"], "right_bottom": ["ok", "advance"], "stick": "upright", "upright_extra": ["log"]},
 	"field": {"left_top": [], "left_bottom": [], "right_top": ["menu"], "right_bottom": ["talk"], "stick": "always"},
 	"field_chat": {"left_top": ["chat"], "left_bottom": [], "right_top": ["menu"], "right_bottom": ["talk"], "stick": "always"},
+	"field_heal": {"left_top": [], "left_bottom": [], "right_top": ["menu", "heal"], "right_bottom": ["talk"], "stick": "always"},
+	"field_chat_heal": {"left_top": ["chat"], "left_bottom": [], "right_top": ["menu", "heal"], "right_bottom": ["talk"], "stick": "always"},
 	"grind": {"left_top": ["pause"], "left_bottom": ["stop"], "right_top": ["rules"], "right_bottom": ["turbo"], "stick": "never"},
 	"scene": {"left_top": [], "left_bottom": [], "right_top": [], "right_bottom": ["ok", "back"], "stick": "always"},
 	"title": {"left_top": [], "left_bottom": [], "right_top": [], "right_bottom": ["ok", "back"], "stick": "always"},
@@ -107,7 +110,7 @@ static func _upright(window: Vector2, picture: Rect2, ctx: Dictionary, thumb: fl
 	var radius := minf(28.0 * thumb, window.x / maxi(1, top.size()) * 0.5 - GAP * thumb * 0.5)
 	var y := picture.end.y + 12.0 * thumb + 28.0 * thumb
 	for i in top.size():
-		var x := window.x * (i + 0.5) / top.size() if top.size() > 2 else (46.0 * thumb if top[i] in ctx["left_top"] else window.x - 46.0 * thumb)
+		var x: float = window.x * (i + 0.5) / top.size() if top.size() > 2 else (46.0 * thumb if top[i] in ctx["left_top"] else window.x - (46.0 + 70.0 * ctx["right_top"].find(top[i])) * thumb)
 		out[top[i]] = [Vector2(x, y), radius]
 	var corner := window - Vector2(56.0, 118.0) * thumb
 	var second := y + 28.0 * thumb + GAP * thumb + 30.0 * thumb

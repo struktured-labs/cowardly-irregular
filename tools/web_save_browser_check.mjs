@@ -1,7 +1,8 @@
 // Proves the web save path (src/save/WebSaveStore.gd) on a REAL web build in a headless browser.
 // Usage: PW_MODULE=file:///.../playwright/index.mjs node tools/web_save_browser_check.mjs URL [close=10] [only=name,name] [browser=chromium|firefox|webkit]
 // Exit 0 = every scenario held · 1 = one did not · 3 = one could not be judged (its control never happened).
-import { readFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 
 const playwright = await import(process.env.PW_MODULE || 'playwright');
 const url = process.argv[2];
@@ -16,11 +17,19 @@ const SAVE = ROWS.indexOf('save');
 const SETTINGS = ROWS.indexOf('settings');
 if (SAVE < 0 || SETTINGS < 0) throw new Error('the menu rows could not be read from OverworldMenu.gd');
 
+// The page around the game comes from a real local server: Chromium does not let a page answered by the test itself frame a local address.
+const outer = createServer((q, a) => { a.setHeader('Content-Type', 'text/html'); a.end(`<body style="margin:0"><iframe id="g" src="${url}/" allow="autoplay; fullscreen; gamepad" style="border:0;width:1280px;height:720px"></iframe>`); });
+await new Promise((up) => outer.listen(0, 'localhost', up));
+
 const NAME = opt.browser || 'chromium';
 if (!playwright[NAME] || !playwright[NAME].launch) { console.log(`no such browser: ${NAME}`); process.exit(2); }
 // Its own throwaway profile, muted; nothing of the person's own browser is touched.
 const browser = await playwright[NAME].launch(NAME === 'firefox'
-  ? { firefoxUserPrefs: { 'media.volume_scale': '0.0', 'webgl.force-enabled': true, 'webgl.disabled': false } } : {});
+  ? { firefoxUserPrefs: { 'media.volume_scale': '0.0', 'webgl.force-enabled': true, 'webgl.disabled': false } } : {}).catch((e) => {
+  const libs = [...new Set((/missing dependencies/.test(e.message) && e.message.match(/\blib[a-z][\w.+-]*\d/g)) || [])];
+  console.log(`  ${NAME} CANNOT START, nothing was judged: ${libs.length ? 'this machine lacks ' + libs.join(', ') : String(e.message).split('\n').slice(0, 2).join(' ')}`);
+  process.exit(3);
+});
 console.log(`  ${NAME} ${browser.version()}`);
 
 // A blank page of the same origin reads what the BROWSER holds, with no engine running.
@@ -70,8 +79,26 @@ class Game {
   async press(key, times = 1, gap = 250) {
     for (let i = 0; i < times; i++) { await this.page.keyboard.press(key); await this.page.waitForTimeout(gap); }
   }
-  async must(test, ms, what) { if (!await this.until(test, ms)) throw new Error(`setup: ${what}; last lines: ${this.lines.slice(-4).join(' | ').slice(0, 400)}`); }
-  async title() { await this.page.goto(url); await this.must(() => this.has('Showing title screen'), 90000, 'the title never came'); }
+  async must(test, ms, what) { if (await this.until(test, ms)) return; await this.evidence(); throw new Error(`setup: ${what}; last lines: ${this.lines.slice(-4).join(' | ').slice(0, 400)}`); }
+  // itch shows the game in a frame from another site; localhost framing 127.0.0.1 is that, and the browser keeps its storage apart.
+  async frame() {
+    await this.page.goto(`http://localhost:${outer.address().port}/`);
+    await this.page.waitForSelector('#g');
+    this.framed = true;
+  }
+  // Keys go to the game only once its own canvas has the focus, which a player gives it by clicking.
+  async title() {
+    await (this.framed ? this.frame() : this.page.goto(url));
+    await this.must(() => this.has('Showing title screen'), this.framed ? 240000 : 90000, 'the title never came');
+    if (!this.framed) return;
+    await this.page.focus('#g');
+    await this.page.frameLocator('#g').locator('canvas').focus();
+  }
+  // What a failed setup looked like: every console line, and a picture.
+  async evidence() {
+    writeFileSync(`${SHOTS}/${NAME}_failed.log`, this.lines.join('\n'));
+    await this.page.screenshot({ path: `${SHOTS}/${NAME}_failed.png`, timeout: 15000 }).catch(() => {});
+  }
   async newGame() {
     await this.title();
     for (let i = 0; i < 20 && !this.has('New Game selected'); i++) await this.press('Enter', 1, 2000);
@@ -132,6 +159,8 @@ const scenarios = {
   async engine_row() {
     const g = await start();
     await g.newGame(); await g.toSaveScreen(); await g.save();
+    await g.until(() => g.has('[SAVE] the browser will'), 3000);
+    const kept = (g.lines.find((l) => l.includes('[SAVE] the browser will')) || 'the browser was not asked to keep saves').trim();
     const ours = await g.page.evaluate(readRow);
     let theirs = ours;
     for (let i = 0; i < 120 && theirs && theirs.time === ours.time; i++) { await g.page.waitForTimeout(500); theirs = await g.page.evaluate(readRow); }
@@ -141,7 +170,7 @@ const scenarios = {
     await g.page.close();
     need(await new Game(g.ctx, await g.ctx.newPage()).resumes(), 'Continue did not resume after the engine replaced the row');
     await g.ctx.close();
-    return `same key, fields, types, mode ${ours.mode}, ${ours.bytes} bytes; the engine's copy resumes`;
+    return `same key, fields, types, mode ${ours.mode}, ${ours.bytes} bytes; the engine's copy resumes; ${kept}`;
   },
   // A save made while the engine is copying: it waits for the copy's read, is called saved only then, and no copy removes it.
   async during_engine_copy() {
@@ -178,6 +207,21 @@ const scenarios = {
     need(row && row.party > 0 && removed === 0, `a later copy removed the save (removed ${removed}x)`);
     await g.ctx.close();
     return `waited ${ms}ms for the copy, then said saved; still there 25s later, never removed`;
+  },
+  // Inside another site's page, as on itch: does the save survive the closed tab, and what does the browser say to our request?
+  async framed() {
+    const g = await start();
+    g.framed = true;
+    await g.newGame(); await g.toSaveScreen(); await g.save();
+    need(g.has('Game saved to slot'), `never said saved: ${(g.lines.find((l) => l.includes('did not store')) || 'no answer').trim()}`);
+    await g.until(() => g.has('[SAVE] the browser will'), 3000);
+    const kept = (g.lines.find((l) => l.includes('[SAVE] the browser will')) || 'the browser was not asked, or gave no answer').trim();
+    await g.page.close();
+    const again = new Game(g.ctx, await g.ctx.newPage());
+    again.framed = true;
+    need(await again.resumes(), 'the save is gone after closing the tab');
+    await g.ctx.close();
+    return `kept inside another site's page; ${kept}`;
   },
   // Settings, scripts and rules take the same way as a save: change one, close the tab half a second later.
   async settings_kept() {
@@ -273,6 +317,6 @@ for (const [name, run] of Object.entries(scenarios)) {
     else { failed++; console.log(`  FAIL  ${name}: ${e.message}`); }
   }
 }
-await browser.close();
+await browser.close(); outer.close();
 console.log(`[web-save-check] ${NAME}: ${failed} failed, ${open} not judged`);
 process.exit(failed ? 1 : open ? 3 : 0);

@@ -24,24 +24,27 @@ The Muse roster lives only in `data/muses.json` (names, lines, effects, petition
 every Muse effect, and `BattleManager.muse_answered(muse_id, targets)` is the single event (the cameo banner listens to it).
 A Muse shows up in one of two ways:
 
-- **Petition (from lane/main-muses):** when a player **Bard** casts a petition, its Muse answers 25% of the time.
-  The petitions are Lullaby, Battle Hymn, Discord and Riff. Riff is a physical ability, and that slice's fix makes it heard too.
+- **Petition:** when a player **Bard** casts Lullaby, Battle Hymn, Discord or Riff, a Muse may answer (25%). The battle
+  track picks which one, exactly as for a cameo, never the spell (struktured, 2026-12-23). No fitting Muse = nobody comes.
 - **Cameo (music lane):** at round start the battle track's lead-instrument family may bring its Muse on its own
   (`instrument_muse` in `data/music_mechanics.json`).
 
-Any appearance, petition or cameo, uses up the battle's cameo (`cameo_max_per_battle`). A petition answer therefore never
-gets a second, stacked cameo. Petitions themselves are not capped: casting them is the Bard's choice.
+The family is cowir-music's measured lead, never the label in `battle_moods.json`. No row, confidence under `lead_min_confidence`, or a family no
+Muse holds (synth, strings, organ, reeds) = nobody comes.
 
-| Muse | Brought by family | Petition | Effect (`status`, PROVISIONAL) | Line |
-|---|---|---|---|---|
-| Dolce | bells | Lullaby | party regen, 2 turns | cowir-story |
-| Brava | brass | Battle Hymn | party attack buff ×1.15, 2 turns | cowir-story |
-| Glissy | synth, guitar | Riff | blind all foes, 2 turns | placeholder |
-| Basso | bass | Discord | foes defense ×0.85, 2 turns | placeholder |
-| Stacc | drums | none | foes speed ×0.85, 2 turns | placeholder |
-| Rubato | piano, strings | none | party heal 10% max HP | placeholder |
-| Tutti | choir | none | party magic buff ×1.15, 2 turns | placeholder |
-| Caesura | winds | none | silence all foes, 2 turns | placeholder |
+At most one Muse per battle, drop-ins and petitions together (`cameo_max_per_battle`).
+
+| Muse | Brought by family | Effect (`status`, PROVISIONAL) | Line |
+|---|---|---|---|
+| Dolce | bells | party regen, 2 turns | cowir-story |
+| Brava | brass | party attack buff ×1.15, 2 turns | cowir-story |
+| Glissy | flutes, whistles | blind all foes, 2 turns | placeholder |
+| Basso | bass | foes defense ×0.85, 2 turns | placeholder |
+| Stacc | drums | foes speed ×0.85, 2 turns | placeholder |
+| Rubato | piano | party heal 10% max HP | placeholder |
+| Tutti | choir | party magic buff ×1.15, 2 turns | placeholder |
+| Sforza | guitar | foes attack debuff, 2 turns | cowir-story |
+| Caesura | nobody yet | silence all foes, 2 turns | placeholder |
 
 A status Muse aimed at a boss lowers its defense instead. `attack_up` / `magic_up` / `defense_down` / `speed_down` are
 real buffs and debuffs, not inert status labels.

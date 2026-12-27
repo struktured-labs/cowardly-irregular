@@ -140,5 +140,5 @@ func test_the_console_still_closes_after_a_refusal() -> void:
 func test_a_healthy_party_still_starts() -> void:
 	await _open_console([_member("A", 100), _member("B", 100)], false)
 	_ui._toggle_grinding()
-	await wait_frames(3)
+	await wait_process_frames(3)  # the start waits for a drawn frame; three physics frames can fit inside one
 	assert_eq(_requested, 1, "CONTROL: a healthy party must still reach GameLoop, or the refusal arms prove nothing")

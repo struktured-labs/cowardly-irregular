@@ -8,7 +8,7 @@ const PATH = '/userfs/godot/app_userdata/Game/saves/save_00.json';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // `rows` is what survives the tab; a transaction reaches it only when it commits. `fault(kind, key)` may throw or name an abort.
-function page(fault = () => {}, rows = new Map([['/userfs/engine', {}]])) {
+function page(fault = () => {}, rows = new Map([['/userfs/engine', {}]]), nav = {}) {
   const win = { opens: 0 };
   let txs = 0;
   win.indexedDB = { open: () => {
@@ -37,7 +37,9 @@ function page(fault = () => {}, rows = new Map([['/userfs/engine', {}]])) {
     }, n === 1 ? 1 : 12);  // a reopen is slower than a commit, so a wrong early answer shows
     return rq;
   } };
-  new Function('window', 'TextEncoder', JS)(win, TextEncoder);
+  win.console = { log: (t) => win.logged.push(t) }; win.logged = [];
+  win.navigator = nav;
+  new Function('window', 'TextEncoder', 'console', JS)(win, TextEncoder, win.console);
   const said = [];
   win.cowirSaves.done = (id, ok, why) => said.push([id, ok, why]);
   return { win, rows, said, save: (id, text) => win.cowirSaves.store(id, PATH, text),
@@ -86,6 +88,33 @@ const cases = {
     await wait(200);
     return p.text() === 'v20' && p.said.length === 20 && p.said.every((s) => s[1]);
   },
+  async 'the browser is asked once to keep saves, after the first one is stored'() {
+    let asks = 0;
+    const nav = { storage: { persisted: async () => false, persist: async () => { asks++; return true; } } };
+    const p = page(undefined, undefined, nav); const before = asks;
+    p.save(1, 'a'); await wait(30); p.save(2, 'b'); await wait(30);
+    return before === 0 && asks === 1 && p.win.logged.length === 1 && p.win.logged[0].includes('will keep');
+  },
+  async 'a browser that already keeps them is not asked again'() {
+    let asks = 0;
+    const p = page(undefined, undefined, { storage: { persisted: async () => true, persist: async () => { asks++; return true; } } });
+    p.save(1, 'a'); await wait(30);
+    return asks === 0 && p.win.logged[0].includes('will keep');
+  },
+  async 'Firefox is never asked, a refusal and a failure change nothing'() {
+    let asks = 0;
+    const st = { persisted: async () => false, persist: async () => { asks++; throw new Error('no'); } };
+    const failing = page(undefined, undefined, { storage: st }); failing.save(1, 'a'); await wait(30);
+    const none = page(); none.save(1, 'a'); await wait(30);
+    const fox = page(undefined, undefined, { storage: st }); fox.win.mozInnerScreenX = 0; fox.save(1, 'a'); await wait(30);
+    return asks === 1 && [failing, none, fox].every((p) => String(p.said) === '1,true,' && p.text() === 'a');
+  },
+  async 'a refused save asks for nothing'() {
+    let asks = 0;
+    const p = page((k) => (k === 'end' ? 'QuotaExceededError' : ''), undefined, { storage: { persisted: async () => false, persist: async () => { asks++; return true; } } });
+    p.save(1, 'a'); await wait(30);
+    return asks === 0;
+  },
   async 'a deleted save stays deleted'() {
     const p = page(); p.save(1, 'x'); await wait(30); p.win.cowirSaves.forget(PATH); await wait(600);
     return p.text() === null;
@@ -93,11 +122,15 @@ const cases = {
 };
 
 if (process.argv[2] === '--selftest') {
-  let bad = 0;
+  let bad = 0, threw = '';
+  const caught = (e) => { threw = threw || String((e && e.message) || e); };
+  process.on('uncaughtException', caught).on('unhandledRejection', caught);  // the store's own timers and promises
   for (const [name, run] of Object.entries(cases)) {
-    const ok = await run();
-    if (!ok) bad++;
-    console.log(`  ${ok ? 'ok   ' : 'FAIL '} ${name}`);
+    threw = '';
+    const ok = await run().catch((e) => { caught(e); return false; });
+    await wait(0);  // a late rejection belongs to this case, not the next
+    if (!ok || threw) bad++;
+    console.log(`  ${ok && !threw ? 'ok   ' : 'FAIL '} ${name}${threw ? ` (threw: ${threw})` : ''}`);
   }
   console.log(`[web-save-store] ${Object.keys(cases).length - bad} ok / ${bad} FAIL`);
   process.exit(bad ? 1 : 0);

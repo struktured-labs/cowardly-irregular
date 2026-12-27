@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 cd @REPO@
+## The sweep's scope is the chain's, never the suite's: exported, it reached the test that runs pre_ready_guards.sh and red .936's second gate.
+unset PRE_READY_PATHS PRE_READY_BASE
 {
   echo "authored: @AUTHORED@"
   ec=0

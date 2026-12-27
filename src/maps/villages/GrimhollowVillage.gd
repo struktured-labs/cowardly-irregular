@@ -399,6 +399,7 @@ func _place_masterite_arbiter() -> void:
 
 
 ## Ambient walkers: their lines are derived from this map's ground (BaseVillage._walker_runs).
+## No "hours" here on purpose: every other village's children are in bed by night, Grimhollow's two never sleep.
 func _get_ambient_walkers() -> Array:
 	return [
 		{"name": "Lamplighter Nell", "archetype": "old_woman", "line": "I light them, the fog eats them, I light them again. Steady work."},

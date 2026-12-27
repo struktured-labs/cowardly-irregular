@@ -218,3 +218,21 @@ func test_frost_turtle_makes_glacius_reach_for_frost_armor() -> void:
 	assert_gt(with_intent, without + MIN_SHARE_GAIN,
 		"Frost Turtle must raise Frost Armor's share of Glacius's turns (%.3f vs %.3f without)" % [with_intent, without])
 	assert_lt(with_intent, without * CAP_CEILING, "and by no more than the 1.5x cap allows (%.3f vs %.3f)" % [with_intent, without])
+
+
+## Every authored bias is 1.5 or less, so the code's own cap on the gate never showed: raised to 2.0 it left this file green (cowir-adhoc, 2026-12-24).
+func test_the_gate_holds_its_cap_against_a_bias_past_it() -> void:
+	var live := get_node("/root/BossDialogue")
+	assert_false(live.intent_bias("glacius", "frost_turtle").is_empty(), "CONTROL: the intent is authored, and the table is loaded")
+	var turtle: Dictionary = {}
+	for it in (live._data["glacius"] as Dictionary)["scripted_intents"]:
+		if str(it.get("id", "")) == "frost_turtle":
+			turtle = it
+	var was: Dictionary = turtle["bias"]
+	turtle["bias"] = {"frost_armor": 3.0}
+	var seen: float = float(live.intent_bias("glacius", "frost_turtle").get("frost_armor", 0.0))
+	var without := _share_of_all("glacius", "", "frost_armor")
+	var with_intent := _share_of_all("glacius", "frost_turtle", "frost_armor")
+	turtle["bias"] = was
+	assert_eq(seen, 3.0, "CONTROL: the ladder is handed the bias past the cap")
+	assert_between(with_intent, without * 1.3, without * CAP_CEILING, "three times the favour, and still 1.5x the turns (%.3f vs %.3f)" % [with_intent, without])

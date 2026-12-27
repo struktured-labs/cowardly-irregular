@@ -161,12 +161,24 @@ func _refresh_indicator_for_pad() -> void:
 		_indicator.text = _indicator_text()
 
 
-## "<advance> Warp" appears once another crystal is attuned somewhere else.
-func _indicator_text() -> String:
+func _others_attuned() -> int:
 	var others: int = 0
 	for map_id in GameState.activated_crystals:
 		if map_id != _current_map_id():
 			others += 1
+	return others
+
+
+## A TV remote has no R: the field menu offers Warp while this is true.
+func can_warp() -> bool:
+	return _player_in_zone and _others_attuned() > 0
+
+
+## "<advance> Warp" appears once another crystal is attuned somewhere else.
+func _indicator_text() -> String:
+	var others := _others_attuned()
+	if others > 0 and KeyLabel.remote_only():
+		return "%s Save · %s for the menu: Warp" % [KeyLabel.first_key("ui_accept", "OK"), KeyLabel.first_key("ui_cancel", "Back")]
 	return "%s Save · %s Warp" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("battle_advance")] if others > 0 else "%s Save" % InputProfileManager.hint_for_action("ui_accept")
 
 
@@ -217,24 +229,27 @@ func _input(event: InputEvent) -> void:
 		save_requested.emit()
 		get_viewport().set_input_as_handled()
 		_show_save_confirmation()
-	elif _player_in_zone and not _is_saving and event.is_action_pressed("battle_advance"):
-		# Debounce: RB button + RT axis 5 both fire on one squeeze; a drifting trigger would open FastTravelMenu twice on top of itself.
-		var now_ms := Time.get_ticks_msec()
-		if now_ms - _last_fasttrav_ms < 200:
-			return
-		_last_fasttrav_ms = now_ms
-		if _open_fast_travel():
-			get_viewport().set_input_as_handled()
+	# A pad's R warps when it is let go, through GameLoop: pressed with L it is Auto-Heal.
+	elif event.is_action_pressed("battle_advance") and not event is InputEventJoypadButton and warp_from_here():
+		get_viewport().set_input_as_handled()
+
+
+## Opens the warp menu if the player stands at this crystal and has somewhere to go.
+func warp_from_here() -> bool:
+	if not _player_in_zone or _is_saving or not is_inside_tree() or InputLockManager.is_locked() or TutorialHint.is_any_active():
+		return false
+	# Debounce: a drifting trigger would open FastTravelMenu twice on top of itself.
+	var now_ms := Time.get_ticks_msec()
+	if now_ms - _last_fasttrav_ms < 200:
+		return false
+	_last_fasttrav_ms = now_ms
+	return _open_fast_travel()
 
 
 ## R at an attuned crystal opens the warp menu. battle_advance is battle-only
 ## elsewhere, so the binding is free in exploration context.
 func _open_fast_travel() -> bool:
-	var others: int = 0
-	for map_id in GameState.activated_crystals:
-		if map_id != _current_map_id():
-			others += 1
-	if others == 0:
+	if _others_attuned() == 0:
 		return false
 
 	var player_node = get_tree().get_first_node_in_group("player")

@@ -31,6 +31,9 @@ static func is_open(tree: SceneTree) -> bool:
 
 func refresh_caption() -> void:
 	if close_btn != null and is_instance_valid(close_btn):
+		if RealPads.touch_only():
+			close_btn.text = "✕ Close"  # a phone taps it and has no stick to click
+			return
 		var action := "ui_cancel" if KeyLabel.remote_only() else "battle_open_log"
 		close_btn.text = "✕ Close (%s)" % (KeyLabel.first_key(action, "Back") if KeyLabel.remote_only() else InputProfileManager.hint_for_action(action))
 

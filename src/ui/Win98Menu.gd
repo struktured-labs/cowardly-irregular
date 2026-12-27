@@ -20,6 +20,12 @@ signal queue_changed(count: int, max_size: int)
 signal auto_hold_editor_requested(combatant: Variant)
 ## A row that is not a queued action (the battle Formation cycle). The menu and any real queue stay.
 signal turnless_row_activated(item_id: String, item_data: Variant)
+## Root only: who the cursor's row would land on, as [{who, side, pos}]; empty once nothing is aimed at.
+signal targets_hovered(aims: Array)
+## Root only: row -> that list. The battle supplies it; a shop has none.
+var aim_of_row: Callable
+var _last_aim: Array = []
+var _aimed_by: Win98Menu = null
 
 
 ## Get currently selected item ID (for hold detection)
@@ -380,7 +386,7 @@ func _exit_tree() -> void:
 	if parent_menu == null:
 		var label := _find_hint_label()
 		if label != null:
-			label.text = hint_text()
+			label.text = idle_hint_text()
 
 
 func _setup_timers() -> void:
@@ -421,8 +427,68 @@ func _add_target_highlight_to_parent() -> void:
 		get_parent().add_child(_target_highlight)
 
 
+func _announce_aim(aims: Array) -> void:
+	var root := _get_root_menu()
+	root._aimed_by = self if not aims.is_empty() else null
+	var who: Array = aims.map(func(a): return a["who"])
+	if who == root._last_aim:
+		return
+	root._last_aim = who
+	root.targets_hovered.emit(aims)
+
+
+func _aims_of(item: Dictionary) -> Array:
+	var root := _get_root_menu()
+	return root.aim_of_row.call(item) if root.aim_of_row.is_valid() else []
+
+
+## The row that takes everyone (battle's one-or-all spells), or -1.
+func _everyone_index() -> int:
+	for i in menu_items.size():
+		var data = menu_items[i].get("data", null)
+		if data is Dictionary and bool(data.get("target_all", false)):
+			return i
+	return -1
+
+
+## Left/Right flips One and All here. Not where those directions already have a job: a remote's Right, or the Left/Right Confirm setting.
+func _can_flip() -> bool:
+	return battle_mode and _everyone_index() >= 0 and menu_items.size() > 1 and not _left_right_confirm_enabled() and not remote_only()
+
+
+var _one_index: int = -1
+
+
+func _flip_one_and_all() -> void:
+	var all := _everyone_index()
+	if selected_index != all:
+		_one_index = selected_index
+		selected_index = all
+	else:
+		selected_index = _one_index if _one_index >= 0 and _one_index < menu_items.size() and _one_index != all else _opening_index()
+	SoundManager.play_ui("menu_aim_all" if selected_index == all else "menu_aim_one")
+	_update_selection()
+
+
+## One more frame of the same shape around every other target.
+func _frame_everyone(spots: Array) -> void:
+	_build_target_highlight_box(spots[0])
+	var frame: Node = _target_highlight.duplicate(0)
+	for spot in spots.slice(1):
+		var more: Control = frame.duplicate(0)
+		more.visible = true
+		more.modulate = Color.WHITE
+		more.position = spot - spots[0]
+		_target_highlight.add_child(more)
+	frame.free()
+	_target_highlight.visible = true
+	_set_chain_dim(true)
+
+
 func _update_target_highlight() -> void:
 	"""Update target highlight rectangle around selected target"""
+	if not (submenu and is_instance_valid(submenu)):
+		_announce_aim(_aims_of(menu_items[selected_index]) if selected_index >= 0 and selected_index < menu_items.size() else [])
 	if not _target_highlight or not is_instance_valid(_target_highlight):
 		return
 
@@ -439,6 +505,13 @@ func _update_target_highlight() -> void:
 	var target_pos = Vector2.ZERO
 	if item_data is Dictionary and item_data.has("target_pos"):
 		target_pos = item_data.get("target_pos", Vector2.ZERO)
+
+	if item_data is Dictionary and bool(item_data.get("target_all", false)):
+		var spots: Array = _aims_of(item).map(func(a): return a["pos"]).filter(func(p): return p != Vector2.ZERO)
+		if not spots.is_empty():
+			_pending_target_pos = spots[0]
+			_frame_everyone(spots)
+			return
 
 	if target_pos == Vector2.ZERO:
 		_target_highlight.visible = false
@@ -546,7 +619,8 @@ func _update_tooltip() -> void:
 	if selected_index >= 0 and selected_index < menu_items.size():
 		tooltip_text = menu_items[selected_index].get("tooltip", "")
 
-	if tooltip_text == "":
+	_parent_tooltip_gives_way(tooltip_text != "")
+	if tooltip_text == "" or _rows_over_description:
 		if _tooltip_label and is_instance_valid(_tooltip_label):
 			_tooltip_label.visible = false
 		return
@@ -574,6 +648,15 @@ func _update_tooltip() -> void:
 	_tooltip_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_tooltip_label.position = Vector2(position.x, position.y + size.y + 4)
 	_tooltip_label.size = Vector2(maxi(int(size.x), 160), 0)  # height fits the wrapped text
+
+
+## One description at a time: "Everyone at once" stood half over the spell's own line. The parent's comes back when this one goes.
+func _parent_tooltip_gives_way(mine: bool) -> void:
+	if not battle_mode or parent_menu == null or not is_instance_valid(parent_menu):
+		return
+	var theirs = parent_menu._tooltip_label
+	if theirs != null and is_instance_valid(theirs):
+		theirs.visible = not mine and theirs.text != "" and not parent_menu._zoomed
 
 
 ## The menu's own panel colours behind the description, so it reads over any battlefield.
@@ -847,6 +930,9 @@ func _opening_index() -> int:
 		## confirm through the first menu autobattled (demo playthrough 2026-11-03). Still reachable by moving.
 		if bool(item.get("skip_default", false)):
 			continue
+		var data = item.get("data", null)
+		if data is Dictionary and bool(data.get("target_all", false)):
+			continue  # a one-or-all spell opens on one target
 		if not have_fallback:
 			fallback = i
 			have_fallback = true
@@ -915,6 +1001,9 @@ func _menu_has_icons() -> bool:
 
 ## Height kept free under a floored list for its description box (the tallest row tooltip at this width + the gap); 0 with no tooltips.
 var _description_room: int = 0
+const MIN_COMMAND_ROWS := 4
+## The room under this menu went to its rows, so no description is drawn over the hero choosing.
+var _rows_over_description: bool = false
 
 
 func _description_room_for(menu_w: int) -> int:
@@ -1094,6 +1183,7 @@ func _build_menu() -> void:
 		viewport_height = int(get_viewport_rect().size.y)
 	var room_for_rows = viewport_height - MENU_SCREEN_MARGIN * 2 - chrome_height
 	## A floored chain (battle: the hint bar) caps its rows to the band above the floor, so a long list scrolls there and never overruns it.
+	_rows_over_description = false
 	_description_room = _description_room_for(menu_width) if screen_floor_y > 0.0 else 0
 	if screen_floor_y > 0.0:
 		room_for_rows = int(screen_floor_y) - MENU_SCREEN_MARGIN * 2 - chrome_height - _description_room
@@ -1106,6 +1196,11 @@ func _build_menu() -> void:
 		var bottom_limit: int = int(viewport_height) - bottom_clearance
 		## The clamp keeps the description's room above the floor; budget it here too, or the clamp lifts the rows back over the actor (200% Spread, Mira).
 		room_for_rows = bottom_limit - anchor_y - chrome_height - _description_room
+		## Above a front-rank hero at 200% the description's room left the command menu ONE row, so Defer was never seen. Rows come first there.
+		if is_root_menu and battle_mode and room_for_rows < MIN_COMMAND_ROWS * _line_row_height() and _description_room > 0:
+			room_for_rows += _description_room
+			_description_room = 0
+			_rows_over_description = true
 	var all_rows_px := _row_top(menu_items.size())
 	_max_visible_rows = 0  # fits; no scrolling
 	_window_px = all_rows_px
@@ -1149,9 +1244,11 @@ func _build_menu() -> void:
 	items_container.name = "Items"
 	items_container.position = Vector2(ROW_OVERHANG, 0)
 	_items_base_y = 0.0
-	_scroll_offset = 0
+	## A capped command menu opens on the row the cursor opens on: at 200% Auto and Trust took two of its four rows and Defer was under the edge.
+	_scroll_offset = selected_index if is_root_menu and battle_mode and _max_visible_rows > 0 else 0
 	items_container.add_theme_constant_override("separation", 0)
 	item_clip.add_child(items_container)
+	_add_more_marks(menu_panel, menu_width, menu_height)
 
 	# Create menu items
 	for i in range(menu_items.size()):
@@ -1578,6 +1675,30 @@ func _auto_expand_submenu() -> void:
 
 
 ## Keep the selected row inside the capped window. No-op when the menu fits (_max_visible_rows 0).
+## A capped list says so: an arrowhead in the frame, up or down, while rows are out of sight. Without one Defer could be under the edge unseen.
+func _add_more_marks(panel: Control, menu_w: int, menu_h: int) -> void:
+	if _max_visible_rows <= 0:
+		return
+	var tall := float(MENU_PADDING + TILE_SIZE)
+	var mid := menu_w / 2.0
+	for down in [false, true]:
+		var base: float = menu_h - tall if down else tall
+		var tip: float = float(menu_h) if down else 0.0
+		var mark := Polygon2D.new()
+		mark.name = "MoreBelow" if down else "MoreAbove"
+		mark.polygon = PackedVector2Array([Vector2(mid - tall * 1.5, base), Vector2(mid + tall * 1.5, base), Vector2(mid, tip)])
+		mark.color = style.get("cursor", Color(1.0, 1.0, 0.3))
+		mark.visible = false
+		panel.add_child(mark)
+
+
+func _show_more_marks() -> void:
+	for pair in [["MoreAbove", _scroll_offset > 0], ["MoreBelow", _scroll_offset + _max_visible_rows < menu_items.size()]]:
+		var mark := find_child(pair[0], true, false) as Polygon2D
+		if mark:
+			mark.visible = pair[1]
+
+
 func _scroll_selection_into_view(container: VBoxContainer) -> void:
 	if _max_visible_rows <= 0:
 		return
@@ -1595,6 +1716,7 @@ func _scroll_selection_into_view(container: VBoxContainer) -> void:
 	var clip := container.get_parent() as Control
 	if clip:
 		clip.size.y = float(_row_top(_scroll_offset + _max_visible_rows) - _row_top(_scroll_offset))
+	_show_more_marks()
 
 
 func _get_items_container() -> VBoxContainer:
@@ -1768,7 +1890,7 @@ func _open_submenu(parent_index: int, item: Dictionary) -> void:
 	submenu.expand_left = expand_left
 	submenu.expand_up = expand_up
 	submenu.z_index = z_index + 1
-	submenu._names_whole = str(item.get("id", "")) == "ability_menu"
+	submenu._names_whole = str(item.get("id", "")) == "ability_menu" or RealPads.touch_only()  # a phone's larger text cut "Slime (34 HP) ~15…"
 	_opening_items = submenu_items if submenu_items is Array else []
 	submenu._width_cap = _submenu_width_cap(submenu._names_whole)
 	submenu.screen_floor_y = screen_floor_y
@@ -1795,6 +1917,9 @@ func _open_submenu(parent_index: int, item: Dictionary) -> void:
 	if root._submenu_memory.has(item_id):
 		var remembered_item = root._submenu_memory[item_id]
 		submenu.set_command_memory(remembered_item, root._submenu_memory)
+
+	if submenu._everyone_index() >= 0:
+		_update_hint_bar()
 
 	# Animate slide and fade in - multiply by time_scale for consistent speed
 	var tween = create_tween()
@@ -1894,6 +2019,11 @@ func force_close() -> void:
 func _cleanup_target_highlight() -> void:
 	"""Remove target highlight from scene"""
 	_set_chain_dim(false)
+	var root := _get_root_menu()
+	if root._aimed_by == self:
+		_announce_aim([])
+	if parent_menu and _everyone_index() >= 0:
+		root._update_hint_bar.call_deferred()
 	if _target_pulse_tween and _target_pulse_tween.is_valid():
 		_target_pulse_tween.kill()
 	_target_pulse_tween = null
@@ -1906,6 +2036,7 @@ func _cleanup_tooltip() -> void:
 	"""Remove tooltip label from scene"""
 	_zoomed = false  # every caller is a teardown; a latched zoom would rebuild the card on the next refresh
 	_free_zoom_card()
+	_parent_tooltip_gives_way(false)
 	if _tooltip_label and is_instance_valid(_tooltip_label):
 		_tooltip_label.queue_free()
 		_tooltip_label = null
@@ -1940,11 +2071,30 @@ func _is_autobattle_row(item: Dictionary) -> bool:
 ## Rows that hand the turn to the script (Auto: this turn, Trust: every turn). Never a queue slot (struktured 2026-11-12).
 const HANDS_TURN_ACTIONS := ["autobattle", "trust_toggle"]
 ## The `data.action` words a personal queue may hold. A NEW word is in neither list, so it cannot be queued until it is classified.
-const QUEUEABLE_ACTIONS := ["attack", "address"]
+const QUEUEABLE_ACTIONS := ["attack"]
+## Rows that ARE the turn. Queued they showed a "?" card and the commit dropped them, so an Advance ending in Defer took
+## full damage (struktured 2026-12-24). Row id or `data.action` -> what the refusal says.
+const WHOLE_TURN_ROWS := {"defer": "Defer can't be queued", "address": "Address can't be queued: it takes the whole turn"}
 const HANDS_TURN_REASON := "Clear the queue first: the script picks the whole turn"
 
 
-## What a command row IS to the queue: submenu / turnless / commits_alone / hands_turn / action / unclassified.
+static func _whole_turn_reason(item: Dictionary) -> String:
+	var data = item.get("data", null)
+	var word := str((data as Dictionary).get("action", "")) if data is Dictionary else ""
+	return str(WHOLE_TURN_ROWS.get(word, WHOLE_TURN_ROWS.get(str(item.get("id", "")), "")))
+
+
+## Nothing is added and no turn is spent: a press meant for the row above must not throw the turn away.
+func _refuse_whole_turn(reason: String) -> void:
+	SoundManager.play_advance_state("advance_queue_full")
+	_get_root_menu()._shake_queue_readout()
+	var label := _find_hint_label()
+	if label:
+		label.text = reason
+		_hint_showing_reason = true
+
+
+## What a command row IS to the queue: submenu / turnless / commits_alone / hands_turn / whole_turn / action / unclassified.
 static func row_kind(item: Dictionary) -> String:
 	if item.has("submenu"):
 		return "submenu"
@@ -1956,6 +2106,8 @@ static func row_kind(item: Dictionary) -> String:
 	var word := str((data as Dictionary).get("action", "")) if data is Dictionary else ""
 	if word in HANDS_TURN_ACTIONS:
 		return "hands_turn"
+	if _whole_turn_reason(item) != "":
+		return "whole_turn"
 	return "action" if (word == "" or word in QUEUEABLE_ACTIONS) else "unclassified"
 
 
@@ -2052,6 +2204,10 @@ func _handle_advance_input() -> void:
 		_advance_solo_commit(current_item)
 		return
 
+	if row_kind(current_item) == "whole_turn":
+		_refuse_whole_turn(_whole_turn_reason(current_item))
+		return
+
 	# Auto and Trust can't advance — pressing Advance on one does what Confirm does.
 	if row_kind(current_item) == "hands_turn":
 		if _row_unavailable(current_item):
@@ -2126,7 +2282,53 @@ func _confirm_turn_with_queue() -> void:
 		root._close_entire_tree()
 
 
+## The remote's Advance, as a row: on, OK queues what it is on; with anything queued, the row sends exactly that. (struktured 2026-12-25)
+const ADVANCE_ROW := "advance_row"
+const ADVANCE_ROW_OFF := "Advance: several actions"
+var _queueing: bool = false
+
+
+func _advance_row_label() -> String:
+	var n := _queued_actions.size()
+	if n > 0:
+		return "Send %d action%s" % [n, "" if n == 1 else "s"]
+	return "Advance: now pick one" if _queueing else ADVANCE_ROW_OFF
+
+
+func _sync_advance_row() -> void:
+	var root := _get_root_menu()
+	root.rename_item(ADVANCE_ROW, root._advance_row_label())
+
+
+func _press_advance_row() -> void:
+	if _queued_actions.size() > 0:
+		_commit_queue_exactly()
+		return
+	_play_select_sound()
+	_queueing = not _queueing
+	_sync_advance_row()
+	_update_hint_bar()
+
+
+## OK while queueing: add it, then stand on Send, so OK again ends the turn.
+func _queue_and_stand_on_send(item: Dictionary) -> void:
+	var root := _get_root_menu()
+	var had: int = root._queued_actions.size()
+	_queue_current_action(item)
+	if root._queued_actions.size() == had:
+		return
+	for i in root.menu_items.size():
+		if str(root.menu_items[i].get("id", "")) == ADVANCE_ROW:
+			root.selected_index = i
+	if self != root:
+		_close_submenu_to_root()
+	root._update_selection()
+
+
 func _activate_turnless(item: Dictionary) -> void:
+	if str(item.get("id", "")) == ADVANCE_ROW:
+		_get_root_menu()._press_advance_row()
+		return
 	_play_select_sound()
 	_get_root_menu().turnless_row_activated.emit(str(item.get("id", "")), item.get("data", null))
 
@@ -2253,6 +2455,7 @@ func _cancel_all_queued() -> void:
 ## row's `disabled` flag live — `_row_unavailable`/`_step_selection`/`_opening_index` all read it
 ## straight off menu_items, so this is the one place that needs to touch it.
 func _sync_auto_row_disabled() -> void:
+	_sync_advance_row()
 	var disabled: bool = _queued_actions.size() > 0
 	var found := false
 	var on_one := false
@@ -2370,12 +2573,21 @@ func _submit_actions() -> void:
 		_reject_selection({"reject_reason": HANDS_TURN_REASON})
 		return
 
+	# With a queue held it used to send the queue and drop the Defer: asked to defend, attacked at full (cowir-battle).
+	if row_kind(current_item) == "whole_turn" and root._queued_actions.size() > 0:
+		_refuse_whole_turn("Clear the queue first: %s takes the last one off" % ("Back" if remote_only() else InputProfileManager.hint_for_action("battle_defer")))
+		return
+
 	if bool(current_item.get("commits_alone", false)) and root._queued_actions.size() > 0:
 		_reject_selection({"reject_reason": "That move uses the whole party — clear this queue first"})
 		return
 
 	if current_item.has("submenu"):
 		# Can't submit a submenu item directly
+		return
+
+	if root._queueing and row_kind(current_item) == "action":
+		_queue_and_stand_on_send(current_item)
 		return
 
 	# Build final action list from root's queue
@@ -2412,8 +2624,7 @@ func get_queue_count() -> int:
 	return _queued_actions.size()
 
 
-## Queued actions that actually cost AP. A defer is queueable and free, so the count and the
-## bill are two numbers; asks BattleManager rather than restating which types are free.
+## Queued actions that actually cost AP; asks BattleManager rather than restating which types are free.
 func get_queue_billable_count() -> int:
 	return BattleManager.billable_actions(_queued_actions)
 
@@ -2427,6 +2638,14 @@ func set_max_queue_size(max_size: int) -> void:
 func set_queue_budget(budget: Dictionary, cost_fn: Callable) -> void:
 	_queue_budget = budget
 	_queue_cost_fn = cost_fn
+
+
+## Whether a press on Advance would take one more action now: a battle menu is open and its queue has room.
+static func advance_has_room(tree: SceneTree) -> bool:
+	for m in tree.get_nodes_in_group("win98_menus"):
+		if m is Win98Menu and m.battle_mode and m.is_root_menu and m.is_visible_in_tree() and not m.is_queued_for_deletion():
+			return m._queued_actions.size() < m._max_queue_size
+	return false
 
 
 ## "" if the queue plus this action fits the budget, else the reason to show. MP is walked IN ORDER,
@@ -2589,6 +2808,13 @@ static func remote_only() -> bool:
 const REMOTE_ADVANCE := "Right"
 
 
+## The bar while no menu is open. Back already takes the turn over from Auto, but the line named only the menu's buttons.
+static func idle_hint_text() -> String:
+	if remote_only() and BattleManager.player_party.any(func(m): return is_instance_valid(m) and AutobattleSystem.is_autobattle_enabled(m.combatant_name.to_lower().replace(" ", "_"))):
+		return "[%s] Stop Auto and choose for yourself" % KeyLabel.first_key("ui_cancel", "Back")
+	return hint_text()
+
+
 static func hint_text() -> String:
 	if remote_only():
 		return "[%s] Choose  ·  [%s] Advance  ·  [%s] Undo" % [KeyLabel.first_key("ui_accept", "OK"), REMOTE_ADVANCE, KeyLabel.first_key("ui_cancel", "Back")]
@@ -2745,7 +2971,13 @@ func _update_hint_bar() -> void:
 		return
 	var root = _get_root_menu()
 	var n: int = root._queued_actions.size()
-	if n > 0:
+	var front: Win98Menu = root
+	while front.submenu and is_instance_valid(front.submenu) and not front.submenu.is_queued_for_deletion():
+		front = front.submenu
+	if front._can_flip() and not RealPads.touch_only():
+		label.text = "◀ ▶ One / All  ·  %s Choose  ·  %s Queue  ·  %s Back%s" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("battle_advance"),
+			InputProfileManager.hint_for_action("ui_cancel"), "  ·  queued %d/%d" % [n, root._max_queue_size] if n > 0 else ""]
+	elif n > 0:
 		# struktured 2026-09-10: "if you OVER advanced and just want to commit your choices, there
 		# should be one button to do that — otherwise you have to cancel and reselect, its awkward."
 		# The button exists and is HOLD L. It was advertised nowhere, and the row that WAS advertised
@@ -2762,13 +2994,17 @@ func _update_hint_bar() -> void:
 		# HOLD/tap use battle_defer — derived, since a bare letter names one input only; Xbox calls it
 		# LB and PlayStation L1, so the bare letter was right on one family only.
 		var g_l: String = InputProfileManager.hint_for_action("battle_defer")
-		if remote_only():
+		if remote_only() and root._queueing:
+			label.text = "%s Add, or Send  ·  %s Undo  ·  queued %d/%d%s" % [g_ok, g_no, n, root._max_queue_size, " FULL" if n >= root._max_queue_size else ""]
+		elif remote_only():
 			label.text = "%s %s  ·  %s Undo  ·  queued %d/%d%s" % [g_ok, "Commit" if n >= root._max_queue_size else "Add+Commit", g_no, n, root._max_queue_size, " FULL" if n >= root._max_queue_size else ""]
 		elif n >= root._max_queue_size:
 			# FULL (work order 2026-09-14): Confirm now commits exactly the queue, so "Add" would be false.
 			label.text = "%s Commit  ·  tap %s/%s Undo  ·  queued %d/%d FULL" % [g_ok, g_l, g_no, n, root._max_queue_size]
 		else:
 			label.text = "%s Add+Commit  ·  HOLD %s Commit  ·  tap %s/%s Undo  ·  queued %d/%d" % [g_ok, g_l, g_l, g_no, n, root._max_queue_size]
+	elif root._queueing:
+		label.text = "Pick an action: %s queues it  ·  %s Stop" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
 	else:
 		label.text = hint_text()
 
@@ -3040,6 +3276,8 @@ func _input(event: InputEvent) -> void:
 			if submenu and is_instance_valid(submenu):
 				submenu.queue_free()
 				submenu = null
+		elif is_root_menu and _queueing:
+			_press_advance_row()
 		elif is_root_menu and _can_go_back:
 			# At root with no queue - go back to previous player
 			_play_cancel_sound()
@@ -3055,6 +3293,10 @@ func _input(event: InputEvent) -> void:
 
 	elif battle_mode and KeyLabel.remote_pressed(event, KEY_RIGHT):
 		_handle_advance_input()
+		get_viewport().set_input_as_handled()
+
+	elif (nav == "ui_left" or nav == "ui_right") and _can_flip():
+		_flip_one_and_all()
 		get_viewport().set_input_as_handled()
 
 	# Left confirms and Right goes back on a left-expanding menu, swapped if it expands right. Off unless opted in; the press is still consumed.
