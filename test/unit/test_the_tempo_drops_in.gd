@@ -7,8 +7,17 @@ const T := "masterite_tempo_medieval"
 var _d: Node
 
 
+## Counts what is handed on after a run. Untyped on purpose: the real one refuses a freed argument at the call, which only the log shows.
+class DustCounter extends "res://src/cutscene/CutsceneDirector.gd":
+	var handed_on := 0
+	func _let_dust_settle(dust) -> void:
+		handed_on += 1
+		if is_instance_valid(dust):
+			super(dust)
+
+
 func before_each() -> void:
-	_d = load("res://src/cutscene/CutsceneDirector.gd").new()
+	_d = DustCounter.new()
 	add_child_autofree(_d)
 
 
@@ -64,16 +73,20 @@ func test_a_runner_hops_and_kicks_up_dust_then_stands_level() -> void:
 	_d._step_show_figure({"monster": T, "at": [0.68, 0.76], "scale": 2})
 	var spr: AnimatedSprite2D = _d._props[T]
 	var ground: float = spr.offset.y
-	var tops := [0, 0.0]
+	var tops := [0, 0.0, 0.0]
 	var watch := func():
 		tops[0] = maxi(tops[0], 1 if _d._props.has("dust") else 0)
 		tops[1] = maxf(tops[1], ground - spr.offset.y)
+		if _d._props.has("dust"):
+			tops[2] = spr.position.y - _d._props["dust"].position.y
 	get_tree().process_frame.connect(watch)
 	await _d._step_move_figure({"monster": T, "to": [0.3, 0.76], "duration": 0.4, "strides": 3})
 	get_tree().process_frame.disconnect(watch)
-	assert_eq(tops[0], 1, "dust at the feet")
+	assert_eq(tops[0], 1, "dust")
+	assert_between(tops[2], 40.0, 60.0, "at the feet: the sheet leaves 26 rows under them, drawn at twice their size")
 	assert_gt(tops[1], 3.0, "it leaves the ground")
 	assert_almost_eq(spr.offset.y, ground, 0.01, "and stands level when it stops")
+	assert_eq(_d.handed_on, 1, "CONTROL: a run that ends hands its dust on, to settle")
 
 
 func test_a_scene_cut_off_in_the_middle_of_a_run_lets_go() -> void:
@@ -90,6 +103,7 @@ func test_a_scene_cut_off_in_the_middle_of_a_run_lets_go() -> void:
 	for _i in 5:
 		await get_tree().process_frame
 	assert_true(done[0], "the step ends with the figure, not 30 seconds later")
+	assert_eq(_d.handed_on, 0, "dust that is gone is handed to nobody")
 
 
 func test_a_fall_has_no_hops() -> void:

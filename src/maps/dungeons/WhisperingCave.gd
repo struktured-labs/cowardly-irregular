@@ -52,6 +52,7 @@ var _mechanics_layer: DungeonMechanics = null
 
 ## Scene components
 var tile_map: TileMapLayer
+var _deep_rock: DeepRock
 var player: Node2D  # OverworldPlayer
 var camera: Camera2D
 var controller: Node  # OverworldController
@@ -305,6 +306,10 @@ func _setup_scene() -> void:
 	tile_map.tile_set = tile_generator.create_tileset()
 	add_child(tile_map)
 
+	_deep_rock = DeepRock.new()
+	_deep_rock.name = "DeepRock"
+	add_child(_deep_rock)
+
 	# Create transitions container
 	transitions = Node2D.new()
 	transitions.name = "Transitions"
@@ -363,6 +368,8 @@ func _generate_map_for_floor(floor_num: int) -> void:
 	spawn_points["default"] = DragonCave.entrance_spawn_px(map_data, authored, MAP_WIDTH, MAP_HEIGHT, TILE_SIZE, Vector2(12, 14))
 
 	# Setup transitions for this floor
+	if _deep_rock:
+		_deep_rock.rebuild(map_data, Vector2i(MAP_WIDTH, MAP_HEIGHT))
 	_place_torches()
 	if ambience:
 		ambience.rebuild_for_floor(map_data, MAP_WIDTH, MAP_HEIGHT, "cave", 4000 + floor_num)

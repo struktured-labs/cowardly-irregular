@@ -44,6 +44,7 @@ const NOT_A_REWRITER := {
 	"gen_charge_cues.py": "GENERATES the boss-charge gather and break cues from numpy synthesis at 44.1 kHz, the rate the samples are MADE at; no master is its input",
 	"gen_rise_cues.py": "GENERATES the World 1 bosses' six rise cues from numpy synthesis at 44.1 kHz (gen_sequence_beats.SR), the rate the samples are MADE at; no master is its input",
 	"gen_brazier_cues.py": "GENERATES the Fire cave's three brazier cues from numpy synthesis at 44.1 kHz (gen_sequence_beats.SR), the rate the samples are MADE at; no master is its input, and its encode passes no -ar",
+	"gen_aim_cues.py": "GENERATES the one/everyone flip cues at 44.1 kHz from the shipped 44.1 kHz cursor tick; it writes new cues and never rewrites the tick",
 	"gen_bolt_cues.py": "GENERATES the Rogue's crossbow-bolt hit and its crit from numpy synthesis at 44.1 kHz, the rate the samples are MADE at; no master is its input",
 	"gen_royal_spite.py": "GENERATES the Rat King's Royal Spite counter cue from numpy synthesis at 44.1 kHz (gen_sequence_beats.SR), the rate the samples are MADE at; no master is its input, and its encode passes no -ar",
 	"gen_chiptune_sfx.py": "GENERATES; a fixed synthesis rate is the source of truth, not an assumption",
