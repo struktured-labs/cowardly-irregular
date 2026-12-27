@@ -9617,7 +9617,9 @@ func _hide_name_plates_under_menus() -> void:
 			var probe: Control = plate if plate != null else label
 			_lift_name_above_strip(sprite, label, plate, probe)
 			var rect: Rect2 = probe.get_global_transform() * Rect2(Vector2.ZERO, probe.size)
-			var covered := false
+			var pop_in = sprite.get_meta("pop_in_tween") if sprite.has_meta("pop_in_tween") else null
+			## A summon's name grows with it and lay across a neighbour's on the way: "CAVE RAT B" over "CAVE RAT A".
+			var covered: bool = pop_in is Tween and (pop_in as Tween).is_valid()
 			for m in menus:
 				if m is Rect2 and (m as Rect2).intersects(rect):
 					covered = true
@@ -10088,6 +10090,7 @@ func _present_summoned_enemy(enemy: Combatant, monster_type: String, new_idx: in
 	# Spawn animation - pop in with flash (overshoot and settle at the computed size, not 1.0)
 	sprite.scale = Vector2(0.01, 0.01)  # Start nearly invisible (not ZERO to avoid tween issues)
 	var tween = create_tween()
+	sprite.set_meta("pop_in_tween", tween)
 	if bool(enemy.get_meta("cheese_wall", false)):
 		# Stagger the four rats so they scramble into a wall, not a single pop.
 		tween.tween_interval(0.08 * float(int(enemy.get_meta("cheese_wall_index", 0))))
