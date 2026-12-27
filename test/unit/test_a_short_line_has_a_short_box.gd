@@ -2,7 +2,7 @@ extends GutTest
 
 ## At 200% Text Size every talk box was sized for the longest line in the game, about 490 of the screen's 720 lines, so "No." hid the boss who said it (2026-12-26).
 
-const GROWN := [1.25, 1.5, 2.0]
+const SIZES := [0.8, 1.0, 1.25, 1.5, 2.0]
 
 var _saved: float = 1.0
 var _d: Node
@@ -69,7 +69,7 @@ func test_no_authored_line_is_drawn_taller_than_the_smaller_box() -> void:
 		if f.ends_with(".json"):
 			_collect(JSON.parse_string(FileAccess.get_file_as_string("res://data/cutscenes/" + f)), talks)
 	assert_gt(talks.size(), 500, "CONTROL: the talks of every world")
-	for scale in GROWN:
+	for scale in SIZES:
 		GameState.text_size_scale = scale
 		var full: float = _box([]).size.y
 		var cut: Array = []
@@ -86,14 +86,17 @@ func test_no_authored_line_is_drawn_taller_than_the_smaller_box() -> void:
 				_d._text_label.text = line["text"]
 				if float(_d._text_label.get_content_height()) > _d._text_label.size.y:
 					cut.append(line["text"].left(40))
-		assert_gt(smaller, talks.size() / 2, "CONTROL: at %.2f most talks get a smaller box" % scale)
+		if scale > 1.0:
+			assert_gt(smaller, talks.size() / 2, "CONTROL: at %.2f most talks get a smaller box" % scale)
+		else:
+			assert_eq([smaller, full], [0, 150.0], "at %.2f the box is the one it always was" % scale)
 		assert_eq(cut, [], "at %.2f these are drawn taller than their box" % scale)
 
 
 ## An LLM answer arrives after the box was built for a short line; choices and branches open the box anew the same way.
 func test_a_long_answer_after_a_short_line_gets_its_room() -> void:
 	var answer := "You ask what the road is like. I have walked it forty years, and I will tell you what I tell everyone: the road is fine. It is what stands beside the road, and what the road was before it was a road, that you want to keep an eye on."
-	for scale in GROWN:
+	for scale in SIZES:
 		GameState.text_size_scale = scale
 		_d.show_dialogue([{"speaker": "Theron", "text": "Hm.", "theme": "elder"}], true)
 		var before: float = _d._dialogue_box.size.y
