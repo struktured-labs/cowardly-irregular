@@ -1460,6 +1460,9 @@ func _create_worshiper_elowen(NPCScript) -> void:
 		"*whispering* You can pray for embarrassing things here too, you know. No one checks.",
 		"*whispering* Some nights the cave goes quiet. That doesn't comfort me the way people think it should.",
 	]
+	var gs := get_node_or_null("/root/GameState")
+	if gs != null and gs.is_story_flag_set("rat_king_defeated"):
+		elowen.dialogue_lines[-1] = "*whispering* The cave is quiet every night now. I'm told that was you. You're on my list, right after my knees."
 	npcs.add_child(elowen)
 
 
