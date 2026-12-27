@@ -65,6 +65,30 @@ func test_near_the_end_or_without_solos_it_starts_from_the_top() -> void:
 	assert_eq(MusicRhythm.resume_point(MusicRhythm.tracks()[PLAIN], 20.0, 90.0), 0.0, "%s has no solos" % PLAIN)
 
 
+## The ghosts' only solo is their choir, 1:43 into the song.
+func test_a_far_solo_is_brought_near() -> void:
+	var row: Dictionary = MusicRhythm.tracks()["battle_ghost"]
+	var solo: Dictionary = row["solos"][0]
+	var beat := 60.0 / float(row["bpm"])
+	for left in [3.0, 19.0, 60.0]:
+		var at := MusicRhythm.resume_point(row, left, float(row["length_s"]))
+		assert_between(float(solo["start"]) - at, LEAD_IN, LEAD_IN + beat, "left at %.0f, the choir is a lead-in away" % left)
+		var beats := (at - float(row["offset_ms"]) / 1000.0) / beat
+		assert_almost_eq(beats, roundf(beats), 0.01, "%.3f is not on a beat" % at)
+	assert_almost_eq(MusicRhythm.resume_point(row, 85.0, float(row["length_s"])), 85.0, beat + 0.001, "near enough already: it just carries on")
+	assert_almost_eq(MusicRhythm.resume_point(row, 118.0, float(row["length_s"])), 118.0, beat + 0.001, "the choir is over: the fight after it hears the rest, so she doesn't come every time")
+
+
+## The snakes' only solo is 14 s in, with 141 s of song after it: carrying on would keep her away for seven fights.
+func test_a_long_ending_after_the_last_solo_is_not_played_out() -> void:
+	var row: Dictionary = MusicRhythm.tracks()["battle_snake"]
+	var length := float(row["length_s"])
+	for left in [19.0, 60.0, 125.0]:
+		assert_eq(MusicRhythm.resume_point(row, left, length), 0.0, "left at %.0f, more than 30 s from the end: from the top" % left)
+	assert_almost_eq(MusicRhythm.resume_point(row, 140.0, length), 140.0, 60.0 / float(row["bpm"]) + 0.001, "CONTROL: a short ending is played out")
+	assert_almost_eq(MusicRhythm.resume_point(row, 8.0, length), 8.0, 60.0 / float(row["bpm"]) + 0.001, "CONTROL: before the solo it carries on")
+
+
 func _leave_at(track: String, seconds: float) -> void:
 	SoundManager.play_music(track, false, seconds)
 	assert_almost_eq(SoundManager._last_start_position, seconds, 0.01, "CONTROL: %s was seeked" % track)

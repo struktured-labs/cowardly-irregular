@@ -105,6 +105,8 @@ const OUT_OF_SCOPE := {
 	"id": "schema",
 	"name": "UI — the menu row's label (BattleCommandMenu._build_ability_menu_item)",
 	"description": "UI — the row's tooltip, same function",
+	"one_or_all": "consumed BEFORE dispatch — _execute_ability lands the cast through GroupCast.land, which reads it (GroupCast.can_be_either) and hands every executor the shared-out copy; the menu and AutobattleSystem ask the same helper. test_a_spell_can_be_cast_on_one_or_all plays it",
+	"regen_per_turn": "read by GroupCast.regen_per_turn, which the regen arm of _execute_support_ability and the grind's both call; test_regen_per_turn_override_regression pins the call",
 	"animation": "presentation — BattleScene._on_action_executed reads it to pick the cast/attack anim",
 	"type": "schema — it IS the dispatch key; _execute_ability matches on it",
 	"target_type": "consumed BEFORE dispatch, by the menu's row build and by AutobattleSystem",

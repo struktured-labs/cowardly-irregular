@@ -176,3 +176,75 @@ func test_no_idle_frame_runs_off_the_bottom_of_its_frame() -> void:
 	assert_eq(excused, want,
 		"every BOTTOM_EDGE_KNOWN sheet must STILL touch the bottom row: a missing one was fixed (drop it) or the read is broken")
 	assert_eq(offenders, [], "an idle frame runs off the bottom of its frame: %s" % [offenders])
+
+
+## cowir-sprites 2026-12-25: Lockward, the barbarian, the courtier and the Curator were hit with a cut-off foot floating beside them;
+## the cell edge had left the end of the fallen pose in the hit frame. A piece cut flat by a cell edge and loose from the body is that.
+func test_no_frame_carries_a_piece_the_cell_edge_cut_off() -> void:
+	var sheets: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/sprite_manifest.json"))["monster_sheets"]
+	var loose: Array = []
+	var frames := 0
+	for id in sheets:
+		var row: Dictionary = sheets[id]
+		var img := Image.new()
+		if img.load_png_from_buffer(FileAccess.get_file_as_bytes(str(row["path"]))) != OK:
+			continue
+		img.convert(Image.FORMAT_RGBA8)
+		var fw := int(row["frame_width"])
+		for i in range(int(img.get_width() / float(fw))):
+			frames += 1
+			var px := _loose_piece(img.get_region(Rect2i(i * fw, 0, fw, img.get_height())))
+			if px > 0:
+				loose.append("%s frame %d: %d px" % [id, i, px])
+	assert_true(frames > 500, "CONTROL: the frames were read (%d)" % frames)
+	assert_eq(loose, [], "a cut-off piece floats beside the monster (tools/rejoin_cut_frames.py): %s" % str(loose))
+
+
+func test_the_loose_piece_check_tells_a_scrap_from_a_wide_body() -> void:
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	img.fill_rect(Rect2i(10, 10, 30, 50), Color.WHITE)
+	assert_eq(_loose_piece(img), 0, "a whole body has none")
+	img.fill_rect(Rect2i(59, 40, 5, 12), Color.WHITE)
+	assert_eq(_loose_piece(img), 60, "a flat scrap on the edge is one")
+	img.fill_rect(Rect2i(40, 44, 20, 4), Color.WHITE)
+	assert_eq(_loose_piece(img), 0, "joined to the body it is a limb")
+
+
+## Size of a piece with 8 or more rows flat on the left or right cell edge and under a fifth of the frame's pixels; 0 = none.
+func _loose_piece(cell: Image) -> int:
+	var w := cell.get_width()
+	var h := cell.get_height()
+	var data := cell.get_data()
+	var total := -1
+	for x in [0, w - 1]:
+		var y := 0
+		while y < h:
+			var top := y
+			while y < h and data[(y * w + x) * 4 + 3] > 40:
+				y += 1
+			if y - top >= 8:
+				if total < 0:
+					total = 0
+					for o in range(3, data.size(), 4):
+						total += int(data[o] > 40)
+				var size := _flood(data, w, h, Vector2i(x, top))
+				if size * 5 < total:
+					return size
+			y += 1
+	return 0
+
+
+func _flood(data: PackedByteArray, w: int, h: int, from: Vector2i) -> int:
+	var seen := {from: true}
+	var todo: Array[Vector2i] = [from]
+	while not todo.is_empty():
+		var p: Vector2i = todo.pop_back()
+		for dy in [-1, 0, 1]:
+			for dx in [-1, 0, 1]:
+				var q := p + Vector2i(dx, dy)
+				if q.x < 0 or q.y < 0 or q.x >= w or q.y >= h or seen.has(q):
+					continue
+				if data[(q.y * w + q.x) * 4 + 3] > 40:
+					seen[q] = true
+					todo.append(q)
+	return seen.size()

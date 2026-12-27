@@ -109,7 +109,7 @@ func test_both_engines_read_one_cleanse_list() -> void:
 	assert_eq(BattleManager.ESUNA_AILMENTS, LIVE_AILMENTS,
 		"ESUNA_AILMENTS drifted from the ailments this file pins")
 	var src: String = FileAccess.get_file_as_string("res://src/autogrind/HeadlessBattleResolver.gd")
-	assert_true(src.contains("for ailment in BattleManager.ESUNA_AILMENTS"),
+	assert_true(src.contains("GroupCast.ailments_lifted(ability, target, BattleManager.ESUNA_AILMENTS)"),
 		"the grind grew its own cleanse list again")
 	for buff in ["regen", "haste", "barrier", "reflect", "evasion", "invisible"]:
 		assert_false(BattleManager.ESUNA_AILMENTS.has(buff),

@@ -416,6 +416,7 @@ var _block_pushed: Dictionary = {}   ## block_id -> true, permanent once the blo
 var _mirror_state: Dictionary = {}   ## lever_id -> bool, persisted toggle
 var _timed_open_until: Dictionary = {}  ## floor_num -> engine msec the timed gate(s) on that floor stay open; never persisted
 var _timed_freed: Dictionary = {}  ## floor_num -> true once its timed gate was opened from the far side; never persisted
+var _timed_tiles_open: Dictionary = {}  ## floor_num -> true while the plate has its gate tiles down to floor and they still have to go back up
 var _far_side_checked := Vector3i(-1, -1, -1)  ## (x, y, floor) last asked, so the flood runs once per step
 var _timed_gate_beat := Vector2i(-1, 0)  ## (floor, whole seconds left last sounded): the timed gate's audible clock
 
@@ -637,6 +638,7 @@ func _process(_delta: float) -> void:
 	var tile: int = int(_cave.TILE_SIZE)
 	var cell := Vector2i(int(player.position.x) / tile, int(player.position.y) / tile)
 	_free_gate_from_behind(int(_cave.current_floor), cell)
+	_shut_timed_gate(int(_cave.current_floor), player.position)
 	if _char_at(_cave.floor_layouts, int(_cave.current_floor), cell) != SLIDE_ICE_CHAR:
 		return
 	var axis := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
@@ -683,6 +685,29 @@ func _free_gate_from_behind(floor_num: int, cell: Vector2i) -> void:
 		sm.play_ui("passage_grind")
 	Toast.show(_cave, "The gate opens from this side.")
 	rebuild_floor(floor_num)
+
+
+## The clock ran out: the gate is a wall again. It waits while any part of the player's feet is in it, and one opened from behind stays open.
+func _shut_timed_gate(floor_num: int, player_pos: Vector2) -> void:
+	if not bool(_timed_tiles_open.get(floor_num, false)) or int(Time.get_ticks_msec()) < int(_timed_open_until.get(floor_num, 0)):
+		return
+	var cells: Array[Vector2i] = []
+	for tg in scan_timed_gates(_cave.floor_layouts):
+		if int(tg["floor"]) == floor_num:
+			cells.append(tg["cell"])
+	for c in cells:
+		if feet_touch_cell(player_pos, c, int(_cave.TILE_SIZE)):
+			return
+	_timed_tiles_open.erase(floor_num)
+	for c in cells:
+		_cave.tile_map.set_cell(c, 0, _cave._get_atlas_coords_at(_cave._char_to_tile_type(TIMED_GATE_CHAR), c))
+
+
+## True while the player's collision circle, plus a pixel, reaches into `cell`.
+static func feet_touch_cell(player_pos: Vector2, cell: Vector2i, tile: int) -> bool:
+	var feet: Vector2 = player_pos + InteractGeometry.PLAYER_COLLISION_OFFSET
+	var reach: float = InteractGeometry.PLAYER_COLLISION_RADIUS + 1.0
+	return Rect2(feet - Vector2(reach, reach), Vector2(reach, reach) * 2.0).intersects(Rect2(Vector2(cell * tile), Vector2(tile, tile)))
 
 
 func _apply_block_gate_tiles(floor_num: int) -> void:
@@ -823,6 +848,7 @@ func _spawn_timed_plates_and_gates(floor_num: int) -> void:
 			continue
 		if now_ok:
 			_cave.tile_map.set_cell(tg["cell"], 0, floor_atlas)
+			_timed_tiles_open[floor_num] = not freed
 		if freed:
 			continue
 		var ring := TimedGateRing.new()

@@ -9,7 +9,7 @@
     "barbarian": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "64a44d0355541f0ef138f5eaae04854511abbdf7b34733461ad8fcce34b09b96",
+      "battle_sha256": "080a7e43148613f0753e4bbf9fa5865268544bbad75b472c5442df38d5ea1c6b",
       "drawn_facing": "right"
     },
     "blood_wolf_alpha": {
@@ -195,7 +195,7 @@
     "masterite_curator_abstract": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "0a14c88766d85abf21591a408be79ef9233b76230bb95181c2aa95cf2b90191c",
+      "battle_sha256": "be48ab7d81fe40f9bf414ff957ea6a3ca85435202313c91c02fbf1bd7f139878",
       "drawn_facing": "right"
     },
     "masterite_curator_futuristic": {
@@ -315,7 +315,7 @@
     "new_age_retro_hippie": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "f233a70bb34cdf2b36e9a17fe487f4a3a173d1e3055395bf0b561de64bea726e",
+      "battle_sha256": "cf963b3cb68903d1f59d8edbb74b0e094fd6522dfbb36605b63bbe2a9c719f54",
       "drawn_facing": "front"
     },
     "null_entity": {
@@ -327,7 +327,7 @@
     "ogre": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "5225c63a59b2f2e6662b68507c397fe4365e68555786b6f1b5542845a434bc68",
+      "battle_sha256": "9a3fc0c2a2ee1a6199120532bf812c5b7cf6affae92a7573e3b8d854623ed195",
       "drawn_facing": "right"
     },
     "optimization_itself": {
