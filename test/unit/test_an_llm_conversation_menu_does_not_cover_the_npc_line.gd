@@ -3,7 +3,7 @@ extends GutTest
 ## #590 moved story choice menus off the held prompt at 200% Text Size; DynamicConversation built its own menu and never asked.
 ## Drives the real _show_choice_menu over a real held NPCDialogue line, so dropping its placement call reds here.
 
-const LINE := "You want the short version? The mill burned, the miller blamed the river, and the river, as far as anyone can tell, has never once apologised for anything."
+const LINE := "You want the long version? The mill burned, the miller blamed the river, the river blamed nobody, and the elder wrote all of it down in a book that burned with the mill. Since then everyone here has had a version, and every version has a fire, a river and somebody else to blame. I like the fourth."
 const OPTIONS: Array[String] = ["Who actually started the fire?", "Does the miller still live here?", "Tell me about the river.", "What did the elder say about it?", "Farewell."]
 
 var _saved_scale: float = 1.0

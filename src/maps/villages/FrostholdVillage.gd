@@ -357,8 +357,14 @@ func _setup_npcs() -> void:
 		"It's the best one I ever made. Mom says that's not how you judge snowmen.",
 		"Mom is wrong. Not crashing is the whole thing."
 	]
+	var _lumi_post_dragon := [
+		"The ice dragon's gone! My snowman found out first. He was facing that way.",
+		"I made a little Glacius so the mountain won't be lonely. He has his own hat.",
+		"He doesn't guard anything. He's off duty now. I think that's nice.",
+		"Mom says he's blocking the door. So he guards ONE thing."
+	]
 	# In bed by night.
-	_on_shift(false, func(): return _create_npc("Child Lumi", "child", Vector2(13 * TILE_SIZE,6 * TILE_SIZE), _lumi_post if _after_cave_done else _lumi_pre))
+	_on_shift(false, func(): return _create_npc("Child Lumi", "child", Vector2(13 * TILE_SIZE,6 * TILE_SIZE), _lumi_post_dragon if _glacius_down else (_lumi_post if _after_cave_done else _lumi_pre)))
 
 	# Clockkeeper Yara — meltwater_clock giver, on the approach to the Meltwater Clock door at
 	# (15,6.5). Stood at (17,6) until measured: from there she won all three of the ICE CHAPEL's
