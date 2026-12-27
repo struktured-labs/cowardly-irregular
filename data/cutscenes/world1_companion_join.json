@@ -11,6 +11,16 @@
       "duration": 0.4
     },
     {
+      "type": "show_figure",
+      "monster": "prince_snary",
+      "at": [
+        0.777,
+        0.535
+      ],
+      "scale": 1,
+      "appear": 0.4
+    },
+    {
       "type": "narration",
       "lines": [
         "Something small is standing on a rock at the cave mouth, trying very hard to be tall.",

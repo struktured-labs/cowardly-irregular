@@ -5371,6 +5371,20 @@
     "boss": true,
     "spotlight_duel": true,
     "spotlight_pc": "fighter",
+    "cadence": {
+      "signature": "power_strike",
+      "every": 2,
+      "charge_turns": 1,
+      "charge_sfx": "beat_skeleton_knight_windup",
+      "look": {
+        "charge_glow": [1.7, 1.45, 0.8],
+        "charge_palette": "steel",
+        "lean": 16
+      }
+    },
+    "oath": {
+      "patience": 2
+    },
     "signature_ability": "power_strike",
     "signature_sfx": "spotlight_fighter_signature",
     "victory_sfx": "spotlight_fighter_victory",
@@ -5405,7 +5419,7 @@
     ],
     "one_shot": {
       "hp_threshold": 211,
-      "setup_hint": "Defer while his guard is up, and keep your AP. When it drops, Advance with your hardest strike first; a hit can bring the guard back.",
+      "setup_hint": "Defer when he winds up: the blow lands at half. Then, if his guard is down, Advance with your hardest strike first; a hit can bring the guard back.",
       "reward_item": "boss_trophy"
     },
     "dialogue": {
@@ -5480,7 +5494,7 @@
     ],
     "one_shot": {
       "hp_threshold": 515,
-      "setup_hint": "Do not attack. Heal, Pray, and endure. The villager must live to the eighth round.",
+      "setup_hint": "Do not attack. Sanatio, Pray, and endure: be standing when the eighth round begins.",
       "reward_item": "boss_trophy"
     },
     "dialogue": {
@@ -5551,7 +5565,7 @@
     ],
     "one_shot": {
       "hp_threshold": 162,
-      "setup_hint": "Wait for the flank to expose. Steal breaks its guard; Backstab lands the answer. Speed matters more than power.",
+      "setup_hint": "Do not wait. Steal first: that try never misses, and without its key the plate cracks. Then Backstab; every one widens the crack.",
       "reward_item": "boss_trophy"
     },
     "dialogue": {
@@ -5582,7 +5596,7 @@
     "id": "mage_prismatic_construct",
     "music_track": "boss_spotlight_mage_prismatic_construct",
     "name": "Prismatic Construct",
-    "description": "A crystal automaton whose elemental core rotates each round — fire, then ice, then lightning. The Mage must READ which face is showing and cast the opposing element. Logic as correctable reading.",
+    "description": "A crystal automaton whose elemental core rotates each round — fire, then ice, then lightning. The Mage must READ which face is showing and cast the element it shows. Logic as correctable reading.",
     "level": 6,
     "boss": true,
     "spotlight_duel": true,
@@ -5707,7 +5721,7 @@
     ],
     "one_shot": {
       "hp_threshold": 1495,
-      "setup_hint": "Blades will do nothing. Sing to him. Discord loosens his composure; Lullaby lands the truth. Three sways and he yields.",
+      "setup_hint": "Steel is wasted on him. Sing at him: every Lullaby counts, asleep or not, and so does every Discord. Three sways and he yields.",
       "reward_item": "boss_trophy"
     },
     "dialogue": {

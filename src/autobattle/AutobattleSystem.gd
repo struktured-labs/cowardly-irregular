@@ -420,7 +420,7 @@ func _evaluate_grid_condition(combatant: Combatant, condition: Dictionary) -> bo
 			if want_element == "":
 				return false
 			for enemy in _get_enemies_for(combatant):
-				if want_element in enemy.elemental_weaknesses:
+				if enemy.is_weak_to(want_element):
 					return true
 			return false
 
@@ -2522,7 +2522,7 @@ func _get_weakness_target(combatant: Combatant, element: String) -> Combatant:
 	var weak: Array[Combatant] = []
 	var non_immune: Array[Combatant] = []
 	for e in enemies:
-		if element != "" and element in e.elemental_weaknesses:
+		if element != "" and e.is_weak_to(element):
 			weak.append(e)
 		if element == "" or not (element in e.elemental_immunities):
 			non_immune.append(e)
