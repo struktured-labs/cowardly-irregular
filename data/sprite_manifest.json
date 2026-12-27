@@ -1853,9 +1853,9 @@
         }
       },
       "tier": "T1",
-      "source": "gpt-image-1 4-pose contact-sheet anchored to artist goblin reference (tools/regen_monster_artist_style.py). chivalric plate skeleton — Fighter spotlight-duel miniboss (msg 1950) [Tier corrected T2 -> T1 on 2026-12-18 (cowir-sprites): these pixels came from gpt-image-1, and the pipeline rule is that AI output is T1 until the artist redraws or approves it. A sprites lane had already called promoting AI art to T2 a mistake on 2026-07-12.]",
+      "source": "gpt-image-1 4-pose contact-sheet anchored to artist goblin reference (tools/regen_monster_artist_style.py). chivalric plate skeleton — Fighter spotlight-duel miniboss (msg 1950) [Tier corrected T2 -> T1 on 2026-12-18 (cowir-sprites): these pixels came from gpt-image-1, and the pipeline rule is that AI output is T1 until the artist redraws or approves it. A sprites lane had already called promoting AI art to T2 a mistake on 2026-07-12.] [Recut 2026-12-26 (cowir-sprites) from the same raw drawing, no new art: the first cut threw away his dark pixels with the dark backdrop. Backdrop removed only where it touches the edge or fills a gap of 7+ art pixels; each 8x8 raw block became one colour; the ground shadow between his feet is left out.]",
       "drawn_facing": "right",
-      "facing_reviewed": "0fb9c969d80d0e447314bfe60a310a9c66073b967ea626fa948eb278caa5bb1b",
+      "facing_reviewed": "6a9541ad2526d6b9f775e987f74116d6a559e2c7ad330976ab53c91bf114524e",
       "frame_facing": {
         "idle": "rr",
         "attack": "rr",
