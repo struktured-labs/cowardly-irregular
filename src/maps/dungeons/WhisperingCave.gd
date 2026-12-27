@@ -239,7 +239,7 @@ var floor_spawn_points: Dictionary = {
 	4: {"down_stairs": Vector2(6, 10)},
 	5: {"down_stairs": Vector2(8, 10)},
 	6: {"down_stairs": Vector2(11, 16)},
-	7: {}
+	7: {"entrance": Vector2(12, 4)}  # without one the first open cell was the stair, and it carried the party straight back to floor 3
 }
 
 
