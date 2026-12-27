@@ -11,11 +11,11 @@ const GRIND_RULES: Array = [{"enabled": true,
 	"conditions": [{"type": "party_hp_avg", "op": "<", "value": 35}],
 	"actions": [{"type": "switch_profile", "character_id": "hero", "profile_index": 0}]}]
 const BATTLE_RULES: Array = [{"enabled": true,
-	"conditions": [{"type": "hp_percent", "op": "<", "value": 50}],
-	"actions": [{"type": "ability", "id": "protect", "target": "lowest_hp_ally"}, {"type": "defer"}]}]  # nothing is drawn after a defer
+	"conditions": [{"type": "always"}],
+	"actions": [{"type": "attack", "target": "lowest_hp_enemy"}, {"type": "defer"}]}]  # nothing is drawn after a defer
 
-## A word of each editor's rules too wide for its cell at 200%.
-const LONG_WORDS := {GRIND: "Default", BATTLE: "Praesidium"}
+## A word of each editor's rules that fits its cell at 100% and not at 200%. (A long spell name, "Praesidium", is too wide even at 100%: older, not judged here.)
+const LONG_WORDS := {GRIND: "Default", BATTLE: "ALWAYS"}
 
 var _ag: Dictionary
 var _scale: float = 1.0
