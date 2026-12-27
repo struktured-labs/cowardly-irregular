@@ -78,6 +78,13 @@ func test_the_castle_is_named_only_once_it_stands_on_the_map() -> void:
 	assert_string_contains(DialoguePrompts.place_facts(), "Castle Harmonia: right beside the Whispering Cave")
 
 
+func test_scriptura_is_named_once_its_road_is_open() -> void:
+	load("res://test/unit/helpers/fresh_campaign.gd").new().clear()
+	assert_eq(DialoguePrompts.place_facts().contains("Scriptura"), GameState.castle_harmonia_revealed(), "named exactly while the road is open")
+	assert_false(PlaceFacts.text(true, false).contains("Scriptura"))
+	assert_string_contains(PlaceFacts.text(false, true), "Scriptura, the capital: its road starts right outside the village gate")
+
+
 func test_other_worlds_say_nothing_of_this_land() -> void:
 	GameState.current_world = 2
 	assert_eq(DialoguePrompts.place_facts(), "")

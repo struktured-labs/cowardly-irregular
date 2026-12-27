@@ -59,7 +59,7 @@ static func tiles() -> Dictionary:
 
 
 ## "" when the map cannot be read, so a prompt never carries a guess.
-static func text(castle_seen: bool = false) -> String:
+static func text(castle_seen: bool = false, road_open: bool = false) -> String:
 	if _lines.is_empty():
 		var at: Dictionary = tiles()
 		for letter in NAMED:
@@ -71,6 +71,9 @@ static func text(castle_seen: bool = false) -> String:
 	var lines: PackedStringArray = _lines.duplicate()
 	if castle_seen:
 		lines.append("- Castle Harmonia: right beside %s" % NAMED["C"])
+	## The rule is OverworldScene._scriptura_road_is_open's: Theron's castle scene, the first return after the Rat King.
+	if road_open:
+		lines.append("- Scriptura, the capital: its road starts right outside the village gate, and it is a long one")
 	return ("\nTHE LAND, FROM HARMONIA VILLAGE (the village's only gate is on its south side; every road starts there):\n"
 		+ "\n".join(lines) + "\n"
 		+ "Give directions only from this list, and only when asked. Of any other place, say you do not know the way.\n")

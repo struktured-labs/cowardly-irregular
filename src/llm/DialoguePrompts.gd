@@ -447,7 +447,8 @@ static func place_facts() -> String:
 	var gs: Node = tree.root.get_node_or_null("GameState") if tree != null and tree.root != null else null
 	if gs == null or int(gs.get("current_world")) != 1:
 		return ""
-	return PlaceFacts.text(gs.has_method("is_story_flag_set") and PlaceFacts.castle_is_open(gs))
+	return PlaceFacts.text(gs.has_method("is_story_flag_set") and PlaceFacts.castle_is_open(gs),
+		gs.has_method("castle_harmonia_revealed") and gs.castle_harmonia_revealed())
 
 
 ## World 1's milestones, each by the flags the game itself writes (is_story_flag_set reads all four namespaces).
