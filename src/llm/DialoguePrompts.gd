@@ -24,6 +24,8 @@
 class_name DialoguePrompts
 extends RefCounted
 
+const PlaceFacts := preload("res://src/llm/PlaceFacts.gd")
+
 
 # ── Limits ────────────────────────────────────────────────────────────────────
 
@@ -435,7 +437,17 @@ static func _context_blocks(
 		+ _format_events(recent_events, CONTEXT_EVENTS)
 		+ _format_quest_state_voice(quest_state_lines)
 		+ campaign_facts()
+		+ place_facts()
 	)
+
+
+## World 1 only: every AI villager lives there, and the other worlds' maps name no places.
+static func place_facts() -> String:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var gs: Node = tree.root.get_node_or_null("GameState") if tree != null and tree.root != null else null
+	if gs == null or int(gs.get("current_world")) != 1:
+		return ""
+	return PlaceFacts.text(gs.has_method("is_story_flag_set") and PlaceFacts.castle_is_open(gs))
 
 
 ## World 1's milestones, each by the flags the game itself writes (is_story_flag_set reads all four namespaces).
