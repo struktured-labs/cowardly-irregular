@@ -2113,7 +2113,7 @@ const _SINCE_THE_KING := {
 	],
 	"Aria": [
 		"Aria: *stops mid-turn* You came back. People don't, always.",
-		"Aria: Did you see anyone down there? A man with ink on his hands?",
+		"Aria: Did you see anyone down there? A man correcting the walls?",
 		"Aria: No. No, I know. It's a habit, asking.",
 		"Aria: *graceful curtsy* I promised you a dance. Stand there. This one is for coming back.",
 	],
@@ -2200,7 +2200,7 @@ func _setup_npcs() -> void:
 		"Sir Reginald: I once MANUALLY fought every battle. Every. One.",
 		"Sir Reginald: No scripts! No automation! Pure skill!",
 		"Sir Reginald: Took me three months to reach floor 3.",
-		"Sir Reginald: Then the Rat King... *shudders*",
+		"Sir Reginald: Then I ran out of floors, and met the Rat King... *shudders*",
 		"Sir Reginald: He said something before attacking...",
 		"Sir Reginald: 'Your persistence is admirable. But I've EVOLVED.'",
 		"Sir Reginald: *stares into mug* The cave learns, friend. It learns."
