@@ -11168,6 +11168,28 @@ func _intent_ability_bias(combatant: Combatant) -> Dictionary:
 	return boss_dlg.intent_bias(_boss_persona_id(combatant), intent)
 
 
+## Rounds a ward raised by a "<element>_resist" posture stands.
+const POSTURE_WARD_ROUNDS := 2
+
+
+## "Fire. Again. I catalogued this exact flame": the posture was words only, for no boss owns a resist ability. An element already resisted needs no ward.
+func _raise_posture_ward(boss: Combatant, intent_id: String, quiet: bool) -> void:
+	## One ward at a time: a new posture, resisting or not, takes down the ward of the one it replaces (the model may change the first pick).
+	for st in boss.status_effects.duplicate():
+		if str(st).ends_with(Combatant.ELEMENT_WARD_SUFFIX):
+			boss.remove_status(st)
+	if not intent_id.ends_with("_resist"):
+		return
+	var element: String = intent_id.trim_suffix("_resist")
+	var before: float = boss.calculate_elemental_modifier(element)
+	if before <= 0.5:
+		return
+	boss.add_status(element + Combatant.ELEMENT_WARD_SUFFIX, POSTURE_WARD_ROUNDS)
+	if not quiet:
+		battle_log_message.emit("[color=cyan]%s wards against %s: %s for %d rounds.[/color]" % [boss.combatant_name, element,
+			"no longer a weakness" if element in boss.elemental_weaknesses else "half damage", POSTURE_WARD_ROUNDS])
+
+
 func _update_boss_dialogue_phase(combatant: Combatant, quiet: bool = false) -> void:
 	var boss_dlg = get_node_or_null("/root/BossDialogue")
 	if boss_dlg == null:
@@ -11201,6 +11223,7 @@ func _update_boss_dialogue_phase(combatant: Combatant, quiet: bool = false) -> v
 	var intent_id: String = pick.get("intent_id", "")
 	if intent_id != "":
 		combatant.set_meta("llm_intent", intent_id)
+		_raise_posture_ward(combatant, intent_id, quiet)
 	## The grind asks for the posture alone: no taunt, no log line, and never the model (headless never calls it).
 	if quiet:
 		return
@@ -11323,6 +11346,7 @@ func _refine_boss_intent_async(
 	combatant.set_meta("llm_intent", refined_id)
 	if refined_id == current_id:
 		return
+	_raise_posture_ward(combatant, refined_id, false)
 	var refined_taunt: String = str(refined.get("taunt_line", ""))
 	if refined_taunt.is_empty():
 		return
