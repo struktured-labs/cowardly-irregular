@@ -204,6 +204,8 @@ func compose_async(domain: String, prompt_text: String, character_id: String = "
 		## never gets the guard the deep check then demands, and the rule is dropped.
 		for note in _normalise_autobattle_shapes(v["rules"], kit_context):
 			repair_notes.append(note)
+		for note in _narrow_moves_that_hit_one(v["rules"]):
+			repair_notes.append(note)
 
 	if domain == DOMAIN_AUTOBATTLE and bool(kit_context.get("resolved", false)):
 		for note in _supply_missing_mp_guards(v["rules"], kit_context):
@@ -1275,6 +1277,35 @@ func _aim_untargeted_abilities(rules: Array) -> Array[String]:
 				continue
 			a["target"] = aim
 			notes.append("Aimed '%s' at %s — it had no target, and an untargeted ability is sent at the enemy." % [AbilityIcons.name_of(aid), aim])
+	return notes
+
+
+## "Attack, All Enemies" reads as everyone and lands on one: the engine sends it at the lowest-HP foe, so the rule says that and the player is told.
+func _narrow_moves_that_hit_one(rules: Array) -> Array[String]:
+	const EVERYONE := "all_enemies"
+	const ONE := "lowest_hp_enemy"
+	var notes: Array[String] = []
+	var abs_sys = get_node_or_null("/root/AutobattleSystem")
+	var js = get_node_or_null("/root/JobSystem")
+	if abs_sys == null or js == null:
+		return notes
+	for rule in rules:
+		if typeof(rule) != TYPE_DICTIONARY:
+			continue
+		for a in rule.get("actions", []):
+			if typeof(a) != TYPE_DICTIONARY or str(a.get("target", "")) != EVERYONE:
+				continue
+			var move: String = str(abs_sys.ACTION_TYPES["attack"])
+			if str(a.get("type", "")) == "ability":
+				var aid: String = str(a.get("id", ""))
+				var ability: Dictionary = js.get_ability(aid)
+				if str(ability.get("target_type", "")) != "single_enemy" or GroupCast.can_be_either(ability):
+					continue
+				move = AbilityIcons.name_of(aid)
+			elif str(a.get("type", "")) != "attack":
+				continue
+			a["target"] = ONE
+			notes.append("Aimed '%s' at %s: it only ever hits one enemy." % [move, abs_sys.TARGET_TYPES[ONE]])
 	return notes
 
 
