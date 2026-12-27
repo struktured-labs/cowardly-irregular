@@ -25,7 +25,7 @@ func _box(lines: Array) -> Control:
 	return _d._dialogue_box
 
 
-## Every conversation and narration of the World 1 scenes, at any depth.
+## Every conversation and narration of the scenes, at any depth.
 func _collect(node: Variant, out: Array) -> void:
 	if node is Array:
 		for v in node:
@@ -63,12 +63,12 @@ func test_the_box_does_not_jump_within_one_conversation() -> void:
 	assert_eq(_d._pages.size(), 1, "and the long line is still whole")
 
 
-func test_no_world_1_line_is_cut_by_the_smaller_box() -> void:
+func test_no_authored_line_is_drawn_taller_than_the_smaller_box() -> void:
 	var talks: Array = []
 	for f in DirAccess.get_files_at("res://data/cutscenes"):
-		if f.begins_with("world1_") and f.ends_with(".json"):
+		if f.ends_with(".json"):
 			_collect(JSON.parse_string(FileAccess.get_file_as_string("res://data/cutscenes/" + f)), talks)
-	assert_gt(talks.size(), 150, "CONTROL: World 1 talks")
+	assert_gt(talks.size(), 500, "CONTROL: the talks of every world")
 	for scale in GROWN:
 		GameState.text_size_scale = scale
 		var full: float = _box([]).size.y
@@ -84,6 +84,23 @@ func test_no_world_1_line_is_cut_by_the_smaller_box() -> void:
 					cut.append(line["text"].left(40))
 		assert_gt(smaller, talks.size() / 2, "CONTROL: at %.2f most talks get a smaller box" % scale)
 		assert_eq(cut, [], "at %.2f these are drawn taller than their box" % scale)
+
+
+## An LLM answer arrives after the box was built for a short line; choices and branches open the box anew the same way.
+func test_a_long_answer_after_a_short_line_gets_its_room() -> void:
+	var answer := "You ask what the road is like. I have walked it forty years, and I will tell you what I tell everyone: the road is fine. It is what stands beside the road, and what the road was before it was a road, that you want to keep an eye on."
+	for scale in GROWN:
+		GameState.text_size_scale = scale
+		_d.show_dialogue([{"speaker": "Theron", "text": "Hm.", "theme": "elder"}], true)
+		var before: float = _d._dialogue_box.size.y
+		_d._finish_typing()
+		_d.set_thinking(true)
+		_d.set_thinking(false)
+		_d.show_dialogue([{"speaker": "Theron", "text": answer, "theme": "elder"}], true)
+		assert_gt(_d._dialogue_box.size.y, before, "at %.2f it grew for the answer" % scale)
+		assert_eq(_d._pages.size(), 1, "at %.2f the answer is on one page" % scale)
+		_d._text_label.text = answer
+		assert_lte(float(_d._text_label.get_content_height()), _d._text_label.size.y, "at %.2f all of it is drawn inside" % scale)
 
 
 func test_the_normal_size_has_not_moved() -> void:
