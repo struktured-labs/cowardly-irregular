@@ -131,6 +131,8 @@ func _build_ui() -> void:
 	# L/R already cycled the member here (struktured 2026-09-06) but the footer never said so.
 	var footer_text = ("↑↓: Select Slot  %s/Click: Change  %s/RClick: Back" % [_ok, _no] + "  %s/%s: Member" % [InputProfileManager.hint_for_action("battle_defer"), InputProfileManager.hint_for_action("battle_advance")]) if mode == Mode.SLOT_SELECT else ("↑↓: Select  %s/Click: Equip  %s/RClick: Cancel  %s: Unequip" % [_ok, _no, _un])
 	footer_text = KeyLabel.on_tv(footer_text)
+	if KeyLabel.remote_only():
+		footer_text = footer_text.replace("  %s: Unequip" % _un, "  Left: Unequip") if mode != Mode.SLOT_SELECT else footer_text + "  ←→: Member"
 	var footer = Label.new()
 	footer.name = "ScreenFooter"
 	footer.text = footer_text
@@ -793,6 +795,10 @@ func _handle_slot_input(event: InputEvent) -> void:
 		_close_menu()
 		get_viewport().set_input_as_handled()
 
+	elif KeyLabel.remote_step(event) != 0:
+		_cycle_character(KeyLabel.remote_step(event))
+		get_viewport().set_input_as_handled()
+
 	# struktured 2026-09-06: "should be able to switch who ur equipping with L/R (or L2/R2)" — both map to battle_defer/battle_advance.
 	# Release-edge gated: he found it "too sensitive, sticky" — an L2/R2 analog ramp emits a BURST of pressed events, same class as the battle defer/advance fix.
 	elif event.is_action_pressed("battle_defer") and not event.is_echo():
@@ -894,7 +900,7 @@ func _handle_item_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 	# The keyboard's west-face key unequips, as the pad's west face does (X is Confirm, read above).
-	elif event is InputEventKey and event.pressed and not event.is_echo() and event.keycode == UNEQUIP_KEY:
+	elif (event is InputEventKey and event.pressed and not event.is_echo() and event.keycode == UNEQUIP_KEY) or KeyLabel.remote_step(event) == -1:
 		_unequip_slot()
 		get_viewport().set_input_as_handled()
 

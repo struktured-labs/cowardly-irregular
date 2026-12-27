@@ -126,6 +126,7 @@ var _transitioning: bool = false
 
 ## Scene components
 var tile_map: TileMapLayer
+var _deep_rock: DeepRock
 var player: Node2D
 var camera: Camera2D
 var controller: Node
@@ -317,6 +318,10 @@ func _setup_scene() -> void:
 	tile_map.name = "TileMap"
 	tile_map.tile_set = tile_generator.create_tileset()
 	add_child(tile_map)
+
+	_deep_rock = DeepRock.new()
+	_deep_rock.name = "DeepRock"
+	add_child(_deep_rock)
 
 	transitions = Node2D.new()
 	transitions.name = "Transitions"
@@ -514,6 +519,9 @@ func _generate_map_for_floor(floor_num: int) -> void:
 				spawn_points[hkey] = Vector2(x * TILE_SIZE + TILE_SIZE / 2, y * TILE_SIZE + TILE_SIZE / 2)
 
 	spawn_points["default"] = _entrance_spawn_px(floor_num, map_data)
+	# Later worlds have walls of their own, with no ledge to repeat.
+	if _deep_rock and _char_to_tile_type("M") == TileGeneratorScript.TileType.CAVE_WALL:
+		_deep_rock.rebuild(map_data, sz)
 	_place_torches()
 	if ambience:
 		var seed_salt: int = 0
