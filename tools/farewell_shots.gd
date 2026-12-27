@@ -39,6 +39,8 @@ func _init() -> void:
 			quit(1)
 			return
 	var gs := root.get_node("GameState")
+	if OS.get_environment("SHOT_TEXT_SIZE") != "":
+		gs.text_size_scale = float(OS.get_environment("SHOT_TEXT_SIZE"))
 	for id in MAPS:
 		if not asked.is_empty() and not id in asked:
 			continue

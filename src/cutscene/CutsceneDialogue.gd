@@ -679,6 +679,8 @@ func _box_metrics() -> Dictionary:
 		## square. One factor buys taller lines, the other buys more of them.
 		var growth: float = line_h / line_base
 		text_h = ceil(float(BOX_HEIGHT - TILE_SIZE * 4 - 30) * growth * growth)
+		var least: float = maxf(_tallest_line(body_font, body_px) + line_h * 0.5, float(BOX_HEIGHT) - text_y - hint_block)
+		text_h = minf(text_h, least)  # room for the longest line in the pack hid two thirds of the scene behind a "No."
 		box_h = text_y + text_h + hint_block
 		hint_y = box_h - hint_block
 		## The panel can never exceed the viewport: a 200% setting on a short window would
@@ -689,6 +691,17 @@ func _box_metrics() -> Dictionary:
 			box_h = cap
 			hint_y = box_h - hint_block
 	return {"box_h": box_h, "text_y": text_y, "text_h": text_h, "hint_y": hint_y, "speaker_h": speaker_h}
+
+
+## The height the longest line of this conversation needs, beside a portrait; one box for all of it, so it does not jump from line to line. Nothing queued asks for all the room there is.
+func _tallest_line(font: Font, px: int) -> float:
+	if font == null or _dialogue_queue.is_empty() or _dialogue_box == null:
+		return INF
+	var width: float = _dialogue_box.size.x - float(PORTRAIT_SIZE + TILE_SIZE * 7)
+	var tallest := 0.0
+	for entry in _dialogue_queue:
+		tallest = maxf(tallest, font.get_multiline_string_size(str(entry.get("text", "")), HORIZONTAL_ALIGNMENT_LEFT, width, px).y)
+	return tallest
 
 
 func _create_dialogue_visuals(theme: Dictionary) -> void:
