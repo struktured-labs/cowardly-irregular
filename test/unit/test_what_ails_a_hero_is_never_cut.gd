@@ -108,7 +108,7 @@ func test_every_ailment_is_told_whole_at_every_text_size() -> void:
 
 
 func test_what_helps_a_hero_is_not_counted_as_an_ailment() -> void:
-	for s in ["regen", "barrier", "reflect", "evasion", "haste", "damage_absorb"]:
+	for s in ["regen", "barrier", "reflect", "evasion", "haste", "damage_absorb", "protect", "shell", "fire_ward"]:
 		assert_false(UIM.status_ails(s), "%s helps" % s)
 	for s in BattleManager.ESUNA_AILMENTS + ["cannot_act", "exposed", "speed_down"]:
 		assert_true(UIM.status_ails(s), "%s ails" % s)
