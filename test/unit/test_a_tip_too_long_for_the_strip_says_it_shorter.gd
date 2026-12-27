@@ -47,14 +47,14 @@ func _strip() -> BattleLogStrip:
 
 
 func test_the_short_words_show_only_when_the_long_ones_do_not_fit() -> void:
-	var long := "That enemy is WEAK to Lightning! Elemental weaknesses deal bonus damage. Use Combo Magic to stack them!"
-	_scene._show_hint("weakness_exploit", long, "WEAK to Lightning: bonus damage!")
+	var long := "Press Tab or F6 to enable Autobattle for all characters!"
+	_scene._show_hint("autobattle", long, "Tab or F6: Autobattle for all.")
 	_strip().refresh()
 	assert_eq(_strip().shown_lines(), ["Tip: " + long], "at 100% the whole tip fits and shows")
 	GameState.text_size_scale = 2.0
 	_scene._fit_input_hint_bar()
 	_strip().refresh()
-	assert_eq(_strip().shown_lines(), ["Tip: WEAK to Lightning: bonus damage!"], "at 200% it is said shorter, not cut")
+	assert_eq(_strip().shown_lines(), ["Tip: Tab or F6: Autobattle for all."], "at 200% it is said shorter, not cut")
 	assert_true("\n".join(_scene._log_history).contains(long), "the full log keeps every word")
 
 
