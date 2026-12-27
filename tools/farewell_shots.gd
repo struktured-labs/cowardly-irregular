@@ -9,6 +9,7 @@ const MAPS := {
 	"world1_rat_king_defeat": "maps/dungeons/WhisperingCave", "world1_pyrroth_intro": "maps/dungeons/FireDragonCave",
 	"world1_glacius_intro": "maps/dungeons/IceDragonCave", "world1_frosthold_npcs": "maps/villages/FrostholdVillage",
 	"world1_sandrift_npcs": "maps/villages/SandriftVillage", "world1_curator_encounter": "maps/villages/IronhavenVillage",
+	"world1_companion_join": "maps/dungeons/FireDragonCave",
 	"world1_warden_encounter": "maps/villages/SandriftVillage", "world1_tempo_encounter": "maps/villages/EldertreeVillage",
 	"world1_throne_room_approach": "maps/dungeons/CastleHarmonia", "world1_mordaine_defeat": "maps/dungeons/CastleHarmonia",
 	"world1_spotlight_fighter_ch2": "maps/dungeons/WhisperingCave", "world1_spotlight_mage_ch3": "maps/dungeons/WhisperingCave",
