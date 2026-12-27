@@ -23,7 +23,11 @@ WORKFLOW when that test goes red for a sheet you drew:
   2. LOOK at it. Every frame must face right, the death frames too. If a frame faces the wrong way:
         python3 tools/monster_facing_audit.py mirror <id> <frame> [<frame> ...]    (bakes a per-frame mirror, once)
      Say <animation>:<frame> (hit:0) when the monster has a second file; artist (T2/T3) files are refused.
-  3. python3 tools/monster_facing_audit.py declare <id> left|right|front     (writes drawn_facing + the review pin)
+  3. python3 tools/monster_facing_audit.py declare <id> left|right|front idle=rr attack=rr hit=rr dead=rr
+     (writes drawn_facing, frame_facing and the review pin.) ONE LETTER PER FRAME, as it looks ON SCREEN in the contact render:
+     r right, toward the party; f front, no side; l left, away. EVERY animation must be named. One word for a whole sheet let
+     seven World 1 monsters strike away from the party with a green test (2026-12-24: the Rat King's blow among them).
+     An l is refused in idle, attack and every special. In hit and dead a body may turn or fall away: dead=ll:"fell on his back".
   4. git add the PNG, python3 tools/update_artist_ledger.py (the sprite ledger pins the bytes too).
 Never `pin` blind: the pin is the claim that somebody looked.
 
@@ -37,6 +41,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "data" / "sprite_manifest.json"
 FACINGS = ("left", "right", "front")
+MAY_TURN_AWAY = ("hit", "dead")
 SMALL_FRAME_THRESHOLD = 128   # the engine's fallback only; a declaration always wins
 
 
@@ -77,6 +82,44 @@ def flip_for(entry) -> bool:
     return int(entry.get("frame_height", 256)) <= SMALL_FRAME_THRESHOLD
 
 
+def frame_count(rng) -> int:
+    return int(rng.get("end", rng.get("start", 0))) - int(rng.get("start", 0)) + 1
+
+
+def letter_problems(sid, e) -> list:
+    """Every frame battle can play says which way it looks on screen; only hit and dead may look away, and must say why."""
+    out, said, why = [], e.get("frame_facing", {}), e.get("faces_away_because", {})
+    for a, rng in e.get("animations", {}).items():
+        w = str(said.get(a, ""))
+        if len(w) != frame_count(rng) or set(w) - set("rfl"):
+            out.append(f"{sid}/{a}: frame_facing says {w!r}, but it plays {frame_count(rng)} frame(s): one letter each, r f or l")
+        elif "l" in w and a not in MAY_TURN_AWAY:
+            out.append(f"{sid}/{a}: frame {w.index('l') + 1} of {len(w)} looks AWAY from the party; mirror it")
+        elif "l" in w and not str(why.get(a, "")).strip():
+            out.append(f"{sid}/{a}: looks away and faces_away_because gives no reason")
+    out += [f"{sid}: frame_facing names {a!r}, which it does not play" for a in said if a not in e.get("animations", {})]
+    return out
+
+
+def read_letters(sid, e, words) -> None:
+    said, why = {}, {}
+    for w in words:
+        a, eq, v = w.partition("=")
+        if not eq:
+            sys.exit(f"{sid}: {w!r} is not <animation>=<letters>")
+        said[a], _, reason = v.partition(":")
+        if reason:
+            why[a] = reason
+    trial = {**e, "frame_facing": said, "faces_away_because": why}
+    bad = letter_problems(sid, trial)
+    if bad:
+        sys.exit("\n".join(bad))
+    e["frame_facing"] = {a: said[a] for a in e["animations"]}
+    e.pop("faces_away_because", None)
+    if why:
+        e["faces_away_because"] = why
+
+
 def problems(m) -> list:
     out = []
     sheets = m["monster_sheets"]
@@ -92,6 +135,7 @@ def problems(m) -> list:
         for a in own_sheet_anims(e):
             if e["animations"][a].get("facing_reviewed") != file_sha(anim_path(e, a)):
                 out.append(f"{k}/{a}: its own PNG changed since facing was reviewed (or was never reviewed)")
+        out += letter_problems(k, e)
     return out
 
 
@@ -162,6 +206,7 @@ def mirror(m, sid, specs):
         for h in holders[path]:
             h["facing_baked_frames"] = sorted(set(h.get("facing_baked_frames", [])) | idx)
             h.pop("facing_reviewed", None)
+        e.pop("frame_facing", None)   # the letters describe the picture as it was
         print(f"{sid}: mirrored frames {sorted(idx)} of {Path(path).name}; now declare it again")
     save(m)
 
@@ -255,6 +300,14 @@ def selftest():
                        {int(e["animations"].get(k, {}).get(x, -1)) for k in ("idle", "attack") for x in ("start", "end")}]
     check(f"CONTROL: on the real manifest the old 4-frame pick hid a death frame on {len(old_pick_misses)} of "
           f"{len(m['monster_sheets'])} sheets (so this render matters)", len(old_pick_misses) > 0)
+    two = {"animations": {"idle": {"start": 0, "end": 1}, "attack": {"start": 2, "end": 3}, "dead": {"start": 4}}}
+    say = lambda why=None, **w: letter_problems("m", {**two, "frame_facing": w, "faces_away_because": why or {}})
+    check("letters for every frame pass", not say(idle="rr", attack="rf", dead="r"))
+    check("ONE attack frame that looks away is refused by name", any("m/attack: frame 2 of 2 looks AWAY" in x for x in say(idle="rr", attack="rl", dead="r")))
+    check("a missing animation, a missing letter and an unknown one are refused",
+          len(say(idle="r", attack="xx")) == 3)
+    check("a death may look away, but only with a reason",
+          bool(say(idle="rr", attack="rr", dead="l")) and not say({"dead": "fell on his back"}, idle="rr", attack="rr", dead="l"))
     selftest_mirror(check)
     sys.exit(1 if fails else 0)
 
@@ -280,6 +333,7 @@ def selftest_mirror(check):
                     im.save(ROOT / f"{name}.png")
                 own = lambda i: {"start": i, "end": i, "path": "res://own.png", "tier": "T1", "facing_reviewed": "x"}
                 e = {"path": "res://row.png", "frame_width": 4, "frame_height": 4, "tier": row_tier, "facing_reviewed": "x",
+                     "frame_facing": {"idle": "r", "attack": "r", "hit": "r", "dead": "r"},
                      "animations": {"idle": {"start": 0, "end": 0}, "attack": {"start": 1, "end": 1}, "hit": own(0), "dead": own(1)}}
                 return {"monster_sheets": {"m": e}}
 
@@ -307,6 +361,7 @@ def selftest_mirror(check):
                   "facing_reviewed" not in a["hit"] and "facing_reviewed" not in a["dead"]
                   and m["monster_sheets"]["m"].get("facing_reviewed") == "x")
             said, moved = run(m, "hit:0")
+            check("  and the letters are gone: they described the old picture", "frame_facing" not in m["monster_sheets"]["m"])
             check("  mirroring it a second time is refused", "already mirrored" in said and not moved)
 
             said, moved = run(fresh("T2"), "idle:0")
@@ -343,6 +398,7 @@ def main(argv):
         if f not in FACINGS:
             sys.exit(f"facing must be one of {FACINGS}")
         e = m["monster_sheets"][sid]
+        read_letters(sid, e, argv[4:])
         e["drawn_facing"] = f
         e["facing_reviewed"] = png_sha(e)
         for a in own_sheet_anims(e):
