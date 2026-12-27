@@ -187,7 +187,7 @@ func _setup_npcs() -> void:
 	if _gs != null and _gs.is_story_flag_set("lightning_dragon_defeated"):
 		drogal.dialogue_lines = [
 			"You can speak up. Nobody's listening by the drums any more. I keep checking.",
-			"Storm came from the west yesterday. The WEST. I didn't know which way to stand.",
+			"Storm came from the east yesterday. The EAST. I didn't know which way to stand.",
 			"My fillings haven't buzzed since you came back. I miss knowing when to run.",
 			"The old stories say she was a queen before. I tell that part first now.",
 			"You wore the metal armor in there, didn't you. I said to leave it here. Of course you wore it.",

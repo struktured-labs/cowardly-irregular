@@ -49,4 +49,5 @@ func test_nobody_says_the_flame_leans_east() -> void:
 func test_the_storm_comes_from_where_voltharion_lives() -> void:
 	assert_almost_eq(_north_of_west(_tile("3")), 0.0, 11.25, "the lightning dragon's cave is due west of Ironhaven")
 	assert_string_contains(FileAccess.get_file_as_string("res://src/maps/interiors/IronhavenWatchtowerInterior.gd"), "Storm comes from the west.")
+	assert_string_contains(FileAccess.get_file_as_string("res://src/maps/interiors/IronhavenWatchtowerInterior.gd"), "Storm came from the east yesterday. The EAST.", "once she is beaten the next storm comes from the side he never watched")
 	assert_string_contains(FileAccess.get_file_as_string("res://src/maps/interiors/IronhavenStrikeRegistryInterior.gd"), "cave far west of here")
