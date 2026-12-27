@@ -1614,7 +1614,7 @@
       ]
     },
     "oath_lines": {
-      "hold": "The Skeleton Knight stays his blade. 'You guard. I gave my word.'",
+      "hold": "The Skeleton Knight: 'You guard. I gave my word.'",
       "warning": "The Skeleton Knight: 'Twice I have waited. Honor is not a hiding place. Next round, I strike.'",
       "struck": "The Skeleton Knight: 'You were warned. Well guarded, all the same.'"
     },

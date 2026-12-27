@@ -49,6 +49,8 @@ func _battle(scale: float, n: int, ills: Array, buffs: int, downs: int) -> Array
 		party[0].add_buff("up%d" % i, ["attack", "defense", "speed"][i], 1.5, 3)
 	for i in downs:
 		party[0].add_debuff("down%d" % i, "magic", 0.7, 3)
+	## Their order is already given, so "(-1)" wants the same line: the cost gives way, never the ailment.
+	BattleManager.pending_actions.append({"type": "attack", "combatant": party[0], "target": null})
 	for f in 4:
 		scene._update_ui()
 		await get_tree().process_frame
@@ -81,6 +83,7 @@ func _tells(seen: String, ills: Array, downs: int) -> bool:
 func test_every_ailment_is_told_whole_at_every_text_size() -> void:
 	var bad: Array = []
 	var tiers := {}
+	var costs := 0
 	for s in _presets():
 		for n in [3, 4, 5]:
 			for ills in [["poison"], ["poison", "blind", "silence"]]:
@@ -92,12 +95,14 @@ func test_every_ailment_is_told_whole_at_every_text_size() -> void:
 					var at: String = "@%s, %d heroes, %d ailments, %s buffs" % [s, n, ills.size(), mods]
 					tiers[b[0].get("_ui_manager").party_compact_tier] = true
 					var seen: String = _drawn(suffix)
+					costs += 1 if "(-1)" in suffix.get_parsed_text() else 0
 					if not _tells(seen, ills, mods[1]):
 						bad.append("%s: '%s' draws as '%s' in %d px" % [at, suffix.get_parsed_text(), seen, int(suffix.size.x)])
 					if ap.get_content_width() < 1 or ap.get_content_width() > ap.size.x + 0.5:
 						bad.append("%s: AP needs %d px, has %d" % [at, ap.get_content_width(), int(ap.size.x)])
 					b[0].queue_free()
 					await get_tree().process_frame
+	assert_gt(costs, 0, "CONTROL: the order's cost was on some lines")
 	assert_gt(tiers.size(), 2, "CONTROL: several layouts were judged: %s" % [tiers.keys()])
 	assert_eq(bad, [], "\n".join(PackedStringArray(bad)))
 
