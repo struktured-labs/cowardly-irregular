@@ -79,3 +79,17 @@ func test_a_lullaby_that_fails_to_put_the_courtier_to_sleep_still_sways() -> voi
 	assert_true(foe.has_status("sleep"), "CONTROL: this one landed")
 	BattleManager._execute_support_ability(bard, song, [foe])
 	assert_eq(int(foe.get_meta("_swayed_stacks", 0)), 3, "and singing to a sleeper counts too")
+
+
+## 2026-12-27: the Knight now keeps a rhythm, so the tips teach it; these facts are what they say.
+func test_the_knights_tips_count_the_rhythm_he_keeps() -> void:
+	var knight: Dictionary = _table("res://data/monsters.json")["fighter_skeleton_knight"]
+	var beat: Dictionary = knight["cadence"]
+	assert_eq(int(beat["every"]), 2, "tip III says two plain turns")
+	assert_eq(int(beat["charge_turns"]), 1, "and one wind-up")
+	assert_has(knight["abilities"], str(beat["signature"]), "the heavy blow is one of his own")
+	assert_gt(int((knight["oath"] as Dictionary)["patience"]), 0, "tip II says he holds his other blows while you guard")
+	assert_has(knight["abilities"], "masterite_iron_guard", "the guard tip III names is his")
+	assert_string_contains(str(_tip("fighter", 2)["body"]), "winds up")
+	assert_string_contains(str(_tip("fighter", 3)["body"]), "Two plain turns, a wind-up, the heavy blow")
+	assert_string_contains(str((knight["one_shot"] as Dictionary)["setup_hint"]), "winds up")
