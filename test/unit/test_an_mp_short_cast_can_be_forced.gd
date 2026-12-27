@@ -122,4 +122,4 @@ func test_a_single_forced_cast_carries_the_flag() -> void:
 	assert_true(src.contains("func player_use_ability(ability_id: String, targets: Array, forced: bool = false)"), "player_use_ability takes forced")
 	assert_true(src.contains('"forced": forced'), "and puts it in the queued action")
 	var menu := FileAccess.get_file_as_string("res://src/battle/BattleCommandMenu.gd")
-	assert_eq(menu.count('bool(item_data.get("forced", false))'), 4, "every single-action ability call passes it (4 sites)")
+	assert_eq(menu.count('bool(item_data.get("forced", false))'), 5, "every single-action ability call passes it (5 sites, one of them the whole side)")

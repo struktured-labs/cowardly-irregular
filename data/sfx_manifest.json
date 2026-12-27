@@ -1477,6 +1477,18 @@
       "duration_seconds": 0.6,
       "prompt_influence": 0.0
     },
+    "menu_aim_all": {
+      "file": "assets/audio/sfx/menu_aim_all.ogg",
+      "prompt": "A one-or-all spell flips from one target to everyone: three quick cursor ticks climbing. Built from menu_move, at its level. Not heard by struktured yet.",
+      "duration_seconds": 0.34,
+      "source": "tools/gen_aim_cues.py menu_aim_all"
+    },
+    "menu_aim_one": {
+      "file": "assets/audio/sfx/menu_aim_one.ogg",
+      "prompt": "A one-or-all spell flips from everyone back to one target: two cursor ticks falling to the plain one. Built from menu_move, at its level. Not heard by struktured yet.",
+      "duration_seconds": 0.4,
+      "source": "tools/gen_aim_cues.py menu_aim_one"
+    },
     "menu_move": {
       "file": "assets/audio/sfx/menu_move.ogg",
       "prompt": "Very short low bubbly boing tick, quick wobbly digital dink with a silly wah bend, playful retro menu cursor — dampened highs, pitched up 50%",

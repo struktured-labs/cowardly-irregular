@@ -85,9 +85,10 @@ var _held_flags: Dictionary = {}
 
 var _held_constants: Dictionary = {}
 var _was_remote: bool
+var _held_crystals: Dictionary = {}
 
 
-## Two rows are conditional: the companion's Ask, and Party Chat on a TV remote with a chat waiting. The sweep runs with both offered.
+## Some rows are conditional: the companion's Ask, and on a TV remote Party Chat, the hero row and Warp. The sweep runs with all offered.
 func before_each() -> void:
 	_held_flags = GameState.story_flags.duplicate(true)
 	_held_constants = GameState.game_constants.duplicate(true)
@@ -97,6 +98,12 @@ func before_each() -> void:
 		GameState.game_constants[flag] = true
 	GameState.game_constants.erase("party_chat_viewed_world1_chapter2")
 	GameState.set_story_flag(CompanionData.FLAG_WITH_PARTY, true)
+	## Warp is offered to a remote standing at a crystal with another one attuned.
+	_held_crystals = GameState.activated_crystals
+	GameState.activated_crystals = {"far_away": true}
+	var crystal := SavePoint.new()
+	add_child_autofree(crystal)
+	crystal._player_in_zone = true
 
 
 func after_each() -> void:
@@ -104,6 +111,7 @@ func after_each() -> void:
 	GameState.story_flags = _held_flags
 	GameState.game_constants = _held_constants
 	KeyLabel.tv_remote = _was_remote
+	GameState.activated_crystals = _held_crystals
 
 
 func test_every_screen_the_menu_opens_closes_on_one_back() -> void:
@@ -147,12 +155,14 @@ func test_every_screen_the_menu_opens_closes_on_one_back() -> void:
 		var emitted := [false]
 		menu.menu_action.connect(func(_a, _t): emitted[0] = true)
 		var toasts_before := _toasts(menu)
+		var labels_before: Array = menu._menu_options.map(func(o): return o["label"])
 		menu._handle_menu_action(id)
 		await get_tree().create_timer(0.25).timeout   # past every screen's slide-in
 		if not _alive(menu):
 			continue   # hand-off to GameLoop: the menu closed itself on purpose
 		if not menu._submenu_open:
-			if not emitted[0] and _toasts(menu) <= toasts_before and not _readout_shown(menu):
+			if not emitted[0] and _toasts(menu) <= toasts_before and not _readout_shown(menu) \
+					and menu._menu_options.map(func(o): return o["label"]) == labels_before:
 				dead.append(id)
 			menu.queue_free()
 			await _frames(1)

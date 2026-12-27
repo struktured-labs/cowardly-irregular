@@ -231,6 +231,35 @@ func test_a_confirm_on_the_beat_stamps_the_party_member_for_this_round_only() ->
 	assert_eq(BattleManager._beat_bonus_for(hero), 0.0, "off the beat: nothing")
 
 
+## Press on the beat, Go Back, hand the hero to autobattle: the rule's strike kept the bonus of the press that was taken back (cowir-music 39480).
+func test_go_back_takes_the_beat_back_too() -> void:
+	var hero := _body("Hero")
+	var next_up := _body("Next")
+	var was := [BattleManager.selection_order.duplicate(), BattleManager.selection_index, BattleManager.current_combatant, BattleManager.current_state, BattleManager.pending_actions.duplicate()]
+	BattleManager.player_party = [hero, next_up]
+	BattleManager.enemy_party = [_body("Foe")]
+	BattleManager.current_round = 3
+	BattleManager.selection_order.assign([hero, next_up])
+	BattleManager.selection_index = 1
+	BattleManager.current_combatant = next_up
+	BattleManager.current_state = BattleManager.BattleState.PLAYER_SELECTING
+	BattleManager.pending_actions.assign([{"type": "attack", "combatant": hero}])
+	_clock(BEAT, 0.56)
+	BattleManager._stamp_beat(hero, true)
+	var stamped: float = BattleManager._beat_bonus_for(hero)
+	BattleManager.go_back_to_previous_player()
+	var back_on: Combatant = BattleManager.current_combatant
+	var kept: float = BattleManager._beat_bonus_for(hero)
+	BattleManager.selection_order.assign(was[0])
+	BattleManager.selection_index = was[1]
+	BattleManager.current_combatant = was[2]
+	BattleManager.current_state = was[3]
+	BattleManager.pending_actions.assign(was[4])
+	assert_gt(stamped, 0.0, "CONTROL: the press landed on the beat")
+	assert_eq(back_on, hero, "CONTROL: Go Back returned to the hero")
+	assert_eq(kept, 0.0, "a press taken back pays nothing")
+
+
 func test_the_beat_bonus_reaches_the_crit_chance() -> void:
 	var hero := _body("Hero")
 	hero.speed = 0
