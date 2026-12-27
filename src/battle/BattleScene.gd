@@ -9576,6 +9576,7 @@ func _hide_name_plates_under_menus() -> void:
 	var menus: Array = _bubble_keep_out_rects()
 	if _log_strip != null and is_instance_valid(_log_strip):
 		_log_strip.yield_to(menus)
+	_fade_round_banner_under(menus)
 	## Plates draw above the UI, so an open full log had SLIME and BAT written across its lines.
 	if _log_overlay != null and is_instance_valid(_log_overlay) and not _log_overlay.is_queued_for_deletion():
 		menus.append(_log_overlay.get_global_rect())
@@ -9606,6 +9607,26 @@ func _hide_name_plates_under_menus() -> void:
 				label.self_modulate.a = a
 			if plate != null:
 				plate.self_modulate.a = a
+
+
+## At 150/200% text the menu lies over "Round 1 - SELECT: Rogue (AP: +1)" and both texts mixed; the menu and turn order say the same.
+## Faded, not hidden: the menus, bubbles and captions place themselves by this banner's box, which must not come and go.
+const BANNER_TOUCH_PX := 6.0  # a submenu slides in from 10 px above its place, 4 px under the banner; that brush must not blink it
+
+func _fade_round_banner_under(menus: Array) -> void:
+	if turn_info == null or not is_instance_valid(turn_info):
+		return
+	var banner := turn_info.get_parent() as Control
+	if banner == null:
+		return
+	var rect: Rect2 = banner.get_global_rect()
+	var covered := false
+	for m in menus:
+		var shared: Rect2 = rect.intersection(m) if m is Rect2 else Rect2()
+		if shared.size.x > BANNER_TOUCH_PX and shared.size.y > BANNER_TOUCH_PX:
+			covered = true
+			break
+	banner.modulate.a = 0.0 if covered else 1.0
 
 
 func _bubble_keep_out_rects() -> Array:
