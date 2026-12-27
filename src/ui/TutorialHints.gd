@@ -15,10 +15,12 @@ const HINTS = {
 	},
 	"autobattle_intro": {
 		"title": "Autobattle System",
+		"remote_body": "In battle, Auto in the menu plays one turn by that character's rules, and Trust keeps it going. In the field, Menu → Auto Rules is where you write them. Design rules — if HP is low, heal. If enemy is weak to fire, cast fire. Let the system fight for you. Not laziness. Enlightenment.",
 		"body": "F5 opens the Autobattle Editor anywhere. In battle, hold Auto on a character (or press {menu_pad} on a pad); in the field, Menu → Auto Rules. Design rules — if HP is low, heal. If enemy is weak to fire, cast fire. Let the system fight for you. Not laziness. Enlightenment.",
 	},
 	"autobattle_toggle": {
 		"title": "Toggle Autobattle",
+		"remote_body": "In the field menu, the Auto row turns autobattle ON or OFF for the whole party. When active, your rules execute automatically each turn. Back stops it in a fight.",
 		"body": "Press {auto} to toggle autobattle ON/OFF for all party members — or F6 anywhere. When active, your rules execute automatically each turn.",
 	},
 	"save_crystal": {
@@ -27,6 +29,7 @@ const HINTS = {
 	},
 	"advance_defer": {
 		"title": "Advance & Defer",
+		"remote_body": "Choose Advance in the menu to queue up to 4 actions in one turn (each costs AP), or 5 at a full bank (+4 AP), then Send them. Choose Defer to skip your turn and take HALF damage that round. You gain +1 AP every turn either way; Defer banks it, because you spend none.",
 		"touch_body": "Advance queues up to 4 actions in one turn (each costs AP), or 5 at a full bank (+4 AP). OK sends them off. Defer skips your turn and HALVES the damage you take that round. You gain +1 AP every turn either way; Defer banks it, because you spend none.",
 		"body": "Press {advance} to Advance — queue up to 4 actions in one turn (costs AP), or 5 at a full bank (+4 AP). Press {confirm} to commit the queue. Press {defer} to Defer — skip your turn and take HALF damage that round. You gain +1 AP every turn either way; Defer banks it, because you spend none.",
 	},
@@ -36,6 +39,7 @@ const HINTS = {
 	},
 	"first_battle": {
 		"title": "Battle Controls",
+		"remote_body": "Move with the D-pad. {confirm} confirms, {cancel} cancels. Choose Advance to queue several actions in one turn, then Send them. Choose Defer to skip the turn and halve the damage you take.",
 		"touch_body": "Tap a row, or tap a fighter to aim at it. OK confirms, Back cancels. Advance queues several actions in one turn. Defer skips the turn and halves the damage you take.",
 		"body": "Navigate menus with {move}. Confirm with {confirm}. Cancel with {cancel}. Use {advance} to queue multiple actions (Advance mode). Use {defer} to Defer — skip your turn and halve the damage you take.",
 	},
@@ -57,6 +61,7 @@ const HINTS = {
 	},
 	"first_formation": {
 		"title": "Party Formations",
+		"remote_body": "Cycle formations from the Formation row in the command menu. Front Line boosts ATK, Back Row boosts DEF, Diamond protects with a tank, Spread resists AoE. Formations pair with Formation Specials for devastating combos.",
 		"body": "Cycle formations from the Formation row in the command menu, or press F. Front Line boosts ATK, Back Row boosts DEF, Diamond protects with a tank, Spread resists AoE. Formations pair with Formation Specials for devastating combos.",
 	},
 	"ludicrous_speed": {
@@ -99,11 +104,11 @@ const HINTS = {
 	},
 	"spotlight_hint_fighter_2": {
 		"title": "The Skeleton Knight — II",
-		"body": "It braces before it swings. Braced turns are yours to prepare. Unbraced turns are yours to spend.",
+		"body": "Sooner or later it raises Iron Guard. Guarded turns are yours to prepare. Open turns are yours to spend.",
 	},
 	"spotlight_hint_fighter_3": {
 		"title": "The Skeleton Knight — III",
-		"body": "Power Strike on clean turns. Defend when it braces. The opening comes every third round — bank Advance for it. Rhythm beats reflex.",
+		"body": "Power Strike while it stands open. When Iron Guard goes up, Defer: you take half damage and keep your AP. When it drops, spend what you kept: Advance, hardest strike first, for a hit can bring the guard back. Rhythm beats reflex.",
 	},
 
 	"spotlight_hint_cleric_1": {
@@ -146,16 +151,16 @@ const HINTS = {
 	},
 
 	"spotlight_hint_bard_1": {
-		"title": "The Hostile Courtier — I",
+		"title": "The Sneering Courtier — I",
 		"body": "Not every fight is a fight. Listen for what he's actually saying.",
 	},
 	"spotlight_hint_bard_2": {
-		"title": "The Hostile Courtier — II",
+		"title": "The Sneering Courtier — II",
 		"body": "HP doesn't win this. Swayed does. Sing until the pile reaches the threshold.",
 	},
 	"spotlight_hint_bard_3": {
-		"title": "The Hostile Courtier — III",
-		"body": "Lullaby stacks Swayed. Discord stacks Swayed. Ignore his HP; watch the count. He listens when the pile fills — not one turn earlier, not one turn late.",
+		"title": "The Sneering Courtier — III",
+		"body": "Lullaby stacks Swayed, asleep or not. So does Discord, once you know it. A Riff is only a slap. Ignore the HP; watch the count. Three songs fill it — not one earlier, not one late.",
 	},
 }
 
@@ -242,6 +247,7 @@ static func resolve_tokens(text: String) -> String:
 	var out := text
 	if Win98Menu.remote_only():
 		out = out.replace("{advance}", Win98Menu.REMOTE_ADVANCE).replace("{defer}", "Defer in the menu").replace("{move}", "the D-pad")
+		out = out.replace("{options}", "OPTIONS (Left from the first column)").replace("{auto}", "Auto in the menu")
 	out = out.replace("{confirm}", _control_name(ipm, "ui_accept", "X"))
 	out = out.replace("{cancel}", _control_name(ipm, "ui_cancel", "Z"))
 	out = out.replace("{move}", "the thumbstick" if RealPads.touch_only() else "D-pad, left stick or the arrow keys")
@@ -328,7 +334,9 @@ static func _control_name(ipm, action: String, fallback_key: String) -> String:
 
 
 ## Where a button's name is the verb, "Press Advance to Advance" stutters, so a phone may have its own wording (cowir-story).
-static func words_of(raw_body: String, touch_body: String = "") -> String:
+static func words_of(raw_body: String, touch_body: String = "", remote_body: String = "") -> String:
+	if remote_body != "" and KeyLabel.remote_only():
+		return resolve_tokens(remote_body)
 	return touch_body if touch_body != "" and RealPads.touch_only() else resolve_tokens(raw_body)
 
 
@@ -337,9 +345,9 @@ static func _present(parent: Node, hint_id: String, key: String) -> void:
 	var hint = TutorialHint.new()
 	parent.add_child(hint)
 	_on_screen = {"hint": hint, "parent": parent, "hint_id": hint_id, "key": key}
-	hint.show_hint(key, hint_data["title"], words_of(str(hint_data["body"]), str(hint_data.get("touch_body", ""))), float(hint_data.get("min_dismiss", 0.0)))
+	hint.show_hint(key, hint_data["title"], words_of(str(hint_data["body"]), str(hint_data.get("touch_body", "")), str(hint_data.get("remote_body", ""))), float(hint_data.get("min_dismiss", 0.0)))
 	if is_instance_valid(hint) and not hint.is_queued_for_deletion():
-		hint.follow_pad(str(hint_data["body"]), str(hint_data.get("touch_body", "")))
+		hint.follow_pad(str(hint_data["body"]), str(hint_data.get("touch_body", "")), str(hint_data.get("remote_body", "")))
 	# Auto-cleanup after dismissal
 	hint.hint_dismissed.connect(func(_id): hint.queue_free())
 	## Drain on BOTH paths: _exit_tree releases the active gate without emitting
