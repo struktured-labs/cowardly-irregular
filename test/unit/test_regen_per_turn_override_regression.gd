@@ -39,8 +39,10 @@ func test_battle_manager_arm_stores_override() -> void:
 	assert_gt(arm_idx, -1, "BattleManager must have a 'regen' arm")
 	# Window around the arm.
 	var window: String = src.substr(arm_idx, 1500)
-	assert_true(window.contains("ability.get(\"regen_per_turn\", 0)"),
+	assert_true(window.contains("GroupCast.regen_per_turn(ability, target)"),
 		"regen arm must read regen_per_turn from ability data")
+	assert_eq(GroupCast.regen_per_turn({"regen_per_turn": 40}, null), 40, "and the helper hands back what the ability authors")
+	assert_eq(GroupCast.regen_per_turn({}, null), 0, "or 0 for the 5% default")
 	assert_true(window.contains("set_meta(\"_regen_per_turn\""),
 		"regen arm must store the override on target meta")
 

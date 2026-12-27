@@ -6,13 +6,15 @@
 # make_web_stage.sh runs this after swapping the beds; web and Android both build from that stage.
 #
 # Exit 0 every solo is staged and matches its bed · 4 a pair does not match, or a solo has no bed · 2 cannot check.
+#   tools/make_web_solo.sh --masters     every committed pair, nothing encoded; the fold gate runs this before a tag
 #   tools/make_web_solo.sh --selftest
 set -euo pipefail
 die() { local c="$1"; shift; echo "[solo] BLOCKED: $*" >&2; exit "$c"; }
 
 # Samples in the stream, its rate and its channels, as ffprobe reads them. Empty means unreadable.
 shape() { ffprobe -v error -select_streams a:0 -show_entries stream=sample_rate,channels,duration_ts -of csv=p=0 "$1" || true; }
-loop_of() { command grep -E '^(loop|loop_offset|bpm|beat_count|bar_beats)=' "$1" || true; }
+# Godot reads 0 and 0.0 as one number and writes either; as text they differ, which held .939's web build back.
+loop_of() { command grep -E '^(loop|loop_offset|bpm|beat_count|bar_beats)=' "$1" | sed -E 's/^([a-z_]+=-?[0-9]+)\.0+$/\1/' || true; }
 
 if [ "${1:-}" = "--selftest" ]; then
     cd "$(cd "$(dirname "$0")/.." && pwd)"
@@ -32,6 +34,7 @@ if [ "${1:-}" = "--selftest" ]; then
         ffmpeg -v error -y -i "$1/assets/audio/music/a.ogg" -c:a libvorbis -b:a 48k -ac 1 "$1/stage/assets/audio/music/a.ogg"
     }
     go() { ( cd "$1" && bash tools/make_web_solo.sh "${2:-48}" stage > out 2>&1 ) && echo 0 || echo $?; }
+    masters() { ( cd "$1" && bash tools/make_web_solo.sh --masters > out 2>&1 ) && echo 0 || echo $?; }
     says() { if command grep -q "$2" "$1/out"; then echo yes; else echo no; fi; }
     mk "$T/good"; before="$(md5sum < "$T/good/assets/audio/music_solo/a.ogg")"
     ok "a matching pair is staged" "$(go "$T/good")" 0
@@ -44,6 +47,13 @@ if [ "${1:-}" = "--selftest" ]; then
     ok "a solo that loops differently is refused" "$(go "$T/loop") $(says "$T/loop" 'loop differently')" "4 yes"
     mk "$T/off"; params "$T/off/assets/audio/music_solo/a.ogg" true 1.5
     ok "...or from another point" "$(go "$T/off")" 4
+    mk "$T/zero"; params "$T/zero/assets/audio/music/a.ogg" true 0.0
+    ok "0 and 0.0 are the same loop point" "$(go "$T/zero")" 0
+    mk "$T/half"; params "$T/half/assets/audio/music/a.ogg" true 1; params "$T/half/assets/audio/music_solo/a.ogg" true 1.05
+    ok "...but 1 and 1.05 are not" "$(go "$T/half")" 4
+    mk "$T/mast"; ok "--masters passes a good pair" "$(masters "$T/mast")" 0
+    ok "...and stages nothing" "$(cmp -s "$T/mast/assets/audio/music_solo/a.ogg" "$T/mast/stage/assets/audio/music_solo/a.ogg" && echo same)" same
+    params "$T/mast/assets/audio/music_solo/a.ogg" false 0; ok "--masters refuses a bad one" "$(masters "$T/mast")" 4
     mk "$T/noimp"; rm "$T/noimp/assets/audio/music_solo/a.ogg.import"
     ok "a solo with no import settings is refused" "$(go "$T/noimp") $(says "$T/noimp" 'no .import')" "4 yes"
     mk "$T/orphan"; mv "$T/orphan/assets/audio/music_solo/a.ogg" "$T/orphan/assets/audio/music_solo/b.ogg"
@@ -59,14 +69,15 @@ if [ "${1:-}" = "--selftest" ]; then
     echo "selftest: all arms as expected"; exit 0
 fi
 
-[ $# -eq 2 ] || die 2 "usage: tools/make_web_solo.sh KBPS STAGE"
+MASTERS=0; [ "${1:-}" != "--masters" ] || { MASTERS=1; set -- 96 -; }
+[ $# -eq 2 ] || die 2 "usage: tools/make_web_solo.sh KBPS STAGE | --masters"
 KBPS="$1"; STAGE="$2"; SRC=assets/audio/music_solo; BEDS=assets/audio/music
 case "$KBPS" in ''|*[!0-9]*) die 2 "kbps must be an integer, got '$KBPS'" ;; esac
 for t in ffmpeg ffprobe; do command -v "$t" >/dev/null || die 2 "$t not found"; done
 mapfile -t SOLOS < <(find "$SRC" -name '*.ogg' | sort)
 [ ${#SOLOS[@]} -gt 0 ] || die 2 "$SRC holds no .ogg; remove the folder if no song has solos"
 AR=(); [ "$KBPS" -ge 32 ] || AR=(-ar 22050)   # as make_web_audio.sh: libvorbis has no 24k encoder at 44.1 kHz
-mkdir -p "$STAGE/$SRC"
+[ "$MASTERS" -eq 1 ] || mkdir -p "$STAGE/$SRC"
 for f in "${SOLOS[@]}"; do
     n="$(basename "$f")"; bed="$BEDS/$n"; out="$STAGE/$SRC/$n"
     [ -f "$bed" ] || die 4 "$f has no song at $bed"
@@ -74,10 +85,12 @@ for f in "${SOLOS[@]}"; do
     [ -n "$a" ] && [ "$a" = "$b" ] || die 4 "$n: solo and song do not match (rate,channels,samples: '$a' against '$b')"
     [ -f "$f.import" ] && [ -f "$bed.import" ] || die 4 "$n: no .import beside the solo or its song"
     [ "$(loop_of "$f.import")" = "$(loop_of "$bed.import")" ] || die 4 "$n: solo and song loop differently (.import)"
+    [ "$MASTERS" -eq 0 ] || continue
     if [ "$KBPS" -ge 96 ]; then cp -f -- "$f" "$out"
     else ffmpeg -v error -y -i "$f" -map 0:a:0 -vn -c:a libvorbis -b:a "${KBPS}k" -ac 1 "${AR[@]}" -map_metadata -1 "$out" </dev/null; fi
     a="$(shape "$out")"; b="$(shape "$STAGE/$bed")"
     [ -n "$a" ] && [ "$a" = "$b" ] || die 4 "$n: solo and song do not match after encoding ('$a' against '$b')"
     echo "[solo]     $n @ ${KBPS} kbps, $(stat -c%s "$out") B, same shape as its song ($a)"
 done
+[ "$MASTERS" -eq 0 ] || { echo "[solo] ${#SOLOS[@]} solo master(s) match their songs"; exit 0; }
 echo "[solo] ${#SOLOS[@]} solo file(s) staged"
