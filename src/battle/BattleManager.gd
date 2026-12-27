@@ -432,7 +432,7 @@ const PER_BATTLE_METAS: Array[String] = [
 	"_signature_fired", "_cadence", "_base_speed", "_boss_face_index", "_calibrant_recalibrated",
 	"_learned_adaptation", "_learns_element_counts", "_last_ability_against", "_bark_n",
 	"_in_shared_damage_redirect", "_shadow_step_unswung", "_armor_thorns_element", "_robbed",
-	"counter_round", "counters_this_round", "counter_miss_bonus", "_drain_base", "_ult", "_face_signature",
+	"counter_round", "counters_this_round", "counter_miss_bonus", "_drain_base", "_ult", "_face_signature", "_oath_held", "_oath_due",
 	## ⚠️ TRAILING UNDERSCORE = PREFIX, and these two are why the clear cannot be exact-match only:
 	## the boss-bark trackers are COMPOSED (`"_bark_adv_" + face_key`), so removing the literal string
 	## would remove nothing. My own ratchet caught them on its first run, one minute after I wrote it —
@@ -3204,6 +3204,86 @@ func _charge_lines(boss: Combatant) -> Dictionary:
 	return dlg.get_charge_lines(_boss_persona_id(boss))
 
 
+## ---- A sworn foe (monsters.json `oath`): it does not strike a hero who guards, for `patience` rounds in a row, and warns before that ends. Its announced blow is never held.
+
+func _oath_patience(combatant: Combatant) -> int:
+	if combatant == null or not combatant.has_meta("monster_type") or not EncounterSystem:
+		return 0
+	var row: Variant = EncounterSystem.monster_database.get(str(combatant.get_meta("monster_type", "")), {})
+	var oath: Variant = (row as Dictionary).get("oath", {}) if row is Dictionary else {}
+	return int((oath as Dictionary).get("patience", 0)) if oath is Dictionary else 0
+
+
+## Guarding now, or with a Defer still to come this round.
+func _guards_this_round(hero) -> bool:
+	if hero == null or not is_instance_valid(hero) or not (hero is Combatant) or not hero.is_alive:
+		return false
+	return hero.is_defending or execution_order.any(func(a): return a.get("combatant") == hero and str(a.get("type", "")) == "defer")
+
+
+## The heroes an action would strike; [] for a guard, a charge or anything aimed at its own side.
+func _heroes_struck_by(action: Dictionary) -> Array:
+	var out: Array = []
+	match str(action.get("type", "")):
+		"attack":
+			out = [action.get("target")]
+		"ability":
+			out = action.get("targets", [])
+		"advance":
+			for sub in action.get("actions", []):
+				out.append_array(_heroes_struck_by(sub))
+	return out.filter(func(t): return t != null and is_instance_valid(t) and t in player_party)
+
+
+## What a sworn foe does with its turn: the blow it chose, or, before a guard, no blow at all.
+func _keep_oath(foe: Combatant, action: Dictionary) -> Dictionary:
+	var patience: int = _oath_patience(foe)
+	if patience <= 0:
+		return action
+	var struck: Array = _heroes_struck_by(action)
+	var cfg := _cadence_config(foe)
+	var announced: bool = str(action.get("type", "")) == "charge" or (not cfg.is_empty() and str(action.get("ability_id", "")) == str(cfg["signature"]))
+	var due: bool = bool(foe.get_meta("_oath_due", false))
+	foe.set_meta("_oath_due", false)
+	if due and not announced and struck.is_empty():
+		## It said "next round, I strike", so it does: a guard or a buff rolled for this turn gives way.
+		action = {"type": "attack", "combatant": foe, "target": player_party.filter(func(p): return is_instance_valid(p) and p.is_alive).front(), "speed": action.get("speed", 0.0)}
+		struck = _heroes_struck_by(action)
+	if announced or not struck.any(func(h): return _guards_this_round(h)):
+		foe.set_meta("_oath_held", 0)
+		return action
+	var held: int = int(foe.get_meta("_oath_held", 0)) + 1
+	if held > patience:
+		foe.set_meta("_oath_held", 0)
+		_say_oath(foe, "struck")
+		return action
+	foe.set_meta("_oath_held", held)
+	## A wind-up is its own warning, so the patience line is only for a next turn that can bring an unannounced blow.
+	var winds_up_next: bool = not cfg.is_empty() and str(BossCadence.next(foe.get_meta("_cadence", {}), cfg)["beat"]) != BossCadence.BEAT_PLAIN
+	foe.set_meta("_oath_due", held == patience and not winds_up_next)
+	_say_oath(foe, "warning" if bool(foe.get_meta("_oath_due")) else "hold")
+	return {"type": "oath", "combatant": foe, "speed": action.get("speed", 0.0)}
+
+
+func _say_oath(foe: Combatant, kind: String) -> void:
+	var dlg = get_node_or_null("/root/BossDialogue")
+	if dlg != null and dlg.has_method("get_oath_line"):
+		_speak_boss_bark(foe, dlg.get_oath_line(_boss_persona_id(foe), kind))
+
+
+## The announced blow has landed: the boss points at the opening it leaves, unless its guard is already up.
+func _speak_the_opening(boss: Combatant, action: Dictionary) -> void:
+	var cfg := _cadence_config(boss)
+	if cfg.is_empty() or str(action.get("ability_id", "")) != str(cfg["signature"]) or not is_battle_active():
+		return
+	if not boss.is_alive or boss.active_buffs.any(func(b): return str(b.get("stat", "")) == "defense" and float(b.get("modifier", 1.0)) > 1.0):
+		return
+	var dlg = get_node_or_null("/root/BossDialogue")
+	var lines: Array = dlg.get_cue_lines(_boss_persona_id(boss), "after_release") if dlg != null and dlg.has_method("get_cue_lines") else []
+	if not lines.is_empty():
+		_speak_boss_bark(boss, str(lines.pick_random()))
+
+
 ## The charge turn: the boss spends it gathering, and says so in its own words when story authored them.
 func _execute_boss_charge(boss: Combatant, ability_id: String) -> void:
 	var ult: Dictionary = _ultimate_config(JobSystem.get_ability(ability_id))
@@ -5064,6 +5144,7 @@ func _execute_next_action() -> void:
 
 	# W6 win conditions watch what the party CHOOSES, so observe before dispatch
 	_observe_action_for_win_condition(combatant, action)
+	action = _keep_oath(combatant, action)
 
 	# Execute based on action type
 	match action.get("type", ""):
@@ -5081,6 +5162,8 @@ func _execute_next_action() -> void:
 			_execute_summon(combatant, action.get("monster_type", "slime"))
 		"charge":
 			_execute_boss_charge(combatant, str(action.get("ability_id", "")))
+		"oath":
+			battle_log_message.emit("[color=cyan]%s salutes and holds the blow.[/color]" % combatant.combatant_name)
 		"advance":
 			_execute_advance(combatant, action)
 			return  # Advance handles its own continuation
@@ -5105,6 +5188,8 @@ func _execute_next_action() -> void:
 	# msg 2805 cycle 18: check Mordaine phase 2 recalibrate BEFORE emitting action_executed. Fires once per fight when she crosses 50% HP. Silent no-op for any other enemy — free polling.
 	_poll_boss_phase_triggers()
 	action_executed.emit(combatant, action, action.get("targets", [action.get("target")]))
+	if is_instance_valid(combatant) and combatant in enemy_party:
+		_speak_the_opening(combatant, action)
 
 	# Delay between actions — scale with battle speed for snappy feel.
 	# 0.1s base lets each action's animation breathe but doesn't add dead
@@ -11295,7 +11380,7 @@ func _build_boss_intent_context(
 				continue
 			var cond: Dictionary = it.get("conditions", {})
 			var min_phase: int = int(cond.get("min_phase", 1))
-			if phase >= min_phase:
+			if phase >= min_phase and not it.has("cue"):
 				ctx.available_intents.append(str(it.get("id", "")))
 		# Pull persona text from the showcase personas data if present —
 		# falls back to display_name + "boss" if no persona block authored.

@@ -3647,11 +3647,12 @@ func _boss_charge_glow(boss: Combatant, charging: bool) -> void:
 		(old as Tween).kill()
 	if sprite.has_meta("_charge_glow_tween"):
 		sprite.remove_meta("_charge_glow_tween")
+	_lean_back(sprite, float((BattleManager._cadence_config(boss).get("look", {}) as Dictionary).get("lean", 0.0)) if charging else 0.0)
 	if not charging:
 		(sprite as CanvasItem).self_modulate = Color.WHITE
 		return
 	var ult: Dictionary = BattleManager._ultimate_ability_of(boss)
-	var vfx = ult.get("vfx", {})
+	var vfx = ult.get("vfx", {}) if not ult.is_empty() else BattleManager._cadence_config(boss).get("look", {})
 	var raw = (vfx as Dictionary).get("charge_glow", null) if vfx is Dictionary else null
 	if not (raw is Array) or (raw as Array).size() < 3:
 		return
@@ -3668,6 +3669,17 @@ func _boss_charge_glow(boss: Combatant, charging: bool) -> void:
 			EffectSystem.run_element_phase("rise", feet, feet, 0.8, {"dur": CHARGE_GLOW_PULSE * 2.0, "count": 6, "palette": palette, "ground_glow": true}))
 	tw.tween_property(sprite, "self_modulate", Color.WHITE, CHARGE_GLOW_PULSE).set_trans(Tween.TRANS_SINE)
 	sprite.set_meta("_charge_glow_tween", tw)
+
+
+## A foe with no wind-up drawing leans back from the party while it charges: `px` of its own sheet, 0 stands it up again.
+func _lean_back(sprite: Node2D, px: float) -> void:
+	if not (sprite is AnimatedSprite2D) or (px == 0.0 and not sprite.has_meta("_lean_home")):
+		return
+	if not sprite.has_meta("_lean_home"):
+		sprite.set_meta("_lean_home", (sprite as AnimatedSprite2D).offset.x)
+	var away: float = 1.0 if party_sprite_nodes.has(sprite) else -1.0
+	var tw := sprite.create_tween()
+	tw.tween_property(sprite, "offset:x", float(sprite.get_meta("_lean_home")) + px * away, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## The card, the bark and the push, then the sequence. Damage numbers wait for its impact like Fire's.
@@ -8682,7 +8694,10 @@ func _on_hit_negated(target: Combatant, banner: String) -> void:
 
 ## A boss drawing its breath is heard once, on the rising edge; the release keeps the signature's own cue.
 func _on_boss_charge_sound(boss: Combatant, charging: bool) -> void:
-	if charging:
+	var own_cue := str(BattleManager._cadence_config(boss).get("charge_sfx", ""))
+	if charging and own_cue != "":
+		SoundManager.play_sequence_beat(own_cue)
+	elif charging:
 		SoundManager.play_battle(charge_cue_of(BattleManager._ultimate_ability_of(boss)))
 
 

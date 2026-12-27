@@ -1850,6 +1850,10 @@
         "dead": {
           "start": 6,
           "end": 7
+        },
+        "charge": {
+          "start": 2,
+          "end": 2
         }
       },
       "tier": "T1",
@@ -1860,7 +1864,8 @@
         "idle": "rr",
         "attack": "rr",
         "hit": "rr",
-        "dead": "rr"
+        "dead": "rr",
+        "charge": "r"
       }
     },
     "ember_warden": {
