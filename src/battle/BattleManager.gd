@@ -11371,6 +11371,9 @@ func _refine_boss_intent_async(
 	var current_phase: int = int(combatant.get_meta("boss_dialogue_phase", 0))
 	if current_phase > phase:
 		return
+	## No answer from the model keeps the plan already in place; the envelope then holds a fresh random roll.
+	if not bool(refined.get("from_model", false)):
+		return
 	var refined_id: String = str(refined.get("intent_id", ""))
 	if refined_id.is_empty():
 		return
