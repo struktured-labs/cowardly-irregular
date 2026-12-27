@@ -6844,6 +6844,8 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 			## The routing is corrupted, so the cast must SOUND wrong — the correct spell's cue plays a beat later and would otherwise read as a normal turn.
 			SoundManager.play_battle("corruption_misfire")
 			ability_id = swapped
+	## Every early return below (no MP, silenced, nobody needs it) is a cast that did nothing; resolving it starts a fresh count.
+	_note_cast(ability_id, 1)
 	var ability = JobSystem.get_ability(ability_id)
 	if ability.is_empty():
 		# Loud-fail: a bad ability_id silently consumed the caster's turn
@@ -7100,18 +7102,27 @@ var _effect_landed: int = 0
 var _effect_missed: int = 0
 
 
-## True when `ability_id` resolved this frame and its effect took hold on nobody: every roll failed, or the hit never connected.
+## True when `ability_id` was cast this frame and did nothing to anybody: it fizzled, every roll failed, or the hit never connected.
 func effect_landed_on_nobody(ability_id: String) -> bool:
 	if ability_id == "" or ability_id != _effect_cast_id or _effect_cast_frame != Engine.get_process_frames() or _effect_landed > 0:
 		return false
 	return _effect_missed > 0 or str(JobSystem.get_ability(ability_id).get("type", "")) in ["physical", "magic"]
 
 
-func _execute_ability_resolve(caster: Combatant, ability_id: String, ability, ability_type, retargeted: Array) -> void:
+func _note_cast(ability_id: String, missed: int) -> void:
 	_effect_cast_id = ability_id
 	_effect_cast_frame = Engine.get_process_frames()
 	_effect_landed = 0
-	_effect_missed = 0
+	_effect_missed = missed
+
+
+## The ability that really resolved for a queued `ability_id` this frame: a corrupted cast and a Mimic come out as another one.
+func resolved_cast(ability_id: String) -> String:
+	return _effect_cast_id if _effect_cast_id != "" and _effect_cast_frame == Engine.get_process_frames() else ability_id
+
+
+func _execute_ability_resolve(caster: Combatant, ability_id: String, ability, ability_type, retargeted: Array) -> void:
+	_note_cast(ability_id, 0)
 	match ability_type:
 		"physical":
 			_execute_physical_ability(caster, ability, retargeted)
@@ -12816,6 +12827,10 @@ func _trigger_monster_counter(monster: Combatant, attacker: Combatant) -> void:
 	var targets: Array = _counter_targets(monster, attacker, ability)
 	var atype: String = str(ability.get("type", "physical"))
 	monster_counter_started.emit(monster, attacker, ability_id)
+	## A counter answers inside the attacker's own cast: what it inflicts is not what that cast did.
+	var cast_before := _effect_cast_id
+	var landed_before := _effect_landed
+	var missed_before := _effect_missed
 	match atype:
 		"magic":
 			_execute_magic_ability(monster, ability, targets)
@@ -12825,6 +12840,9 @@ func _trigger_monster_counter(monster: Combatant, attacker: Combatant) -> void:
 			_execute_support_ability(monster, ability, targets)
 		_:
 			_execute_physical_ability(monster, ability, targets)
+	_effect_cast_id = cast_before
+	_effect_landed = landed_before
+	_effect_missed = missed_before
 	monster_counter_finished.emit(monster, attacker, ability_id)
 
 

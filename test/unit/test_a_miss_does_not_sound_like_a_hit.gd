@@ -115,3 +115,53 @@ func test_every_blow_and_spell_that_works_is_heard() -> void:
 
 func test_a_second_effect_that_lands_keeps_the_cue() -> void:
 	assert_has(_cast("subset_drain", 0.0), "debuff", "its magic-down still lands when its attack-down misses")
+
+
+## A corrupted cast comes out as another spell, and a Mimic as the one it copied: the ear hears what happened, not what was picked.
+func test_a_misfire_sounds_like_what_it_became() -> void:
+	var row: Dictionary = JobSystem.get_ability(SPELL).duplicate(true)
+	row["effect_chance"] = 1.0
+	var caster := _fighter("Caster")
+	var target := _fighter("Target")
+	BattleManager._execute_ability_resolve(caster, SPELL, row, str(row["type"]), [target])
+	_scene._on_action_executed(caster, {"type": "ability", "ability_id": SHOUT}, [target])
+	assert_true(SoundManager._sfx_cooldowns.has("status_burn"), "it came out as a burn")
+	assert_false(SoundManager._sfx_cooldowns.has("debuff"), "the shout that was picked never happened")
+
+
+## A counter runs inside the attacker's own cast, on the same counters.
+func test_a_counter_that_lands_is_not_the_casters_doing() -> void:
+	var caster := _fighter("Caster")
+	var monster := _fighter("Probe")
+	monster.set_meta("monster_type", "counter_probe")
+	monster.set_meta("counter_miss_bonus", 1.0)
+	BattleManager.player_party.assign([caster])
+	BattleManager.enemy_party.assign([monster])
+	var row: Dictionary = JobSystem.get_ability(SPELL).duplicate(true)
+	row["effect_chance"] = 0.0
+	BattleManager._execute_ability_resolve(caster, SPELL, row, str(row["type"]), [monster])
+	assert_true(BattleManager.effect_landed_on_nobody(SPELL), "PREMISE: the cast itself burned nobody")
+	EncounterSystem.monster_database["counter_probe"] = {"counter_abilities": ["plague_bite"]}
+	BattleManager._trigger_monster_counter(monster, caster)
+	EncounterSystem.monster_database.erase("counter_probe")
+	assert_true(caster.has_status("poison"), "CONTROL: the counter must have poisoned the caster")
+	assert_true(BattleManager.effect_landed_on_nobody(SPELL), "the counter's poison was counted as the caster's own")
+
+
+## Out of MP or silenced: the fizzle was heard and then covered by the sound of the spell that never came out.
+func test_a_cast_that_cannot_be_paid_does_not_sound_like_one() -> void:
+	for pair in [[SPELL, "status_burn"], ["protect", "buff"]]:
+		var caster := _fighter("Caster")
+		caster.current_mp = 0
+		assert_false(JobSystem.can_use_ability(caster, pair[0]), "PREMISE: %s cannot be cast without MP" % pair[0])
+		SoundManager._sfx_cooldowns.clear()
+		BattleManager._execute_ability(caster, pair[0], [_fighter("Target")])
+		_scene._on_action_executed(caster, {"type": "ability", "ability_id": pair[0]}, [])
+		assert_false(SoundManager._sfx_cooldowns.has(pair[1]), "%s never came out, and %s was heard" % [pair[0], pair[1]])
+
+
+func test_a_ward_that_comes_out_is_heard() -> void:
+	var caster := _fighter("Caster")
+	BattleManager._execute_ability_resolve(caster, "protect", JobSystem.get_ability("protect"), "support", [caster])
+	_scene._on_action_executed(caster, {"type": "ability", "ability_id": "protect"}, [caster])
+	assert_true(SoundManager._sfx_cooldowns.has("buff"), "CONTROL: a ward that lands must keep its cue")

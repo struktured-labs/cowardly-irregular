@@ -7705,7 +7705,7 @@ func _on_action_executed(combatant: Combatant, action: Dictionary, targets: Arra
 	_reset_attacker_home(combatant)
 	var action_type = action.get("type", "")
 	if action_type == "ability":
-		var ability_id = action.get("ability_id", "")
+		var ability_id = BattleManager.resolved_cast(str(action.get("ability_id", "")))
 		var ability = JobSystem.get_ability(ability_id)
 		if not ability.is_empty():
 			var effect = ability.get("effect", "")
