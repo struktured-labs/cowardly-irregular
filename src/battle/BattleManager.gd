@@ -7069,7 +7069,25 @@ func _muse_appear(m: Dictionary, how: String) -> void:
 	muse_answered.emit(str(m.get("id", "")), touched)
 
 
+## What the cast resolving now did with its effect. The scene's status cue follows the outcome, not the button press.
+var _effect_cast_id: String = ""
+var _effect_cast_frame: int = -1
+var _effect_landed: int = 0
+var _effect_missed: int = 0
+
+
+## True when `ability_id` resolved this frame and its effect took hold on nobody: every roll failed, or the hit never connected.
+func effect_landed_on_nobody(ability_id: String) -> bool:
+	if ability_id == "" or ability_id != _effect_cast_id or _effect_cast_frame != Engine.get_process_frames() or _effect_landed > 0:
+		return false
+	return _effect_missed > 0 or str(JobSystem.get_ability(ability_id).get("type", "")) in ["physical", "magic"]
+
+
 func _execute_ability_resolve(caster: Combatant, ability_id: String, ability, ability_type, retargeted: Array) -> void:
+	_effect_cast_id = ability_id
+	_effect_cast_frame = Engine.get_process_frames()
+	_effect_landed = 0
+	_effect_missed = 0
 	match ability_type:
 		"physical":
 			_execute_physical_ability(caster, ability, retargeted)
@@ -7449,6 +7467,7 @@ func _apply_ability_status(caster: Combatant, target: Combatant, ability: Dictio
 	var effective_chance: float = resisted_status_chance(effect_chance, resist)
 	if effective_chance <= 0.0 or randf() >= effective_chance:
 		return
+	_effect_landed += 1
 	var status_to_add: String = effect
 	if effect == "random_debuff":
 		status_to_add = RANDOM_DEBUFF_POOL[randi() % RANDOM_DEBUFF_POOL.size()]
@@ -8589,7 +8608,10 @@ func _support_harm_lands(target: Combatant, chance: float) -> bool:
 func _support_roll_lands(target: Combatant, effect: String, chance: float) -> bool:
 	if support_effect_is_harmful(effect):
 		var landed: bool = _support_harm_lands(target, chance)
-		if not landed:
+		if landed:
+			_effect_landed += 1
+		else:
+			_effect_missed += 1
 			status_resisted.emit(target, effect)
 			battle_log_message.emit("[color=gray]%s resists %s.[/color]" % [target.combatant_name, effect.replace("_", " ")])
 		return landed
