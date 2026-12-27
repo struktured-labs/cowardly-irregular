@@ -10979,8 +10979,8 @@ func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	sb.set_content_margin_all(8)
 	panel.add_theme_stylebox_override("panel", sb)
 	var label := Label.new()
-	var plays: String = " plays the %s!" % str(muse.get("instrument", "music")).replace("_", " ")
-	var whole: String = "%s the %s" % [str(muse.get("name", "?")), str(muse.get("creature", "musician"))] + plays
+	var instrument: String = str(muse.get("instrument", "music")).replace("_", " ")
+	var whole: String = "%s the %s plays the %s!" % [str(muse.get("name", "?")), str(muse.get("creature", "musician")), instrument]
 	label.text = whole
 	label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.6))
 	label.add_theme_font_size_override("font_size", TextScale.scaled(MUSIC_CAMEO_FONT_PX))
@@ -10992,7 +10992,7 @@ func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	panel.position.y = banner_top()  # under the round line, which wraps to two at the largest Text Size
 	if not _slide_caption_off_the_fighters(panel):
 		var whole_tall: float = panel.size.y
-		_refit_caption(panel, label, str(muse.get("name", "?")) + plays)
+		_refit_caption(panel, label, "%s plays the %s!" % [str(muse.get("name", "?")), instrument])
 		## No clear spot at all: the whole line, unless it wraps and so covers twice as much of them (200%).
 		if not _slide_caption_off_the_fighters(panel) and whole_tall <= panel.size.y:
 			_refit_caption(panel, label, whole)
