@@ -1,6 +1,6 @@
 extends GutTest
 
-## With five heroes the party panel drops its StatMods row, and a hero's third buff then showed nowhere: the arrows over a hero stop at two.
+## When a full party fills its panel, the panel drops its StatMods row, and a hero's third buff then showed nowhere: the arrows over a hero stop at two.
 
 const SCENE := preload("res://src/battle/BattleScene.tscn")
 const BattleStateGuard := preload("res://test/unit/helpers/battle_state.gd")
@@ -82,6 +82,14 @@ func _told(box: Node, ups: int, downs: int) -> String:
 	return "" if counted or named or full else "'%s' draws as '%s' in %d px" % [text, seen, int(suffix.size.x)]
 
 
+## The panel still has room for the StatMods row: it shows, and lists every one with its size.
+func _row_tells(box: Node, mods: int) -> String:
+	var row := box.get_node_or_null("StatMods") as RichTextLabel
+	if row == null or not row.is_visible_in_tree():
+		return "neither the row nor the AP line tells them"
+	return "" if row.get_parsed_text().count("%") == mods else "the row reads '%s'" % row.get_parsed_text()
+
+
 func test_a_full_partys_buffs_are_told_at_every_text_size() -> void:
 	var bad: Array = []
 	var tiers := {}
@@ -91,8 +99,9 @@ func test_a_full_partys_buffs_are_told_at_every_text_size() -> void:
 			assert_eq(b[1].active_buffs.size(), 3, "CONTROL: the hero carries three buffs")
 			var tier: int = b[0].get("_ui_manager").party_compact_tier
 			tiers[tier] = true
-			assert_gt(tier, 0, "CONTROL @%s: five heroes drop the StatMods row" % s)
-			var why: String = _told(b[2], 3, 1 if ill else 0)
+			if float(s) >= 1.0:
+				assert_gt(tier, 0, "CONTROL @%s: five heroes drop the StatMods row" % s)
+			var why: String = _told(b[2], 3, 1 if ill else 0) if tier > 0 else _row_tells(b[2], 4 if ill else 3)
 			if why != "":
 				bad.append("@%s tier %d ill=%s: %s" % [s, tier, ill, why])
 			## cowir-main 39562: the count gives way before the AP number does.
@@ -113,10 +122,10 @@ func test_a_full_partys_buffs_are_told_at_every_text_size() -> void:
 	assert_eq(bad, [], "each buff is told:\n%s" % "\n".join(PackedStringArray(bad)))
 
 
-## Four heroes keep the row that lists the buffs, so the AP line does not repeat them.
-func test_four_heroes_are_not_told_twice() -> void:
-	var b: Array = await _battle(1.0, 4, _three)
-	assert_eq(b[0].get("_ui_manager").party_compact_tier, 0, "CONTROL: four heroes drop nothing")
+## Three heroes keep the row that lists the buffs, so the AP line does not repeat them.
+func test_a_party_that_keeps_the_row_is_not_told_twice() -> void:
+	var b: Array = await _battle(1.0, 3, _three)
+	assert_eq(b[0].get("_ui_manager").party_compact_tier, 0, "CONTROL: three heroes drop nothing")
 	assert_eq((b[2].get_node("StatMods") as RichTextLabel).get_parsed_text().count("%"), 3, "the row lists all three")
 	assert_false("▲" in (UIM.party_ap_suffix_label(b[2]) as RichTextLabel).get_parsed_text(), "and the AP line does not")
 
