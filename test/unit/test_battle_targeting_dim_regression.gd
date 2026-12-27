@@ -27,6 +27,25 @@ func test_chain_dims_and_restores_pre_dim_alpha() -> void:
 	assert_almost_eq(leaf.modulate.a, 1.0, 0.001, "leaf restored")
 
 
+## The list fades so the targets read through it, and "All enemies" faded with it (cowir-ai's look at the pictures, 2026-12-26).
+func test_the_row_under_the_cursor_stays_solid() -> void:
+	var m: Node = Win98MenuClass.new()
+	add_child_autofree(m)
+	m.setup("Attack", [{"id": "a", "label": "Goblin A"}, {"id": "b", "label": "Goblin B"}], Vector2(300, 200), "fighter")
+	await wait_process_frames(3)
+	var rows: VBoxContainer = m._get_items_container()
+	assert_not_null(rows, "PRECONDITION: the rows are built")
+	m.modulate.a = 1.0
+	for at in [0, 1]:
+		m.selected_index = at
+		m._set_chain_dim(true)
+		assert_almost_eq(m.modulate.a, 0.65, 0.001, "CONTROL: the list is faded")
+		assert_almost_eq(m.modulate.a * rows.get_child(at).modulate.a, 1.0, 0.001, "the chosen row is not")
+		assert_almost_eq(rows.get_child(1 - at).modulate.a, 1.0, 0.001, "the other fades with the list")
+	m._set_chain_dim(false)
+	assert_almost_eq(rows.get_child(1).modulate.a, 1.0, 0.001, "and nothing is left behind")
+
+
 func test_dim_wired_to_targeting_lifecycle() -> void:
 	var src := FileAccess.get_file_as_string("res://src/ui/Win98Menu.gd")
 	assert_gt(src.length(), 1000, "CONTROL: read a real file")

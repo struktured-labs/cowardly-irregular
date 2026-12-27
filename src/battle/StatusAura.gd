@@ -37,6 +37,7 @@ const MOTIF := {
 	"exposed": "arrow",
 	"regen": "plus", "damage_absorb": "plus",
 	"barrier": "ring", "reflect": "ring", "armor_thorns": "ring",
+	"fire_ward": "ring", "ice_ward": "ring", "lightning_ward": "ring",
 	"evasion": "shadow", "shadow_step": "shadow",
 	"haste": "lines",
 	"slow": "hourglass",

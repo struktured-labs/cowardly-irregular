@@ -553,3 +553,84 @@ func test_a_species_swap_into_a_redrawn_range_reds_on_both_checks() -> void:
 	for j in range(int(troll["animations"]["idle"]["start"]), int(troll["animations"]["idle"]["end"]) + 1):
 		best = maxf(best, colour_match(_colour_hist(img, 256, int(r["start"])), _colour_hist(img, 256, j)))
 	assert_lt(best, REDRAWN_COLOUR_FLOOR, "and falls under the colour floor (%.3f)" % best)
+
+
+## 2026-12-26: the Skeleton Knight shipped in 42-50 pieces for six months; his cut-out had thrown away every dark pixel with the
+## dark backdrop, so the battle showed through his breastplate. Largest joined piece over all drawn pixels, on a 64 px grid:
+## he measured 0.26, the loosest honest sheet (the Skeleton Soldier) 0.57.
+const ONE_BODY_FLOOR := 0.45
+const BODY_GRID := 64
+
+
+static func largest_piece_share(cells: PackedByteArray, w: int) -> float:
+	var left := cells.duplicate()
+	var total := 0
+	var best := 0
+	for start in left.size():
+		if left[start] == 0:
+			continue
+		var stack := PackedInt32Array([start])
+		left[start] = 0
+		var size := 0
+		while not stack.is_empty():
+			var at: int = stack[stack.size() - 1]
+			stack.resize(stack.size() - 1)
+			size += 1
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					var x: int = at % w + dx
+					var y: int = at / w + dy
+					if x < 0 or x >= w or y < 0 or y * w + x >= left.size() or left[y * w + x] == 0:
+						continue
+					left[y * w + x] = 0
+					stack.append(y * w + x)
+		total += size
+		best = maxi(best, size)
+	return float(best) / float(total) if total > 0 else 0.0
+
+
+func _body_cells(img: Image, fw: int, fh: int, i: int) -> PackedByteArray:
+	var step: int = maxi(1, fh / BODY_GRID)
+	var out := PackedByteArray()
+	for y in range(step / 2, fh, step):
+		for x in range(step / 2, fw, step):
+			out.append(1 if img.get_pixel(i * fw + x, y).a > 0.0 else 0)
+	return out
+
+
+func test_no_monster_is_cut_to_pieces() -> void:
+	var sheets := _sheets()
+	var judged := 0
+	var loose: Array[String] = []
+	for key in sheets:
+		var entry: Dictionary = sheets[key]
+		var img := _png(entry)
+		if img == null:
+			continue
+		var fw := int(entry["frame_width"])
+		var fh := int(entry["frame_height"])
+		var step: int = maxi(1, fh / BODY_GRID)
+		var anims: Dictionary = entry["animations"]
+		for anim in anims:
+			for i in range(int(anims[anim]["start"]), int(anims[anim]["end"]) + 1):
+				judged += 1
+				var share := largest_piece_share(_body_cells(img, fw, fh, i), ceili(float(fw - step / 2) / step))
+				if share < ONE_BODY_FLOOR:
+					loose.append("%s %s frame %d: %.2f" % [key, anim, i, share])
+	assert_gt(judged, 800, "the walk must reach every sheet's frames")
+	assert_eq(loose, [] as Array[String], "these monsters are in pieces: did a cut-out throw away their dark pixels?")
+
+
+func test_the_piece_measure_sees_a_body_with_its_dark_parts_gone() -> void:
+	var entry: Dictionary = _sheets()["fighter_skeleton_knight"]
+	var img := _png(entry)
+	assert_not_null(img, "the Knight's sheet must load")
+	if img == null:
+		return
+	assert_gt(largest_piece_share(_body_cells(img, 256, 256, 0), 64), 0.95, "the Knight stands in one piece")
+	for y in 256:
+		for x in 256:
+			var c := img.get_pixel(x, y)
+			if maxf(c.r, maxf(c.g, c.b)) < 0.27:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+	assert_lt(largest_piece_share(_body_cells(img, 256, 256, 0), 64), ONE_BODY_FLOOR, "without his dark pixels he falls apart, as he shipped")

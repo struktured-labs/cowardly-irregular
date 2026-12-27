@@ -1613,9 +1613,20 @@
         "The Skeleton Knight: 'No more instruction. Now we simply duel, blade to blade.'"
       ]
     },
+    "charge_line": "*The Skeleton Knight draws the blade back and plants both feet. Power Strike is coming.*",
+    "interrupted_line": {
+      "bark": "",
+      "log": "*The stance breaks and the raised blade drops. The heavy blow is lost.*"
+    },
+    "oath_lines": {
+      "hold": "The Skeleton Knight: 'You guard. I gave my word.'",
+      "warning": "The Skeleton Knight: 'Twice I have waited. Honor is not a hiding place. Next round, I strike.'",
+      "struck": "The Skeleton Knight: 'You were warned. Well guarded, all the same.'"
+    },
     "scripted_intents": [
       {
         "id": "wind_up",
+        "cue": "charge",
         "name": "Wind Up",
         "conditions": {
           "min_phase": 1,
@@ -1629,6 +1640,7 @@
       },
       {
         "id": "open_stance",
+        "cue": "after_release",
         "name": "Open Stance",
         "conditions": {
           "min_phase": 1,
