@@ -866,7 +866,7 @@ func _step_fade_from_black(step: Dictionary) -> void:
 const FAST_FORWARD_RATE: float = 4.0
 ## A beat counts at most this much of one frame, so a load hitch cannot end a pause or a speech bubble on its first tick.
 const MAX_BEAT_STEP_SEC: float = 0.25
-const STRIDE_HOP: float = 9.0  # pixels of the figure's own art
+const STRIDE_HOP: float = 14.0  # pixels of the figure's own art
 
 
 static func beat_step(delta: float) -> float:
@@ -2971,14 +2971,15 @@ func _step_move_figure(step: Dictionary) -> void:
 		tween.tween_property(spr, "position", goal, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		var strides: int = maxi(0, int(step.get("strides", 0)))
 		var ground: float = spr.offset.y
-		var dust: CPUParticles2D = _kick_up_dust(spr) if strides > 0 else null
+		var feet: Vector2 = _feet_of(spr) if strides > 0 else Vector2.ZERO
+		var dust: CPUParticles2D = _kick_up_dust(spr, feet) if strides > 0 else null
 		if strides > 0:
 			tween.bind_node(spr)  # a scene cut off in the middle of a run takes the hops with it
 			tween.parallel().tween_method(func(gone: float):
 				if is_instance_valid(spr):
 					spr.offset.y = ground - STRIDE_HOP * absf(sin(gone * PI * strides))
 				if is_instance_valid(dust) and is_instance_valid(spr):
-					dust.position = spr.position
+					dust.position = spr.position + feet
 			, 0.0, 1.0, duration)
 		await _await_tween_hold(tween)
 		if is_instance_valid(spr):
@@ -2989,24 +2990,37 @@ func _step_move_figure(step: Dictionary) -> void:
 		spr.position = goal
 
 
+## From a figure's place (its cell's bottom-centre) to its feet: a battle sheet leaves empty rows under them.
+func _feet_of(spr: AnimatedSprite2D) -> Vector2:
+	var tex: Texture2D = spr.sprite_frames.get_frame_texture(&"idle", 0)
+	var img: Image = tex.get_image() if tex != null else null
+	if img == null:
+		return Vector2.ZERO
+	return Vector2(0, float(img.get_used_rect().end.y - img.get_height()) * spr.scale.y)
+
+
 ## The dust a running figure leaves: it stays where it was kicked up, so the figure outruns it.
-func _kick_up_dust(spr: Node2D) -> CPUParticles2D:
+func _kick_up_dust(spr: Node2D, feet: Vector2) -> CPUParticles2D:
 	var dust := CPUParticles2D.new()
 	dust.name = "Dust"
 	dust.local_coords = false
-	dust.amount = 18
-	dust.lifetime = 0.45
+	dust.amount = 40
+	dust.lifetime = 0.5
 	dust.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	dust.emission_rect_extents = Vector2(48, 4)
+	dust.emission_rect_extents = Vector2(70, 5)
 	dust.direction = Vector2.UP
 	dust.spread = 60.0
 	dust.gravity = Vector2(0, 60)
 	dust.initial_velocity_min = 20.0
 	dust.initial_velocity_max = 70.0
-	dust.scale_amount_min = 4.0
-	dust.scale_amount_max = 9.0
-	dust.color = Color(0.72, 0.6, 0.44, 0.7)
-	dust.position = spr.position
+	dust.scale_amount_min = 8.0
+	dust.scale_amount_max = 18.0
+	dust.color = Color(0.8, 0.69, 0.52, 0.75)
+	var thins := Gradient.new()
+	thins.set_color(0, Color.WHITE)
+	thins.set_color(1, Color(1, 1, 1, 0))
+	dust.color_ramp = thins
+	dust.position = spr.position + feet
 	add_child(dust)
 	move_child(dust, spr.get_index())
 	_props["dust"] = dust
