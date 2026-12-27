@@ -11089,6 +11089,10 @@ const POSTURE_WARD_ROUNDS := 2
 
 ## "Fire. Again. I catalogued this exact flame": the posture was words only, for no boss owns a resist ability. An element already resisted needs no ward.
 func _raise_posture_ward(boss: Combatant, intent_id: String, quiet: bool) -> void:
+	## One ward at a time: a new posture, resisting or not, takes down the ward of the one it replaces (the model may change the first pick).
+	for st in boss.status_effects.duplicate():
+		if str(st).ends_with(Combatant.ELEMENT_WARD_SUFFIX):
+			boss.remove_status(st)
 	if not intent_id.ends_with("_resist"):
 		return
 	var element: String = intent_id.trim_suffix("_resist")

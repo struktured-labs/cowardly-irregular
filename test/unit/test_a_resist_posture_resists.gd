@@ -117,3 +117,25 @@ func test_other_postures_raise_nothing() -> void:
 	for id in ["aggress", "turtle", "focus_healer", ""]:
 		BattleManager._raise_posture_ward(boss, id, false)
 	assert_eq(boss.status_effects.size(), 0)
+
+
+## cowir-main 39797: with the LLM on, the first pick raises a ward and the refined one another, so a boss could stand behind two.
+func test_a_replaced_posture_takes_its_ward_down() -> void:
+	var boss := _boss(EncounterSystem.monster_database["ice_dragon"])
+	BattleManager._raise_posture_ward(boss, "fire_resist", false)
+	assert_true(boss.has_status("fire_ward"), "CONTROL: the first pick raised its ward")
+	BattleManager._raise_posture_ward(boss, "lightning_resist", false)
+	assert_eq(boss.status_effects, ["lightning_ward"], "one ward at a time, the new posture's")
+	assert_eq(boss.calculate_elemental_modifier("fire"), 1.5, "fire finds him weak again")
+	BattleManager._raise_posture_ward(boss, "aggress", false)
+	assert_eq(boss.status_effects.size(), 0, "a posture that wards nothing leaves nothing standing")
+	boss.add_status("regen", 3)
+	BattleManager._raise_posture_ward(boss, "fire_resist", false)
+	assert_true(boss.has_status("regen"), "and nothing but a ward is taken down")
+
+
+func test_the_refined_pick_goes_through_the_same_door() -> void:
+	var src: String = FileAccess.get_file_as_string("res://src/battle/BattleManager.gd")
+	var at: int = src.find("func _refine_boss_intent_async(")
+	var body: String = src.substr(at, src.find("\nfunc ", at + 10) - at)
+	assert_true(at > 0 and "_raise_posture_ward(combatant, refined_id, false)" in body, "the model's own pick raises, and replaces, through _raise_posture_ward")
