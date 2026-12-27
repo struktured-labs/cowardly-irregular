@@ -10895,6 +10895,16 @@ func _freest_enemy_slot() -> int:
 
 ## Beat-timed crit: a short "On beat!" / "Downbeat!" over the attacker, wall-clock so speed cannot rush it.
 const BEAT_POPUP_SEC := 0.7
+## The tip that says what the popup means waits for the third one: a first turn already brings its own tips, and one hit can be luck.
+const BEATS_BEFORE_THE_TIP := 3
+static var _beats_hit := 0
+
+
+static func _explain_the_beat(parent: Node) -> void:
+	_beats_hit += 1
+	if _beats_hit >= BEATS_BEFORE_THE_TIP:
+		TutorialHints.show(parent, "on_the_beat")
+
 
 func _on_beat_hit(combatant: Combatant, kind: String) -> void:
 	if turbo_mode or autogrind_console_mode:
@@ -10917,6 +10927,7 @@ func _on_beat_hit(combatant: Combatant, kind: String) -> void:
 	tw.tween_property(label, "position:y", label.position.y - 18.0, BEAT_POPUP_SEC)
 	tw.tween_property(label, "modulate:a", 0.0, BEAT_POPUP_SEC).set_delay(BEAT_POPUP_SEC * 0.4)
 	tw.chain().tween_callback(label.queue_free)
+	_explain_the_beat(self)
 
 
 ## Above the attacker's sprite when it is on the field, else top-centre; clamped so the text stays on screen.
