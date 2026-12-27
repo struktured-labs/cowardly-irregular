@@ -9,6 +9,8 @@ const MAPS := {
 	"world1_rat_king_defeat": "maps/dungeons/WhisperingCave", "world1_pyrroth_intro": "maps/dungeons/FireDragonCave",
 	"world1_glacius_intro": "maps/dungeons/IceDragonCave", "world1_frosthold_npcs": "maps/villages/FrostholdVillage",
 	"world1_sandrift_npcs": "maps/villages/SandriftVillage", "world1_curator_encounter": "maps/villages/IronhavenVillage",
+	"world1_companion_join": "maps/dungeons/FireDragonCave", "world1_chat_companion_loyal": "maps/villages/HarmoniaVillage", "world1_chat_companion_stitches": "maps/villages/HarmoniaVillage",
+	"world1_warden_encounter": "maps/villages/SandriftVillage", "world1_tempo_encounter": "maps/villages/EldertreeVillage",
 	"world1_throne_room_approach": "maps/dungeons/CastleHarmonia", "world1_mordaine_defeat": "maps/dungeons/CastleHarmonia",
 	"world1_spotlight_fighter_ch2": "maps/dungeons/WhisperingCave", "world1_spotlight_mage_ch3": "maps/dungeons/WhisperingCave",
 	"world1_transition": "exploration/SuburbanOverworld",
@@ -37,6 +39,8 @@ func _init() -> void:
 			quit(1)
 			return
 	var gs := root.get_node("GameState")
+	if OS.get_environment("SHOT_TEXT_SIZE") != "":
+		gs.text_size_scale = float(OS.get_environment("SHOT_TEXT_SIZE"))
 	for id in MAPS:
 		if not asked.is_empty() and not id in asked:
 			continue
@@ -80,7 +84,7 @@ func _init() -> void:
 	quit(0)
 
 
-## The 1.5 s between two shots; while the painting comes nearer or a figure is on the move, a frame every 0.03 s or so as well (<id>_zoom_<scale>.png, <id>_move_<ms>.png), so a shimmer or a fall can be seen.
+## The 1.5 s between two shots; while the painting comes nearer, a figure is on the move or a speaker bobs, a frame every 0.03 s or so as well (<id>_zoom_<scale>.png, <id>_move_<ms>.png), so a shimmer or a fall can be seen.
 func _wait_and_watch_a_zoom(d: Node, stem: String) -> void:
 	var began := Time.get_ticks_msec()
 	var zoom := 1.0
@@ -99,6 +103,8 @@ func _wait_and_watch_a_zoom(d: Node, stem: String) -> void:
 			var at: Vector2 = d._props[id].position
 			moved = moved or (stood.has(id) and stood[id] != at)
 			stood[id] = at
+		for who in d._actors.values():
+			moved = moved or (is_instance_valid(who) and who._bob_tween != null and who._bob_tween.is_valid())
 		if moved:
 			caught["%s_move_%08d.png" % [stem, Time.get_ticks_msec()]] = _picture()
 	for path in caught:

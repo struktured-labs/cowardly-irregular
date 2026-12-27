@@ -27,12 +27,12 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "tmp" / "muses"
 API = "https://api.retrodiffusion.ai/v2/inferences"
 FRAME = 128
-BUDGET = 100.0  # struktured, 2026-12-23, to me directly: "you can go up to $100 bucks for next couple days". Back to 15 after 2026-12-25.
+BUDGET = 15.0  # dollars, over everything in spend.jsonl. Raised to 100 from 2026-12-23 to 2026-12-25 on struktured's word; more needs a new yes.
 
 STYLE = ("16-bit SNES JRPG battle sprite, single small character, full body, side view facing right, "
          "clean dark outline, limited palette, medieval fantasy, plain empty background, no text, no musical notes")
 MUSES = {
-    "glissy": "a sly ribbon-eel spirit, long slender blue and yellow ribbon body coiled upright to stand on its tail, wearing a gold monocle, mischievous grin, playing a brass slide whistle held to its mouth",
+    "glissy": "a sly ribbon-eel spirit, long slender blue and yellow ribbon body coiled upright to stand on its tail, wearing a gold monocle, mischievous grin, playing a brass flute held sideways to its mouth",
     "dolce": "a drowsy plump round moon-shaped steamed bun creature with a sleepy face, tiny arms and feet, wearing a long blue nightcap with a star on the tip, playing a small wooden celesta music box keyboard standing in front of it",
     "brava": "a tiny pompous songbird diva with a tall feather plume on her head and a wide white Elizabethan ruff collar, puffed crimson chest, playing a golden herald trumpet raised proudly to her beak",
     "basso": "a grumpy fat old toad with thick clumps of bright green moss and tiny ferns growing on his head and shoulders, wearing a buttoned brown waistcoat, scowling, cheeks puffed out, blowing into the mouthpiece of a big brass tuba held upright in his arms",
@@ -69,7 +69,7 @@ def call(payload: dict, check: bool) -> tuple[float, list[bytes]]:
     if check:
         return usd, []
     if spent() + usd > BUDGET:
-        raise SystemExit(f"over the ${BUDGET} budget: spent {spent():.2f}, this call {usd:.2f}")
+        raise SystemExit(f"over the ${BUDGET:.0f} budget: spent {spent():.2f}, this call {usd:.2f}. Raise BUDGET only on struktured's own word.")
     r = requests.post(API, headers={**headers, "Idempotency-Key": str(uuid.uuid4())}, json=payload, timeout=60)
     if r.status_code >= 400:
         raise SystemExit(f"HTTP {r.status_code}: {r.text[:400]}")
@@ -101,7 +101,7 @@ PICKS = {  # chosen by eye 2026-12-23: still, mirrored (she must face RIGHT)
 }
 STAY = ", feet and lower body perfectly still, same character, same colours, no musical notes, no motion lines, no effects"
 MOVES = {
-    "glissy": "pushes the slide of the slide whistle out and pulls it back while blowing, head swaying a little",
+    "glissy": "plays the flute, small fingers moving on the keys while blowing, head swaying a little",
     "dolce": "drowsily presses the little keyboard with one small hand and then the other, nodding off, the nightcap star swinging",
     "brava": "puffs her chest and lifts the trumpet high for a fanfare, then lowers it a little, feathers bouncing",
     "basso": "puffs his cheeks and throat up big and blows the tuba, then his cheeks go flat, scowling all the time",
@@ -131,7 +131,7 @@ KEEP = "; keep exactly the same body, pose, silhouette, size, face and colours o
 EDITS = {
     # World 2, suburban (muses.md, "Wardrobe, by world"): clothes and materials change, she does not
     "glissy_suburban": "dress the eel in a loud orange and teal Hawaiian holiday shirt collar with flowers around its neck, turn the monocle into one "
-                       "round lens of bright pink novelty glasses, and make the slide whistle bright red and yellow plastic" + KEEP,
+                       "round lens of bright pink novelty glasses, and make the flute bright red and yellow plastic" + KEEP,
     "dolce_suburban": "dress the bun in a pink quilted dressing gown and put a fluffy white pom-pom on the end of the blue nightcap instead of the star, "
                       "and make the little keyboard a pastel mint and pink toy piano" + KEEP,
     "brava_suburban": "replace the white ruff with a fluffy hot pink feather boa, replace the cape with a glittering gold sequin jacket, "

@@ -257,12 +257,32 @@ func get_charge_lines(boss_id: String) -> Dictionary:
 		for b in authored:
 			if b is String and not (b as String).strip_edges().is_empty():
 				barks.append((b as String).strip_edges())
+	if barks.is_empty():
+		barks.assign(get_cue_lines(boss_id, "charge"))
 	var interrupted = entry.get("interrupted_line", {})
 	if interrupted is Dictionary:
 		for k in ["bark", "log"]:
 			if (interrupted as Dictionary).get(k) is String:
 				out["interrupted_" + k] = str((interrupted as Dictionary)[k]).strip_edges()
 	return out
+
+
+## The taunts a boss keeps for one real moment: "charge" (it winds up), "after_release" (the blow has landed). [] when none.
+func get_cue_lines(boss_id: String, cue: String) -> Array[String]:
+	var out: Array[String] = []
+	var entry: Variant = _data.get(boss_id, {})
+	for it in (entry as Dictionary).get("scripted_intents", []) if entry is Dictionary else []:
+		if it is Dictionary and str(it.get("cue", "")) == cue:
+			for line in it.get("taunt_lines", []):
+				out.append(str(line))
+	return out
+
+
+## One line of a sworn foe's oath, or "": "hold" (it stays its blade), "warning" (its patience ends next round), "struck" (it struck a guard after warning).
+func get_oath_line(boss_id: String, kind: String) -> String:
+	var entry: Variant = _data.get(boss_id, {})
+	var lines: Variant = (entry as Dictionary).get("oath_lines", {}) if entry is Dictionary else {}
+	return str((lines as Dictionary).get(kind, "")) if lines is Dictionary else ""
 
 
 ## The authored key for each kind of signature line, spelled out so a census of authored fields finds its reader here.
@@ -330,14 +350,18 @@ func pick_intent(boss_id: String, phase: int, _game_state: Variant = null, _llm_
 
 	# Filter by phase eligibility (min_phase condition)
 	var eligible: Array = []
-	for it in intents:
-		if not (it is Dictionary):
-			continue
+	## A row with a `cue` is spoken when that thing really happens (get_cue_lines), never drawn by chance.
+	var drawable: Array = intents.filter(func(it): return it is Dictionary and not it.has("cue"))
+	if drawable.is_empty():
+		return {"intent_id": "", "taunt_line": ""}
+	for it in drawable:
 		var cond: Dictionary = it.get("conditions", {})
 		var min_phase: int = int(cond.get("min_phase", 1))
 		if phase >= min_phase:
 			eligible.append(it)
 	if eligible.is_empty():
+		if drawable.size() < intents.size():
+			return {"intent_id": "", "taunt_line": ""}
 		eligible = [intents[0]]
 
 	# Weighted-random selection over the eligible set.
