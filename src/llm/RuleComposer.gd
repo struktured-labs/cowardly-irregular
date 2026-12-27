@@ -27,6 +27,14 @@ const NO_BACKEND_NOTICE := "No LLM backend reachable — Compose needs one (Sett
 ## fault, so the line must not read as "your prompt was rejected".
 const UNREADABLE_REPLY := "The model's answer could not be read as rules — try Regenerate, or rephrase."
 
+## Said when no answer arrived at all, so rewording the ask cannot help.
+const TOO_SLOW := "The model did not answer in time. Your request was not the problem — try again, or use a faster model."
+const KEY_REFUSED := "The server refused the API key. Check it in Settings → Configure BYOK."
+const SERVER_BUSY := "The server says it has had too many requests. Wait a moment, then try again."
+const NO_ANSWER := "No answer came back from the model. Check that its server is running, then try again."
+const NO_TEXT := "The server answered, but with nothing in it to use. Try again, or use a different model."
+const SERVER_ERROR := "The server answered with an error (HTTP %d) instead of rules. Check the server and model in Settings → Configure BYOK."
+
 
 const DialoguePromptsScript := preload("res://src/llm/DialoguePrompts.gd")
 
@@ -45,6 +53,30 @@ func llm_unavailable_reason() -> String:
 	if svc != null and "llm_enabled" in svc and not bool(svc.llm_enabled):
 		return "No LLM backend reachable: Dynamic Dialogue is off — turn it on in Settings, then set a server (Configure BYOK, or local Ollama). The rule grid and presets work fine without it."
 	return NO_BACKEND_NOTICE
+
+## Which of the lines above fits LLMService's report; the server's own text stays out of it, since some servers echo part of the key.
+static func failure_notice(report: Dictionary) -> String:
+	if not never_answered(report):
+		return UNREADABLE_REPLY
+	var detail: String = str(report.get("detail", "")).to_lower()
+	if detail.contains("timed out") or detail.contains("timeout"):
+		return TOO_SLOW
+	if detail.begins_with("http "):
+		var code: int = detail.substr(5, 3).to_int()
+		if code == 401 or code == 403:
+			return KEY_REFUSED
+		if code == 429:
+			return SERVER_BUSY
+		if code > 0:
+			return SERVER_ERROR % code
+	if detail.contains("missing") or detail.contains("empty response") or detail.contains("json"):
+		return NO_TEXT
+	return NO_ANSWER
+
+
+static func never_answered(report: Dictionary) -> bool:
+	return str(report.get("reason", "")) in ["request failed or cancelled", "no ready backend"]
+
 
 func has_llm() -> bool:
 	if not can_reach_servers:
@@ -100,9 +132,10 @@ func compose_async(domain: String, prompt_text: String, character_id: String = "
 	var prompt: String = DialoguePromptsScript.build_rule_composition(
 		domain, prompt_text, current_rules, kit_context)
 	var svc = get_node_or_null("/root/LLMService")
+	var report: Dictionary = {}
 	## Plain JSON mode: under a schema llama3 wrote rules_json as one object, or fewer rules than the ask named.
 	var raw: Variant = await svc.complete_json(prompt, DialoguePromptsScript.RULE_COMPOSITION_GUARD, DialoguePromptsScript.FALLBACK_RULE_COMPOSITION,
-		{svc.PLAIN_JSON: true, svc.CANCEL_TOKEN: cancel_token})
+		{svc.PLAIN_JSON: true, svc.CANCEL_TOKEN: cancel_token, "report": report})
 
 	var reply: Dictionary = raw if typeof(raw) == TYPE_DICTIONARY else DialoguePromptsScript.FALLBACK_RULE_COMPOSITION.duplicate(true)
 
@@ -113,8 +146,8 @@ func compose_async(domain: String, prompt_text: String, character_id: String = "
 	)
 
 	if is_fallback:
-		var res_fb: Dictionary = _fallback_result(domain, character_id, UNREADABLE_REPLY)
-		composition_failed.emit("invalid_json", {})
+		var res_fb: Dictionary = _fallback_result(domain, character_id, failure_notice(report))
+		composition_failed.emit("no_answer" if never_answered(report) else "invalid_json", {})
 		composition_ready.emit(res_fb)
 		return res_fb
 
