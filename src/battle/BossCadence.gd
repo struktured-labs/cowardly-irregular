@@ -26,6 +26,8 @@ static func config(row: Dictionary) -> Dictionary:
 		"every": maxi(1, int(c.get("every", 3))),
 		"charge_turns": maxi(1, int(c.get("charge_turns", 1))),
 		"interrupted_by": interrupts,
+		"look": c.get("look", {}) if c.get("look") is Dictionary else {},
+		"charge_sfx": str(c.get("charge_sfx", "")),
 	}
 
 

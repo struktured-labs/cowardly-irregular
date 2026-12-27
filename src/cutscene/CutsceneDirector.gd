@@ -153,6 +153,8 @@ var _pop: bool = false
 ## What the last pop did, in order ("expand", "step_out:rogue", "dialogue", "step_back:rogue", "collapse", "restored"). The tests read it; nothing else does.
 var pop_trace: Array[String] = []
 var _actors: Dictionary = {}
+var _last_speaker: String = ""
+var _pop_listeners: Array = []  # who stands in the row while others talk
 var _stage_hidden: Array = []
 var _stage_cam_base_offset: Vector2 = Vector2.INF
 ## Ids of actors conscripted from nearby live NPCs, nearest-first (struktured msg 2392: "they can move the npcs around as puppets too which are likely to be close by the scene").
@@ -866,6 +868,7 @@ func _step_fade_from_black(step: Dictionary) -> void:
 const FAST_FORWARD_RATE: float = 4.0
 ## A beat counts at most this much of one frame, so a load hitch cannot end a pause or a speech bubble on its first tick.
 const MAX_BEAT_STEP_SEC: float = 0.25
+const STRIDE_HOP: float = 14.0  # pixels of the figure's own art
 
 
 static func beat_step(delta: float) -> float:
@@ -1627,6 +1630,7 @@ func _end_staging() -> void:
 		if a and is_instance_valid(a):
 			a.queue_free()
 	_actors.clear()
+	_last_speaker = ""
 	for n in _stage_hidden:
 		if n and is_instance_valid(n):
 			n.visible = true
@@ -1648,6 +1652,38 @@ func _get_actor(id: String) -> CutsceneActor:
 	if a and is_instance_valid(a):
 		return a
 	return null
+
+
+## The figure on the stage that a line's speaker belongs to: "Elder Theron" is the actor `elder`, "Villager at the Well" is `well_villager`. The id with the most words in the name wins, so a child's mother is not the child.
+func _actor_who_says(speaker: String) -> CutsceneActor:
+	var said: PackedStringArray = speaker.to_lower().replace("'s", "").split(" ", false)
+	var best: CutsceneActor = null
+	var most := 0
+	for id in _actors:
+		var words: PackedStringArray = str(id).trim_prefix("pop_").split("_", false)
+		var all_in := words.size() > most
+		for w in words:
+			all_in = all_in and said.has(w)
+		if all_in and _get_actor(str(id)) != null:
+			best = _get_actor(str(id))
+			most = words.size()
+	return best
+
+
+## Whoever starts to talk bobs once, and in a party pop the listeners turn to them. A boss keeps still.
+func _on_line_shown(speaker: String) -> void:
+	if speaker == _last_speaker or _skipping:
+		return
+	_last_speaker = speaker
+	var who := _actor_who_says(speaker)
+	if who == null:
+		return
+	if not who.keeps_still:
+		who.bob()
+	for job in _pop_listeners:
+		var listener := _get_actor("pop_%s" % str(job))
+		if listener != null:
+			listener.face_toward(who.global_position)
 
 
 ## {"type":"spawn_actor","id":"elder","kind":"npc","archetype":"old_man",
@@ -1893,9 +1929,16 @@ func _step_party_pop(step: Dictionary) -> void:
 			a.set_facing_name("down")
 		pop_trace.append("step_out:%s" % str(job))
 	await _pop_walk(forward, expand_sec * 0.5)
+	var opener := _get_actor("pop_%s" % str(speakers[0])) if not speakers.is_empty() else null
+	for job in puppets:
+		var listener := _get_actor("pop_%s" % str(job))
+		if opener != null and listener != null and not speakers.has(job):
+			listener.face_toward(opener.global_position)  # they walked outward, so the ends of the row had their backs to the talk
 	if not _skipping:
 		pop_trace.append("dialogue")
+		_pop_listeners = puppets.filter(func(j): return not speakers.has(j))
 		await _step_dialogue({"lines": lines})
+		_pop_listeners = []
 	if not _skipping:
 		var back := {}
 		for job in speakers:
@@ -2905,10 +2948,11 @@ func _step_show_figure(step: Dictionary) -> void:
 		return
 	_step_hide_prop({"prop": id})
 	if _in_the_place and _get_live_stage() != null:  # not a big one and the small one that waits on its tile
-		for small in _get_live_stage().find_children("BossMarker*", "Node2D", true, false):
-			if small.visible:
-				small.visible = false
-				_stage_hidden.append(small)
+		for shape in ["BossMarker*", "MasteriteSilhouette"]:
+			for small in _get_live_stage().find_children(shape, "Node2D", true, false):
+				if small.visible:
+					small.visible = false
+					_stage_hidden.append(small)
 	var tex: Texture2D = load(path)
 	var cell := Vector2(float(row.get("frame_width", 256)), float(row.get("frame_height", 256)))
 	var pose := str(step.get("pose", "idle"))
@@ -2952,7 +2996,7 @@ func _step_appear_prop(step: Dictionary) -> void:
 		spr.modulate.a = 1.0
 
 
-## {"type":"move_figure","monster":"masterite_tempo_medieval","to":[-0.25,0.76],"duration":0.5}: a figure that is up goes from where it stands to `to`, gathering speed; a share outside 0..1 is off the screen. A skip has it there.
+## {"type":"move_figure","monster":"masterite_tempo_medieval","to":[-0.25,0.76],"duration":0.5}: a figure that is up goes from where it stands to `to`, gathering speed; a share outside 0..1 is off the screen. A skip has it there. `strides` is for somebody who runs on foot: that many hops on the way, with dust at the feet.
 func _step_move_figure(step: Dictionary) -> void:
 	var spr = _props.get(str(step.get("monster", "")), null)
 	var to = step.get("to", null)
@@ -2963,9 +3007,75 @@ func _step_move_figure(step: Dictionary) -> void:
 	if duration > 0.0 and not _skipping:
 		var tween := create_tween()
 		tween.tween_property(spr, "position", goal, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		var strides: int = maxi(0, int(step.get("strides", 0)))
+		var ground: float = spr.offset.y
+		var feet: Vector2 = _feet_of(spr) if strides > 0 else Vector2.ZERO
+		var dust: CPUParticles2D = _kick_up_dust(spr, feet) if strides > 0 else null
+		if strides > 0:
+			tween.bind_node(spr)  # a scene cut off in the middle of a run takes the hops with it
+			tween.parallel().tween_method(func(gone: float):
+				if is_instance_valid(spr):
+					spr.offset.y = ground - STRIDE_HOP * absf(sin(gone * PI * strides))
+				if is_instance_valid(dust) and is_instance_valid(spr):
+					dust.position = spr.position + feet
+			, 0.0, 1.0, duration)
 		await _await_tween_hold(tween)
+		if is_instance_valid(spr):
+			spr.offset.y = ground
+		if is_instance_valid(dust):  # a cut-off scene has freed it, and Godot refuses a freed argument at the call
+			_let_dust_settle(dust)
 	if is_instance_valid(spr):
 		spr.position = goal
+
+
+## From a figure's place (its cell's bottom-centre) to its feet: a battle sheet leaves empty rows under them.
+func _feet_of(spr: AnimatedSprite2D) -> Vector2:
+	var tex: Texture2D = spr.sprite_frames.get_frame_texture(&"idle", 0)
+	var img: Image = tex.get_image() if tex != null else null
+	if img == null:
+		return Vector2.ZERO
+	return Vector2(0, float(img.get_used_rect().end.y - img.get_height()) * spr.scale.y)
+
+
+## The dust a running figure leaves: it stays where it was kicked up, so the figure outruns it.
+func _kick_up_dust(spr: Node2D, feet: Vector2) -> CPUParticles2D:
+	var dust := CPUParticles2D.new()
+	dust.name = "Dust"
+	dust.local_coords = false
+	dust.amount = 22
+	dust.lifetime = 0.6
+	dust.explosiveness = 0.35
+	dust.randomness = 0.8
+	dust.lifetime_randomness = 0.5
+	dust.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	dust.emission_rect_extents = Vector2(64, 9)
+	dust.direction = Vector2.UP
+	dust.spread = 60.0
+	dust.gravity = Vector2(0, 40)
+	dust.initial_velocity_min = 12.0
+	dust.initial_velocity_max = 90.0
+	dust.scale_amount_min = 6.0
+	dust.scale_amount_max = 24.0
+	dust.color = Color(0.8, 0.69, 0.52, 0.75)
+	var thins := Gradient.new()
+	thins.set_color(0, Color.WHITE)
+	thins.set_color(1, Color(1, 1, 1, 0))
+	dust.color_ramp = thins
+	dust.position = spr.position + feet
+	add_child(dust)
+	move_child(dust, spr.get_index())
+	_props["dust"] = dust
+	return dust
+
+
+func _let_dust_settle(dust: CPUParticles2D) -> void:
+	dust.emitting = false
+	if _skipping:
+		dust.queue_free()
+		return
+	var settle := dust.create_tween()
+	settle.tween_interval(dust.lifetime)
+	settle.tween_callback(dust.queue_free)
 
 
 ## `fade` seconds on hide_prop: it goes out slowly instead of blinking away. A skip ends it.
@@ -3061,6 +3171,7 @@ func _get_or_create_dialogue() -> Node:
 	var CutsceneDialogueClass = load("res://src/cutscene/CutsceneDialogue.gd")
 	_dialogue = CutsceneDialogueClass.new()
 	_dialogue.people_of_world = _people_of_world
+	_dialogue.line_shown.connect(_on_line_shown)
 	add_child(_dialogue)
 	return _dialogue
 

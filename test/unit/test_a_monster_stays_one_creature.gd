@@ -57,7 +57,7 @@ const EYE_REVIEWED := {
 	"skate_punk/attack": "d8dccfa2ea6feb75fee3b3be49b7d66a6a4c16d313d7a48f8b7c8fb9f0c565bb",
 	"skate_punk/hit": "1c079bf857c09712c87e67092c7b081aa81f013a03dcd17b38ef48868bc74d11",
 	"skate_punk/dead": "2057d50c01575497e40d79275e5d71abc52c823c745bfda49bf4a4e2eaa70def",
-	"new_age_retro_hippie/idle": "9e9e24383bfa96707360e4d32c36ed1fca9705c4f3171259aa131685b217e877",
+	"new_age_retro_hippie/idle": "09d29ad2009f96d108dc7dc6ac429bbd3e61da2c1005b2e285cf94d3ebd3d29c",
 	"new_age_retro_hippie/attack": "31c02409af7bc92bd44e34fb9ad696dc82a6404eedea35027b95b2a174ff75bf",
 	"new_age_retro_hippie/hit": "1b005c0bb35b837eadea980fe5b49b13915d10baa62930e32fe41cf0686c9af9",
 	"new_age_retro_hippie/dead": "698ab27ac6d1954d4daa541a78c6d69374bab57f5097e1dac60ea70f0e445f8b",
@@ -553,3 +553,84 @@ func test_a_species_swap_into_a_redrawn_range_reds_on_both_checks() -> void:
 	for j in range(int(troll["animations"]["idle"]["start"]), int(troll["animations"]["idle"]["end"]) + 1):
 		best = maxf(best, colour_match(_colour_hist(img, 256, int(r["start"])), _colour_hist(img, 256, j)))
 	assert_lt(best, REDRAWN_COLOUR_FLOOR, "and falls under the colour floor (%.3f)" % best)
+
+
+## 2026-12-26: the Skeleton Knight shipped in 42-50 pieces for six months; his cut-out had thrown away every dark pixel with the
+## dark backdrop, so the battle showed through his breastplate. Largest joined piece over all drawn pixels, on a 64 px grid:
+## he measured 0.26, the loosest honest sheet (the Skeleton Soldier) 0.57.
+const ONE_BODY_FLOOR := 0.45
+const BODY_GRID := 64
+
+
+static func largest_piece_share(cells: PackedByteArray, w: int) -> float:
+	var left := cells.duplicate()
+	var total := 0
+	var best := 0
+	for start in left.size():
+		if left[start] == 0:
+			continue
+		var stack := PackedInt32Array([start])
+		left[start] = 0
+		var size := 0
+		while not stack.is_empty():
+			var at: int = stack[stack.size() - 1]
+			stack.resize(stack.size() - 1)
+			size += 1
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					var x: int = at % w + dx
+					var y: int = at / w + dy
+					if x < 0 or x >= w or y < 0 or y * w + x >= left.size() or left[y * w + x] == 0:
+						continue
+					left[y * w + x] = 0
+					stack.append(y * w + x)
+		total += size
+		best = maxi(best, size)
+	return float(best) / float(total) if total > 0 else 0.0
+
+
+func _body_cells(img: Image, fw: int, fh: int, i: int) -> PackedByteArray:
+	var step: int = maxi(1, fh / BODY_GRID)
+	var out := PackedByteArray()
+	for y in range(step / 2, fh, step):
+		for x in range(step / 2, fw, step):
+			out.append(1 if img.get_pixel(i * fw + x, y).a > 0.0 else 0)
+	return out
+
+
+func test_no_monster_is_cut_to_pieces() -> void:
+	var sheets := _sheets()
+	var judged := 0
+	var loose: Array[String] = []
+	for key in sheets:
+		var entry: Dictionary = sheets[key]
+		var img := _png(entry)
+		if img == null:
+			continue
+		var fw := int(entry["frame_width"])
+		var fh := int(entry["frame_height"])
+		var step: int = maxi(1, fh / BODY_GRID)
+		var anims: Dictionary = entry["animations"]
+		for anim in anims:
+			for i in range(int(anims[anim]["start"]), int(anims[anim]["end"]) + 1):
+				judged += 1
+				var share := largest_piece_share(_body_cells(img, fw, fh, i), ceili(float(fw - step / 2) / step))
+				if share < ONE_BODY_FLOOR:
+					loose.append("%s %s frame %d: %.2f" % [key, anim, i, share])
+	assert_gt(judged, 800, "the walk must reach every sheet's frames")
+	assert_eq(loose, [] as Array[String], "these monsters are in pieces: did a cut-out throw away their dark pixels?")
+
+
+func test_the_piece_measure_sees_a_body_with_its_dark_parts_gone() -> void:
+	var entry: Dictionary = _sheets()["fighter_skeleton_knight"]
+	var img := _png(entry)
+	assert_not_null(img, "the Knight's sheet must load")
+	if img == null:
+		return
+	assert_gt(largest_piece_share(_body_cells(img, 256, 256, 0), 64), 0.95, "the Knight stands in one piece")
+	for y in 256:
+		for x in 256:
+			var c := img.get_pixel(x, y)
+			if maxf(c.r, maxf(c.g, c.b)) < 0.27:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+	assert_lt(largest_piece_share(_body_cells(img, 256, 256, 0), 64), ONE_BODY_FLOOR, "without his dark pixels he falls apart, as he shipped")

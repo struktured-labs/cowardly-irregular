@@ -2267,6 +2267,9 @@ const STATUS_ICON_CONFIG = {
 	"reflect": {"label": "RFLC", "color": Color(0.4, 0.8, 1.0)},
 	"shadow_step": {"label": "SHDW", "color": Color(0.5, 0.4, 0.8)},
 	"armor_thorns": {"label": "THRN", "color": Color(0.4, 0.8, 1.0)},
+	"fire_ward": {"label": "FWRD", "color": Color(1.0, 0.6, 0.3)},
+	"ice_ward": {"label": "IWRD", "color": Color(0.6, 0.9, 1.0)},
+	"lightning_ward": {"label": "LWRD", "color": Color(1.0, 0.95, 0.4)},
 }
 
 
@@ -3647,11 +3650,12 @@ func _boss_charge_glow(boss: Combatant, charging: bool) -> void:
 		(old as Tween).kill()
 	if sprite.has_meta("_charge_glow_tween"):
 		sprite.remove_meta("_charge_glow_tween")
+	_lean_back(sprite, float((BattleManager._cadence_config(boss).get("look", {}) as Dictionary).get("lean", 0.0)) if charging else 0.0)
 	if not charging:
 		(sprite as CanvasItem).self_modulate = Color.WHITE
 		return
 	var ult: Dictionary = BattleManager._ultimate_ability_of(boss)
-	var vfx = ult.get("vfx", {})
+	var vfx = ult.get("vfx", {}) if not ult.is_empty() else BattleManager._cadence_config(boss).get("look", {})
 	var raw = (vfx as Dictionary).get("charge_glow", null) if vfx is Dictionary else null
 	if not (raw is Array) or (raw as Array).size() < 3:
 		return
@@ -3668,6 +3672,17 @@ func _boss_charge_glow(boss: Combatant, charging: bool) -> void:
 			EffectSystem.run_element_phase("rise", feet, feet, 0.8, {"dur": CHARGE_GLOW_PULSE * 2.0, "count": 6, "palette": palette, "ground_glow": true}))
 	tw.tween_property(sprite, "self_modulate", Color.WHITE, CHARGE_GLOW_PULSE).set_trans(Tween.TRANS_SINE)
 	sprite.set_meta("_charge_glow_tween", tw)
+
+
+## A foe with no wind-up drawing leans back from the party while it charges: `px` of its own sheet, 0 stands it up again.
+func _lean_back(sprite: Node2D, px: float) -> void:
+	if not (sprite is AnimatedSprite2D) or (px == 0.0 and not sprite.has_meta("_lean_home")):
+		return
+	if not sprite.has_meta("_lean_home"):
+		sprite.set_meta("_lean_home", (sprite as AnimatedSprite2D).offset.x)
+	var away: float = 1.0 if party_sprite_nodes.has(sprite) else -1.0
+	var tw := sprite.create_tween()
+	tw.tween_property(sprite, "offset:x", float(sprite.get_meta("_lean_home")) + px * away, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## The card, the bark and the push, then the sequence. Damage numbers wait for its impact like Fire's.
@@ -8682,7 +8697,10 @@ func _on_hit_negated(target: Combatant, banner: String) -> void:
 
 ## A boss drawing its breath is heard once, on the rising edge; the release keeps the signature's own cue.
 func _on_boss_charge_sound(boss: Combatant, charging: bool) -> void:
-	if charging:
+	var own_cue := str(BattleManager._cadence_config(boss).get("charge_sfx", ""))
+	if charging and own_cue != "":
+		SoundManager.play_sequence_beat(own_cue)
+	elif charging:
 		SoundManager.play_battle(charge_cue_of(BattleManager._ultimate_ability_of(boss)))
 
 
@@ -9602,7 +9620,9 @@ func _hide_name_plates_under_menus() -> void:
 			var probe: Control = plate if plate != null else label
 			_lift_name_above_strip(sprite, label, plate, probe)
 			var rect: Rect2 = probe.get_global_transform() * Rect2(Vector2.ZERO, probe.size)
-			var covered := false
+			var pop_in = sprite.get_meta("pop_in_tween") if sprite.has_meta("pop_in_tween") else null
+			## A summon's name grows with it and lay across a neighbour's on the way: "CAVE RAT B" over "CAVE RAT A".
+			var covered: bool = pop_in is Tween and (pop_in as Tween).is_valid()
 			for m in menus:
 				if m is Rect2 and (m as Rect2).intersects(rect):
 					covered = true
@@ -10073,6 +10093,7 @@ func _present_summoned_enemy(enemy: Combatant, monster_type: String, new_idx: in
 	# Spawn animation - pop in with flash (overshoot and settle at the computed size, not 1.0)
 	sprite.scale = Vector2(0.01, 0.01)  # Start nearly invisible (not ZERO to avoid tween issues)
 	var tween = create_tween()
+	sprite.set_meta("pop_in_tween", tween)
 	if bool(enemy.get_meta("cheese_wall", false)):
 		# Stagger the four rats so they scramble into a wall, not a single pop.
 		tween.tween_interval(0.08 * float(int(enemy.get_meta("cheese_wall_index", 0))))
@@ -10949,7 +10970,9 @@ func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	sb.set_content_margin_all(8)
 	panel.add_theme_stylebox_override("panel", sb)
 	var label := Label.new()
-	label.text = "%s the %s plays the %s!" % [str(muse.get("name", "?")), str(muse.get("creature", "musician")), str(muse.get("instrument", "music")).replace("_", " ")]
+	var instrument: String = str(muse.get("instrument", "music")).replace("_", " ")
+	var whole: String = "%s the %s plays the %s!" % [str(muse.get("name", "?")), str(muse.get("creature", "musician")), instrument]
+	label.text = whole
 	label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.6))
 	label.add_theme_font_size_override("font_size", TextScale.scaled(MUSIC_CAMEO_FONT_PX))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -10958,6 +10981,12 @@ func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	add_child(panel, true)  # a hand-over has two up: both keep a name that can be found
 	_fit_between_the_side_panels(panel, label)
 	panel.position.y = banner_top()  # under the round line, which wraps to two at the largest Text Size
+	if not _slide_caption_off_the_fighters(panel):
+		var whole_tall: float = panel.size.y
+		_refit_caption(panel, label, "%s plays the %s!" % [str(muse.get("name", "?")), instrument])
+		## No clear spot at all: the whole line, unless it wraps and so covers twice as much of them (200%).
+		if not _slide_caption_off_the_fighters(panel) and whole_tall <= panel.size.y:
+			_refit_caption(panel, label, whole)
 	panel.modulate.a = 0.0
 	var tw := panel.create_tween()
 	tw.set_ignore_time_scale(true)
@@ -10973,6 +11002,38 @@ func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	var cameo := _stage_muse(muse, targets)
 	if cameo != null:
 		cameo.landed.connect(_play_muse_cue.bind(muse_id))  # on the beat she lands on
+
+
+func _refit_caption(panel: PanelContainer, label: Label, text: String) -> void:
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	label.custom_minimum_size = Vector2.ZERO
+	_fit_between_the_side_panels(panel, label)
+
+
+## Moves the caption sideways to the nearest spot that covers no fighter; false, with nothing moved, when the field has none (it cut the top hero's hair).
+func _slide_caption_off_the_fighters(panel: Control) -> bool:
+	var here := Rect2(panel.position, panel.size)
+	var field := _muse_field()
+	var fighters: Array[Rect2] = []
+	for s in party_sprite_nodes + enemy_sprite_nodes:
+		if is_instance_valid(s) and s.visible:
+			var fig: Rect2 = AdvanceAuraClass.figure_rect_in_sprite(s, &"idle")
+			if fig.has_area():
+				fighters.append(Rect2(s.get_meta("home_position", s.position) + fig.position, fig.size))
+	var spots: Array[float] = [here.position.x]
+	for f in fighters:
+		spots.append(f.position.x - SIDE_PANEL_GAP - here.size.x)
+		spots.append(f.end.x + SIDE_PANEL_GAP)
+	spots.sort_custom(func(a: float, b: float) -> bool: return absf(a - here.position.x) < absf(b - here.position.x))
+	for x in spots:
+		var spot := Rect2(Vector2(x, here.position.y), here.size)
+		if x != here.position.x and (x < field.x or spot.end.x > field.y):
+			continue
+		if not fighters.any(func(f: Rect2) -> bool: return f.intersects(spot)):
+			panel.position.x = x
+			return true
+	return false
 
 
 ## A booked Muse waits for her solo here; BattleManager.muse_lands applies her effect on its first beat and answers with muse_answered.
