@@ -7,6 +7,8 @@ class_name CutsceneDialogue
 
 signal dialogue_finished()
 signal dialogue_advanced()
+## A new line is up, spoken by `speaker` (the authored name, "" for narration).
+signal line_shown(speaker: String)
 ## Emitted when the LLM "thinking" indicator activates / deactivates. Lets
 ## consumers observe the bridge that DynamicConversation drives during awaited
 ## LLM calls (Wave C).
@@ -1173,6 +1175,7 @@ func _show_current_line() -> void:
 	_create_dialogue_visuals(theme)
 
 	_speaker_label.text = speaker_label(str(entry.get("speaker", "")))
+	line_shown.emit(str(entry.get("speaker", "")))
 
 	# Set portrait (supports expression suffix: "fighter_angry", "cleric_sad")
 	# Snary's speaker tag wins over an authored "goblin" portrait key.
