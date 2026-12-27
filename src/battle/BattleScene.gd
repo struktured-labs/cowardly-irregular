@@ -10970,7 +10970,9 @@ func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	sb.set_content_margin_all(8)
 	panel.add_theme_stylebox_override("panel", sb)
 	var label := Label.new()
-	label.text = "%s the %s plays the %s!" % [str(muse.get("name", "?")), str(muse.get("creature", "musician")), str(muse.get("instrument", "music")).replace("_", " ")]
+	var instrument: String = str(muse.get("instrument", "music")).replace("_", " ")
+	var whole: String = "%s the %s plays the %s!" % [str(muse.get("name", "?")), str(muse.get("creature", "musician")), instrument]
+	label.text = whole
 	label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.6))
 	label.add_theme_font_size_override("font_size", TextScale.scaled(MUSIC_CAMEO_FONT_PX))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -10979,6 +10981,12 @@ func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	add_child(panel, true)  # a hand-over has two up: both keep a name that can be found
 	_fit_between_the_side_panels(panel, label)
 	panel.position.y = banner_top()  # under the round line, which wraps to two at the largest Text Size
+	if not _slide_caption_off_the_fighters(panel):
+		var whole_tall: float = panel.size.y
+		_refit_caption(panel, label, "%s plays the %s!" % [str(muse.get("name", "?")), instrument])
+		## No clear spot at all: the whole line, unless it wraps and so covers twice as much of them (200%).
+		if not _slide_caption_off_the_fighters(panel) and whole_tall <= panel.size.y:
+			_refit_caption(panel, label, whole)
 	panel.modulate.a = 0.0
 	var tw := panel.create_tween()
 	tw.set_ignore_time_scale(true)
@@ -10994,6 +11002,38 @@ func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	var cameo := _stage_muse(muse, targets)
 	if cameo != null:
 		cameo.landed.connect(_play_muse_cue.bind(muse_id))  # on the beat she lands on
+
+
+func _refit_caption(panel: PanelContainer, label: Label, text: String) -> void:
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	label.custom_minimum_size = Vector2.ZERO
+	_fit_between_the_side_panels(panel, label)
+
+
+## Moves the caption sideways to the nearest spot that covers no fighter; false, with nothing moved, when the field has none (it cut the top hero's hair).
+func _slide_caption_off_the_fighters(panel: Control) -> bool:
+	var here := Rect2(panel.position, panel.size)
+	var field := _muse_field()
+	var fighters: Array[Rect2] = []
+	for s in party_sprite_nodes + enemy_sprite_nodes:
+		if is_instance_valid(s) and s.visible:
+			var fig: Rect2 = AdvanceAuraClass.figure_rect_in_sprite(s, &"idle")
+			if fig.has_area():
+				fighters.append(Rect2(s.get_meta("home_position", s.position) + fig.position, fig.size))
+	var spots: Array[float] = [here.position.x]
+	for f in fighters:
+		spots.append(f.position.x - SIDE_PANEL_GAP - here.size.x)
+		spots.append(f.end.x + SIDE_PANEL_GAP)
+	spots.sort_custom(func(a: float, b: float) -> bool: return absf(a - here.position.x) < absf(b - here.position.x))
+	for x in spots:
+		var spot := Rect2(Vector2(x, here.position.y), here.size)
+		if x != here.position.x and (x < field.x or spot.end.x > field.y):
+			continue
+		if not fighters.any(func(f: Rect2) -> bool: return f.intersects(spot)):
+			panel.position.x = x
+			return true
+	return false
 
 
 ## A booked Muse waits for her solo here; BattleManager.muse_lands applies her effect on its first beat and answers with muse_answered.

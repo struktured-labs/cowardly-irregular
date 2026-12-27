@@ -57,7 +57,7 @@ const EYE_REVIEWED := {
 	"skate_punk/attack": "d8dccfa2ea6feb75fee3b3be49b7d66a6a4c16d313d7a48f8b7c8fb9f0c565bb",
 	"skate_punk/hit": "1c079bf857c09712c87e67092c7b081aa81f013a03dcd17b38ef48868bc74d11",
 	"skate_punk/dead": "2057d50c01575497e40d79275e5d71abc52c823c745bfda49bf4a4e2eaa70def",
-	"new_age_retro_hippie/idle": "9e9e24383bfa96707360e4d32c36ed1fca9705c4f3171259aa131685b217e877",
+	"new_age_retro_hippie/idle": "09d29ad2009f96d108dc7dc6ac429bbd3e61da2c1005b2e285cf94d3ebd3d29c",
 	"new_age_retro_hippie/attack": "31c02409af7bc92bd44e34fb9ad696dc82a6404eedea35027b95b2a174ff75bf",
 	"new_age_retro_hippie/hit": "1b005c0bb35b837eadea980fe5b49b13915d10baa62930e32fe41cf0686c9af9",
 	"new_age_retro_hippie/dead": "698ab27ac6d1954d4daa541a78c6d69374bab57f5097e1dac60ea70f0e445f8b",
