@@ -245,6 +245,38 @@ def beat_boss_ward_rise(rng):
     return mix(*parts)
 
 
+def _prism(rng, face):
+    """A glass core clicking round one notch, then the color it stops on."""
+    notch = [at(.5 * hp(rng.standard_normal(N(.02)), 3500) * env(N(.02), .0008, 9)
+                + .35 * bell(1180 - 90 * k, .08, dec=9)[:N(.02)], .045 * k) for k in range(3)]
+    return mix(*notch, at(face, .16))
+
+
+def beat_prism_fire(rng):
+    """Red: a low warm flare, no glass in it."""
+    n = N(.55)
+    flare = lp(rng.standard_normal(n), np.linspace(500, 1500, n)) * np.minimum(1, np.arange(n) / N(.09)) * np.exp(-3.5 * np.arange(n) / n)
+    return _prism(rng, 1.6 * flare + .5 * sweep(110, 165, .55) * env(n, .04, 4))
+
+
+def beat_prism_ice(rng):
+    """Blue: high thin glass, two notes apart."""
+    return _prism(rng, mix(.7 * bell(1568, .55, dec=6), at(.6 * bell(2093, .45, dec=6), .09)))
+
+
+def beat_prism_lightning(rng):
+    """Gold: a dry crackle that stutters and snaps shut."""
+    n = N(.5)
+    gate = (rng.random(n // 441 + 1) > .45).repeat(441)[:n]
+    buzz = np.sign(sweep(120, 128, .5)) * .35 + .8 * hp(rng.standard_normal(n), 2500)
+    return _prism(rng, buzz * gate * env(n, .002, 5))
+
+
+def beat_prism_holy(rng):
+    """White: one clear open fifth that rings."""
+    return _prism(rng, mix(.6 * bell(659, .6, dec=4, parts=((1, 1), (2, .3))), .5 * bell(988, .6, dec=4, parts=((1, 1), (2, .2)))))
+
+
 BEATS = {
     "beat_fira_impact": (beat_fira_impact, 11, REF_DB + 1.0),
     "beat_firaga_impact": (beat_firaga_impact, 13, REF_DB + 2.0),
@@ -262,6 +294,10 @@ BEATS = {
     "beat_pyrroth_inferno_impact": (beat_pyrroth_inferno_impact, 71, REF_DB + 2.3),
     "pyrroth_roar": (pyrroth_roar, 73, REF_DB),
     "beat_boss_ward_rise": (beat_boss_ward_rise, 83, -19.0),
+    "beat_prism_fire": (beat_prism_fire, 89, -19.0),
+    "beat_prism_ice": (beat_prism_ice, 97, -22.0),
+    "beat_prism_lightning": (beat_prism_lightning, 101, -19.0),
+    "beat_prism_holy": (beat_prism_holy, 103, -19.0),
     "status_ember_brand": (status_ember_brand, 79, -21.0),
 }
 

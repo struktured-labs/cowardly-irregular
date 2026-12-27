@@ -29467,6 +29467,30 @@
       "duration_seconds": 0.8,
       "source": "tools/gen_sequence_beats.py beat_boss_ward_rise"
     },
+    "beat_prism_fire": {
+      "file": "assets/audio/sfx/beat_prism_fire.ogg",
+      "prompt": "A boss whose one weakness turns (Prismatic Construct, The Examiner) stopping on red: a low warm flare, after three clicks of its glass core. The Mage's duel is won by casting the color it shows. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 0.71,
+      "source": "tools/gen_sequence_beats.py beat_prism_fire"
+    },
+    "beat_prism_ice": {
+      "file": "assets/audio/sfx/beat_prism_ice.ogg",
+      "prompt": "A boss whose one weakness turns (Prismatic Construct, The Examiner) stopping on blue: two high glass notes, after three clicks of its glass core. The Mage's duel is won by casting the color it shows. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 0.71,
+      "source": "tools/gen_sequence_beats.py beat_prism_ice"
+    },
+    "beat_prism_lightning": {
+      "file": "assets/audio/sfx/beat_prism_lightning.ogg",
+      "prompt": "A boss whose one weakness turns (Prismatic Construct, The Examiner) stopping on gold: a dry crackle that snaps shut, after three clicks of its glass core. The Mage's duel is won by casting the color it shows. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 0.66,
+      "source": "tools/gen_sequence_beats.py beat_prism_lightning"
+    },
+    "beat_prism_holy": {
+      "file": "assets/audio/sfx/beat_prism_holy.ogg",
+      "prompt": "A boss whose one weakness turns (Prismatic Construct, The Examiner) stopping on white: one clear open fifth (The Examiner), after three clicks of its glass core. The Mage's duel is won by casting the color it shows. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 0.76,
+      "source": "tools/gen_sequence_beats.py beat_prism_holy"
+    },
     "beat_skeleton_knight_windup": {
       "file": "assets/audio/sfx/beat_skeleton_knight_windup.ogg",
       "prompt": "The Skeleton Knight's wind-up turn (main 39685, battle 39689): plate settling twice under a blade dragged up, climbing and swelling, then stopping without a hit, because the heavy blow lands a turn later with its own sound. He has no wind-up pose (sprites 39691), so this and his lean carry the warning. Built from armor_clank.ogg and sword_draw_heavy.ogg, levelled to beat_pyrroth_magma_tell; not heard by struktured yet.",
