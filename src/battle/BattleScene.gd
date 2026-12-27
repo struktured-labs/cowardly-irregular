@@ -10961,8 +10961,10 @@ func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	_fit_between_the_side_panels(panel, label)
 	panel.position.y = banner_top()  # under the round line, which wraps to two at the largest Text Size
 	if not _slide_caption_off_the_fighters(panel):
+		var whole_tall: float = panel.size.y
 		_refit_caption(panel, label, str(muse.get("name", "?")) + plays)
-		if not _slide_caption_off_the_fighters(panel):
+		## No clear spot at all: the whole line, unless it wraps and so covers twice as much of them (200%).
+		if not _slide_caption_off_the_fighters(panel) and whole_tall <= panel.size.y:
 			_refit_caption(panel, label, whole)
 	panel.modulate.a = 0.0
 	var tw := panel.create_tween()

@@ -172,3 +172,25 @@ func test_a_tight_gap_gets_the_short_caption_and_no_gap_the_usual_one() -> void:
 	var full := _banner("sforza", 1.0)
 	assert_eq(str(full["text"]), str(usual["text"]), "with no gap at all it says the whole line")
 	assert_eq(full["rect"], usual["rect"], "in the usual spot")
+
+
+## slot pictures 2026-12-27: at 200% the whole line wrapped to two and hid the Fighter from hat to belt.
+func test_with_no_gap_a_line_that_wraps_gives_way_to_the_short_one() -> void:
+	var ui := Control.new()
+	ui.name = "UI"
+	_scene.add_child(ui)
+	var party := Panel.new()
+	party.name = "PartyStatusPanel"
+	ui.add_child(party)
+	var foes := Panel.new()
+	foes.name = "EnemyStatusPanel"
+	ui.add_child(foes)
+	foes.position = Vector2(5, 60)
+	foes.size = Vector2(200, 300)
+	party.position = Vector2(993, 30)
+	party.size = Vector2(SCREEN.x - 993.0, 600)
+	var whole := _banner("sforza", 2.0)
+	_stand(Rect2(210.0, (whole["rect"] as Rect2).position.y, 780.0, 200.0), true)
+	var short := _banner("sforza", 2.0)
+	assert_true(str(short["text"]).begins_with("Sforza plays the "), "the short line shows: '%s'" % short["text"])
+	assert_lt((short["rect"] as Rect2).size.y, (whole["rect"] as Rect2).size.y, "and it covers less of them than two lines did")
