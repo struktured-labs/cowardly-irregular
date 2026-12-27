@@ -4,7 +4,7 @@ extends GutTest
 ## is now dark. It may never cover a cell somebody can stand on, a wall beside one, or point at a hidden way.
 
 const DIR := "res://src/maps/dungeons/"
-const CAVES := ["WhisperingCave", "FireDragonCave", "IceDragonCave", "LightningDragonCave", "ShadowDragonCave", "CastleHarmonia"]
+const CAVES := ["WhisperingCave", "FireDragonCave", "IceDragonCave", "LightningDragonCave", "ShadowDragonCave", "CastleHarmonia", "ContrarianDepths"]
 
 
 func _cave(stem: String, floor_num: int) -> Node:
@@ -55,6 +55,33 @@ func test_no_cave_loses_a_cell_you_can_reach_or_the_wall_beside_it() -> void:
 						if not str(rows[n.y])[n.x] in ["M", "H"]:
 							assert_true(false, "%s floor %s: %s is dark beside '%s'" % [stem, floor_num, c, str(rows[n.y])[n.x]])
 	assert_gt(dark, 100, "CONTROL: the caves have solid rock (%d cells)" % dark)
+
+
+## A lever or a mirror turns rock into floor while you stand there, and the dark is worked out from the map as it was drawn.
+func test_no_wall_that_opens_is_dark_or_beside_the_dark() -> void:
+	var judged := 0
+	for stem in CAVES:
+		var cave := _cave(stem, 1)
+		var opens: Array = []  # [floor, cell]
+		var effects: Dictionary = cave.switch_effects
+		var homes := DungeonPuzzleLayer.switch_home_floors(cave.floor_layouts)
+		for sw_id in effects:
+			for pair in effects[sw_id].get("flip", []):
+				opens.append([DungeonPuzzleLayer.flip_floor(effects[sw_id], int(homes.get(sw_id, 1))), Vector2i(int(pair[0]), int(pair[1]))])
+		var mirrors: Variant = cave.get("mirror_effects")
+		if mirrors is Dictionary:
+			for mr in DungeonMechanics.scan_mirror_levers(cave.floor_layouts):
+				var eff: Dictionary = mirrors.get(str(mr["id"]), {})
+				for pair in eff.get("a", []) + eff.get("b", []):
+					opens.append([int(mr["floor"]), Vector2i(int(pair[0]), int(pair[1]))])
+		for one in opens:
+			judged += 1
+			var rows: Array = cave.floor_layouts[one[0]]
+			var deep := DeepRock.deep_cells(rows, Vector2i(str(rows[0]).length(), rows.size()))
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					assert_false(deep.has(one[1] + Vector2i(dx, dy)), "%s floor %d: %s opens beside the dark" % [stem, one[0], one[1]])
+	assert_gt(judged, 9, "CONTROL: walls that open were read (%d)" % judged)
 
 
 func test_it_lies_over_the_tiles_and_under_everything_else_and_follows_the_floor() -> void:
