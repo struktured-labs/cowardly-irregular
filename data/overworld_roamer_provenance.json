@@ -315,8 +315,8 @@
     "new_age_retro_hippie": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "cf963b3cb68903d1f59d8edbb74b0e094fd6522dfbb36605b63bbe2a9c719f54",
-      "drawn_facing": "front"
+      "battle_sha256": "41b0b9cc4ac060b14e3aa8c8a2c9f2cedfdc7c32414e536518b3b6589fc674e9",
+      "drawn_facing": "right"
     },
     "null_entity": {
       "start": 0,

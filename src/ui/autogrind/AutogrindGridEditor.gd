@@ -611,7 +611,7 @@ func _create_condition_cell(row_idx: int, cond_idx: int, condition: Dictionary) 
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.text = _format_condition(condition)
 	label.position = Vector2(6, 4)
-	label.add_theme_font_size_override("font_size", TextScale.scaled(CELL_FONT))
+	label.add_theme_font_size_override("font_size", _cell_px(label.text, CELL_WIDTH - 12))
 	label.add_theme_color_override("font_color", style.text)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -651,7 +651,7 @@ func _create_action_cell(row_idx: int, act_idx: int, action: Dictionary) -> Cont
 	label.text = _format_action(action)
 	var box := _action_text_box(action)
 	label.position = Vector2(box.x, 2)
-	label.add_theme_font_size_override("font_size", TextScale.scaled(CELL_FONT))
+	label.add_theme_font_size_override("font_size", _cell_px(label.text, box.y))
 	label.add_theme_color_override("font_color", style.text)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -923,7 +923,6 @@ const CELL_TEXT_BREAK_LONG_WORD := TextServer.BREAK_MANDATORY | TextServer.BREAK
 func _cell_h() -> int:
 	if _cell_h_cache > 0:
 		return _cell_h_cache
-	var px: int = TextScale.scaled(CELL_FONT)
 	var fnt: Font = get_theme_font("font", "Label")
 	var inner: float = float(CELL_WIDTH - 12)
 	var tallest: float = 0.0
@@ -936,10 +935,16 @@ func _cell_h() -> int:
 			for act in r.get("actions", []):
 				texts.append([_format_action(act), _action_text_box(act as Dictionary).y])
 		for t in texts:
+			var px: int = _cell_px(str(t[0]), float(t[1]))
 			for flags in [CELL_TEXT_BREAK, CELL_TEXT_BREAK_LONG_WORD]:
 				tallest = maxf(tallest, fnt.get_multiline_string_size(str(t[0]), HORIZONTAL_ALIGNMENT_CENTER, float(t[1]), px, -1, flags).y)
 	_cell_h_cache = int(ceil(maxf(float(CELL_HEIGHT), tallest + 8.0)))
 	return _cell_h_cache
+
+
+## A cell's text size: Text Size, held where its longest word stays whole. _cell_h measures with it too.
+func _cell_px(text: String, width: float) -> int:
+	return TextScale.scaled_to_words(text, CELL_FONT, width, get_theme_font("font", "Label"))
 
 
 ## Where an action's text sits: a cast carries its ability icon at x 4..20, so its text starts right of it and wraps narrower.
@@ -1065,8 +1070,9 @@ func _get_cell_at_cursor() -> Control:
 	if conditions.size() < MAX_CONDITIONS and not has_always:
 		condition_slots += 1
 
+	## A rebuild leaves the old cells in the tree until the frame ends; matching one framed the new cell at the old height.
 	for child in _grid_container.get_children():
-		if child.has_meta("row") and child.get_meta("row") == cursor_row:
+		if not child.is_queued_for_deletion() and child.has_meta("row") and child.get_meta("row") == cursor_row:
 			var cell_type = child.get_meta("cell_type")
 			var index = child.get_meta("index")
 

@@ -199,7 +199,9 @@ func _credits_content(world: int) -> Array:
 
 	rows.append({"text": "Built with", "size": Vector2(14, 26), "color": DIM_COLOR})
 	rows.append({"text": "Godot 4 · GDScript · Git worktrees · session-intercom",
-		"size": Vector2(13, 24), "color": TEXT_COLOR, "pad": 60})
+		"size": Vector2(13, 24), "color": TEXT_COLOR, "pad": 6})
+	rows.append({"text": "Godot Engine · © Juan Linietsky, Ariel Manzur and contributors · MIT · godotengine.org/license",
+		"size": Vector2(12, 22), "color": DIM_COLOR, "pad": 60})
 
 	rows.append({"text": "Thank you for playing.", "size": Vector2(20, 36), "color": HEADER_COLOR, "pad": 30})
 	rows.append({"text": "The system rewards patience and punishes perfection.",
