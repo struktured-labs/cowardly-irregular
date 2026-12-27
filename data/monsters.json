@@ -5551,7 +5551,7 @@
     ],
     "one_shot": {
       "hp_threshold": 162,
-      "setup_hint": "Wait for the flank to expose. Steal breaks its guard; Backstab lands the answer. Speed matters more than power.",
+      "setup_hint": "Do not wait. Steal first: that try never misses, and without its key the plate cracks. Then Backstab; every one widens the crack.",
       "reward_item": "boss_trophy"
     },
     "dialogue": {

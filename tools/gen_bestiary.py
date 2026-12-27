@@ -427,7 +427,7 @@ ENTRIES: dict[str, dict[str, str]] = {
     },
     "rogue_lockward": {
         "epithet": "Bronze Protocol",
-        "flavor": "A treasure-guardian construct built to defend the vault by executing exactly one program: DEFEND, COUNTER, REPEAT. Every cycle, for one heartbeat, its rotation exposes a flank. The Rogue watches. She has always watched. When she moves, she moves for the paper no one else notices — not for the vault's obvious loot. The Lockward, in defeat, does not seem to mind.",
+        "flavor": "A treasure-guardian construct built to defend the vault by executing exactly one program: DEFEND, COUNTER, REPEAT. It has one flaw, and wears it on its plate: the key. Lift that and the bronze cracks, and every blade in the back widens it. The Rogue watches. She has always watched. When she moves, she moves for the paper no one else notices — not for the vault's obvious loot. The Lockward, in defeat, does not seem to mind.",
     },
     "mage_prismatic_construct": {
         "epithet": "Crystalline Metronome",

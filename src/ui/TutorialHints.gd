@@ -134,7 +134,7 @@ const HINTS = {
 	},
 	"spotlight_hint_rogue_3": {
 		"title": "The Lockward — III",
-		"body": "Steal turn one — the key, not the coin. His guard breaks with the vault. Backstab the unguarded turns; Defer the sigil turns. He kept every rule but the one you wrote.",
+		"body": "Steal on turn one: the first try never misses. Without the key his plate cracks, and every Backstab widens it. If he answers with a Counter Stance, he hits harder for a while; Defer takes half of that. He kept every rule but the one you wrote.",
 	},
 
 	"spotlight_hint_mage_1": {
@@ -143,7 +143,7 @@ const HINTS = {
 	},
 	"spotlight_hint_mage_2": {
 		"title": "The Prismatic Construct — II",
-		"body": "Fire when it burns. Ice when it frosts. Thunder when it sparks. The wrong element is worse than doing nothing — it wastes the turn.",
+		"body": "Fire when it burns. Ice when it frosts. Thunder when it sparks. The wrong element still lands, but the right one hits half again as hard.",
 	},
 	"spotlight_hint_mage_3": {
 		"title": "The Prismatic Construct — III",
