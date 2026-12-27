@@ -2267,6 +2267,9 @@ const STATUS_ICON_CONFIG = {
 	"reflect": {"label": "RFLC", "color": Color(0.4, 0.8, 1.0)},
 	"shadow_step": {"label": "SHDW", "color": Color(0.5, 0.4, 0.8)},
 	"armor_thorns": {"label": "THRN", "color": Color(0.4, 0.8, 1.0)},
+	"fire_ward": {"label": "FWRD", "color": Color(1.0, 0.6, 0.3)},
+	"ice_ward": {"label": "IWRD", "color": Color(0.6, 0.9, 1.0)},
+	"lightning_ward": {"label": "LWRD", "color": Color(1.0, 0.95, 0.4)},
 }
 
 
