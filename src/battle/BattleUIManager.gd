@@ -864,19 +864,21 @@ func _party_marks_line(label: RichTextLabel, member: Combatant, cost: String) ->
 	label.custom_minimum_size.x = suffix_text_width(label, marks) if party_compact_tier >= 2 and marks != "" else 0.0
 	var line: String = ""
 	var found := false
-	for ill in _ailment_forms(member, ills):
+	for ill in _status_forms(member, ills):
 		for buff in (buffs if not buffs.is_empty() else [""] as Array[String]):
 			if not found and suffix_text_width(label, cost + ill + buff) <= room:
 				line = cost + ill + buff
 				found = true
 	if not found:
 		return marks + cost
-	var extra: String = "".join(PackedStringArray(boons.map(func(st): return _status_code(member, str(st)))))
-	return line + extra if suffix_text_width(label, line + extra) <= room else line
+	for extra in ([] if boons.is_empty() else _status_forms(member, boons).slice(0, 2)):
+		if suffix_text_width(label, line + extra) <= room:
+			return line + extra
+	return line
 
 
-## Ailments, widest first: by name with turns, by badge code with turns, then a bare count.
-func _ailment_forms(member: Combatant, ills: Array) -> Array[String]:
+## Statuses, widest first: by name with turns, by badge code with turns, then a bare count.
+func _status_forms(member: Combatant, ills: Array) -> Array[String]:
 	var out: Array[String] = []
 	if ills.is_empty():
 		out.append("")
