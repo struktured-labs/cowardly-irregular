@@ -310,6 +310,8 @@ func _ensure_party_status_boxes() -> void:
 var _aimed_at: Array = []
 const AIM_FILL := Color(1.0, 1.0, 1.0, 0.16)
 const AIM_LINE := Color(1.0, 0.95, 0.55)
+## The party panel's own padding is 5 px, so this clears its edge.
+const AIM_GAP := 7.0
 
 
 func mark_targets(who: Array) -> void:
@@ -324,6 +326,16 @@ func mark_targets(who: Array) -> void:
 			return
 
 
+## Low on the right edge, at the ends of the bars: in the top corner it stood on the AP number at 200%.
+## A hero's stands just outside the panel and points in: the HP and MP bars are drawn over their own box and hid it.
+static func _aim_arrow(box: Vector2, h: float, hero: bool = false) -> PackedVector2Array:
+	if hero:
+		var y := box.y / 2.0
+		return PackedVector2Array([Vector2(-AIM_GAP - h, y - h), Vector2(-AIM_GAP - h, y + h), Vector2(-AIM_GAP, y)])
+	var mid := box.y * 0.6
+	return PackedVector2Array([Vector2(box.x, mid - h), Vector2(box.x, mid + h), Vector2(box.x - h, mid)])
+
+
 ## True when it drew.
 func _draw_aim(box: Control, who: Combatant) -> bool:
 	if not (who in _aimed_at):
@@ -332,7 +344,7 @@ func _draw_aim(box: Control, who: Combatant) -> bool:
 	box.draw_rect(Rect2(0, 0, box.size.x, 2), AIM_LINE)
 	box.draw_rect(Rect2(0, box.size.y - 2, box.size.x, 2), AIM_LINE)
 	var h: float = minf(TextScale.scaled(8), box.size.y / 3.0)
-	box.draw_colored_polygon(PackedVector2Array([Vector2(box.size.x, 3), Vector2(box.size.x, 3 + h * 2.0), Vector2(box.size.x - h, 3 + h)]), AIM_LINE)
+	box.draw_colored_polygon(_aim_arrow(box.size, h, box in _party_status_boxes), AIM_LINE)
 	return true
 
 
