@@ -30,6 +30,8 @@ const TEXT_SPEED_LABELS = ["Slow", "Normal", "Fast", "Instant"]
 ## Tick 222: text size scale presets — accessibility. Consumers multiply base font sizes by the float.
 const TEXT_SIZE_PRESETS: Array = [0.8, 1.0, 1.25, 1.5, 2.0]
 const TEXT_SIZE_LABELS: Array = ["80%", "100%", "125%", "150%", "200%"]
+const SOUND_DELAY_PRESETS: Array = [0, 50, 100, 150, 200, 250]
+const SOUND_DELAY_LABELS: Array = ["0 ms", "50 ms", "100 ms", "150 ms", "200 ms", "250 ms"]
 
 ## Current settings
 var encounter_rate: float = 1.0  # Default 100%
@@ -52,6 +54,7 @@ var text_size_index: int = 1
 # Tick 226: color-blind friendly palette for damage popups.
 var color_blind_mode: bool = false
 var reduce_flashes: bool = false
+var sound_delay_index: int = 0
 var screen_shake_enabled: bool = true
 var advance_commits_at_limit: bool = false
 var left_right_confirm: bool = false
@@ -189,6 +192,7 @@ func _ready() -> void:
 			color_blind_mode = bool(GameState.color_blind_mode)
 		if "reduce_flashes" in GameState:
 			reduce_flashes = bool(GameState.reduce_flashes)
+		sound_delay_index = maxi(0, SOUND_DELAY_PRESETS.find(GameState.sound_delay_ms))
 		if "screen_shake_enabled" in GameState:
 			screen_shake_enabled = GameState.screen_shake_enabled
 		if "advance_commits_at_limit" in GameState:
@@ -533,6 +537,19 @@ func _build_ui() -> void:
 	_settings_items.append({"control": text_size_item, "type": "text_size", "id": "text_size"})
 	MenuMouseHelper.make_clickable(text_size_item, text_size_idx, 400, 60,
 		_on_setting_click.bind(text_size_idx), _on_setting_hover.bind(text_size_idx))
+
+	var delay_idx: int = _settings_items.size()
+	var delay_item = _create_option_setting_small(
+		"Sound Delay",
+		"For a TV or wireless speakers that play sound late: raise it until attacks you time to the music say \"On beat!\"",
+		SOUND_DELAY_LABELS,
+		sound_delay_index,
+		delay_idx
+	)
+	vbox.add_child(delay_item)
+	_settings_items.append({"control": delay_item, "type": "option", "id": "sound_delay"})
+	MenuMouseHelper.make_clickable(delay_item, delay_idx, 400, 60,
+		_on_setting_click.bind(delay_idx), _on_setting_hover.bind(delay_idx))
 
 	# Tick 226: color-blind friendly palette toggle (accessibility). Swaps damage popup colors to deuteranopia-safe alternatives (cyan heal, yellow crit).
 	var cb_idx: int = _settings_items.size()
@@ -1715,6 +1732,13 @@ func _adjust_setting(delta: int) -> void:
 		_save_text_speed()
 		if SoundManager:
 			MenuPaging.play_step_cue(text_speed_index_was, text_speed_index)
+	elif item["id"] == "sound_delay":
+		var sound_delay_index_was: int = sound_delay_index
+		sound_delay_index = clampi(sound_delay_index + delta, 0, SOUND_DELAY_PRESETS.size() - 1)
+		_update_small_option_display(selected_index, sound_delay_index, SOUND_DELAY_PRESETS.size())
+		_save_sound_delay()
+		if SoundManager:
+			MenuPaging.play_step_cue(sound_delay_index_was, sound_delay_index)
 	elif item["id"] == "text_size":
 		# Tick 222: accessibility text scale.
 		var text_size_index_was: int = text_size_index
@@ -2100,6 +2124,14 @@ func _save_color_blind_mode_setting() -> void:
 		GameState.color_blind_mode = color_blind_mode
 	settings_changed.emit("color_blind_mode", color_blind_mode)
 	print("[SETTINGS] Color-blind friendly mode: %s" % ("ON" if color_blind_mode else "OFF"))
+	_persist_settings()
+
+
+func _save_sound_delay() -> void:
+	"""Save the sound delay setting"""
+	GameState.sound_delay_ms = int(SOUND_DELAY_PRESETS[sound_delay_index])
+	settings_changed.emit("sound_delay_ms", GameState.sound_delay_ms)
+	print("[SETTINGS] Sound delay set to %d ms" % GameState.sound_delay_ms)
 	_persist_settings()
 
 
