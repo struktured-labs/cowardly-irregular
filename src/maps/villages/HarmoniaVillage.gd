@@ -28,9 +28,10 @@ func _get_music_area_id() -> String:
 	return "harmonia_village"
 
 
-## #764: the prologue fires on first entry and plays cutscene_w1_conscription; starting the town bed first meant two songs fighting. Pick the prologue's lane from the load.
 ## Every prop_art piece this village stands up by name (test_a_prop_is_drawn_not_painted asks), so art nothing draws still reds.
-const NAMED_PIECES := ["kneeling_knight", "cart_broken", "cart_mended", "cart_wheel", "washing_line", "bean_rows", "inn_notice", "bunting", "hoop", "tree_deep", "tree_gold", "poplar", "bush", "bush_pink"]
+const NAMED_PIECES := ["kneeling_knight", "cart_broken", "cart_mended", "cart_wheel", "washing_line", "bean_rows", "inn_notice", "bunting", "hoop", "tree_deep", "tree_gold", "poplar", "bush", "bush_pink", "cellar_hatch", "sword_rack"]
+
+## #764: the prologue fires on first entry and plays cutscene_w1_conscription; starting the town bed first meant two songs fighting. Pick the prologue's lane from the load.
 const PROLOGUE_MUSIC_TRACK := "cutscene_w1_conscription"
 
 func _get_entry_music_track() -> String:
@@ -249,6 +250,7 @@ func _setup_transitions() -> void:
 	# Against the smithy's east wall, not out on the lawn.
 	forge_entrance.position = Vector2(37 * TILE_SIZE, 8 * TILE_SIZE)
 	forge_entrance.cellar_hatch = true
+	forge_entrance.cellar_hatch_art = _named_art("cellar_hatch")
 	_setup_transition_collision(forge_entrance, Vector2(TILE_SIZE, TILE_SIZE))
 	forge_entrance.transition_triggered.connect(_on_transition_triggered)
 	transitions.add_child(forge_entrance)
@@ -656,6 +658,7 @@ func _setup_npcs() -> void:
 	var guard = _create_npc("Guard Boris", "guard", Vector2(14 * TILE_SIZE, 27 * TILE_SIZE), _boris_lines)
 	guard.dynamic = true
 	npcs.add_child(guard)
+	_speaks_by_the_hour.append([guard, _boris_post if _after_cave_done else _boris_pre, _boris_post_night if _after_cave_done else _boris_pre_night])
 
 	# Kid by fountain
 	# Post-cave: child logic of a world-updating claim — his mom's
@@ -725,6 +728,7 @@ func _setup_npcs() -> void:
 	if SwordScript:
 		var sword = SwordScript.new()
 		sword.position = Vector2(37 * TILE_SIZE, 14 * TILE_SIZE)
+		sword.rack_art = _named_art("sword_rack")
 		npcs.add_child(sword)
 
 	# Rowan the courier — word_from_capital giver, by the fountain square
@@ -946,6 +950,10 @@ func _setup_npcs() -> void:
 		"village_knight"
 	)
 	npcs.add_child(knight)
+	for walker in npcs.get_children():
+		var later: Array = _WALKERS_LATER.get(str(walker.get("npc_name")), [])
+		if not later.is_empty():
+			walker.dialogue_hints = [{"flag": "rat_king_defeated", "text": later[0]}, {"flag": "world1_mordaine_defeated", "text": later[1]}]
 
 
 ## Spawn a QuestChicken for the one_chicken_problem 7-catch puzzle.
@@ -1002,6 +1010,27 @@ func _phil_notebook_entries() -> Array:
 		{"heading": "Entry 41", "body": "The scholar says the corruption is in the forest.\n\nHe is right. He has not said where else it is, because he has not looked at anyone recently."},
 	])
 	return pages
+
+
+## What the walkers say once the Rat King has fallen, and once the Chancellor has. Until then each keeps the line set where they are made.
+const _WALKERS_LATER := {
+	"Patroller Sven": ["Quiet road last night. I don't trust it. I'm enjoying it, but I don't trust it.",
+		"Nothing to report. I wrote that down, and then I remembered nobody collects the reports."],
+	"Apprentice Vex": ["Found my notes. The rats had been using them. They'd corrected the spelling.",
+		"The castle is giving back everything it confiscated. Eleven boxes of my notes. I'd only lost nine."],
+	"Rotha": ["The road's open again, so I've added a fifth step. Don't tell Roy.",
+		"The Chancellor had my route on file. Every step, with the times. I've started skipping."],
+	"Roy": ["Rotha has a fifth step now. We have not discussed it.",
+		"I waved at Rotha today. Rotha waved back. We will not be discussing it."],
+	"Kid Acrees": ["The cart has two wheels now. Mom changed the rule to 'as far as the wall'. She saw me looking at the wheels.",
+		"Mom says I can walk as far as the castle road. I asked if the castle can walk as far as me. She's thinking about it."],
+	"Granny Kaya": ["The fountain did something. It went 'glup'. Sixty years, and I was looking the other way.",
+		"The castle wants to know what has changed here in sixty years. I told them about the 'glup'."],
+	"Bill": ["Somebody asked me to keep walking the south wall. Officially. I nearly stopped.",
+		"The castle sent word that I can stop now. Nobody ever asked me to stop before. I'm thinking it over. While walking."],
+	"Village Knight": ["The wall still hasn't moved. You went and moved a king. We each serve in our own way.",
+		"The castle asked me to come and guard something important. I told them about the wall."],
+}
 
 
 ## People with something to do, on the lawns nobody stood on; by night they have gone home and the lamplighter walks the square.
@@ -1066,6 +1095,12 @@ func _set_the_little_things() -> void:
 		# From stall to stall over seven cells; only the pole in the middle stops anybody.
 		if _set_piece("bunting", Rect2i(19, 25, 7, 1), false) != null:
 			_block_cells(Rect2i(22, 25, 1, 1))
+
+
+## This village's drawing of a thing that owns its own script; null when there is none.
+func _named_art(piece: String) -> Texture2D:
+	var path: String = VillagePropScript.prop_art_path(piece, "", VillagePropScript.village_art_key(_get_area_id()))
+	return load(path) if path != "" else null
 
 
 ## The hoop he runs behind.

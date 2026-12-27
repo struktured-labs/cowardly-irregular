@@ -866,6 +866,7 @@ func _step_fade_from_black(step: Dictionary) -> void:
 const FAST_FORWARD_RATE: float = 4.0
 ## A beat counts at most this much of one frame, so a load hitch cannot end a pause or a speech bubble on its first tick.
 const MAX_BEAT_STEP_SEC: float = 0.25
+const STRIDE_HOP: float = 14.0  # pixels of the figure's own art
 
 
 static func beat_step(delta: float) -> float:
@@ -1893,6 +1894,11 @@ func _step_party_pop(step: Dictionary) -> void:
 			a.set_facing_name("down")
 		pop_trace.append("step_out:%s" % str(job))
 	await _pop_walk(forward, expand_sec * 0.5)
+	var opener := _get_actor("pop_%s" % str(speakers[0])) if not speakers.is_empty() else null
+	for job in puppets:
+		var listener := _get_actor("pop_%s" % str(job))
+		if opener != null and listener != null and not speakers.has(job):
+			listener.face_toward(opener.global_position)  # they walked outward, so the ends of the row had their backs to the talk
 	if not _skipping:
 		pop_trace.append("dialogue")
 		await _step_dialogue({"lines": lines})
@@ -2952,7 +2958,7 @@ func _step_appear_prop(step: Dictionary) -> void:
 		spr.modulate.a = 1.0
 
 
-## {"type":"move_figure","monster":"masterite_tempo_medieval","to":[-0.25,0.76],"duration":0.5}: a figure that is up goes from where it stands to `to`, gathering speed; a share outside 0..1 is off the screen. A skip has it there.
+## {"type":"move_figure","monster":"masterite_tempo_medieval","to":[-0.25,0.76],"duration":0.5}: a figure that is up goes from where it stands to `to`, gathering speed; a share outside 0..1 is off the screen. A skip has it there. `strides` is for somebody who runs on foot: that many hops on the way, with dust at the feet.
 func _step_move_figure(step: Dictionary) -> void:
 	var spr = _props.get(str(step.get("monster", "")), null)
 	var to = step.get("to", null)
@@ -2963,9 +2969,72 @@ func _step_move_figure(step: Dictionary) -> void:
 	if duration > 0.0 and not _skipping:
 		var tween := create_tween()
 		tween.tween_property(spr, "position", goal, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		var strides: int = maxi(0, int(step.get("strides", 0)))
+		var ground: float = spr.offset.y
+		var feet: Vector2 = _feet_of(spr) if strides > 0 else Vector2.ZERO
+		var dust: CPUParticles2D = _kick_up_dust(spr, feet) if strides > 0 else null
+		if strides > 0:
+			tween.bind_node(spr)  # a scene cut off in the middle of a run takes the hops with it
+			tween.parallel().tween_method(func(gone: float):
+				if is_instance_valid(spr):
+					spr.offset.y = ground - STRIDE_HOP * absf(sin(gone * PI * strides))
+				if is_instance_valid(dust) and is_instance_valid(spr):
+					dust.position = spr.position + feet
+			, 0.0, 1.0, duration)
 		await _await_tween_hold(tween)
+		if is_instance_valid(spr):
+			spr.offset.y = ground
+		if is_instance_valid(dust):  # a cut-off scene has freed it, and Godot refuses a freed argument at the call
+			_let_dust_settle(dust)
 	if is_instance_valid(spr):
 		spr.position = goal
+
+
+## From a figure's place (its cell's bottom-centre) to its feet: a battle sheet leaves empty rows under them.
+func _feet_of(spr: AnimatedSprite2D) -> Vector2:
+	var tex: Texture2D = spr.sprite_frames.get_frame_texture(&"idle", 0)
+	var img: Image = tex.get_image() if tex != null else null
+	if img == null:
+		return Vector2.ZERO
+	return Vector2(0, float(img.get_used_rect().end.y - img.get_height()) * spr.scale.y)
+
+
+## The dust a running figure leaves: it stays where it was kicked up, so the figure outruns it.
+func _kick_up_dust(spr: Node2D, feet: Vector2) -> CPUParticles2D:
+	var dust := CPUParticles2D.new()
+	dust.name = "Dust"
+	dust.local_coords = false
+	dust.amount = 40
+	dust.lifetime = 0.5
+	dust.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	dust.emission_rect_extents = Vector2(70, 5)
+	dust.direction = Vector2.UP
+	dust.spread = 60.0
+	dust.gravity = Vector2(0, 60)
+	dust.initial_velocity_min = 20.0
+	dust.initial_velocity_max = 70.0
+	dust.scale_amount_min = 8.0
+	dust.scale_amount_max = 18.0
+	dust.color = Color(0.8, 0.69, 0.52, 0.75)
+	var thins := Gradient.new()
+	thins.set_color(0, Color.WHITE)
+	thins.set_color(1, Color(1, 1, 1, 0))
+	dust.color_ramp = thins
+	dust.position = spr.position + feet
+	add_child(dust)
+	move_child(dust, spr.get_index())
+	_props["dust"] = dust
+	return dust
+
+
+func _let_dust_settle(dust: CPUParticles2D) -> void:
+	dust.emitting = false
+	if _skipping:
+		dust.queue_free()
+		return
+	var settle := dust.create_tween()
+	settle.tween_interval(dust.lifetime)
+	settle.tween_callback(dust.queue_free)
 
 
 ## `fade` seconds on hide_prop: it goes out slowly instead of blinking away. A skip ends it.
