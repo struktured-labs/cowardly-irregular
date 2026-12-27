@@ -62,3 +62,20 @@ func test_the_road_opens_with_therons_scene_and_the_castle_stays_shut() -> void:
 func test_it_is_still_there_after_the_chancellor() -> void:
 	GameState.game_constants["dungeon_flags"] = {"world1_mordaine_defeated": true}
 	assert_not_null(_world().transitions.get_node_or_null("ScripturaEntrance"))
+
+
+## A save from before this fix, past the Rat King with every dragon alive, written to JSON and loaded: the road is there, nothing to replay.
+func test_an_old_save_past_the_cave_finds_the_road() -> void:
+	var here: Dictionary = GameState.to_dict()
+	GameState.game_constants["dungeon_flags"] = {"cave_rat_king_defeated": true}
+	GameState.game_constants["cutscene_flag_rat_king_defeated"] = true
+	GameState.game_constants["cutscene_flag_world1_harmonia_after_cave_complete"] = true
+	var on_disk := JSON.stringify(GameState.to_dict())
+	GameState.game_constants = {"dungeon_flags": {}}
+	assert_null(_world().transitions.get_node_or_null("ScripturaEntrance"), "CONTROL: nothing left over before the load")
+	GameState.from_dict(JSON.parse_string(on_disk))
+	var w := _world()
+	assert_not_null(w.transitions.get_node_or_null("ScripturaEntrance"), "the loaded party finds the road")
+	assert_true(_signed(w), "and its sign")
+	assert_null(w.transitions.get_node_or_null("CastleHarmonia"), "CONTROL: the castle still waits")
+	GameState.from_dict(JSON.parse_string(JSON.stringify(here)))
