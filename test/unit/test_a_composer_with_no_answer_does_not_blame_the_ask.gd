@@ -45,6 +45,7 @@ func after_each() -> void:
 	_svc._active_backend = _orig_active
 	_svc.llm_enabled = _orig_enabled
 	_rc.can_reach_servers = _orig_reach
+	_rc.answer_timeout_sec = RuleComposerScript.ANSWER_TIMEOUT_SEC
 	_svc.remove_child(_fake)
 	_fake.free()
 
@@ -67,6 +68,7 @@ func test_a_server_that_is_down_does_not_blame_the_ask() -> void:
 
 func test_a_server_that_hangs_is_called_slow() -> void:
 	_fake.hang()
+	_rc.answer_timeout_sec = 0.3
 	var shown: String = await _shown()
 	assert_string_contains(shown, RuleComposerScript.TOO_SLOW)
 

@@ -41,6 +41,10 @@ const DialoguePromptsScript := preload("res://src/llm/DialoguePrompts.gd")
 ## False on web and Android, where Compose always falls back; a field so a test can stand on either side.
 var can_reach_servers: bool = LLMContext.can_reach_a_server()
 
+## How long Compose waits. The service's own 6 s is for a player frozen in front of an NPC; here they asked, can cancel, and a full set of rules is a long answer.
+const ANSWER_TIMEOUT_SEC := 30.0
+var answer_timeout_sec: float = ANSWER_TIMEOUT_SEC
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
@@ -135,7 +139,8 @@ func compose_async(domain: String, prompt_text: String, character_id: String = "
 	var report: Dictionary = {}
 	## Plain JSON mode: under a schema llama3 wrote rules_json as one object, or fewer rules than the ask named.
 	var raw: Variant = await svc.complete_json(prompt, DialoguePromptsScript.RULE_COMPOSITION_GUARD, DialoguePromptsScript.FALLBACK_RULE_COMPOSITION,
-		{svc.PLAIN_JSON: true, svc.CANCEL_TOKEN: cancel_token, "report": report})
+		{svc.PLAIN_JSON: true, svc.CANCEL_TOKEN: cancel_token, "report": report,
+		"client_timeout_sec": answer_timeout_sec, "timeout_sec": answer_timeout_sec})
 
 	var reply: Dictionary = raw if typeof(raw) == TYPE_DICTIONARY else DialoguePromptsScript.FALLBACK_RULE_COMPOSITION.duplicate(true)
 
