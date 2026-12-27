@@ -11188,6 +11188,7 @@ func _raise_posture_ward(boss: Combatant, intent_id: String, quiet: bool) -> voi
 	if not quiet:
 		battle_log_message.emit("[color=cyan]%s wards against %s: %s for %d rounds.[/color]" % [boss.combatant_name, element,
 			"no longer a weakness" if element in boss.elemental_weaknesses else "half damage", POSTURE_WARD_ROUNDS])
+		SoundManager.play_sequence_beat("beat_boss_ward_rise")
 
 
 func _update_boss_dialogue_phase(combatant: Combatant, quiet: bool = false) -> void:

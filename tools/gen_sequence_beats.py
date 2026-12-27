@@ -234,6 +234,17 @@ def pyrroth_roar(rng):
     return mix(1.4 * _roar(rng, 1.4, 85, 50, .2), .4 * lp(rng.standard_normal(N(1.4)), 300) * env(N(1.4), .05, 2.5))
 
 
+def beat_boss_ward_rise(rng):
+    """A boss warding against an element: three glass plates lock shut, low to high, over a hum that arrives and stays level."""
+    n = N(.8)
+    hum = (sweep(98, 110, .8) + .5 * sweep(196, 220, .8)) * np.minimum(1, np.arange(n) / N(.22)) * np.exp(-1.6 * np.arange(n) / n)
+    parts = [.55 * hum]
+    for k, f in enumerate((392.0, 523.3, 784.0)):
+        parts.append(at(.6 * bell(f, .5, dec=7, parts=((1, 1), (2.41, .35), (4.2, .12))), .02 + .1 * k))
+        parts.append(at(.25 * hp(rng.standard_normal(N(.03)), 3000) * env(N(.03), .001, 9), .02 + .1 * k))
+    return mix(*parts)
+
+
 BEATS = {
     "beat_fira_impact": (beat_fira_impact, 11, REF_DB + 1.0),
     "beat_firaga_impact": (beat_firaga_impact, 13, REF_DB + 2.0),
@@ -250,6 +261,7 @@ BEATS = {
     "beat_pyrroth_brand_tell": (beat_pyrroth_brand_tell, 59, -18.0),
     "beat_pyrroth_inferno_impact": (beat_pyrroth_inferno_impact, 71, REF_DB + 2.3),
     "pyrroth_roar": (pyrroth_roar, 73, REF_DB),
+    "beat_boss_ward_rise": (beat_boss_ward_rise, 83, -19.0),
     "status_ember_brand": (status_ember_brand, 79, -21.0),
 }
 

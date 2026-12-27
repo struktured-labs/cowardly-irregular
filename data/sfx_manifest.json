@@ -29461,6 +29461,12 @@
       "duration_seconds": 1.2,
       "source": "tools/gen_sequence_beats.py beat_pyrroth_magma_tell"
     },
+    "beat_boss_ward_rise": {
+      "file": "assets/audio/sfx/beat_boss_ward_rise.ogg",
+      "prompt": "A boss raising a two-round ward against fire, ice or lightning (battle #1225): three glass plates lock shut, low to high, over a hum. One cue for all three; the log line and badge name the element. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 0.8,
+      "source": "tools/gen_sequence_beats.py beat_boss_ward_rise"
+    },
     "beat_skeleton_knight_windup": {
       "file": "assets/audio/sfx/beat_skeleton_knight_windup.ogg",
       "prompt": "The Skeleton Knight's wind-up turn (main 39685, battle 39689): plate settling twice under a blade dragged up, climbing and swelling, then stopping without a hit, because the heavy blow lands a turn later with its own sound. He has no wind-up pose (sprites 39691), so this and his lean carry the warning. Built from armor_clank.ogg and sword_draw_heavy.ogg, levelled to beat_pyrroth_magma_tell; not heard by struktured yet.",
