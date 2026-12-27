@@ -1171,7 +1171,8 @@ func _apply_battle_speed_index(index: int) -> void:
 	## is where the pad/keyboard decision already lives — "X" is Nintendo-only and ✕ is Cancel on a DualSense.
 	if Win98Menu.remote_only():
 		return  # its row in the battle menu says how
-	_show_hint("speed_toggle", "Tap %s for a faster battle, hold it for a slower one. Higher speeds skip animations for faster grinding." % Win98MenuClass.speed_hint())
+	_show_hint("speed_toggle", "Tap %s for a faster battle, hold it for a slower one. Higher speeds skip animations for faster grinding." % Win98MenuClass.speed_hint(),
+		"Tap %s: faster. Hold: slower." % Win98MenuClass.speed_hint())
 
 
 func _animate_speed_change() -> void:
@@ -2788,12 +2789,15 @@ static func _log_tip_was_read(hint_id: String) -> bool:
 	return GameState.battles_won >= LOG_TIPS_KNOWN_AFTER_WINS and not GameState.game_constants.keys().any(func(k): return str(k).begins_with(LOG_TIP_KEY))
 
 
-func _show_hint(hint_id: String, text: String) -> void:
-	"""Show a one-time tutorial hint in the battle log. A New Game teaches again."""
+func _show_hint(hint_id: String, text: String, short: String = "") -> void:
+	"""Show a one-time tutorial hint in the battle log. A New Game teaches again. `short` is what the strip says when `text` does not fit; the full log keeps `text`."""
 	if _log_tip_was_read(hint_id):
 		return
 	GameState.game_constants[LOG_TIP_KEY + hint_id] = true
-	log_message("[color=gray][i]Tip: %s[/i][/color]" % text)
+	var line := "[color=gray][i]Tip: %s[/i][/color]"
+	if short != "" and _log_strip != null and is_instance_valid(_log_strip):
+		_log_strip.short_lines[line % text] = line % short
+	log_message(line % text)
 
 
 ## Re-render the static hint bar for whatever the player is holding NOW.
@@ -5103,14 +5107,18 @@ func _on_battle_started() -> void:
 	# Derived: "Select" / "L" / "R" are Nintendo names for buttons Xbox and PlayStation call
 	# Back/LB/RB and Share/L1/R1. Same defect as the hint bar these two sit beneath.
 	if Win98Menu.remote_only():
-		_show_hint("autobattle", "Choose Auto in the menu and that character's rules play the turn.")
-		_show_hint("controls", "Defer (skip, half damage) and Advance (several actions) are in the menu | %s also queues" % Win98Menu.REMOTE_ADVANCE)
+		_show_hint("autobattle", "Choose Auto in the menu and that character's rules play the turn.",
+			"Auto in the menu plays by your rules.")
+		_show_hint("controls", "Defer (skip, half damage) and Advance (several actions) are in the menu | %s also queues" % Win98Menu.REMOTE_ADVANCE,
+			"Defer and Advance are in the menu.")
 	else:
 		_show_hint("autobattle", "Press %s or F6 to enable Autobattle for all characters!"
-			% InputProfileManager.hint_for_action("battle_toggle_auto"))
+			% InputProfileManager.hint_for_action("battle_toggle_auto"),
+			"%s or F6: Autobattle for all." % InputProfileManager.hint_for_action("battle_toggle_auto"))
 		_show_hint("controls", "%s = Defer (skip, half damage, keeps AP) | %s = Advance (queue extra actions)"
 			% [InputProfileManager.hint_for_action("battle_defer"),
-				InputProfileManager.hint_for_action("battle_advance")])
+				InputProfileManager.hint_for_action("battle_advance")],
+			"%s = Defer, %s = Advance." % [InputProfileManager.hint_for_action("battle_defer"), InputProfileManager.hint_for_action("battle_advance")])
 
 	_show_chain_intro(BattleManager.chain_link, BattleManager.chain_total)
 
@@ -6064,7 +6072,8 @@ func _on_selection_turn_started(combatant: Combatant) -> void:
 		# Play da-ding sound for player turn
 		SoundManager.play_ui("player_turn")
 		if combatant.current_ap > 0:
-			_show_hint("advance", "%d AP banked. %s queues more." % [combatant.current_ap, Win98Menu.REMOTE_ADVANCE] if Win98Menu.remote_only() else "You have %d AP! Press %s to queue extra actions." % [combatant.current_ap, ("Advance" if RealPads.touch_only() else InputProfileManager.hint_for_action("battle_advance"))])
+			var more: String = Win98Menu.REMOTE_ADVANCE if Win98Menu.remote_only() else ("Advance" if RealPads.touch_only() else InputProfileManager.hint_for_action("battle_advance"))
+			_show_hint("advance", ("%d AP banked. %s queues more." if Win98Menu.remote_only() else "You have %d AP! Press %s to queue extra actions.") % [combatant.current_ap, more], "%d AP banked. %s queues more." % [combatant.current_ap, more])
 			TutorialHints.show(self, "advance_defer")
 		# BDFFHD signature step-out toward the enemies — clear who's-up cue.
 		_step_active_pc(combatant, true)
@@ -8506,7 +8515,7 @@ func _on_damage_dealt(target: Combatant, amount: int, is_crit: bool, element: St
 	if is_crit:
 		_play_outcome_beat(_crit_bloom(), target)
 		_crit_visual_burst(target, amount)
-		_show_hint("first_crit", "CRITICAL HIT! Fast characters and Rogues crit more often. Equip gear with crit bonuses to increase your chances.")
+		_show_hint("first_crit", "CRITICAL HIT! Fast characters and Rogues crit more often. Equip gear with crit bonuses to increase your chances.", "CRITICAL HIT! Rogues crit more.")
 		# Crit quip from the attacker (msg 2749 cycle 12: read the cached action-executing arg, not the stale current_combatant field).
 		var attacker = _last_acting_combatant
 		if attacker and attacker in BattleManager.player_party:
@@ -8527,11 +8536,11 @@ func _on_damage_dealt(target: Combatant, amount: int, is_crit: bool, element: St
 				_apply_weakness_hit_knockback(wsprite, kb_dir, elemental_mod)
 		# Tutorial hints for elemental interactions
 		if elemental_mod > 1.0:
-			_show_hint("weakness_exploit", "That enemy is WEAK to %s! Elemental weaknesses deal bonus damage. Use Combo Magic to stack multiple elements!" % element.capitalize())
+			_show_hint("weakness_exploit", "That enemy is WEAK to %s! Elemental weaknesses deal bonus damage. Use Combo Magic to stack multiple elements!" % element.capitalize(), "WEAK to %s: bonus damage!" % element.capitalize())
 		elif elemental_mod < 1.0 and elemental_mod > 0.0:
-			_show_hint("elemental_resist", "That enemy RESISTS %s. Try a different element or use physical attacks." % element.capitalize())
+			_show_hint("elemental_resist", "That enemy RESISTS %s. Try a different element or use physical attacks." % element.capitalize(), "It RESISTS %s. Try another." % element.capitalize())
 		elif elemental_mod == 0.0:
-			_show_hint("elemental_immune", "That enemy is IMMUNE to %s! Switch to a different element or physical attacks." % element.capitalize())
+			_show_hint("elemental_immune", "That enemy is IMMUNE to %s! Switch to a different element or physical attacks." % element.capitalize(), "It is IMMUNE to %s!" % element.capitalize())
 	# Party member taking big damage (>30% max HP) — reaction quip
 	if target in BattleManager.player_party and amount > target.max_hp * 0.3:
 		_try_combat_quip(TAKE_BIG_DAMAGE_QUIPS, target)
