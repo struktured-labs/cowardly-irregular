@@ -372,7 +372,7 @@ func _setup_npcs() -> void:
 	# Caravan Master Kes — water_on_the_road giver, east edge of the bazaar.
 	var kes = _create_npc("Caravan Master Kes", "traveler", Vector2(22 * TILE_SIZE,5 * TILE_SIZE), [
 		"Nine days camped at the edge of a town I was supposed to pass through.",
-		"There's a man on the road east in gold armor. He won't move.",
+		"There's a man in gold armor by the south gate. He won't move.",
 		"He doesn't want a toll. He wants PROOF. Of legitimate business.",
 		"I have forty barrels of water and a route. What proof is that?",
 	])

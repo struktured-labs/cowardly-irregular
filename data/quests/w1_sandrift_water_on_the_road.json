@@ -11,7 +11,7 @@
     },
     "spawn_flag": ""
   },
-  "description": "A trade caravan has been camped at Sandrift's edge for nine days. A man in gold armor sits on the road east and will not let anyone pass without 'proof of legitimate business.' The road did not have a checkpoint before the cave.",
+  "description": "A trade caravan has been camped at Sandrift's edge for nine days. A man in gold armor sits by the south gate and will not let anyone pass without 'proof of legitimate business.' The road did not have a checkpoint before the cave.",
   "playstyle_tags": [
     "combat",
     "story"
@@ -96,7 +96,7 @@
     ],
     "idle_after_complete": [
       "Forty barrels, all still full, all moving at dawn. A caravan that sits nine days learns to leave early.",
-      "The road east is just a road again. I still expect gold armor behind every dune.",
+      "The road out is just a road again. I still expect gold armor behind every dune.",
       "Somebody drafted that soldier's paperwork. I read every notice we pass now. Twice."
     ]
   },

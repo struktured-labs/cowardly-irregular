@@ -40,6 +40,10 @@ func test_the_man_in_gold_armor_is_by_the_south_gate() -> void:
 	assert_gt(gate.position.y, v._get_map_pixel_size().y * 0.75, "CONTROL: the exit is in the south")
 	assert_lt(warden.position.distance_to(gate.position), 8 * 32.0, "he stands on the road to it")
 	assert_string_contains(_objective("w1_sandrift_water_on_the_road", 2), "south gate")
+	assert_false(FileAccess.get_file_as_string("res://data/quests/w1_sandrift_water_on_the_road.json").contains("road east"), "nor does the quest say east anywhere else")
+	for n in v.npcs.get_children():
+		if str(n.get("npc_id")) == "caravan_master_kes":
+			assert_false("\n".join(n.dialogue_lines).contains("road east"), "nor does Kes")
 
 
 func test_the_hunter_is_in_the_trees_south_of_vesper() -> void:
