@@ -871,7 +871,11 @@ func _party_marks_line(label: RichTextLabel, member: Combatant, cost: String) ->
 				found = true
 	if not found:
 		return marks + cost
-	for extra in ([] if boons.is_empty() else _status_forms(member, boons).slice(0, 2)):
+	## What helps: all by name, else all by code, else as many names as there is room for.
+	var extras: Array = [] if boons.is_empty() else _status_forms(member, boons).slice(0, 2)
+	for n in range(boons.size() - 1, 0, -1):
+		extras.append(_status_forms(member, boons.slice(0, n))[0])
+	for extra in extras:
 		if suffix_text_width(label, line + extra) <= room:
 			return line + extra
 	return line
@@ -899,7 +903,7 @@ func _status_code(member: Combatant, status: String) -> String:
 
 ## False for the statuses that help their bearer.
 static func status_ails(status: String) -> bool:
-	return not (status in Combatant.DISPELLABLE_POSITIVE_STATUSES or status.ends_with("_up") or status in ["haste", "shadow_step", "damage_absorb", "armor_thorns"])
+	return not (status in Combatant.DISPELLABLE_POSITIVE_STATUSES or status.ends_with("_up") or status in ["haste", "protect", "shell", "shadow_step", "damage_absorb", "armor_thorns", "storm_charging"])
 
 
 ## A member's buffs for the AP row once StatMods is dropped, widest first: each with its size and turns, each by name, then a bare count.
