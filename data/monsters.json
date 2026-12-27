@@ -5371,6 +5371,20 @@
     "boss": true,
     "spotlight_duel": true,
     "spotlight_pc": "fighter",
+    "cadence": {
+      "signature": "power_strike",
+      "every": 2,
+      "charge_turns": 1,
+      "charge_sfx": "beat_skeleton_knight_windup",
+      "look": {
+        "charge_glow": [1.7, 1.45, 0.8],
+        "charge_palette": "steel",
+        "lean": 16
+      }
+    },
+    "oath": {
+      "patience": 2
+    },
     "signature_ability": "power_strike",
     "signature_sfx": "spotlight_fighter_signature",
     "victory_sfx": "spotlight_fighter_victory",
