@@ -101,7 +101,8 @@ func test_a_long_answer_after_a_short_line_gets_its_room() -> void:
 		_d.set_thinking(true)
 		_d.set_thinking(false)
 		_d.show_dialogue([{"speaker": "Theron", "text": answer, "theme": "elder"}], true)
-		assert_gt(_d._dialogue_box.size.y, before, "at %.2f it grew for the answer" % scale)
+		if scale >= 1.5:  # at 1.25 the smallest box has room for it already
+			assert_gt(_d._dialogue_box.size.y, before, "at %.2f it grew for the answer" % scale)
 		assert_eq(_d._pages.size(), 1, "at %.2f the answer is on one page" % scale)
 		_d._text_label.text = answer
 		assert_lte(float(_d._text_label.get_content_height()), _d._text_label.size.y, "at %.2f all of it is drawn inside" % scale)
