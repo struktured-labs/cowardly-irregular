@@ -9432,6 +9432,7 @@ func _apply_secondary_effect(caster: Combatant, ability: Dictionary, primary_tar
 		elif _SECONDARY_STAT_DEBUFF_MAP.has(sec_effect):
 			var dentry: Array = _SECONDARY_STAT_DEBUFF_MAP[sec_effect]
 			t.add_debuff(dentry[1], dentry[0], sec_modifier, sec_duration)
+			_effect_landed += 1  # Subset Drain weakens magic even when its attack-down misses
 			battle_log_message.emit("[color=magenta]%s suffers secondary %s![/color]" % [t.combatant_name, dentry[0].to_upper()])
 		else:
 			# Status effect (fear, stun, poison, etc.) — let downstream

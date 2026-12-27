@@ -91,3 +91,27 @@ func test_an_action_nothing_resolved_keeps_its_cue() -> void:
 	assert_false(BattleManager.effect_landed_on_nobody(SHOUT), "another ability's miss must not silence this one")
 	await get_tree().process_frame
 	assert_false(BattleManager.effect_landed_on_nobody(SPELL), "last frame's miss must not silence a later cast")
+
+
+## Every blow and spell with an effect, forced to succeed (main 39725): one whose effect is applied by some other path would fall silent while it works.
+func test_every_blow_and_spell_that_works_is_heard() -> void:
+	var walked := 0
+	var silenced: Array[String] = []
+	for id in JobSystem.abilities:
+		var shipped: Dictionary = JobSystem.get_ability(id)
+		if not str(shipped.get("type", "")) in ["physical", "magic"] or str(shipped.get("effect", "")) == "":
+			continue
+		walked += 1
+		var row: Dictionary = shipped.duplicate(true)
+		## Death Sentence ships with no chance at all ("Currently no effect"), so forcing it would hide that it never lands.
+		if id != "death_sentence":
+			row["effect_chance"] = 1.0
+		BattleManager._execute_ability_resolve(_fighter("Caster"), id, row, str(row["type"]), [_fighter("Target")])
+		if BattleManager.effect_landed_on_nobody(id):
+			silenced.append(id)
+	assert_gt(walked, 60, "FLOOR: the walk must cover the shipped rows")
+	assert_eq(silenced, ["death_sentence"] as Array[String], "these work and would lose their sound: count them where they are applied")
+
+
+func test_a_second_effect_that_lands_keeps_the_cue() -> void:
+	assert_has(_cast("subset_drain", 0.0), "debuff", "its magic-down still lands when its attack-down misses")
