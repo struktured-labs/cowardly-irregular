@@ -25,6 +25,8 @@ signal transition_triggered(target_map: String, spawn_point: String)
 var label_without_gate: bool = false
 ## A cellar hatch in the ground instead of a gate: a way down that belongs to the wall it lies against.
 var cellar_hatch: bool = false
+## The hatch as the village has it drawn; null paints it here.
+var cellar_hatch_art: Texture2D = null
 ## Mode 7 only: the painted landmark this door's gate leads to, relative to the door. Set, a stacked door is ranked by where the player is DRAWN.
 var painted_landmark_offset: Variant = null
 
@@ -206,6 +208,15 @@ func _draw_doorway() -> void:
 
 ## Stone rim, one plank leaf shut and one thrown open, steps going down into the fire's light; whole pixels, no posts and no flag.
 func _draw_cellar_hatch() -> void:
+	if cellar_hatch_art != null:
+		draw_texture(cellar_hatch_art, Vector2(-28, -22))
+	else:
+		_paint_cellar_hatch()
+	var glow: float = 0.9 if _player_in_zone else 0.6 + sin(_arrow_blink) * 0.2
+	draw_colored_polygon(PackedVector2Array([Vector2(5, 22), Vector2(17, 22), Vector2(11, 28)]), Color(1.0, 0.95, 0.6, glow))
+
+
+func _paint_cellar_hatch() -> void:
 	draw_rect(Rect2(-28, -22, 56, 42), Color8(64, 60, 60))
 	draw_rect(Rect2(-26, -20, 52, 38), Color8(148, 140, 128))
 	for x in [-14, 0, 14]:
@@ -228,8 +239,6 @@ func _draw_cellar_hatch() -> void:
 	draw_rect(Rect2(29, -17, 10, 32), Color8(132, 88, 48))
 	draw_rect(Rect2(29, -11, 10, 3), Color8(56, 56, 64))
 	draw_rect(Rect2(29, 6, 10, 3), Color8(56, 56, 64))
-	var glow: float = 0.9 if _player_in_zone else 0.6 + sin(_arrow_blink) * 0.2
-	draw_colored_polygon(PackedVector2Array([Vector2(5, 22), Vector2(17, 22), Vector2(11, 28)]), Color(1.0, 0.95, 0.6, glow))
 
 
 func _get_gate_type() -> String:

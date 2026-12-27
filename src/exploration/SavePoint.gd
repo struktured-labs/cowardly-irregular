@@ -161,12 +161,24 @@ func _refresh_indicator_for_pad() -> void:
 		_indicator.text = _indicator_text()
 
 
-## "<advance> Warp" appears once another crystal is attuned somewhere else.
-func _indicator_text() -> String:
+func _others_attuned() -> int:
 	var others: int = 0
 	for map_id in GameState.activated_crystals:
 		if map_id != _current_map_id():
 			others += 1
+	return others
+
+
+## A TV remote has no R: the field menu offers Warp while this is true.
+func can_warp() -> bool:
+	return _player_in_zone and _others_attuned() > 0
+
+
+## "<advance> Warp" appears once another crystal is attuned somewhere else.
+func _indicator_text() -> String:
+	var others := _others_attuned()
+	if others > 0 and KeyLabel.remote_only():
+		return "%s Save · %s for the menu: Warp" % [KeyLabel.first_key("ui_accept", "OK"), KeyLabel.first_key("ui_cancel", "Back")]
 	return "%s Save · %s Warp" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("battle_advance")] if others > 0 else "%s Save" % InputProfileManager.hint_for_action("ui_accept")
 
 
@@ -237,11 +249,7 @@ func warp_from_here() -> bool:
 ## R at an attuned crystal opens the warp menu. battle_advance is battle-only
 ## elsewhere, so the binding is free in exploration context.
 func _open_fast_travel() -> bool:
-	var others: int = 0
-	for map_id in GameState.activated_crystals:
-		if map_id != _current_map_id():
-			others += 1
-	if others == 0:
+	if _others_attuned() == 0:
 		return false
 
 	var player_node = get_tree().get_first_node_in_group("player")

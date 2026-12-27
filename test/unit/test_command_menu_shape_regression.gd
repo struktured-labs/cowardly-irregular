@@ -91,6 +91,30 @@ func _find(rows: Array, id: String) -> Dictionary:
 	return {}
 
 
+## At 200% a front-rank hero's menu shows four rows: Attack, Ability, Item and then Defer on a TV, not Group (his remote, 2026-12-25).
+func test_defer_and_advance_stand_above_group_on_a_tv() -> void:
+	var was := KeyLabel.tv_remote
+	BattleManager.player_party.assign([_pc("fighter"), _pc("cleric")])
+	for c in BattleManager.player_party:
+		c.current_ap = 2
+	var held := [BattleManager.current_combatant, BattleManager.selection_order.duplicate(), BattleManager.selection_index]
+	BattleManager.current_combatant = BattleManager.player_party[0]
+	BattleManager.selection_order.assign(BattleManager.player_party)
+	BattleManager.selection_index = 0
+	KeyLabel.tv_remote = false
+	var desk := _ids(await _rows("fighter"))
+	KeyLabel.tv_remote = true
+	var tv := _ids(await _rows("fighter"))
+	KeyLabel.tv_remote = was
+	BattleManager.current_combatant = held[0]
+	BattleManager.selection_order.assign(held[1])
+	BattleManager.selection_index = held[2]
+	assert_has(desk, "group_menu", "CONTROL: two heroes with AP are offered Group")
+	assert_lt(desk.find("group_menu"), desk.find("defer"), "a desktop's order is unchanged")
+	assert_lt(tv.find("defer"), tv.find("advance_row"))
+	assert_lt(tv.find("advance_row"), tv.find("group_menu"), str(tv))
+
+
 func test_the_builder_returns_a_real_menu() -> void:
 	## CONTROL: everything below is worthless if the build returns nothing.
 	var rows: Array = await _rows("bard")
