@@ -211,7 +211,8 @@ func test_every_hint_assignment_in_the_render_path_derives() -> void:
 		"CONTROL: BattleScene must carry at least the BUILD and REFRESH hint assignments; found %d" % sites.size())
 	var frozen: Array[String] = []
 	for site in sites:
-		if not site.contains("Win98Menu.hint_text()"):
+		## idle_hint_text falls back to hint_text and names Back through KeyLabel (a remote in an Auto fight).
+		if not (site.contains("Win98Menu.hint_text()") or site.ends_with("Win98Menu.idle_hint_text()")):
 			frozen.append(site)
 	assert_eq(frozen, [] as Array[String],
 		"a hint assignment takes a FROZEN Win98Menu const instead of the deriver — that bar ignores "

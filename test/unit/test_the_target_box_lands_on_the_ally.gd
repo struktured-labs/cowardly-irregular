@@ -61,7 +61,7 @@ func test_a_missing_sprite_has_no_box() -> void:
 
 func test_every_ally_row_asks_the_helper_and_the_step_reports_itself() -> void:
 	var menu := FileAccess.get_file_as_string(MENU_PATH)
-	assert_eq(menu.count("= _ally_target_pos(i)"), 3, "ability, revive and item ally rows all use the helper")
+	assert_eq(menu.count("= _ally_target_pos(i)"), 4, "ability, revive, item and everyone ally rows all use the helper")
 	var scene := FileAccess.get_file_as_string(SCENE_PATH)
 	var at := scene.find("func _step_active_pc(")
 	var next := scene.find("\nfunc ", at + 1)
