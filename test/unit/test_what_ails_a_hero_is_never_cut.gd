@@ -75,6 +75,8 @@ func _tells(seen: String, ills: Array, downs: int) -> bool:
 	var badges: Dictionary = (load("res://src/battle/BattleScene.gd") as GDScript).get_script_constant_map()["STATUS_ICON_CONFIG"]
 	if ("!%d" % ills.size()) in seen or ("!%d" % (ills.size() + downs)) in seen:
 		return true
+	if ills.size() + downs == 1 and (" %s" % badges[ills[0]]["label"]) in seen:
+		return true
 	if ills.all(func(s): return ("%s 3" % str(s).capitalize()) in seen) and "]" in seen:
 		return true
 	return ills.all(func(s): return ("%s3" % badges[s]["label"]) in seen)
@@ -105,6 +107,17 @@ func test_every_ailment_is_told_whole_at_every_text_size() -> void:
 	assert_gt(costs, 0, "CONTROL: the order's cost was on some lines")
 	assert_gt(tiers.size(), 2, "CONTROL: several layouts were judged: %s" % [tiers.keys()])
 	assert_eq(bad, [], "\n".join(PackedStringArray(bad)))
+
+
+## cowir-main 39913: "!1" says something is wrong but not what.
+func test_a_single_ailment_is_named_at_every_text_size() -> void:
+	for s in _presets():
+		for ill in [["poison", "PSN"], ["blind", "BLND"]]:
+			var b: Array = await _battle(float(s), 5, [ill[0]], 0, 0)
+			var seen: String = _drawn(b[3])
+			assert_true(ill[1] in seen or str(ill[0]).capitalize() in seen, "@%s %s is named: '%s'" % [s, ill[0], seen])
+			b[0].queue_free()
+			await get_tree().process_frame
 
 
 func test_what_helps_a_hero_is_not_counted_as_an_ailment() -> void:
