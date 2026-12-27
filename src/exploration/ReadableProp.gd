@@ -115,6 +115,7 @@ func setup(prop_name: String, provider: Callable) -> void:
 
 
 func _ready() -> void:
+	add_to_group(Mode7Prompt.ACTION_GROUP)
 	add_to_group("interactables")
 	collision_layer = InteractGeometry.LAYER_INTERACTABLE
 	collision_mask = InteractGeometry.MASK_PLAYER
@@ -146,6 +147,10 @@ func _setup_label() -> void:
 	_layout_name_label.call_deferred()
 
 
+func _action_row_label() -> CanvasItem:
+	return _label
+
+
 ## ROW_ACTION, not ROW_INFO: this is a thing you press, so it stacks with signs rather than over them.
 func _process(_delta: float) -> void:
 	if _holds_lock and is_open() and InputLockManager:
@@ -158,8 +163,10 @@ func _process(_delta: float) -> void:
 		_label.visible = _player_nearby and not is_open()
 		if _label.visible:
 			Mode7Prompt.place(_label, get_viewport_rect().size, Mode7Prompt.ROW_ACTION)
+		Mode7Prompt.share_action_row(self, _label, true)
 	elif _prompt_layer != null:
 		Mode7Prompt.drop(self, _prompt_layer, _label, FLAT_OFFSET, FLAT_FONT)
+		Mode7Prompt.share_action_row(self, _label, false)
 		## `drop` restores the raw offset and zeroes the width, so the centring has to be redone or
 		## it only ever holds until the player's first trip through a Mode 7 map.
 		_layout_name_label.call_deferred()
