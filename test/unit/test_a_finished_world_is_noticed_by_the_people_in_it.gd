@@ -42,7 +42,7 @@ const WORLDS := {
 		"Registrar Hessa": ["refuses to file", "I filed it"],
 	}},
 	"res://src/maps/interiors/IronhavenWatchtowerInterior.gd": {"flag": "lightning_dragon_defeated", "who": {
-		"Drogal the Watcher": ["Always the east", "Storm came from the west"],
+		"Drogal the Watcher": ["Always the west", "Storm came from the east"],
 	}},
 	"res://src/maps/interiors/SandriftGlassmakerInterior.gd": {"flag": "fire_dragon_defeated", "who": {
 		"Senga the Glassblower": ["Now she stays in her cave", "The dunes are only dunes now"],
