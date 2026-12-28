@@ -1,0 +1,92 @@
+extends GutTest
+
+## On a TV at 200% the words on doors, chests, crystals and stones were the smallest text on the screen (cowir-main, 2026-12-28): they were
+## the only ones that did not follow Text Size. They grow upward, so the thing below them and the player stay clear.
+
+const SIZES := [1.0, 1.5, 2.0]
+
+var _was_size: float = 1.0
+var _was_mode7: bool = false
+
+
+func before_each() -> void:
+	_was_size = GameState.text_size_scale
+	_was_mode7 = Mode7Overlay.is_active
+	GameState.story_flags.erase("chest_test_prompt_words")
+
+
+func after_each() -> void:
+	Mode7Overlay.is_active = _was_mode7
+	GameState.set_text_size_scale(_was_size)
+
+
+func _door() -> AreaTransition:
+	var d := AreaTransition.new()
+	d.indicator_text = "The Forge (rear entrance)"
+	add_child_autofree(d)
+	return d
+
+
+func _chest() -> TreasureChest:
+	var c := TreasureChest.new()
+	c.chest_id = "test_prompt_words"
+	add_child_autofree(c)
+	return c
+
+
+func _px(l: Label) -> int:
+	return l.get_theme_font_size("font_size")
+
+
+## Built at each size, and again when Settings changes it under a standing door.
+func test_a_door_and_a_chest_grow_upward_on_a_flat_map() -> void:
+	Mode7Overlay.is_active = false
+	for live in [false, true]:
+		GameState.set_text_size_scale(1.0)
+		var door := _door()
+		var chest := _chest()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var foot := [door._indicator_label.position.y + door._indicator_label.get_minimum_size().y, chest.name_label.position.y + chest.name_label.get_minimum_size().y]
+		var base := [_px(door._indicator_label), _px(chest.name_label)]
+		for size in SIZES:
+			GameState.set_text_size_scale(size)
+			if not live:
+				door = _door()
+				chest = _chest()
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var labels := [door._indicator_label, chest.name_label]
+			for i in 2:
+				assert_eq(_px(labels[i]), TextScale.scaled(base[i]), "%d%%: %s" % [int(size * 100), labels[i].text])
+				assert_almost_eq(labels[i].position.y + labels[i].get_minimum_size().y, foot[i], 2.0, "%d%%: '%s' keeps its foot" % [int(size * 100), labels[i].text])
+				assert_almost_eq(labels[i].position.x + labels[i].size.x * 0.5, 0.0, 1.0, "%d%%: '%s' stays centred" % [int(size * 100), labels[i].text])
+
+
+func test_the_two_rows_of_a_mode7_map_grow_apart() -> void:
+	var view := Vector2(1280, 720)
+	var feet := []
+	for size in SIZES:
+		GameState.set_text_size_scale(size)
+		var action := Label.new()
+		var info := Label.new()
+		action.text = "Road to Scriptura (Capital)"
+		info.text = "← Scriptura Plaza · Scriptweaver's Guild"
+		for l in [action, info]:
+			add_child_autofree(l)
+		for i in 3:
+			Mode7Prompt.place(action, view, Mode7Prompt.ROW_ACTION)
+			Mode7Prompt.place(info, view, Mode7Prompt.ROW_INFO)
+			await get_tree().process_frame
+		assert_eq(_px(action), TextScale.scaled(Mode7Prompt.FONT_SIZE))
+		var tall := func(l: Label) -> float: return l.get_line_count() * l.get_line_height()
+		feet.append(action.position.y + tall.call(action))
+		assert_lte(info.position.y + tall.call(info), action.position.y + 1.0, "%d%%: the sign stands clear above the door's words" % int(size * 100))
+		assert_gt(info.position.y, 0.0, "%d%%: and on the screen" % int(size * 100))
+	assert_almost_eq(feet[2], feet[0], 2.0, "the lower row's foot never comes down on the player")
+
+
+func test_the_chest_says_which_way_it_lies() -> void:
+	var here := Vector2(500, 500)
+	for row in [[Vector2(500, 580), " ↓"], [Vector2(500, 420), " ↑"], [Vector2(580, 510), " →"], [Vector2(420, 510), " ←"], [Vector2(505, 503), ""]]:
+		assert_eq(TreasureChest.way_to(here, row[0]), row[1], "from %s to %s" % [here, row[0]])

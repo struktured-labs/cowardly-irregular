@@ -46,12 +46,37 @@ static func place_control(ctrl: Control, viewport: Vector2, row: float) -> void:
 	ctrl.position = Vector2(viewport.x * 0.5, viewport.y * 0.75 - row)
 
 
-## Spans the viewport so HORIZONTAL_ALIGNMENT_CENTER puts the text over the player's head.
-static func place(label: Label, viewport: Vector2, row: float) -> void:
+## Spans the viewport so HORIZONTAL_ALIGNMENT_CENTER puts the text over the player's head. The words follow Text Size (`grows`; people's
+## names do not yet) and grow UPWARD from the row's foot, so neither the player nor the row below is covered.
+static func place(label: Label, viewport: Vector2, row: float, grows: bool = true) -> void:
 	# A long lore line ran past both screen edges as one 18px line; wrap inside a margin instead.
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var px: int = TextScale.scaled(FONT_SIZE) if grows else FONT_SIZE
+	if label.get_theme_font_size("font_size") != px:
+		label.add_theme_font_size_override("font_size", px)
 	label.size.x = viewport.x - SCREEN_MARGIN * 2.0
-	label.position = Vector2(SCREEN_MARGIN, viewport.y * 0.75 - row)
+	var line: float = _line_height(label, FONT_SIZE)
+	var foot: float = row - line
+	if row == ROW_INFO:
+		foot += grown_by(label, FONT_SIZE)  # the action row under it has grown as well
+	var tall: float = maxf(label.get_line_count() * label.get_line_height(), line)
+	label.position = Vector2(SCREEN_MARGIN, viewport.y * 0.75 - foot - tall)
+
+
+static func _line_height(label: Label, px: int) -> float:
+	var font: Font = label.get_theme_font("font")
+	return font.get_height(px) if font != null else float(px)
+
+
+## How much taller a line of `base` px stands at the player's Text Size.
+static func grown_by(label: Label, base: int) -> float:
+	return _line_height(label, TextScale.scaled(base)) - _line_height(label, base)
+
+
+## The same for a label that hangs in the world over its own thing: the font grows, and the return value is how far to lift it.
+static func grow_flat(label: Label, base: int) -> float:
+	label.add_theme_font_size_override("font_size", TextScale.scaled(base))
+	return grown_by(label, base)
 
 
 ## Returns the label to world space; a scene can leave Mode 7 while a prompt is up.
@@ -91,7 +116,7 @@ const INTERACT_FONT: int = 12
 
 
 static func style_interact_prompt(label: Label) -> void:
-	label.add_theme_font_size_override("font_size", INTERACT_FONT)
+	label.position.y -= grow_flat(label, INTERACT_FONT)
 	label.add_theme_constant_override("outline_size", 3)
 	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
