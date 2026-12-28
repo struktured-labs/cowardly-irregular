@@ -61,6 +61,9 @@ var _emote_label: Label = null
 var _bubble: Control = null
 var _bubble_left: float = 0.0
 var _shake_tween: Tween = null
+var _bob_tween: Tween = null
+const BOB_PX: float = 3.0
+var keeps_still: bool = false  # a boss does not bob
 const KNEEL_DEPTH: float = 0.25
 ## 0 standing, 1 down on one knee: the feet sink out of the frame and the body lowers onto them.
 var _kneel: float = 0.0
@@ -93,6 +96,7 @@ static func build(id: String, spec: Dictionary) -> CutsceneActor:
 		# plays with a flat coloured box standing in for the character. Say so.
 		push_warning("[cutscene] actor '%s' has no sheet at %s — rendering a PLACEHOLDER box, not the character" % [id, sheet_path])
 		a._build_placeholder()
+	a.keeps_still = str(spec.get("kind", "npc")) == "monster" or SpriteList.at("res://data/sprite_manifest.json").get("monster_sheets", {}).has(str(spec.get("archetype", "")))
 	if str(spec.get("kind", "npc")) == "monster":
 		a._sprite.scale = Vector2.ONE * (MONSTER_HEIGHT_PX / float(a._frame_px))
 		a._stand_scale = a._sprite.scale
@@ -397,6 +401,18 @@ func stop_shake() -> void:
 	_shake_tween = null
 	if _sprite and is_instance_valid(_sprite):
 		_sprite.offset = Vector2.ZERO
+
+
+## The small bob of somebody who starts to talk. Unawaited. It moves the SPRITE, so nothing that places the figure is fought; nobody bobs walking, kneeling or shuddering.
+func bob() -> void:
+	if not is_inside_tree() or _sprite == null or _walking or _kneel > 0.0 or is_shaking():
+		return
+	if _bob_tween != null and _bob_tween.is_valid():
+		return
+	var ground: float = _sprite.position.y
+	_bob_tween = create_tween()
+	_bob_tween.tween_property(_sprite, "position:y", ground - BOB_PX, 0.08).set_ease(Tween.EASE_OUT)
+	_bob_tween.tween_property(_sprite, "position:y", ground, 0.1).set_ease(Tween.EASE_IN)
 
 
 ## Small surprise-hop; awaited. Instant no-op off-tree (headless). `duration` is per-hop cycle time (default 0.2s = 0.1 up + 0.1 down); prior signature ignored JSON `duration` silently (cadence-8 audit finding).

@@ -2268,6 +2268,9 @@ const STATUS_ICON_CONFIG = {
 	"reflect": {"label": "RFLC", "color": Color(0.4, 0.8, 1.0)},
 	"shadow_step": {"label": "SHDW", "color": Color(0.5, 0.4, 0.8)},
 	"armor_thorns": {"label": "THRN", "color": Color(0.4, 0.8, 1.0)},
+	"fire_ward": {"label": "FWRD", "color": Color(1.0, 0.6, 0.3)},
+	"ice_ward": {"label": "IWRD", "color": Color(0.6, 0.9, 1.0)},
+	"lightning_ward": {"label": "LWRD", "color": Color(1.0, 0.95, 0.4)},
 }
 
 
@@ -3651,11 +3654,12 @@ func _boss_charge_glow(boss: Combatant, charging: bool) -> void:
 		(old as Tween).kill()
 	if sprite.has_meta("_charge_glow_tween"):
 		sprite.remove_meta("_charge_glow_tween")
+	_lean_back(sprite, float((BattleManager._cadence_config(boss).get("look", {}) as Dictionary).get("lean", 0.0)) if charging else 0.0)
 	if not charging:
 		(sprite as CanvasItem).self_modulate = Color.WHITE
 		return
 	var ult: Dictionary = BattleManager._ultimate_ability_of(boss)
-	var vfx = ult.get("vfx", {})
+	var vfx = ult.get("vfx", {}) if not ult.is_empty() else BattleManager._cadence_config(boss).get("look", {})
 	var raw = (vfx as Dictionary).get("charge_glow", null) if vfx is Dictionary else null
 	if not (raw is Array) or (raw as Array).size() < 3:
 		return
@@ -3672,6 +3676,17 @@ func _boss_charge_glow(boss: Combatant, charging: bool) -> void:
 			EffectSystem.run_element_phase("rise", feet, feet, 0.8, {"dur": CHARGE_GLOW_PULSE * 2.0, "count": 6, "palette": palette, "ground_glow": true}))
 	tw.tween_property(sprite, "self_modulate", Color.WHITE, CHARGE_GLOW_PULSE).set_trans(Tween.TRANS_SINE)
 	sprite.set_meta("_charge_glow_tween", tw)
+
+
+## A foe with no wind-up drawing leans back from the party while it charges: `px` of its own sheet, 0 stands it up again.
+func _lean_back(sprite: Node2D, px: float) -> void:
+	if not (sprite is AnimatedSprite2D) or (px == 0.0 and not sprite.has_meta("_lean_home")):
+		return
+	if not sprite.has_meta("_lean_home"):
+		sprite.set_meta("_lean_home", (sprite as AnimatedSprite2D).offset.x)
+	var away: float = 1.0 if party_sprite_nodes.has(sprite) else -1.0
+	var tw := sprite.create_tween()
+	tw.tween_property(sprite, "offset:x", float(sprite.get_meta("_lean_home")) + px * away, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## The card, the bark and the push, then the sequence. Damage numbers wait for its impact like Fire's.
@@ -7714,10 +7729,13 @@ func _on_action_executed(combatant: Combatant, action: Dictionary, targets: Arra
 	_reset_attacker_home(combatant)
 	var action_type = action.get("type", "")
 	if action_type == "ability":
-		var ability_id = action.get("ability_id", "")
+		var ability_id = BattleManager.resolved_cast(str(action.get("ability_id", "")))
 		var ability = JobSystem.get_ability(ability_id)
 		if not ability.is_empty():
 			var effect = ability.get("effect", "")
+			## A cast whose effect took hold on nobody must not sound as if it had (a resisted one already played its tink).
+			if BattleManager.effect_landed_on_nobody(ability_id):
+				effect = ""
 			match effect:
 				# magic_defense_up/regen/barrier/cleanse reached the catch-all and drew the DESCENDING blip — a buff sounding negative; magic_defense_down was listed and its own opposite was not
 				# "buff" is 4 Masterites' literal effect string; the lookup asks for status_buff, which does not exist, so the authored buff cue was never reached
@@ -8691,7 +8709,10 @@ func _on_hit_negated(target: Combatant, banner: String) -> void:
 
 ## A boss drawing its breath is heard once, on the rising edge; the release keeps the signature's own cue.
 func _on_boss_charge_sound(boss: Combatant, charging: bool) -> void:
-	if charging:
+	var own_cue := str(BattleManager._cadence_config(boss).get("charge_sfx", ""))
+	if charging and own_cue != "":
+		SoundManager.play_sequence_beat(own_cue)
+	elif charging:
 		SoundManager.play_battle(charge_cue_of(BattleManager._ultimate_ability_of(boss)))
 
 
@@ -9612,7 +9633,9 @@ func _hide_name_plates_under_menus() -> void:
 			var probe: Control = plate if plate != null else label
 			_lift_name_above_strip(sprite, label, plate, probe)
 			var rect: Rect2 = probe.get_global_transform() * Rect2(Vector2.ZERO, probe.size)
-			var covered := false
+			var pop_in = sprite.get_meta("pop_in_tween") if sprite.has_meta("pop_in_tween") else null
+			## A summon's name grows with it and lay across a neighbour's on the way: "CAVE RAT B" over "CAVE RAT A".
+			var covered: bool = pop_in is Tween and (pop_in as Tween).is_valid()
 			for m in menus:
 				if m is Rect2 and (m as Rect2).intersects(rect):
 					covered = true
@@ -10103,6 +10126,7 @@ func _present_summoned_enemy(enemy: Combatant, monster_type: String, new_idx: in
 	# Spawn animation - pop in with flash (overshoot and settle at the computed size, not 1.0)
 	sprite.scale = Vector2(0.01, 0.01)  # Start nearly invisible (not ZERO to avoid tween issues)
 	var tween = create_tween()
+	sprite.set_meta("pop_in_tween", tween)
 	if bool(enemy.get_meta("cheese_wall", false)):
 		# Stagger the four rats so they scramble into a wall, not a single pop.
 		tween.tween_interval(0.08 * float(int(enemy.get_meta("cheese_wall_index", 0))))
@@ -10925,6 +10949,16 @@ func _freest_enemy_slot() -> int:
 
 ## Beat-timed crit: a short "On beat!" / "Downbeat!" over the attacker, wall-clock so speed cannot rush it.
 const BEAT_POPUP_SEC := 0.7
+## The tip that says what the popup means waits for the third one: a first turn already brings its own tips, and one hit can be luck.
+const BEATS_BEFORE_THE_TIP := 3
+static var _beats_hit := 0
+
+
+static func _explain_the_beat(parent: Node) -> void:
+	_beats_hit += 1
+	if _beats_hit >= BEATS_BEFORE_THE_TIP:
+		TutorialHints.show(parent, "on_the_beat")
+
 
 func _on_beat_hit(combatant: Combatant, kind: String) -> void:
 	if turbo_mode or autogrind_console_mode:
@@ -10947,6 +10981,7 @@ func _on_beat_hit(combatant: Combatant, kind: String) -> void:
 	tw.tween_property(label, "position:y", label.position.y - 18.0, BEAT_POPUP_SEC)
 	tw.tween_property(label, "modulate:a", 0.0, BEAT_POPUP_SEC).set_delay(BEAT_POPUP_SEC * 0.4)
 	tw.chain().tween_callback(label.queue_free)
+	_explain_the_beat(self)
 
 
 ## Above the attacker's sprite when it is on the field, else top-centre; clamped so the text stays on screen.

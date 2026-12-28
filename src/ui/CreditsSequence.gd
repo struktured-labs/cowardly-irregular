@@ -116,7 +116,15 @@ func _ui_scale() -> float:
 	return maxf(1.0, float(TextScale.scaled(1000)) / 1000.0)
 
 
+## Kept clear at each side, as a share of the screen: at 200% the longest lines ran from edge to edge, and a TV that
+## crops its picture would cut their first and last letters.
+const SIDE_MARGIN := 0.05
+
+
+## The roll is `width` wide; its words use what is left between the two margins.
 func _populate_credit_lines(parent: Control, width: float) -> void:
+	var margin: float = roundf(width * SIDE_MARGIN)
+	var text_width: float = width - 2.0 * margin
 	var lines := _credits_content(_world)
 	## The row table carries (font_size, row_h) in ONE Vector2 and y accumulates from row_h, so
 	## scaling the font alone would draw each line through the next. Floored at 1.0, so 100% and
@@ -126,7 +134,7 @@ func _populate_credit_lines(parent: Control, width: float) -> void:
 	for row in lines:
 		var lbl := Label.new()
 		lbl.text = row.text
-		lbl.position = Vector2(0, y)
+		lbl.position = Vector2(margin, y)
 		lbl.add_theme_font_size_override("font_size", TextScale.scaled(int(row.size.x)))
 		lbl.add_theme_color_override("font_color", row.color)
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -143,8 +151,8 @@ func _populate_credit_lines(parent: Control, width: float) -> void:
 		var fs: int = lbl.get_theme_font_size("font_size")
 		if f != null and fs > 0:
 			band = maxf(band, f.get_multiline_string_size(lbl.text,
-				HORIZONTAL_ALIGNMENT_CENTER, width, fs, -1, WRAP_BREAK_FLAGS).y)
-		lbl.size = Vector2(width, band)
+				HORIZONTAL_ALIGNMENT_CENTER, text_width, fs, -1, WRAP_BREAK_FLAGS).y)
+		lbl.size = Vector2(text_width, band)
 		y += band + float(row.get("pad", 10)) * us
 	_scroll_root.custom_minimum_size = Vector2(width, y)
 
