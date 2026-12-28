@@ -18,6 +18,7 @@ class_name RebalanceReviewPanel
 ##                    Switch and △ on PlayStation. This said "X / S key" until 2026-09-12,
 ##                    naming a button ui_cancel binds and whose arm was removed in .311.
 ##   B / Esc       — Close panel
+##   TV remote     — Left dismisses, Right / up / down cycle: it has no north face and no S key
 
 signal closed()
 
@@ -43,6 +44,9 @@ const HINT_BOX := 20.0
 const HINT_BOTTOM := 28.0
 ## The shipped body reserved panel_h - 124 and the hint sits 28 up: 124 - 56 - 20 - 8 leaves this gap.
 const BODY_HINT_GAP := 40.0
+
+## The keyboard's dismiss: the handler reads it and the legend names it.
+const DISMISS_KEY := KEY_S
 
 var _entries: Array = []   # [{idx: int, proposal: Dictionary}, ...]
 var _selected_idx: int = 0
@@ -209,6 +213,10 @@ func _input(event: InputEvent) -> void:
 		return
 	if _entries.is_empty():
 		return
+	if KeyLabel.remote_pressed(event, KEY_LEFT):
+		_dismiss_current()
+		get_viewport().set_input_as_handled()
+		return
 	# MenuNav, not a raw read: the stick's Y axis carries no echo flag, so one push moved the review cursor 5 rows (measured: dpad 1, stick 5).
 	var nav: String = MenuNav.step(event)
 	if nav == "ui_down" or nav == "ui_right":
@@ -236,7 +244,7 @@ func _legend_text() -> String:
 	# the KEY. Dismiss is a raw JOY_BUTTON_Y read, not a bound action, so this is the safe helper.
 	var dismiss: String = InputProfileManager.button_name_for_index(JOY_BUTTON_Y)
 	if dismiss == "":
-		dismiss = "S"
+		dismiss = "←" if KeyLabel.remote_only() else OS.get_keycode_string(DISMISS_KEY)
 	return "↑/↓ Cycle    %s Apply    %s Dismiss    %s Close" % [accept, dismiss, cancel]
 
 
@@ -251,7 +259,7 @@ func _is_dismiss_event(event: InputEvent) -> bool:
 		# X REMOVED 2026-09-11: ui_cancel binds X and its branch above RETURNS, so this arm was
 		# unreachable — and the legend promised X would dismiss ONE entry while it closed the
 		# whole panel. S is the only keyboard dismiss.
-		if k == KEY_S:
+		if k == DISMISS_KEY:
 			return true
 	if event is InputEventJoypadButton and event.pressed:
 		# Y button on Xbox-style pads = JOY_BUTTON_Y (3). Used as
