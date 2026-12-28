@@ -227,7 +227,8 @@ def status_ember_brand(rng):
     n = N(.4)
     tt = t(.4)
     pulse = (.6 + .4 * np.sin(2 * np.pi * 5 * tt - np.pi / 2)) * sweep(150, 118, .4) * env(n, .03, 3.5)
-    over = .35 * sweep(300, 236, .4) * env(n, .03, 5.0)
+    ## Two overtones and a coal's glow above them: the 118-150 Hz pulse alone vanished on a TV and under Pyrroth's drums.
+    over = (.6 * sweep(300, 236, .4) + .45 * sweep(600, 472, .4) + .25 * sweep(900, 708, .4)) * (.6 + .4 * np.sin(2 * np.pi * 5 * tt - np.pi / 2)) * env(n, .02, 4.0)
     crackle = mix(*[at(.2 * hp(rng.standard_normal(N(.015)), 2500) * env(N(.015), .0005, 60), t0) for t0 in rng.uniform(.04, .3, 4)])
     return mix(pulse, over, crackle)
 
@@ -301,7 +302,7 @@ BEATS = {
     "beat_prism_ice": (beat_prism_ice, 97, -22.0),
     "beat_prism_lightning": (beat_prism_lightning, 101, -19.0),
     "beat_prism_holy": (beat_prism_holy, 103, -19.0),
-    "status_ember_brand": (status_ember_brand, 79, -21.0),
+    "status_ember_brand": (status_ember_brand, 79, -18.0),
 }
 
 

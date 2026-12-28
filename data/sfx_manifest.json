@@ -1770,7 +1770,8 @@
       "file": "assets/audio/sfx/status_ember_brand.ogg",
       "prompt": "Ember Brand settling on a hero: Pyrroth's ember_brand effect, played by play_status(effect) from BattleScene._on_action_executed's enemy branch (the key is COMPOSED, status_ + the effect). AUTHORED because without it that branch fell to the generic descending blip over the cast (battle 29936, test_an_enemy_status_cue_has_the_right_polarity). It follows the sear beat (beat_pyrroth_brand_tell at 0.45 s), so it is not a second sizzle: a low ember pulse, 150->118 Hz, glowing twice at 5 Hz over a faint crackle. 0.4 s, quieter than status_burn. numpy synthesis, deterministic per seed; not heard by struktured yet.",
       "duration_seconds": 0.4,
-      "source": "tools/gen_sequence_beats.py status_ember_brand"
+      "source": "tools/gen_sequence_beats.py status_ember_brand",
+      "repair": "2026-12-28: two overtones added in its recipe and 3 dB up. Above 250 Hz, what a TV or laptop speaker plays, it stood 0.3 dB clear of the World 1 battle and boss music at its worst, now 8.7. Not heard by struktured yet."
     },
     "status_cannot_act": {
       "file": "assets/audio/sfx/status_cannot_act.ogg",
@@ -1867,7 +1868,8 @@
       "file": "assets/audio/sfx/status_pacify.ogg",
       "prompt": "A weapon lowering and tension draining away, soft muted metallic sigh falling in pitch and settling into stillness, warm and dull, quieter and darker as it ends, no shimmer, no bright tail, nothing rising at the end",
       "duration_seconds": 0.85,
-      "prompt_influence": 0.85
+      "prompt_influence": 0.85,
+      "repair": "2026-12-28: brought up from -25.2 to -20.1 LUFS by tools/lift_low_cue.py (0 -20). Above 250 Hz, what a TV or laptop speaker plays, it stood 3.3 dB clear of the World 1 battle and boss music at its worst, now 8.4. Not heard by struktured yet."
     },
     "status_paralyze": {
       "file": "assets/audio/sfx/status_paralyze.ogg",
@@ -1880,7 +1882,8 @@
       "file": "assets/audio/sfx/status_permakilled.ogg",
       "prompt": "Absolute erasure, a hollow reversed swell collapsing into dead flat silence, final and total with no echo left behind",
       "duration_seconds": 0.9,
-      "prompt_influence": 0.5
+      "prompt_influence": 0.5,
+      "repair": "2026-12-28: overtones added by tools/lift_low_cue.py (0.5). Above 250 Hz, what a TV or laptop speaker plays, it stood -0.8 dB clear of the World 1 battle and boss music at its worst, now 8.8. Not heard by struktured yet."
     },
     "status_poison": {
       "file": "assets/audio/sfx/status_poison.ogg",
@@ -16089,7 +16092,8 @@
       "file": "assets/audio/sfx/boss_charge_broken.ogg",
       "prompt": "Fired by BattleScene on BattleManager.boss_charge_broken(boss, status), when a stun or silence lands on a charging boss. The gathered power SNAPS and spills: a bright crack, the gather's climb run backwards (240->55 Hz) and a scatter of thinning sparks, so the pair reads as one breath taken and lost. -17.5 dB active-RMS. numpy synthesis, not heard by struktured yet.",
       "duration_seconds": 0.51,
-      "source": "tools/gen_charge_cues.py boss_charge_broken"
+      "source": "tools/gen_charge_cues.py boss_charge_broken",
+      "repair": "2026-12-28: 2.5 dB up in its recipe. Above 250 Hz, what a TV or laptop speaker plays, it stood 7.0 dB clear of the World 1 battle and boss music at its worst, now 9.5. Not heard by struktured yet."
     },
     "voice_cleric_turn_start_56": {
       "description": "Cleric party voice line — turn start (variant 56)",
