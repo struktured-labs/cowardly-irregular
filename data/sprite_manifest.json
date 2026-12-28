@@ -4917,13 +4917,13 @@
         }
       },
       "tier": "T1",
-      "source": "gpt-image-1 4-pose contact-sheet anchored to artist fighter reference (tools/regen_monster_artist_style.py) — bespoke prompt with EXACTLY-ONE-SUBJECT-PER-FRAME discipline. Playtest bug fix (cowir-main msgs 2560/2561): W1 multi-subject defect regen. | 2026-08-17: preserved as the Skeleton Soldier class when the artist skeleton drop replaced the base id (struktured: 'keep these guys around for some other skeleton type').",
+      "source": "gpt-image-1 4-pose contact-sheet anchored to artist fighter reference (tools/regen_monster_artist_style.py) — bespoke prompt with EXACTLY-ONE-SUBJECT-PER-FRAME discipline. Playtest bug fix (cowir-main msgs 2560/2561): W1 multi-subject defect regen. | 2026-08-17: preserved as the Skeleton Soldier class when the artist skeleton drop replaced the base id (struktured: 'keep these guys around for some other skeleton type'). [Recut 2026-12-27 (cowir-sprites) from the same raw drawing (2026-07-15), no new art: the first cut threw away his dark plum outline with the black backdrop. The ground shadow is left out; the attack frame keeps its mirror.]",
       "drawn_facing": "right",
       "facing_baked_frames": [
         2,
         3
       ],
-      "facing_reviewed": "d2e767505786d411a061008d756c174935f1a6a7c95b4e04bf5f643cca7d0f5f",
+      "facing_reviewed": "ab4e774a2e1dec4f0bdd00e60a4296e0cceeb6608fe09663f6a9114612a1623c",
       "frame_facing": {
         "idle": "rr",
         "attack": "rr",

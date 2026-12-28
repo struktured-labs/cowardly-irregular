@@ -393,7 +393,7 @@
     "skeleton_soldier": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "d2e767505786d411a061008d756c174935f1a6a7c95b4e04bf5f643cca7d0f5f",
+      "battle_sha256": "ab4e774a2e1dec4f0bdd00e60a4296e0cceeb6608fe09663f6a9114612a1623c",
       "drawn_facing": "right"
     },
     "specter": {

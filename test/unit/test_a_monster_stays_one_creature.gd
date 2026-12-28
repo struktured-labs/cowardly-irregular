@@ -557,8 +557,9 @@ func test_a_species_swap_into_a_redrawn_range_reds_on_both_checks() -> void:
 
 ## 2026-12-26: the Skeleton Knight shipped in 42-50 pieces for six months; his cut-out had thrown away every dark pixel with the
 ## dark backdrop, so the battle showed through his breastplate. Largest joined piece over all drawn pixels, on a 64 px grid:
-## he measured 0.26, the loosest honest sheet (the Skeleton Soldier) 0.57.
-const ONE_BODY_FLOOR := 0.45
+## he measured 0.26. The Skeleton Soldier had lost his outline the same way (0.57) and was recut on 2026-12-27; the loosest sheet now is
+## the Prismatic Construct (0.75), crystals that float apart on purpose.
+const ONE_BODY_FLOOR := 0.65
 const BODY_GRID := 64
 
 
