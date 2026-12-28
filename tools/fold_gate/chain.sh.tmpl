@@ -139,6 +139,11 @@ if [ -n "$WHY" ]; then
   echo "PRE-GATE RED (${WHY# }) — gate NOT started"
   exit 1
 fi
+## CHAIN_PRE_ONLY=1: the checks above and nothing more (webgate@NNN@.sh ran the suite already, inside deploy_web's gate 1).
+if [ "${CHAIN_PRE_ONLY:-0}" = 1 ]; then
+  echo "PRE-GATE CLEAN, pre-only: gate left to webgate@NNN@.sh"
+  exit 0
+fi
 
 touch "$PAUSE"
 bash tmp/rungate@NNN@.sh > tmp/rungate@NNN@.out 2>&1
