@@ -101,12 +101,6 @@
           "text": "...",
           "theme": "mage",
           "portrait": "mage"
-        },
-        {
-          "speaker": "Umbraxis",
-          "text": "Don't worry. It only hurts if you think about it.",
-          "theme": "enemy",
-          "portrait": "shadow_dragon"
         }
       ]
     },
@@ -122,6 +116,12 @@
         {
           "speaker": "Umbraxis",
           "text": "When the light bends, guard yourselves. It takes me one turn. Someone wrote me that way. I like to think it was kindness.",
+          "theme": "enemy",
+          "portrait": "shadow_dragon"
+        },
+        {
+          "speaker": "Umbraxis",
+          "text": "Don't worry. It only hurts if you think about it.",
           "theme": "enemy",
           "portrait": "shadow_dragon"
         }

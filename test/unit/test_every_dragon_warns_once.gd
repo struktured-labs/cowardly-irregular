@@ -34,7 +34,7 @@ func test_defer_is_what_softens_it() -> void:
 	assert_true(hero.is_defending, "Defer is the brace the dragons speak of")
 
 
-func test_each_says_so_last_before_the_fight() -> void:
+func test_each_shows_its_sign_then_says_what_to_do() -> void:
 	for who in DRAGONS:
 		var warned := 0
 		var told := false
