@@ -326,6 +326,14 @@
 			"prompt_bpm": 160,
 			"length_s": 138.02,
 			"loop_beats": 368.05,
+			"solos": [
+				{
+					"start": 108.021,
+					"end": 117.021,
+					"beats": 24,
+					"instrument": "guitar"
+				}
+			],
 			"downbeat_witnesses_agree": false
 		},
 		"battle_industrial": {
@@ -812,6 +820,14 @@
 			"prompt_bpm": 160,
 			"length_s": 164.8,
 			"loop_beats": 447.69,
+			"solos": [
+				{
+					"start": 105.695,
+					"end": 116.37,
+					"beats": 29,
+					"instrument": "guitar"
+				}
+			],
 			"downbeat_witnesses_agree": true
 		},
 		"boss_arbiter_steampunk": {
@@ -2060,6 +2076,15 @@
 			"prompt_bpm": 145,
 			"length_s": 181.44,
 			"loop_beats": 441.5,
+			"solos": [
+				{
+					"start": 113.62,
+					"end": 120.606,
+					"beats": 17,
+					"instrument": "guitar",
+					"pickup": 113.209
+				}
+			],
 			"downbeat_witnesses_agree": true
 		},
 		"boss_warden_steampunk": {
