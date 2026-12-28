@@ -77,6 +77,7 @@ const NOT_A_REWRITER := {
 	"make_web_audio.sh": "derives a WEB TIER beside the masters and never writes one (cowir-deploy's)",
 	"make_web_voice.sh": "derives the web VOICE tier; 24 kHz is the deliberate tier rate, not an assumption",
 	"make_web_solo.sh": "derives the solo files' WEB TIER as make_web_audio.sh does the beds, and refuses one whose rate or length differs from its bed's",
+	"small_speaker_audit.py": "DECODES only, to measure what a small speaker loses — writes no audio",
 	"voice_spectrum.py": "DECODES only, for analysis — writes no audio",
 	"death_clip.sh": "encodes a REVIEW clip of the engine's own mix (a Movie Maker AVI) to mp4; no master is its input or output, and it passes no -ar, so the capture keeps its own rate",
 	"cast_clip.sh": "encodes a REVIEW clip of the engine's own mix (a Movie Maker AVI) to mp4; no master is its input or output, and it passes no -ar, so the capture keeps its own rate",

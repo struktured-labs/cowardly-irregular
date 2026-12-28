@@ -1354,13 +1354,15 @@
       "file": "assets/audio/sfx/heartbeat.ogg",
       "prompt": "Single deep human heartbeat, lub-dub thump, tense and close, muffled low frequency. Cutscene one-shot (world1_chapter9).",
       "duration_seconds": 1.2,
-      "prompt_influence": 0.7
+      "prompt_influence": 0.7,
+      "repair": "2026-12-28: overtones added by tools/lift_low_cue.py (0.4 -24) from the take before it, which lost 27 dB on a speaker that plays nothing under 250 Hz (tools/small_speaker_audit.py). Not heard by struktured yet."
     },
     "injury_sting": {
       "file": "assets/audio/sfx/injury_sting.ogg",
       "prompt": "Low ominous sting, dark descending tone with a dissonant edge and a long resonant decay, heavy and present, a sense of dread and permanence",
       "duration_seconds": 1.1,
-      "prompt_influence": 0.75
+      "prompt_influence": 0.75,
+      "repair": "2026-12-28: overtones added by tools/lift_low_cue.py (0.3) from the take before it, which lost 11.3 dB on a speaker that plays nothing under 250 Hz (tools/small_speaker_audit.py). Not heard by struktured yet."
     },
     "inn_rest": {
       "file": "assets/audio/sfx/inn_rest.ogg",
@@ -1648,7 +1650,8 @@
       "file": "assets/audio/sfx/screen_shake.ogg",
       "prompt": "Deep rumbling earthquake tremor, ground shaking impact with low bass vibration, dramatic cinematic rumble",
       "duration_seconds": 1.0,
-      "prompt_influence": 0.7
+      "prompt_influence": 0.7,
+      "repair": "2026-12-28: overtones added by tools/lift_low_cue.py (0.35) from the take before it, which lost 18.2 dB on a speaker that plays nothing under 250 Hz (tools/small_speaker_audit.py). Not heard by struktured yet."
     },
     "secret_found": {
       "file": "assets/audio/sfx/secret_found.ogg",
@@ -1689,7 +1692,8 @@
       "source": "elevenlabs",
       "prompt": "Cleric-outlast miniboss signature attack — heavy sustained pressure hit, deep dull weighted thud with a low sub-frequency press underneath, sense of relentless downward force, no bright highs, no metallic ring. For cleric_survive_target's non-DPS outlast duel.",
       "duration_seconds": 0.7,
-      "prompt_influence": 0.75
+      "prompt_influence": 0.75,
+      "repair": "2026-12-28: overtones added by tools/lift_low_cue.py (0.5) from the take before it, which lost 22.6 dB on a speaker that plays nothing under 250 Hz (tools/small_speaker_audit.py). Not heard by struktured yet."
     },
     "spotlight_cleric_victory": {
       "file": "assets/audio/sfx/spotlight_cleric_victory.ogg",
@@ -2622,7 +2626,7 @@
       "prompt": "Low tone fading to silence — concept of absence",
       "duration_seconds": 1.5,
       "prompt_influence": 0.8,
-      "repair": "POLISH PASS 2026-11-01 (struktured approved the listening list; a fresh render remains the real fix): levelled to -16 LUFS. Measured before: very hot master (-4.7 LUFS)."
+      "repair": "POLISH PASS 2026-11-01 (struktured approved the listening list; a fresh render remains the real fix): levelled to -16 LUFS. Measured before: very hot master (-4.7 LUFS). 2026-12-28: overtones added by tools/lift_low_cue.py (0.3) from the take before it, which lost 26.7 dB on a speaker that plays nothing under 250 Hz (tools/small_speaker_audit.py). Not heard by struktured yet."
     },
     "w6_ability_fire": {
       "file": "assets/audio/sfx/w6_ability_fire.ogg",
