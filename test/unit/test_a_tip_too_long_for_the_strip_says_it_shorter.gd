@@ -5,6 +5,7 @@ extends GutTest
 
 const BATTLE := "res://src/battle/BattleScene.gd"
 const Stage := preload("res://src/battle/BattleScene.gd")
+const BattleState := preload("res://test/unit/helpers/battle_state.gd")
 ## The strip's text room at 200% beside five heroes: 212 to 940, less its margins.
 const NARROWEST := 708.0
 
@@ -12,16 +13,19 @@ var _scene: Control
 var _saved_scale: float
 var _was: Dictionary
 var _won: int
+var _guard: RefCounted = null
 
 
 func before_each() -> void:
+	_guard = BattleState.new()  # the scene opens a real fight
+	_guard.snapshot()
 	_saved_scale = float(GameState.text_size_scale)
 	_was = GameState.game_constants.duplicate()
 	_won = GameState.battles_won
 	GameState.text_size_scale = 1.0
 	_scene = load("res://src/battle/BattleScene.tscn").instantiate()
 	_scene.managed_by_game_loop = true
-	add_child_autofree(_scene)
+	add_child(_scene)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	for k in GameState.game_constants.keys():
@@ -40,6 +44,11 @@ func after_each() -> void:
 			GameState.game_constants.erase(k)
 	for k in _was:
 		GameState.game_constants[k] = _was[k]
+	if _scene != null and is_instance_valid(_scene):
+		_scene.free()  # before the restore: a scene still leaving can dirty the autoload again
+	_scene = null
+	if _guard != null:
+		_guard.restore()
 
 
 func _strip() -> BattleLogStrip:
