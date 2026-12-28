@@ -97,7 +97,7 @@ func test_queued_labels_are_whole_and_clear_of_the_party_panel() -> void:
 	var folded := 0
 	var bad: Array = []
 	for s in _presets():
-		for menu_at in [Vector2(430, 34), Vector2(430, 440)]:  # a front-rank hero's menu, and a low one: down and up
+		for menu_at in [Vector2(430, 34), Vector2(430, 246), Vector2(430, 440)]:  # a high menu, the Fighter's at 200% with little room below, and a low one that cascades up
 			GameState.text_size_scale = float(s)
 			var r := _rig(menu_at)
 			for e in ENTRIES:
@@ -118,7 +118,7 @@ func test_queued_labels_are_whole_and_clear_of_the_party_panel() -> void:
 				bad.append("@%s menu at %s: %d away, but the first label says '%s'" % [s, menu_at, away, first])
 			if shown.size() < 2 or not cards._cards[4].visible:
 				bad.append("@%s menu at %s: the newest two do not both show" % [s, menu_at])
-			if away == 0 and menu_at.y < 100.0 and (shown[-1] as Control).get_global_rect().end.y > r[0].menu_floor_y() + 0.5:
+			if away == 0 and menu_at.y < 300.0 and (shown[-1] as Control).get_global_rect().end.y > r[0].menu_floor_y() + 0.5:
 				bad.append("@%s: the last label covers the hint bar and none folded away" % s)
 			r[0].queue_free()
 			await get_tree().process_frame

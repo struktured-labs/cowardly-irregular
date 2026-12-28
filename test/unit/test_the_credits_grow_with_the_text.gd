@@ -88,6 +88,12 @@ func _rows() -> Array:
 const WRAP_FLAGS := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
 
 
+## The width a line may use: the screen less the margin kept at each side.
+func _text_width() -> float:
+	var w: float = float(_c._viewport_size().x)
+	return w - 2.0 * roundf(w * CreditsScript.SIDE_MARGIN)
+
+
 ## The DRAWN height: multiline, at the label's real width, with the node's own flags. Rows wrap
 ## above 125%, so a single-line extent understates this and a fit arm using it is blind.
 func _drawn_h(l: Label) -> float:
@@ -96,7 +102,7 @@ func _drawn_h(l: Label) -> float:
 	if f == null or fs <= 0:
 		return 0.0
 	return f.get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_CENTER,
-		float(_c._viewport_size().x), fs, -1, WRAP_FLAGS).y
+		_text_width(), fs, -1, WRAP_FLAGS).y
 
 
 ## Glyph extent from the font that draws it — ascent plus descent, not a Control rect.
@@ -265,7 +271,7 @@ func test_the_wrapping_path_is_actually_reached_at_the_large_presets() -> void:
 	var wrapped_at_200: int = 0
 	for i in PRESETS.size():
 		await _build_at(PRESETS[i], 1)
-		var budget: float = float(_c._viewport_size().x)
+		var budget: float = _text_width()
 		assert_gt(budget, 100.0, "SCOPE control: viewport width read back %.0f" % budget)
 		var widest: float = 0.0
 		var widest_text: String = ""
@@ -285,6 +291,22 @@ func test_the_wrapping_path_is_actually_reached_at_the_large_presets() -> void:
 			_label(i), widest, budget, budget - widest, widest_text.substr(0, 34)])
 	assert_gt(wrapped_at_200, 0,
 		"no row exceeds the label width at 200%%, so the multiline branch is never exercised and the maxf is dead")
+
+
+func test_every_line_keeps_clear_of_the_screen_edges() -> void:
+	## At 200% the Godot line was drawn from x=2 to x=1273 of 1280; a TV that crops its edges cuts that. The words are
+	## centred in their label, so a label inside the margins, no narrower than its widest wrapped line, keeps them in.
+	for i in PRESETS.size():
+		await _build_at(PRESETS[i], 1)
+		var screen: float = float(_c._viewport_size().x)
+		assert_gt(_rows().size(), 10, "%s: the real roll was built" % _label(i))
+		for l in _rows():
+			var lab := l as Label
+			var drawn: float = lab.get_theme_font("font").get_multiline_string_size(lab.text, HORIZONTAL_ALIGNMENT_CENTER,
+				lab.size.x, lab.get_theme_font_size("font_size"), -1, WRAP_FLAGS).x
+			var left: float = lab.position.x + (lab.size.x - drawn) / 2.0
+			assert_gte(left, screen * 0.04, "%s: '%s' starts %.0f px from the left edge" % [_label(i), lab.text.substr(0, 24), left])
+			assert_lte(left + drawn, screen * 0.96, "%s: '%s' ends at %.0f of %.0f" % [_label(i), lab.text.substr(0, 24), left + drawn, screen])
 
 
 func test_no_credit_line_is_drawn_through_the_next() -> void:
