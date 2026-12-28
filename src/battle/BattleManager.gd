@@ -356,6 +356,7 @@ var _battle_low_water_pct: float = 100.0
 var _full_autobattle: bool = true          # False if any player turn was manual
 var _c3_nonbasic_used: bool = false        # Milo's thesis quest: any player ability/item this battle (execution-level, so advance-embedded use counts)
 var _c3_clutch_crit: bool = false          # Milo's thesis quest: a player landed a crit while under 10% HP this battle
+var _diamond_said: bool = false  # the formation's step-in is told once a fight
 var _cover_mitigation: float = 0.0         # set by _maybe_cover_ally when a hit is redirected, consumed at damage time
 var _autobattle_player_turns: int = 0      # Player turns handled by autobattle
 var _manual_player_turns: int = 0          # Player turns handled manually
@@ -712,6 +713,7 @@ func start_battle(players: Array[Combatant], enemies: Array[Combatant]) -> void:
 	_execution_phase_count = 0
 	_one_shot_achieved = false
 	_setup_turns_used = 0
+	_diamond_said = false
 	_all_enemies_initial_count = enemies.size()
 
 	## Tick 406: reset per-battle mimic tracking.
@@ -1107,8 +1109,36 @@ func apply_post_battle_restore(party: Array) -> Dictionary:
 	return out
 
 
+## A fight whose scene was taken away before it ended (a grind stopped in the middle of one): nobody won it, so it pays nothing and tells nobody it ended.
+## Without this its freed foes counted as beaten ones, and the stop was a free win (cowir-controller 40212, cowir-main 40213).
+func abandon_battle() -> void:
+	print("[BATTLE] Abandoned at round %d: the fight was left, no rewards" % current_round)
+	_respawn_guests()
+	_release_llm_asks(true)
+	_wd_armed = false
+	undo_stat_drain(player_party.filter(func(p): return is_instance_valid(p)))
+	defer_victory_payout = false
+	chain_groups = 1
+	chain_link = 0
+	chain_total = 0
+	_win_condition = {}
+	_wc_withhold_rounds = 0
+	_wc_struck_this_round = false
+	_wc_phase_index = 0
+	SoundManager.stop_voice()
+	_cleanup_battle()
+
+
+## Freed foes leave the roster before anything reads it; a beaten one is still there, only not alive.
+func _drop_freed_foes() -> void:
+	for i in range(enemy_party.size() - 1, -1, -1):
+		if not is_instance_valid(enemy_party[i]):
+			enemy_party.remove_at(i)
+
+
 func end_battle(victory: bool) -> void:
 	"""End the current battle"""
+	_drop_freed_foes()
 	_respawn_guests()
 	_release_llm_asks(true)
 	_wd_armed = false
@@ -1528,7 +1558,7 @@ func _get_battle_reward_multiplier() -> float:
 			max_multiplier = max(max_multiplier, float(enemy.get_meta("reward_multiplier")))
 			continue
 		# Check if enemy has reward_multiplier in their data
-		if enemy.has_method("get") and enemy.get("_enemy_data"):
+		if is_instance_valid(enemy) and enemy.has_method("get") and enemy.get("_enemy_data"):
 			var data = enemy.get("_enemy_data")
 			if data is Dictionary and data.has("reward_multiplier"):
 				max_multiplier = max(max_multiplier, data["reward_multiplier"])
@@ -6478,7 +6508,7 @@ func _maybe_cover_ally(attacker: Combatant, target: Combatant) -> Combatant:
 			best_threshold = threshold
 			best_coverer = ally
 	if best_coverer == null:
-		return target
+		return _diamond_steps_in(attacker, target)
 	## A protector braces for a hit they chose to take, so the redirect is a net
 	## gain rather than a pure HP transfer. Data-driven: absent the meta_effect
 	## this is 0.0 and cover behaves exactly as before. Clamped because passive
@@ -6487,6 +6517,21 @@ func _maybe_cover_ally(attacker: Combatant, target: Combatant) -> Combatant:
 	battle_log_message.emit("[color=cyan]%s covers %s![/color]" % [best_coverer.combatant_name, target.combatant_name])
 	print("[COVER_ALLY] %s intercepts the hit meant for %s" % [best_coverer.combatant_name, target.combatant_name])
 	return best_coverer
+
+
+## Diamond: the tank takes about one in three single blows meant for another hero. A hero who taunted this foe keeps it.
+func _diamond_steps_in(attacker: Combatant, target: Combatant) -> Combatant:
+	if _find_taunter(attacker, player_party) == target:
+		return target
+	var taker = BattleFormation.who_takes(target, player_party, randf()) if BattleFormation.current == BattleFormation.DIAMOND else target
+	if taker != target and not _diamond_said:
+		_diamond_said = true
+		battle_log_message.emit("[color=cyan]Diamond holds: %s steps in front of %s.[/color]" % [taker.combatant_name, target.combatant_name])
+	return taker
+
+
+func _formation_share(attacker: Combatant, target: Combatant, party_wide: bool) -> float:
+	return BattleFormation.blow_share(party_wide) if attacker in enemy_party and target in player_party else 1.0
 
 
 ## Consumed once per covered hit. Cleared on read so a cover that never lands
@@ -6854,7 +6899,9 @@ func _land_attack_strike(attacker: Combatant, actual_target: Combatant, roll: Di
 		_trigger_monster_counter(actual_target, attacker)
 		return
 
+	actual_target.blow_share = _formation_share(attacker, actual_target, false)
 	var actual_damage = actual_target.take_damage(damage, false, defence_share)
+	actual_target.blow_share = 1.0
 	damage_dealt.emit(actual_target, actual_damage, is_crit, "", 1.0)
 	## Retaliation, not negation: the hit lands in full and then the armour bites back.
 	_retaliate_armor_thorns(attacker, actual_target, actual_damage)
@@ -7495,6 +7542,7 @@ func _execute_physical_ability(caster: Combatant, ability: Dictionary, targets: 
 		damage = _consume_cover_mitigation(damage)
 		var hits: int = max(1, int(ability.get("hits", 1)))
 		var actual_damage: int = 0
+		target.blow_share = _formation_share(caster, target, str(ability.get("target_type", "")) == "all_enemies")
 		for hit_idx in range(hits):
 			if not target.is_alive:
 				break  # don't keep hitting after a kill
@@ -7512,6 +7560,7 @@ func _execute_physical_ability(caster: Combatant, ability: Dictionary, targets: 
 			## says: "Status effects, debuffs, and holy magic bypass this
 			## absorption"). Element gate at the helper covers holy magic.
 			_maybe_heal_from_damage(target, hit_damage, "")
+		target.blow_share = 1.0
 
 		# Warden's Key crescendo (msg 2481/2483): if Backstab or Mug landed against a target whose steal_response was already consumed, halve the Vault-Cracked debuff modifier — "the crack widens." Fires once per ability cast, not per internal hit, and only when damage actually landed. Engine 25% floor caps meaningful stacks (Steal 0.5 → Backstab 1 = 0.25 → floor); subsequent hits no-op silently.
 		if actual_damage > 0:
@@ -7892,6 +7941,7 @@ func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Arr
 		## live while the grind looped it; struktured 2026-10-06: wire it. Each hit is its own take, popup
 		## and death check, as on the physical path; the total feeds drain, recoil and the log below.
 		var hits: int = max(1, int(ability.get("hits", 1)))
+		target.blow_share = _formation_share(caster, target, str(ability.get("target_type", "")) == "all_enemies")
 		for hit_idx in range(hits):
 			if not target.is_alive:
 				break
@@ -7907,6 +7957,7 @@ func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Arr
 				hit_damage = target.take_damage(damage, true)
 			actual_damage += hit_damage
 			damage_dealt.emit(target, hit_damage, false, element, elemental_mod)
+		target.blow_share = 1.0
 		if ignores_defense or ignores_resistance:
 			battle_log_message.emit("[color=magenta]✦ %s pierces through %s's defenses![/color]" % [caster.combatant_name, target.combatant_name])
 
@@ -10259,6 +10310,9 @@ func _check_victory_conditions() -> bool:
 	# whose parties are populated, and gating on it breaks the win-condition harness.
 	if player_party.is_empty() and enemy_party.is_empty():
 		return true
+	if not enemy_party.is_empty() and not enemy_party.any(func(e): return is_instance_valid(e)):
+		abandon_battle()
+		return true
 	## Validity-first suppresses a freed-member SCRIPT ERROR; the verdict is identical either way
 	var players_alive = _party_is_standing()
 	var enemies_alive = enemy_party.any(func(e): return is_instance_valid(e) and e.is_alive)
@@ -11083,7 +11137,8 @@ func _check_one_shot() -> void:
 		return  # No swing yet, or the kill was a round-start tick rather than that swing
 
 	# Check if all enemies died in the same execution phase as first damage
-	var all_dead = true
+	_drop_freed_foes()
+	var all_dead = not enemy_party.is_empty()
 	for enemy in enemy_party:
 		if enemy.is_alive:
 			all_dead = false

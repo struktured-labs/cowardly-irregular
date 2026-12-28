@@ -976,7 +976,7 @@ func _execute_action(action: Dictionary) -> void:
 	match action.get("type", "attack"):
 		"attack":
 			acted = true
-			var target = _hero_taunt_lock(combatant, _retarget_foe(combatant, action.get("target")))
+			var target = _diamond_steps_in(combatant, _hero_taunt_lock(combatant, _retarget_foe(combatant, action.get("target"))))
 			if target and target.is_alive:
 				var dmg = _resolve_attack(combatant, target)
 				_log("%s attacks %s for %d%s" % [combatant.combatant_name, target.combatant_name, dmg, _strike_parts_text()])
@@ -1085,6 +1085,17 @@ func _sum_equipment_special_effect(combatant, key: String) -> float:
 
 ## Each strike's dealt number from the latest _resolve_attack, in strike order; read by _strike_parts_text.
 var _last_strike_parts: Array = []
+
+
+## Live's Diamond and Spread (BattleManager), read from the one BattleFormation.
+func _diamond_steps_in(attacker, target):
+	if BattleFormation.current != BattleFormation.DIAMOND or not (attacker in _enemy_party) or not (target in _player_party) or _find_taunter(attacker, _player_party) == target:
+		return target
+	return BattleFormation.who_takes(target, _player_party, randf())
+
+
+func _formation_share(attacker, target, party_wide: bool) -> float:
+	return BattleFormation.blow_share(party_wide) if attacker in _enemy_party and target in _player_party else 1.0
 
 
 func _resolve_attack(attacker, target) -> int:
@@ -1232,7 +1243,9 @@ func _land_attack_strike(attacker, target, roll: Dictionary, defence_share: floa
 		return 0
 
 	## take_damage owns the one defence formula (and defending, vulnerability, exposed), as in live's _execute_attack. This file used to run the formula here AND there, so every swing in a grind met the defence twice.
+	target.blow_share = _formation_share(attacker, target, false)
 	var dealt: int = target.take_damage(int(damage), false, defence_share)
+	target.blow_share = 1.0
 	## the_absence authors heals_from_damage. Live heals from the number that landed, after the hit.
 	_maybe_heal_from_damage(target, dealt, "")
 	## Live calls this from _execute_attack ONLY — the BASIC attack. Deliberately NOT added to
@@ -1716,6 +1729,8 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 	var cast: Dictionary = _land(caster, ability_id, targets)
 	ability = cast["ability"]
 	targets = cast["targets"]
+	if targets.size() == 1 and str(ability.get("target_type", "")) == "single_enemy":
+		targets = [_diamond_steps_in(caster, targets[0])]
 
 	## ⛔ THE GRIND IGNORED SILENCE ENTIRELY — this file never called JobSystem.can_use_ability, so a
 	## silenced character kept casting while live refuses at BattleManager:4669. Mirrors live exactly,
@@ -1893,7 +1908,9 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 					## ONE HIT, deliberately. Live reads `hits` only in _execute_physical_ability, so
 					## temporal_strike (magic, hits=2) strikes ONCE in the real game. I looped here in
 					## 04f2b2f8 and the grind hit harder than the game it simulates — @cowir-battle 2d14d92d.
+					target.blow_share = _formation_share(caster, target, str(ability.get("target_type", "")) == "all_enemies")
 					var dealt: int = target.take_damage(actual, true)
+					target.blow_share = 1.0
 					_drain_to(caster, dealt, drain_pct, ability_id)
 					## PER TARGET and gated on damage landing, mirroring BattleManager:5085-5090 — so
 					## memory_drain (all_enemies) stacks its restore across the party exactly as live does.
@@ -1980,6 +1997,7 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 					## Per hit, then heal, then sum the GROSS deltas. A heal after the loop would
 					## shrink the logged total, and a non-absorbing target must keep today's number.
 					var dmg: int = 0
+					target.blow_share = _formation_share(caster, target, str(ability.get("target_type", "")) == "all_enemies")
 					for _h in hits:
 						if not target.is_alive:
 							break
@@ -1988,6 +2006,7 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 						var hit_dealt: int = hit_before - target.current_hp
 						dmg += hit_dealt
 						_maybe_heal_from_damage(target, hit_dealt, "")
+					target.blow_share = 1.0
 					## Dark Slash (physical, 30%) drains here as live's physical executor does, from the summed hits.
 					_drain_to(caster, dmg, drain_pct, ability_id)
 					_log("%s uses %s on %s for %d" % [caster.combatant_name, ability_id, target.combatant_name, dmg])
