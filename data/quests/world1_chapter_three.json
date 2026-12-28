@@ -81,7 +81,7 @@
     },
     {
       "step": 7,
-      "description": "Bring Milo his chapter in Harmonia.",
+      "description": "Bring Milo in Harmonia his chapter.",
       "type": "talk",
       "target_npc": "scholar_milo",
       "required_flag": "quest_world1_chapter_three_impossible"
