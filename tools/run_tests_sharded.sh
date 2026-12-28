@@ -6,7 +6,7 @@
 # the wedge bounds and the vacuity checks all still apply per shard.
 #
 # Usage:
-#   tools/run_tests_sharded.sh                     # all of test/unit, -j 8
+#   tools/run_tests_sharded.sh                     # all of test/unit, -j 4
 #   tools/run_tests_sharded.sh -j 12               # all of test/unit, 12 shards
 #   tools/run_tests_sharded.sh -j 4 res://test/unit/test_a.gd test_b   # explicit files
 #   tools/run_tests_sharded.sh -j 4 test/unit      # a directory (pre_ready_guards can pass its list)
@@ -17,6 +17,7 @@
 # Environment:
 #   SHARD_JOBS=N               same as -j N
 #   SHARD_MEMORY_MAX=6G        per-shard MemoryMax (systemd-run --user --scope); "none" disables
+#   SHARD_MEMORY_SWAP_MAX=0    per-shard MemorySwapMax; 0 keeps a shard from pushing the box into swap
 #   SHARD_NICE=19              nice level for each shard
 #   SHARD_KEEP=1               keep the run directory (shard logs, sandboxes) after a pass
 #
@@ -26,7 +27,7 @@ set -uo pipefail
 cd "$(cd "$(dirname "$0")/.." && pwd)"
 ROOT="$PWD"
 
-JOBS="${SHARD_JOBS:-8}"
+JOBS="${SHARD_JOBS:-4}"
 PLAN_ONLY=0
 WRITE_TIMINGS=0
 SELFTEST=0
@@ -107,7 +108,7 @@ chmod +x "$RUN_DIR/shim/godot"
 
 MEM=()
 if [ "${SHARD_MEMORY_MAX:-6G}" != "none" ] && systemd-run --user --scope -q true 2>/dev/null; then
-  MEM=(systemd-run --user --scope -q -p "MemoryMax=${SHARD_MEMORY_MAX:-6G}" -p MemorySwapMax=1G)
+  MEM=(systemd-run --user --scope -q -p "MemoryMax=${SHARD_MEMORY_MAX:-6G}" -p "MemorySwapMax=${SHARD_MEMORY_SWAP_MAX:-0}")
 fi
 NICE=(nice -n "${SHARD_NICE:-19}")
 
