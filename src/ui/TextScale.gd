@@ -34,24 +34,22 @@ static func scaled(base: int) -> int:
 	return maxi(maxi(1, smallest), int(round(float(base) * maxf(scale, touch_factor))))
 
 ## scaled(), capped where the longest word still fits `width`: a wrapped label splits a wider word in two ("Defaul / t").
-## It gives up the authored size only when a little less keeps the word whole ("Praesidium"), and never the phone's smallest;
-## a word too wide even then wraps at the authored size.
-const WORD_MIN_PX := 10
-
+## Never under the authored size or the phone's smallest, so a word wider than that still wraps.
 static func scaled_to_words(text: String, base: int, width: float, fnt: Font) -> int:
 	var px: int = scaled(base)
 	if fnt == null:
 		return px
 	var words: PackedStringArray = text.replace("\n", " ").split(" ", false)
-	var fits := func(at: int) -> bool:
+	while px > maxi(base, touch_min_px):
+		var fits := true
 		for w in words:
-			if fnt.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, at).x > width:
-				return false
-		return true
-	for at in range(px, maxi(WORD_MIN_PX, touch_min_px) - 1, -1):
-		if fits.call(at):
-			return at
-	return mini(px, maxi(base, touch_min_px))
+			if fnt.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
+				fits = false
+				break
+		if fits:
+			break
+		px -= 1
+	return px
 
 
 ## Apply the current scale to a node's font, from a base captured ONCE on the node itself.
