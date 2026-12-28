@@ -57,7 +57,7 @@ const HINTS = {
 	},
 	"autogrind": {
 		"title": "Autogrind",
-		"body": "Open the Autogrind panel to let the game fight battles automatically. Set interrupt rules to stop when HP is low. Higher speed = more risk. The system rewards patience... and punishes perfection.",
+		"body": "Open the Autogrind panel to let the game fight battles automatically. Set interrupt rules to stop when HP is low. The longer you go without stopping, the more it pays, and the worse it can end. The system rewards patience... and punishes perfection.",
 	},
 	"world_transition": {
 		"title": "New World",
@@ -65,8 +65,8 @@ const HINTS = {
 	},
 	"first_formation": {
 		"title": "Party Formations",
-		"remote_body": "Cycle formations from the Formation row in the command menu. Front Line boosts ATK, Back Row boosts DEF, Diamond protects with a tank, Spread resists AoE. Formations pair with Formation Specials for devastating combos.",
-		"body": "Cycle formations from the Formation row in the command menu, or press F. Front Line boosts ATK, Back Row boosts DEF, Diamond protects with a tank, Spread resists AoE. Formations pair with Formation Specials for devastating combos.",
+		"remote_body": "Cycle formations from the Formation row in the command menu. Front Line boosts ATK, Back Row boosts DEF, Diamond protects with a tank, Spread resists AoE. Formation Specials are something else: they come from who is in the party, wherever they stand.",
+		"body": "Cycle formations from the Formation row in the command menu, or press F. Front Line boosts ATK, Back Row boosts DEF, Diamond protects with a tank, Spread resists AoE. Formation Specials are something else: they come from who is in the party, wherever they stand.",
 	},
 	"ludicrous_speed": {
 		"title": "Ludicrous Speed",
