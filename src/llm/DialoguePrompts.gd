@@ -105,7 +105,8 @@ const SCHEMA_BOSS_INTENT: Dictionary = {
 ## NOT separate them. What separates them is measured downstream behaviour:
 ## _get_counter_action finds no ability to build for five of the six, so they
 ## produce nothing (Pyrroth, 400 rolls each: the three resist tags, focus_healer
-## and defense_boost all 0.000; rotate_aggro 0.600). That is not derivable by
+## and defense_boost all 0.000; rotate_aggro 0.600; the resist tags have since been
+## given a ward of their own and are described). That is not derivable by
 ## reading _bias_by_intent, so the exclusion is authored here WITH its evidence
 ## rather than inferred from how the match arms happen to be punctuated.
 const INTENT_DESCRIPTIONS: Dictionary = {
@@ -120,6 +121,10 @@ const INTENT_DESCRIPTIONS: Dictionary = {
 	"null_strike": "press the attack — bigger hits, less guarding. Best when they are hurt or exposed.",
 	"null_field": "defend and outlast — guard up, attack less. Best when YOU are hurt, low on MP or out of AP.",
 	"existential_dread": "counter what they keep repeating. Best when their recent actions look scripted.",
+	## Real since BattleManager._raise_posture_ward; the two rounds are its POSTURE_WARD_ROUNDS.
+	"fire_resist": "ward yourself against fire for two rounds: if you are weak to it that weakness is closed, otherwise it does half. Best when their recent actions keep using fire; wasted if you already resist it.",
+	"ice_resist": "ward yourself against ice for two rounds: if you are weak to it that weakness is closed, otherwise it does half. Best when their recent actions keep using ice; wasted if you already resist it.",
+	"lightning_resist": "ward yourself against lightning for two rounds: if you are weak to it that weakness is closed, otherwise it does half. Best when their recent actions keep using lightning; wasted if you already resist it.",
 }
 
 ## Intents that reach a bias arm but produce NO action downstream.
@@ -129,7 +134,7 @@ const INTENT_DESCRIPTIONS: Dictionary = {
 ## measured rather than structural: they share their match arm with rotate_aggro,
 ## which DOES fire, so nothing about the arm distinguishes them.
 const BOSS_INTENT_INERT: Array[String] = [
-	"fire_resist", "ice_resist", "lightning_resist", "focus_healer", "defense_boost",
+	"focus_healer", "defense_boost",
 ]
 
 
