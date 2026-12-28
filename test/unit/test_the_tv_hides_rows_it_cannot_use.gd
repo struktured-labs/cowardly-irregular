@@ -64,7 +64,7 @@ func test_the_composer_does_not_send_the_tv_to_a_hidden_row() -> void:
 	assert_false(rc.has_llm(), "Compose must fall back where no server can be reached")
 	var why: String = rc.llm_unavailable_reason()
 	assert_true(why.contains("rule grid"), "it must still say what does work: %s" % why)
-	for dead in ["BYOK", "Ollama", "Settings"]:
+	for dead in ["BYOK", "AI Server", "Ollama", "Settings"]:
 		assert_false(why.contains(dead), "'%s' is not something the TV can use: %s" % [dead, why])
 
 
