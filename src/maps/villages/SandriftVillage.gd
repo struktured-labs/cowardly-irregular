@@ -359,7 +359,13 @@ func _setup_npcs() -> void:
 		"Wait. Wait. Did the RNG actually have EYES? I need to go talk to Rex.",
 		"Sign my journal? I don't have a journal. Sign my arm. My mom won't mind."
 	]
-	var kit = _create_npc("Young Adventurer Kit", "villager", Vector2(23 * TILE_SIZE,14 * TILE_SIZE), _kit_post if _after_cave_done else _kit_pre)
+	var _kit_post_dragon := [
+		"You beat the LIGHTNING dragon? It's faster than anything! Were you faster?",
+		"Or did you just decide first? Mirage says that's a thing.",
+		"I wrote a rule about it. IF dragon, THEN you.",
+		"I've tested it one time and it works."
+	]
+	var kit = _create_npc("Young Adventurer Kit", "villager", Vector2(23 * TILE_SIZE,14 * TILE_SIZE), _kit_post_dragon if _voltharion_down else (_kit_post if _after_cave_done else _kit_pre))
 	kit.sprite_archetype = "young_woman"
 	npcs.add_child(kit)
 

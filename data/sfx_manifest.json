@@ -29461,6 +29461,12 @@
       "duration_seconds": 1.2,
       "source": "tools/gen_sequence_beats.py beat_pyrroth_magma_tell"
     },
+    "beat_skeleton_knight_windup": {
+      "file": "assets/audio/sfx/beat_skeleton_knight_windup.ogg",
+      "prompt": "The Skeleton Knight's wind-up turn (main 39685, battle 39689): plate settling twice under a blade dragged up, climbing and swelling, then stopping without a hit, because the heavy blow lands a turn later with its own sound. He has no wind-up pose (sprites 39691), so this and his lean carry the warning. Built from armor_clank.ogg and sword_draw_heavy.ogg, levelled to beat_pyrroth_magma_tell; not heard by struktured yet.",
+      "duration_seconds": 0.95,
+      "source": "tools/gen_knight_windup.py"
+    },
     "beat_pyrroth_magma_impact": {
       "file": "assets/audio/sfx/beat_pyrroth_magma_impact.ogg",
       "prompt": "One beat of Pyrroth's signature kit (main 29781, battle 29770), fired by a phase's \"sfx\" key in battle time. Magma Eruption landing: low boom on a 70->24 Hz fall, rock grit, a cooling hiss. Driven and darkened at 3 kHz like the fire tier. numpy synthesis, deterministic per seed; not heard by struktured yet.",
@@ -30232,15 +30238,16 @@
       "description": "Mage voiced dialogue (world1_spotlight_mage_ch3)",
       "file": "assets/audio/sfx/hero_line_mage_0019.ogg",
       "speaker": "Mage",
-      "line": "Watch the color. Whatever it is, the answer is the other one.",
-      "spoken": "Watch the color. Whatever it is, the answer is the other one.",
-      "source_sha": "c2ca69627e99885f",
+      "line": "Watch the color. Whatever it shows me, I cast the same.",
+      "spoken": "Watch the color. Whatever it shows me, I cast the same.",
+      "source_sha": "28351a55e1fbeff3",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
       "seed": 42,
-      "whisper_heard": "Watch the color. Whatever it is, the answer is the other one.",
-      "gain_db": 1.6
+      "whisper_heard": "Watch the color. Whatever it shows me I cast the same",
+      "gain_db": 0.0,
+      "whisper_score": 1.0
     },
     "hero_line_mage_0020": {
       "description": "Mage voiced dialogue (world1_spotlight_mage_ch3)",

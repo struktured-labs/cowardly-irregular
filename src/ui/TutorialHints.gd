@@ -47,6 +47,10 @@ const HINTS = {
 		"title": "Boss Fight",
 		"body": "Bosses have multiple phases. Watch for pattern changes and adapt your strategy. Masterites each have a unique fighting style — learn it.",
 	},
+	"on_the_beat": {
+		"title": "On the Beat",
+		"body": "That wasn't luck. Confirm an attack right on the music's beat and it is likelier to crit. The first beat of a bar, the Downbeat, pays the most, in songs that make it plain. Only physical attacks you choose by hand count, not spells and not Auto. A script can keep perfect time. It just can't feel it.",
+	},
 	"quest_log": {
 		"title": "Quest Log",
 		"body": "Lost? Open the menu ({field_menu}) and check Quest Log for your current objective. The minimap also shows a pulsing gold dot at your destination.",
@@ -104,24 +108,24 @@ const HINTS = {
 	},
 	"spotlight_hint_fighter_2": {
 		"title": "The Skeleton Knight — II",
-		"body": "Sooner or later it raises Iron Guard. Guarded turns are yours to prepare. Open turns are yours to spend.",
+		"body": "It winds up before the heavy blow, and says so. Defer on your next turn and the blow lands at half. It holds its other blows while you guard, but not forever.",
 	},
 	"spotlight_hint_fighter_3": {
 		"title": "The Skeleton Knight — III",
-		"body": "Power Strike while it stands open. When Iron Guard goes up, Defer: you take half damage and keep your AP. When it drops, spend what you kept: Advance, hardest strike first, for a hit can bring the guard back. Rhythm beats reflex.",
+		"body": "Two plain turns, a wind-up, the heavy blow. Then it begins again. Defer through the blow and keep your AP. After it, if Iron Guard is down, Advance: hardest strike first, for a hit can bring the guard back. Rhythm beats reflex.",
 	},
 
 	"spotlight_hint_cleric_1": {
 		"title": "The Grinding Wound — I",
-		"body": "Nothing you swing lands. The Wound doesn't take damage. It isn't asking you to hit it.",
+		"body": "Swing, and it barely notices: it has more ache in it than you have turns. It isn't asking you to hit it.",
 	},
 	"spotlight_hint_cleric_2": {
 		"title": "The Grinding Wound — II",
-		"body": "You aren't fighting it — you're outlasting it. Keep the party alive to turn eight. Attacks waste the turn you could have healed.",
+		"body": "You aren't fighting it — you're outlasting it. Still be standing when round eight begins. Attacks waste the turn you could have healed.",
 	},
 	"spotlight_hint_cleric_3": {
 		"title": "The Grinding Wound — III",
-		"body": "Cure at half HP. Pray refills MP. Protect the exposed. Defer the safe turns. Faith isn't loud — it's on time.",
+		"body": "Praesidium early; it holds three turns. Sanatio when you are down to half. Pray for yourself, and some MP comes back. Whole again? Defer: half damage. Faith isn't loud — it's on time.",
 	},
 
 	"spotlight_hint_rogue_1": {
@@ -134,7 +138,7 @@ const HINTS = {
 	},
 	"spotlight_hint_rogue_3": {
 		"title": "The Lockward — III",
-		"body": "Steal turn one — the key, not the coin. His guard breaks with the vault. Backstab the unguarded turns; Defer the sigil turns. He kept every rule but the one you wrote.",
+		"body": "Steal on turn one: the first try never misses. Without the key his plate cracks, and every Backstab widens it. If he answers with a Counter Stance, he hits harder for a while; Defer takes half of that. He kept every rule but the one you wrote.",
 	},
 
 	"spotlight_hint_mage_1": {
@@ -143,7 +147,7 @@ const HINTS = {
 	},
 	"spotlight_hint_mage_2": {
 		"title": "The Prismatic Construct — II",
-		"body": "Fire when it burns. Ice when it frosts. Thunder when it sparks. The wrong element is worse than doing nothing — it wastes the turn.",
+		"body": "Fire when it burns. Ice when it frosts. Thunder when it sparks. The wrong element still lands, but the right one hits half again as hard.",
 	},
 	"spotlight_hint_mage_3": {
 		"title": "The Prismatic Construct — III",
@@ -156,7 +160,7 @@ const HINTS = {
 	},
 	"spotlight_hint_bard_2": {
 		"title": "The Sneering Courtier — II",
-		"body": "HP doesn't win this. Swayed does. Sing until the pile reaches the threshold.",
+		"body": "HP doesn't win this. Swayed does. Sing at him until the count is full. Battle Hymn is for your own side; it sways nobody.",
 	},
 	"spotlight_hint_bard_3": {
 		"title": "The Sneering Courtier — III",

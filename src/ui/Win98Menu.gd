@@ -1782,6 +1782,11 @@ func _submenu_right_wall() -> float:
 var _opening_items: Array = []
 
 
+## A list whose rows are who to hit or help.
+static func _picks_targets(items) -> bool:
+	return items is Array and items.any(func(r): return r is Dictionary and r.get("data") is Dictionary and (r["data"].has("target_idx") or r["data"].has("target_all")))
+
+
 ## The narrowest list in which every row's longest single word fits its name column (the same arithmetic as _build_menu).
 func _whole_word_width(items: Array) -> int:
 	var row_font := _row_label_font_size()
@@ -1810,6 +1815,9 @@ func _whole_word_width(items: Array) -> int:
 ## At 200% the Ability list may cover the enemy panel (struktured's option A): beside it, the pixel face left a 99 px name column.
 ## Otherwise it covers the panel only when the room beside it would break a name mid-word ("Glacie / s", his Rogue, 2026-12-16).
 func _ability_list_covers_enemies(items: Array = []) -> bool:
+	## The enemy panel lights up to say who is aimed at, so a target list never stands on it.
+	if not RealPads.touch_only() and _picks_targets(_opening_items if items.is_empty() else items):
+		return false
 	if TextScale.scaled(100) >= 200:
 		return true
 	if items.is_empty():
@@ -1890,7 +1898,8 @@ func _open_submenu(parent_index: int, item: Dictionary) -> void:
 	submenu.expand_left = expand_left
 	submenu.expand_up = expand_up
 	submenu.z_index = z_index + 1
-	submenu._names_whole = str(item.get("id", "")) == "ability_menu" or RealPads.touch_only()  # a phone's larger text cut "Slime (34 HP) ~15…"
+	## Larger text cut "Slime (34 HP) ~15…" on a phone, and every "~6 dmg" at 150% on a TV (2026-12-26). At 100% a target list keeps its gap.
+	submenu._names_whole = str(item.get("id", "")) == "ability_menu" or RealPads.touch_only() or (TextScale.scaled(100) > 100 and _picks_targets(submenu_items))
 	_opening_items = submenu_items if submenu_items is Array else []
 	submenu._width_cap = _submenu_width_cap(submenu._names_whole)
 	submenu.screen_floor_y = screen_floor_y
@@ -2056,6 +2065,17 @@ func _set_chain_dim(dimmed: bool) -> void:
 			m.modulate.a = m.get_meta("pre_dim_alpha")
 			m.remove_meta("pre_dim_alpha")
 		m = m.submenu
+	_keep_chosen_row_solid(dimmed)
+
+
+## The faded list still has one row to read: the one the cursor is on. Its own alpha undoes the list's.
+func _keep_chosen_row_solid(dimmed: bool) -> void:
+	var rows := _get_items_container()
+	if rows == null:
+		return
+	var faded: bool = dimmed and modulate.a >= 0.5 and modulate.a < 1.0
+	for i in rows.get_child_count():
+		(rows.get_child(i) as CanvasItem).modulate.a = 1.0 / modulate.a if faded and i == selected_index else 1.0
 
 
 ## Advance Mode Functions
