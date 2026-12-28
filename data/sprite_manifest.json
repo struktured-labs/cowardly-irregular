@@ -3931,7 +3931,7 @@
       },
       "generator": "legacy AI-gen (pre-2026-07-02 bulk regen; identity preserved via mass revert of homogenizing regen — cowir-main msg 2516/user feedback)",
       "drawn_facing": "right",
-      "facing_reviewed": "3ae51d6a69b2ca048963658b5c8793665094bd9c987f52cdfe2b1884c532192a",
+      "facing_reviewed": "1eabbfcfc02e680c8e1ba302aef0930f5332d3f76d84333648f68fdb38ff9dd6",
       "frame_facing": {
         "idle": "rr",
         "attack": "rr",
@@ -5075,7 +5075,7 @@
       "generator": "legacy AI-gen (pre-2026-07-02 bulk regen; identity preserved via mass revert of homogenizing regen — cowir-main msg 2516/user feedback)",
       "source": "idle 0 shipped; idle 1, attack 2-3, hit 4-5, dead 6-7 from the paid S4 motion regen (gpt-image-2.6-sunburst, strips shadow_knight__idle__1795156765, shadow_knight__attack__1795156706, shadow_knight__hit__1795156726, shadow_knight__dead__1795156745), installed by tools/install_motion_regen.py at $0. Replaces the 2026-11-11 idle repoint (ruling 23683): the legacy frames held other creatures; these were drawn from this sheet's own idle and are the same creature. EARLIER (kept for its history; its ranges no longer apply): reuses shadow_knight sheet — the Warden wears the guard's own plate; freed when Mordaine got her T2 sheet | 2026-09-06 facing audit (struktured: 'lots of backward sprites'): drawn facing LEFT, flip baked into the pixels per-frame; monsters face RIGHT. hit 4-5, dead 6-7 -> frame 0, the idle picture: this legacy sheet holds a different creature in those frames (cowir-main ruling 23683, option a, tip 2; manifest only, PNG untouched; a regen swaps the ranges back). [2026-12-27 (cowir-sprites, $0): idle 0 is now the redrawn idle 1 raised one pixel; the shipped idle 0 had see-through holes, so it flickered; the flat pale backdrop between his legs is cleared from idle and attack.] [2026-12-28: in dead the regen had drawn that block as a pale cloth; it is dark now, like the rest of him.]",
       "drawn_facing": "right",
-      "facing_reviewed": "3ae51d6a69b2ca048963658b5c8793665094bd9c987f52cdfe2b1884c532192a",
+      "facing_reviewed": "1eabbfcfc02e680c8e1ba302aef0930f5332d3f76d84333648f68fdb38ff9dd6",
       "frame_facing": {
         "idle": "rr",
         "attack": "rr",

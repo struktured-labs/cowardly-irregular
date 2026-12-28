@@ -375,7 +375,7 @@
     "shadow_knight": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "3ae51d6a69b2ca048963658b5c8793665094bd9c987f52cdfe2b1884c532192a",
+      "battle_sha256": "1eabbfcfc02e680c8e1ba302aef0930f5332d3f76d84333648f68fdb38ff9dd6",
       "drawn_facing": "right"
     },
     "shift_supervisor": {
