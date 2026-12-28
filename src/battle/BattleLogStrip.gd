@@ -21,6 +21,9 @@ var is_wanted: Callable = Callable()
 var hint_bar: Control = null
 var party_panel: Control = null
 
+## A line -> what to say when it does not fit even smaller. At 200% "Tip: You have 1 AP! Press W to que…" lost the part that teaches.
+var short_lines: Dictionary = {}
+
 var _events: Array[String] = []
 var _rows: Array[RichTextLabel] = []
 ## No menu opened in the last round of choices: autobattle is playing. The hint bar then stays, since it is where he reads how to stop it.
@@ -197,7 +200,7 @@ func _fill(lines: int, px: int, width: float) -> void:
 		var at: int = first + i
 		var line: String = _events[at] if at >= 0 else ""
 		if not fits(line, _font(), smallest(px), room):
-			line = short_form(line)
+			line = str(short_lines.get(line, short_form(line)))
 		var own_px := px_for(line, _font(), px, room)
 		for key in [&"normal_font_size", &"bold_font_size", &"italics_font_size"]:
 			row.add_theme_font_size_override(key, own_px)

@@ -1,7 +1,7 @@
 extends GutTest
 
 ## Timeout test for RuleComposer.compose_async: a hung FakeBackend must
-## resolve via LLMService's 6s CLIENT_TIMEOUT_SEC guard, not hang forever.
+## resolve when the composer's own answer_timeout_sec runs out, not hang forever.
 ##
 ## See test_rule_composer_live_path.gd for why FakeBackend is accessed via
 ## FakeBackendScript.FakeBackend (nested class) rather than a bare preload.
@@ -45,6 +45,7 @@ func before_each() -> void:
 	svc._active_backend = fake_backend
 
 func after_each() -> void:
+	rc.answer_timeout_sec = rc.ANSWER_TIMEOUT_SEC
 	if fake_backend and is_instance_valid(fake_backend):
 		fake_backend.request_finished.disconnect(svc._on_backend_finished)
 		svc._backends.clear()
@@ -59,7 +60,10 @@ func after_each() -> void:
 func test_hang_triggers_client_timeout_fallback() -> void:
 	watch_signals(rc)
 	fake_backend.hang()   # never emit
+	rc.answer_timeout_sec = 0.3
+	var t0: int = Time.get_ticks_msec()
 	var result: Dictionary = await rc.compose_async(rc.DOMAIN_AUTOBATTLE, "test", "mage", [])
 	assert_eq(result.get("source", ""), "fallback",
-			  "6s client timeout in LLMService must resolve to fallback content")
+			  "the composer's timeout must resolve to fallback content")
+	assert_lt(Time.get_ticks_msec() - t0, 5000, "and it is the composer's own wait that ended it, not the service's 6 s")
 	assert_signal_emitted(rc, "composition_failed")

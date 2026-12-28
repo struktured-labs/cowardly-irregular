@@ -421,7 +421,7 @@ func _on_cancel_pressed() -> void:
 
 func _set_thinking(active: bool) -> void:
 	if _status_label != null:
-		_status_label.text = "Thinking..." if active else ""
+		_status_label.text = "Thinking... this can take up to half a minute. You can cancel." if active else ""
 	if _compose_button != null:
 		_compose_button.disabled = active
 	if _regen_button != null:
