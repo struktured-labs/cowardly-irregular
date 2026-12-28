@@ -28,6 +28,10 @@ func _cutscene_lines(node: Variant, canon: String, out: Array) -> void:
 			_cutscene_lines(v, canon, out)
 
 
+## Shown as text on purpose, each with its reason. A line here that gets a clip, or leaves the game, turns the last test red.
+const HELD := {
+	"When I breathe in, brace. You get one turn. In all my years, almost nobody has used it.": "Glacius is not to be recorded until struktured says so (cowir-main 40087, 2026-12-27)",
+}
 ## The pools a fight speaks aloud (test_a_voiced_boss_has_no_silent_line.BATTLE_POOLS) beyond the ones above; their recordings
 ## landed in #424, so the "recording belongs to a line that still exists" guard has to read them too.
 const EXTRA_BATTLE_POOLS := ["automation_lines", "phase_transition_lines", "steal_success_lines", "counter_first_line", "phase_barks", "p3_mirror_barks"]
@@ -105,12 +109,24 @@ func test_every_authored_boss_line_has_a_recording_on_disk() -> void:
 		assert_gt(lines.size(), 30, "PREMISE: the derivation must find %s's lines, found %d" % [canon, lines.size()])
 		var missing: Array = []
 		for l in lines:
+			if HELD.has(l):
+				continue
 			if SoundManager.is_ellipsis_only_line(l):
 				continue  # a silence: the panel never plays it (test_a_silence_has_no_recording)
 			var key := SoundManager.voiced_line_clip(canon, l)
 			if key == "" or not FileAccess.file_exists(str(SoundManager._sfx_manifest[key]["file"])):
 				missing.append(l)
 		assert_eq(missing, [], "a %s line was edited or added without a recording; re-render it (cowir-sfx): %s" % [canon, missing])
+
+
+func test_a_held_line_is_still_said_and_still_silent() -> void:
+	var said: Array = []
+	for canon in BOSSES:
+		said.append_array(_authored(canon))
+		for l in HELD:
+			assert_eq(SoundManager.voiced_line_clip(canon, l), "", "recorded now, so take it off HELD: %s" % l)
+	for l in HELD:
+		assert_has(said, l, "nobody says this any more, take it off HELD")
 
 
 func test_every_boss_recording_belongs_to_a_line_that_still_exists() -> void:
