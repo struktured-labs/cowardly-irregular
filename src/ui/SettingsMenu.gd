@@ -100,7 +100,7 @@ var llm_custom_backend_enabled: bool = false  # tick 40: BYOK master switch (opt
 const PARTY_DIALOGUE_DESCRIPTION := "Party battle lines are written live by the LLM instead of scripted (needs Dynamic Dialogue ON)"
 const REBALANCE_DESCRIPTION := "Retunes difficulty itself: after wipes and boss wins, small confident nudges apply at once; bigger ones, and any from level-ups or new areas, wait for your review (needs Dynamic Dialogue ON)"
 ## Every provider it names is a BYOKConfigPanel preset; test_the_byok_setting_says_what_it_is.
-const BYOK_DESCRIPTION := "Use your own LLM server or API key: OpenAI, OpenRouter, Groq, local Ollama and more. Set it up in 'Configure BYOK' below."
+const BYOK_DESCRIPTION := "Use your own LLM server or API key: OpenAI, OpenRouter, Groq, local Ollama and more. Set it up in 'Set Up Your AI Server' below."
 var llm_rebalance_enabled: bool = false  # tick 42: LLM-guided rebalance daemon (opt-in)
 var debug_all_pcs_unlocked: bool = false  # Bypass spotlight gates; only visible when debug_log_enabled
 var dev_full_kits: bool = false  # Item 18: grant all level-gated abilities to the party (testing)
@@ -632,7 +632,7 @@ func _build_ui() -> void:
 	if can_reach_servers:
 		var byok_idx: int = _settings_items.size()
 		var byok_item = _create_toggle_setting(
-			"Custom LLM Backend / BYOK (experimental)",
+			"Use Your Own AI Server (experimental)",
 			BYOK_DESCRIPTION,
 			llm_custom_backend_enabled,
 			byok_idx
@@ -768,11 +768,11 @@ func _build_ui() -> void:
 			"LLM Connection",
 			_get_llm_status_subtitle(),
 			"llm_connection")
-	# tick 50: Configure BYOK — always available on desktop, hidden
+	# tick 50: Set Up Your AI Server — always available on desktop, hidden
 	# on web (browser sandbox can't safely hold keys).
 	if can_reach_servers:
 		add_action.call(
-			"Configure BYOK",
+			"Set Up Your AI Server",
 			"URL + model + API key for a custom LLM backend",
 			"byok_config")
 	if can_reach_servers:
@@ -2046,7 +2046,7 @@ func _get_llm_status_subtitle() -> String:
 		# A reachable server says nothing about the MODEL: the probe GETs the listing endpoint,
 		# which carries no model, so a bogus one read as "Connected" while every line fell back.
 		if not bool(info.get("model_present", true)):
-			return "SERVER IS UP but it has no model called %s (it listed %d) — pick one in Configure BYOK." % [model, int(info.get("server_model_count", 0))]
+			return "SERVER IS UP but it has no model called %s (it listed %d) — pick one in Set Up Your AI Server." % [model, int(info.get("server_model_count", 0))]
 		if bool(info.get("local_model", false)):
 			return "Connected — the local model this game started (%s). Select to re-check." % str(info.get("local_model_file", model))
 		return "Connected — %s. Select to re-check." % model
@@ -2066,9 +2066,9 @@ func _get_llm_status_subtitle() -> String:
 	# Default "" on purpose: an absent key is UNKNOWN, not a diagnosis.
 	match str(info.get("kind", "")):
 		"key_rejected":
-			return "KEY REJECTED (HTTP %d) — server is up. Fix it in Configure BYOK; retrying will not." % code
+			return "KEY REJECTED (HTTP %d) — server is up. Fix it in Set Up Your AI Server; retrying will not." % code
 		"not_found":
-			return "NO MODELS AT THAT URL (404) — check the Base URL in Configure BYOK."
+			return "NO MODELS AT THAT URL (404) — check the Base URL in Set Up Your AI Server."
 		"rate_limited":
 			return "RATE LIMITED (429) — clears on its own; retrying every %ds." % every
 		"http_error":
@@ -2260,7 +2260,7 @@ func _byok_configured() -> bool:
 func _refuse_unconfigured_byok() -> void:
 	if SoundManager:
 		SoundManager.play_ui("menu_error")
-	Toast.show_warning(self, "BYOK needs an endpoint first — open Configure BYOK, pick a provider and model, then Save")
+	Toast.show_warning(self, "No AI server set yet — open Set Up Your AI Server, pick a provider and model, then Save")
 
 
 ## The panel's Save can turn BYOK OFF (fields cleared), and this row must not keep reading ON behind it.

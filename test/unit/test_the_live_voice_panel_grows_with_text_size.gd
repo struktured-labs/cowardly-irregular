@@ -102,7 +102,7 @@ func test_no_row_overlaps_the_row_below_it_at_any_preset() -> void:
 func test_the_status_notice_stays_clear_of_the_buttons() -> void:
 	var p := _panel_at(PRESET_LARGE)
 	## The real notice, which is the longest string this label ever shows.
-	p._status_label.text = "No LLM backend reachable — Compose needs one (Settings → Configure BYOK, or local Ollama). The rule grid and presets work fine without it."
+	p._status_label.text = "No LLM backend reachable — Compose needs one (Settings → Set Up Your AI Server, or local Ollama). The rule grid and presets work fine without it."
 	var status: Rect2 = Rect2(p._status_label.position, p._status_label.size)
 	for b in [p._test_btn, p._save_btn, p._cancel_btn]:
 		var br: Rect2 = Rect2((b as Button).position, (b as Button).size)
