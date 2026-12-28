@@ -65,6 +65,7 @@ var _original_camera_position: Vector2 = Vector2.ZERO
 
 ## A gallery replay: the scene plays, the world does not change — no items, flags, choices, duels; staged scenes fall back to overlay.
 var _replay: bool = false
+var _handed_over: Array[String] = []  # names of what this scene slipped into the bag without a reveal
 ## True once THIS scene authored a stop_music: a later cue that is absent from the build then stays silent (authored intent), instead of bringing the world's bed back.
 var _music_stopped_by_step: bool = false
 
@@ -1296,7 +1297,7 @@ func _await_popup_dismissed(popup: Node) -> void:
 func _step_give_item(step: Dictionary) -> void:
 	## Silent item grant — used for ordinary consumables/items within a
 	## cutscene. The cutscene script provides surrounding narrative context
-	## so we don't surface a popup or toast (would clutter the scene).
+	## so nothing pops up in the scene; _say_what_was_given names it once it is over.
 	## Pre-fix, like grant_item, this step was silently dropped — items
 	## from cutscenes (e.g. world1_orrery's fool_card + luck_charm_minor)
 	## never reached the player's inventory.
@@ -1307,7 +1308,18 @@ func _step_give_item(step: Dictionary) -> void:
 	var quantity: int = int(step.get("quantity", 1))
 	if _replay:
 		return
-	_add_item_to_party_leader(item_id, quantity)
+	if _add_item_to_party_leader(item_id, quantity):
+		var named: String = str(ItemSystem.get_item(item_id).get("name", "")) if ItemSystem else ""
+		if named != "":
+			_handed_over.append(named if quantity == 1 else "%s x%d" % [named, quantity])
+
+
+## Once the scene is over and nothing chained: what came into the bag on the way. In the scene it would talk over the story; unsaid, nobody knew they had it.
+func _say_what_was_given() -> void:
+	if _active or _handed_over.is_empty() or not is_inside_tree():
+		return
+	Toast.show(get_parent(), "Received: %s" % ", ".join(_handed_over), Toast.SUCCESS_COLOR, 3.5)
+	_handed_over.clear()
 
 
 func _step_start_timer(step: Dictionary) -> void:
@@ -1428,7 +1440,8 @@ func _step_update_item(step: Dictionary) -> void:
 	push_warning("CutsceneDirector update_item: no party member has item '%s' to swap" % old_id)
 
 
-func _add_item_to_party_leader(item_id: String, quantity: int) -> void:
+## True when it went into a bag.
+func _add_item_to_party_leader(item_id: String, quantity: int) -> bool:
 	## Mirrors TreasureChest's convention of routing item adds through the
 	## party leader's inventory. ItemsMenu aggregates inventory across
 	## all members for display, so leader-only storage is fine. Guards
@@ -1452,10 +1465,12 @@ func _add_item_to_party_leader(item_id: String, quantity: int) -> void:
 	if game_loop and "party" in game_loop and game_loop.party.size() > 0:
 		# Both Oak Street scenes give this sweater. A second copy must not enter the bag. Other key items still stack.
 		if item_id == "enchanted_sweater" and not data.is_empty() and int(data.get("category", -1)) == ItemSystem.ItemCategory.META and ItemSystem.has_method("party_item_count") and ItemSystem.party_item_count(game_loop.party, item_id) > 0:
-			return
+			return false
 		var leader = game_loop.party[0]
 		if leader and leader.has_method("add_item"):
 			leader.add_item(item_id, quantity)
+			return true
+	return false
 
 
 ## =====================
@@ -3385,6 +3400,7 @@ func _end_cutscene() -> void:
 	_black_held_for_chain = hold_black  # set BEFORE the emit, so a chained scene's first step sees it
 	cutscene_finished.emit(finished_id)
 	if is_inside_tree():
+		get_tree().create_timer(TIPS_BACK_SEC).timeout.connect(_say_what_was_given)
 		get_tree().create_timer(TIPS_BACK_SEC).timeout.connect(TutorialHints.give_back)  # late enough for a chained scene to take the stage first
 	if not _active and not _bed_owed_by_the_next.is_empty():  # nothing was chained to carry the song into
 		SoundManager.restore_music_state(_bed_owed_by_the_next)
