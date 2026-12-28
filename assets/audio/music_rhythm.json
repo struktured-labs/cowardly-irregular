@@ -1301,6 +1301,15 @@
 					131.3
 				]
 			],
+			"solos": [
+				{
+					"start": 127.059,
+					"end": 133.012,
+					"beats": 13,
+					"instrument": "choir",
+					"pickup": 126.65
+				}
+			],
 			"downbeat_witnesses_agree": true,
 			"check": "tempo drifts 2.1%"
 		},
@@ -1483,6 +1492,14 @@
 			"prompt_bpm": 138,
 			"length_s": 145.24,
 			"loop_beats": 331.64,
+			"solos": [
+				{
+					"start": 12.249,
+					"end": 15.314,
+					"beats": 7,
+					"instrument": "brass"
+				}
+			],
 			"downbeat_witnesses_agree": true
 		},
 		"boss_mushroom": {
@@ -1497,6 +1514,14 @@
 			"prompt_bpm": 122,
 			"length_s": 178.327,
 			"loop_beats": 365.97,
+			"solos": [
+				{
+					"start": 78.395,
+					"end": 86.191,
+					"beats": 16,
+					"instrument": "guitar"
+				}
+			],
 			"downbeat_witnesses_agree": true
 		},
 		"boss_operator": {
