@@ -135,16 +135,16 @@ const EYE_REVIEWED := {
 	"spiteful_crow/attack": "832b47ded07d4436de97f650811d418c26d4cf282e84237f8bbc7577625a434c",
 	"spiteful_crow/hit": "88b724b224ff1b2447b6a0c70a106ee1c7d09e89cf06a68cab3f9b8f9a2bc4a0",
 	"spiteful_crow/dead": "30a42e9e36e3a9f8aa9179eb5930dadc8fcb07cef49cb4e707e385de04f21642",
-	"specter/idle": "82a3c04cbf88948d3c29fed1347ba00d6a4ac4d8397166a8132363aa62d495a2",
+	"specter/idle": "7fc25550d9b72be84a9ab53a40a3497f860811e105508259ebf7fdbcbef41ee0",
 	"specter/attack": "15b8453d371b0a73833aa7c33576e6de7da6390177f62f4069e3ddb18cff7583",
 	"specter/hit": "8c249dc86ffa516464968b7471f20d7393f7c061d683cd4402dedcace97baef5",
 	"specter/dead": "26fba4985a9a5eec3a1497ffc071679761669325c42df621a1a3221276db1171",
-	"shadow_knight/idle": "e89889f5c9939245b6ed10f92ed3c4944665ca54cabaffc1c6e39f3dea440c95",
-	"shadow_knight/attack": "2f8bff2d1849a4aa6fc140fa10ceeb07013f701fc5df7efbd322e9641ad14548",
+	"shadow_knight/idle": "d6c820e3d35f5ae13731a70662c1efc3fb38eaa219bc08d09c95430069b94eb9",
+	"shadow_knight/attack": "8c78bae0cad2213c53a0f3322aab6d84b332f6d8fb984264c436f0f970b1db97",
 	"shadow_knight/hit": "fb5ca25d62e696c37133bdc4c1e1e1e1f92a44fc6b361bbe19695c2c360337c1",
 	"shadow_knight/dead": "68ae830b781a48a318494eaa7daf65f00ddca4d0f84cf950ba653625657e790e",
-	"castle_warden/idle": "e89889f5c9939245b6ed10f92ed3c4944665ca54cabaffc1c6e39f3dea440c95",
-	"castle_warden/attack": "2f8bff2d1849a4aa6fc140fa10ceeb07013f701fc5df7efbd322e9641ad14548",
+	"castle_warden/idle": "d6c820e3d35f5ae13731a70662c1efc3fb38eaa219bc08d09c95430069b94eb9",
+	"castle_warden/attack": "8c78bae0cad2213c53a0f3322aab6d84b332f6d8fb984264c436f0f970b1db97",
 	"castle_warden/hit": "fb5ca25d62e696c37133bdc4c1e1e1e1f92a44fc6b361bbe19695c2c360337c1",
 	"castle_warden/dead": "68ae830b781a48a318494eaa7daf65f00ddca4d0f84cf950ba653625657e790e",
 	"meta_knight/idle": "ead60c561b06141bb01d4c8af47d4c126db899b4657891501d355e3172c2ed57",
@@ -156,10 +156,10 @@ const EYE_REVIEWED := {
 	"permadeath_reaper/hit": "b6f3c6fd08fe7e442385508d4a680ba24ef9ef0332e97d370148857689fc70c8",
 	"permadeath_reaper/dead": "d25c26ca951f3358716500db196026e87dd5c04be145df880f8a9925c7bdb5c0",
 	## cowir-sprites 2026-11-20: mushroom redrawn; its body is tan with purple outlines, which is what the strips draw.
-	"mushroom/idle": "f8a05cc883e9c5c073b35124df9eb96b3aeca2ea1cfcaa6999f6e226544d51f6",
-	"mushroom/attack": "9d3bdf07d50a2f15e20cb6d4b5d35fa9f8c53183fb9683dccc99e6d1438485ae",
-	"mushroom/hit": "c9780b82b0e8f9e98d35a5e6e129fcea588d83de72c6c73078d5ab70b9ada5ab",
-	"mushroom/dead": "65d35c0871e0679c720b129ed3e9fce93456369061faa5e32bebd49b93ef296b",
+	"mushroom/idle": "99a30c2fc977ba7b2d55a05d1f81a3725c2086495b07c3449211ac1831f5beef",
+	"mushroom/attack": "d1e4442a25063d2d4579cf30ff7f9d29ceb07095c9284c474e2ea59a56a03d47",
+	"mushroom/hit": "6be815e5308be65a43fa12cf56f49335f8c6ee4b5230e40e3b53686d67662203",
+	"mushroom/dead": "691508143eb8d84a10accead3872b1c89344c2e2d23ad7b666b637f73063cf33",
 	## cowir-sprites 2026-11-20: cog_swarm redrawn; told the haze above it is smoke, so no strip grows a smokestack.
 	"cog_swarm/idle": "4b0382bc45f90d46728961a3a2ee8690d6b661f2d721180659c8978b2560677c",
 	"cog_swarm/attack": "089c8d05e7d9b76bad8752cd471857aa839eff0a223dedb321dc9308f88acf21",
@@ -275,7 +275,7 @@ const EYE_REVIEWED := {
 	"masterite_tempo_industrial/attack": "2620a06fe3fb852e5c18a2c6fee5964565d6f34f567de4904cae8fdac0457106",
 	"masterite_tempo_industrial/hit": "b10d262d1461c9b7e1c2e9dcefc9869846ae47202e7a1946401bb8a5fbf33784",
 	"masterite_tempo_industrial/dead": "348e5f49b8e63ebd7df7be146c6b8ab293477b7435e02e04aeb55f1b779b8a01",
-	"masterite_tempo_medieval/idle": "b688aaa6e15d6ecdae0d1fb289f12be3281bb6e15d24c78cb5a5ceec275fe07e",
+	"masterite_tempo_medieval/idle": "b955aa78350ae888adeeaec26506e552234ac62be1b0815f5ddc1f0d5a41ceeb",
 	"masterite_tempo_medieval/attack": "cc247a72b20d9c3676bb3d6fba80720ebdf5baf9b89675b2a4d14367aa41cd90",
 	"masterite_tempo_medieval/hit": "fa74f8a7bda0c32f0b23a974db313df1d0bc71651e2881676722527d6f42712d",
 	"masterite_tempo_medieval/dead": "f2378e7984c36df65a423326c2995865752dfe9a873bd01d211f7453431b747e",
@@ -557,8 +557,9 @@ func test_a_species_swap_into_a_redrawn_range_reds_on_both_checks() -> void:
 
 ## 2026-12-26: the Skeleton Knight shipped in 42-50 pieces for six months; his cut-out had thrown away every dark pixel with the
 ## dark backdrop, so the battle showed through his breastplate. Largest joined piece over all drawn pixels, on a 64 px grid:
-## he measured 0.26, the loosest honest sheet (the Skeleton Soldier) 0.57.
-const ONE_BODY_FLOOR := 0.45
+## he measured 0.26. The Skeleton Soldier had lost his outline the same way (0.57) and was recut on 2026-12-27; the loosest sheet now is
+## the Prismatic Construct (0.75), crystals that float apart on purpose.
+const ONE_BODY_FLOOR := 0.65
 const BODY_GRID := 64
 
 

@@ -15,13 +15,13 @@
       "lines": [
         {
           "speaker": "Elder Theron",
-          "text": "You came back. Good. The corruption from the cave — it's spreading east. The forest near Eldertree Village is dying.",
+          "text": "You came back. Good. The corruption from the cave — it's spreading northeast. The forest near Eldertree Village is dying.",
           "theme": "elder",
           "portrait": "theron"
         },
         {
           "speaker": "Elder Theron",
-          "text": "Head east on the road. Eldertree's people know more than we do about what's happening. The Forest Keeper especially.",
+          "text": "Head northeast on the road. Eldertree's people know more than we do about what's happening. The Forest Keeper especially.",
           "theme": "elder",
           "portrait": "theron"
         },
