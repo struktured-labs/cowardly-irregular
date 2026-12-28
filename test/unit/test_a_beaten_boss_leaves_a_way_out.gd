@@ -7,14 +7,19 @@ const DIR := "res://src/maps/dungeons/"
 const CAVES := ["WhisperingCave", "FireDragonCave", "IceDragonCave", "LightningDragonCave", "ShadowDragonCave", "CastleHarmonia", "ContrarianDepths"]
 
 var _saved: Dictionary = {}
+var _party: Array[Dictionary] = []
 
 
 func before_each() -> void:
 	_saved = GameState.game_constants.duplicate(true)
+	_party = GameState.player_party
+	var somebody: Array[Dictionary] = [{"name": "Hero"}]
+	GameState.player_party = somebody  # DragonCave reads a beaten boss only for a party
 
 
 func after_each() -> void:
 	GameState.game_constants = _saved
+	GameState.player_party = _party
 
 
 func _boss_floor(stem: String, beaten: bool) -> Node2D:

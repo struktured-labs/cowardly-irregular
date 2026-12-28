@@ -43,6 +43,10 @@ func _village_lines(village: String) -> Array:
 	return out
 
 
+## A village's own gate, by the words its people use for it; not the way to World 2.
+const OWN_GATE := {"sandrift": "by the south gate"}
+
+
 ## Lines that name the portal or a gate and give it a compass word.
 func _placing(lines: Array) -> Array:
 	var names := RegEx.create_from_string("(?i)\\b(portal|gate)\\b")
@@ -55,6 +59,8 @@ func _wrong_way(village: String, lines: Array, want: String) -> Array:
 	var out: Array = []
 	var compass := RegEx.create_from_string(COMPASS)
 	for t in _placing(lines):
+		if OWN_GATE.has(village) and str(t).contains(OWN_GATE[village]):
+			continue
 		for m in compass.search_all(t):
 			if m.get_string(1).to_lower() != want:
 				out.append("%s: '%s' says %s; the portal stands %s of %s" % [village, t, m.get_string(0), want, village])

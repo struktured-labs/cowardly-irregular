@@ -100,7 +100,7 @@ func test_the_strip_and_the_gold_dot_name_the_same_dragon() -> void:
 	for entry in TrackerScript.OBJECTIVES:
 		if entry.has("next_seal"):
 			order.append(entry["next_seal"])
-	var spine: Array = Array((load("res://src/exploration/OverworldScene.gd") as GDScript).get_script_constant_map()["W1_SPINE_FLAGS"])
+	var spine: Array = Array((load("res://src/exploration/OverworldScene.gd") as GDScript).get_script_constant_map()["W1_SPINE_FLAGS"]).duplicate()
 	spine.erase("rat_king_defeated")
 	assert_eq(order, spine, "the gold dot walks the seals in this order")
 	for broken in [[], ["fire_dragon_defeated"], ["shadow_dragon_defeated"], ["fire_dragon_defeated", "lightning_dragon_defeated"]]:
