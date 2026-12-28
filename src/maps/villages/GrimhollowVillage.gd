@@ -366,7 +366,13 @@ func _setup_npcs() -> void:
 	npcs.add_child(murk)
 
 	# Miner Trude — foremans_ledger giver, at the mine gate east of the graveyard.
-	var trude = _create_npc("Miner Trude", "villager", Vector2(20 * TILE_SIZE,12 * TILE_SIZE), [
+	# Before the cave there is no trouble yet: whoever it is about has not come, and the quest is not offered.
+	var _trude_before := [
+		"My husband has the deep shift. He has never once been late coming up.",
+		"I bring his supper to the gate. He says the pie is why he comes up at all.",
+		"The foreman writes every name in a ledger. Where they went down, when they came back. It's a good system.",
+	]
+	var trude = _create_npc("Miner Trude", "villager", Vector2(20 * TILE_SIZE,12 * TILE_SIZE), _trude_before if not _after_cave_done else [
 		"Three days. He has never once been late coming up.",
 		"The foreman's ledger says he was 'reallocated.' I asked what to.",
 		"The foreman doesn't know. He didn't write it. He showed me the page — it isn't his hand.",
@@ -380,7 +386,7 @@ func _setup_npcs() -> void:
 	_add_quest_examine_point("w1_grimhollow_foremans_ledger",
 		"quest_w1_grimhollow_foremans_ledger_accepted", "Read the ledger",
 		"'Reallocated.' The word sits in a column that used to say WHERE. Not the foreman's hand — the letters lean like a court clerk's.",
-		"The mine office. A ledger lies open, turned to a page nobody here wrote.",
+		"The mine office. A ledger lies open, turned to a page nobody here wrote." if _after_cave_done else "The mine office. A ledger lies open: every name, where each one went, when they came back.",
 		Vector2(21.5 * TILE_SIZE,10.5 * TILE_SIZE))
 
 

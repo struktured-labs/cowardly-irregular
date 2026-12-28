@@ -108,23 +108,41 @@ static func style_interact_prompt(label: Label) -> void:
 const INFO_GROUP := &"mode7_info_row"
 
 
+## The same for ROW_ACTION, the things a press reaches (doors, chests, crystals, stones): "Treasure" printed over "Road to Scriptura
+## (Capital)". Measured from InteractGeometry.anchor, as the press is, so the word shown is the thing Confirm takes.
+const ACTION_GROUP := &"mode7_action_row"
+
+
 static func owns_info_row(owner: Node2D) -> bool:
+	return _owns_row(owner, INFO_GROUP, &"_info_row_label")
+
+
+static func owns_action_row(owner: Node2D) -> bool:
+	return _owns_row(owner, ACTION_GROUP, &"_action_row_label")
+
+
+static func _owns_row(owner: Node2D, group: StringName, label_of: StringName) -> bool:
 	if not owner.is_inside_tree():
 		return true
 	var player := owner.get_tree().get_first_node_in_group("player") as Node2D
 	if player == null:
 		return true
-	var mine: float = owner.global_position.distance_to(player.global_position)
-	for other in owner.get_tree().get_nodes_in_group(INFO_GROUP):
-		if other == owner or not is_instance_valid(other) or not other.has_method("_info_row_label"):
+	var pressed: bool = group == ACTION_GROUP
+	var mine: float = _row_spot(owner, pressed).distance_to(player.global_position)
+	for other in owner.get_tree().get_nodes_in_group(group):
+		if other == owner or not is_instance_valid(other) or not other.has_method(label_of):
 			continue
-		var l = other._info_row_label()
+		var l = other.call(label_of)
 		if not (l is CanvasItem) or not (l as CanvasItem).is_visible_in_tree():
 			continue
-		var theirs: float = (other as Node2D).global_position.distance_to(player.global_position)
+		var theirs: float = _row_spot(other as Node2D, pressed).distance_to(player.global_position)
 		if theirs < mine - 0.5 or (absf(theirs - mine) <= 0.5 and other.get_instance_id() < owner.get_instance_id()):
 			return false
 	return true
+
+
+static func _row_spot(owner: Node2D, pressed: bool) -> Vector2:
+	return InteractGeometry.anchor(owner) if pressed else owner.global_position
 
 
 ## Draws `label` on the shared info row only while `owner` holds it; restores full alpha when not in Mode 7.
@@ -133,3 +151,9 @@ static func share_info_row(owner: Node2D, label: CanvasItem, in_mode7: bool) -> 
 	if in_mode7 and not label.visible:
 		return
 	label.self_modulate.a = 1.0 if (not in_mode7 or owns_info_row(owner)) else 0.0
+
+
+static func share_action_row(owner: Node2D, label: CanvasItem, in_mode7: bool) -> void:
+	if in_mode7 and not label.visible:
+		return
+	label.self_modulate.a = 1.0 if (not in_mode7 or owns_action_row(owner)) else 0.0

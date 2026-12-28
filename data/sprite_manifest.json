@@ -2977,7 +2977,7 @@
     },
     "masterite_tempo_medieval": {
       "path": "res://assets/sprites/monsters/masterite_tempo_medieval.png",
-      "source": "idle 0 shipped; idle 1, attack 2-3, hit 4-5, dead 6-7 from the paid S4 motion regen (gpt-image-2.6-sunburst, strips masterite_tempo_medieval__idle__1795293611, masterite_tempo_medieval__attack__1795293553, masterite_tempo_medieval__hit__1795293573, masterite_tempo_medieval__dead__1795293592), installed by tools/install_motion_regen.py at $0. Replaces the 2026-11-11 idle repoint (ruling 23683): the legacy frames held other creatures; these were drawn from this sheet's own idle and are the same creature. EARLIER (kept for its history; its ranges no longer apply): attack 2-3, hit 4-5, dead 6-7 -> frame 0, the idle picture: this legacy sheet holds a different creature in those frames (cowir-main ruling 23683, option a, tip 2; manifest only, PNG untouched; a regen swaps the ranges back).",
+      "source": "idle 0 shipped; idle 1, attack 2-3, hit 4-5, dead 6-7 from the paid S4 motion regen (gpt-image-2.6-sunburst, strips masterite_tempo_medieval__idle__1795293611, masterite_tempo_medieval__attack__1795293553, masterite_tempo_medieval__hit__1795293573, masterite_tempo_medieval__dead__1795293592), installed by tools/install_motion_regen.py at $0. Replaces the 2026-11-11 idle repoint (ruling 23683): the legacy frames held other creatures; these were drawn from this sheet's own idle and are the same creature. EARLIER (kept for its history; its ranges no longer apply): attack 2-3, hit 4-5, dead 6-7 -> frame 0, the idle picture: this legacy sheet holds a different creature in those frames (cowir-main ruling 23683, option a, tip 2; manifest only, PNG untouched; a regen swaps the ranges back). [2026-12-27 (cowir-sprites, $0): idle 0 is now the redrawn idle 1 raised one pixel; the shipped idle 0 had see-through holes, so it flickered.]",
       "frame_width": 256,
       "frame_height": 256,
       "fps": 8,
@@ -3002,7 +3002,7 @@
       "tier": "T1",
       "generator": "legacy AI-gen (pre-2026-07-02 bulk regen; identity preserved via mass revert of homogenizing regen — cowir-main msg 2516/user feedback)",
       "drawn_facing": "left",
-      "facing_reviewed": "20172ab8ea273da83dab050ce34190b8d9abd9c32b862818ae5f82b0dec0812d",
+      "facing_reviewed": "24082976c48462dc7b325c0bc1c65ec3b85287a13ec06932da3125402f1f4a33",
       "frame_facing": {
         "idle": "rr",
         "attack": "rr",
@@ -3362,7 +3362,7 @@
     },
     "mushroom": {
       "path": "res://assets/sprites/monsters/mushroom.png",
-      "source": "idle 0 shipped; idle 1, attack 2-3, hit 4-5, dead 6-7 from the paid S4 motion regen (gpt-image-2.6-sunburst, strips mushroom__idle__1795156540, mushroom__attack__1795156488, mushroom__hit__1795156506, mushroom__dead__1795156525), installed by tools/install_motion_regen.py at $0. Replaces the 2026-11-11 idle repoint (ruling 23683): the legacy frames held other creatures; these were drawn from this sheet's own idle and are the same creature. EARLIER (kept for its history; its ranges no longer apply): dead 6-7 -> 7: frame 6 sits in a white framed box (cowir-sprites audit 2026-11-11, manifest only, PNG untouched). attack 2-3, hit 4-5, dead 7-7 -> frame 0, the idle picture: this legacy sheet holds a different creature in those frames (cowir-main ruling 23683, option a, tip 2; manifest only, PNG untouched; a regen swaps the ranges back).",
+      "source": "idle 0 shipped; idle 1, attack 2-3, hit 4-5, dead 6-7 from the paid S4 motion regen (gpt-image-2.6-sunburst, strips mushroom__idle__1795156540, mushroom__attack__1795156488, mushroom__hit__1795156506, mushroom__dead__1795156525), installed by tools/install_motion_regen.py at $0. Replaces the 2026-11-11 idle repoint (ruling 23683): the legacy frames held other creatures; these were drawn from this sheet's own idle and are the same creature. EARLIER (kept for its history; its ranges no longer apply): dead 6-7 -> 7: frame 6 sits in a white framed box (cowir-sprites audit 2026-11-11, manifest only, PNG untouched). attack 2-3, hit 4-5, dead 7-7 -> frame 0, the idle picture: this legacy sheet holds a different creature in those frames (cowir-main ruling 23683, option a, tip 2; manifest only, PNG untouched; a regen swaps the ranges back). [2026-12-27 (cowir-sprites, $0): idle 0 is now the redrawn idle 1 raised one pixel; the shipped idle 0 had see-through holes, so it flickered.] [Same day: the cap's white is back in all eight frames, and the pale of the face and arms in idle. The first drawing (bd8881726, 2026-03) had it; a white-background cleanup cut it out and the motion regen filled the holes with black.]",
       "frame_width": 256,
       "frame_height": 256,
       "fps": 5,
@@ -3387,7 +3387,7 @@
       },
       "generator": "legacy AI-gen (pre-2026-07-02 bulk regen; identity preserved via mass revert of homogenizing regen — cowir-main msg 2516/user feedback)",
       "drawn_facing": "front",
-      "facing_reviewed": "1866db12592c1d44a859680ad49696d304d7090ead5b37113a943ed3b8c7d9f2",
+      "facing_reviewed": "5bc604c9c08bf23afe05874a1573d9d777eb00993e09d72e4f3ca73b8324a28a",
       "frame_facing": {
         "idle": "ff",
         "attack": "ff",
@@ -3906,7 +3906,7 @@
     },
     "shadow_knight": {
       "path": "res://assets/sprites/monsters/shadow_knight.png",
-      "source": "idle 0 shipped; idle 1, attack 2-3, hit 4-5, dead 6-7 from the paid S4 motion regen (gpt-image-2.6-sunburst, strips shadow_knight__idle__1795156765, shadow_knight__attack__1795156706, shadow_knight__hit__1795156726, shadow_knight__dead__1795156745), installed by tools/install_motion_regen.py at $0. Replaces the 2026-11-11 idle repoint (ruling 23683): the legacy frames held other creatures; these were drawn from this sheet's own idle and are the same creature. EARLIER (kept for its history; its ranges no longer apply): hit 4-5, dead 6-7 -> frame 0, the idle picture: this legacy sheet holds a different creature in those frames (cowir-main ruling 23683, option a, tip 2; manifest only, PNG untouched; a regen swaps the ranges back).",
+      "source": "idle 0 shipped; idle 1, attack 2-3, hit 4-5, dead 6-7 from the paid S4 motion regen (gpt-image-2.6-sunburst, strips shadow_knight__idle__1795156765, shadow_knight__attack__1795156706, shadow_knight__hit__1795156726, shadow_knight__dead__1795156745), installed by tools/install_motion_regen.py at $0. Replaces the 2026-11-11 idle repoint (ruling 23683): the legacy frames held other creatures; these were drawn from this sheet's own idle and are the same creature. EARLIER (kept for its history; its ranges no longer apply): hit 4-5, dead 6-7 -> frame 0, the idle picture: this legacy sheet holds a different creature in those frames (cowir-main ruling 23683, option a, tip 2; manifest only, PNG untouched; a regen swaps the ranges back). [2026-12-27 (cowir-sprites, $0): idle 0 is now the redrawn idle 1 raised one pixel; the shipped idle 0 had see-through holes, so it flickered; the flat pale backdrop between his legs is cleared from idle and attack.]",
       "frame_width": 256,
       "frame_height": 256,
       "fps": 6,
@@ -3931,7 +3931,7 @@
       },
       "generator": "legacy AI-gen (pre-2026-07-02 bulk regen; identity preserved via mass revert of homogenizing regen — cowir-main msg 2516/user feedback)",
       "drawn_facing": "right",
-      "facing_reviewed": "74bac81856feb16e700cc84252686ca6a6368408436435e8b47ae751012c8547",
+      "facing_reviewed": "f70ae0c9aa4075d4cc139d597059638efc7ca727294edd15f4ca7ba49dd27279",
       "frame_facing": {
         "idle": "rr",
         "attack": "rr",
@@ -4329,7 +4329,7 @@
     },
     "specter": {
       "path": "res://assets/sprites/monsters/specter.png",
-      "source": "idle 0 shipped; idle 1, attack 2-3, hit 4-5, dead 6-7 from the paid S4 motion regen (gpt-image-2.6-sunburst, strips specter__idle__1795156688, specter__attack__1795156631, specter__hit__1795156651, specter__dead__1795156670), installed by tools/install_motion_regen.py at $0. Replaces the 2026-11-11 idle repoint (ruling 23683): the legacy frames held other creatures; these were drawn from this sheet's own idle and are the same creature. EARLIER (kept for its history; its ranges no longer apply): attack 2-3, hit 4-5, dead 6-7 -> frame 3, the idle picture: this legacy sheet holds a different creature in those frames (cowir-main ruling 23683, option a, tip 2; manifest only, PNG untouched; a regen swaps the ranges back).",
+      "source": "idle 0 shipped; idle 1, attack 2-3, hit 4-5, dead 6-7 from the paid S4 motion regen (gpt-image-2.6-sunburst, strips specter__idle__1795156688, specter__attack__1795156631, specter__hit__1795156651, specter__dead__1795156670), installed by tools/install_motion_regen.py at $0. Replaces the 2026-11-11 idle repoint (ruling 23683): the legacy frames held other creatures; these were drawn from this sheet's own idle and are the same creature. EARLIER (kept for its history; its ranges no longer apply): attack 2-3, hit 4-5, dead 6-7 -> frame 3, the idle picture: this legacy sheet holds a different creature in those frames (cowir-main ruling 23683, option a, tip 2; manifest only, PNG untouched; a regen swaps the ranges back). [2026-12-27 (cowir-sprites, $0): idle 0 is now the redrawn idle 1 raised one pixel; the shipped idle 0 had see-through holes, so it flickered.]",
       "frame_width": 256,
       "frame_height": 256,
       "fps": 8,
@@ -4357,7 +4357,7 @@
         2
       ],
       "drawn_facing": "front",
-      "facing_reviewed": "8349623249aafed7a7f3a7bd7a2be477f45f4de00dd76654de295acf57401b7e",
+      "facing_reviewed": "2f55cbe587aeaff4c64fde699ba685c9bc0e09195f892ec751b1f941adf70299",
       "frame_facing": {
         "idle": "ff",
         "attack": "ff",
@@ -4922,13 +4922,13 @@
         }
       },
       "tier": "T1",
-      "source": "gpt-image-1 4-pose contact-sheet anchored to artist fighter reference (tools/regen_monster_artist_style.py) — bespoke prompt with EXACTLY-ONE-SUBJECT-PER-FRAME discipline. Playtest bug fix (cowir-main msgs 2560/2561): W1 multi-subject defect regen. | 2026-08-17: preserved as the Skeleton Soldier class when the artist skeleton drop replaced the base id (struktured: 'keep these guys around for some other skeleton type').",
+      "source": "gpt-image-1 4-pose contact-sheet anchored to artist fighter reference (tools/regen_monster_artist_style.py) — bespoke prompt with EXACTLY-ONE-SUBJECT-PER-FRAME discipline. Playtest bug fix (cowir-main msgs 2560/2561): W1 multi-subject defect regen. | 2026-08-17: preserved as the Skeleton Soldier class when the artist skeleton drop replaced the base id (struktured: 'keep these guys around for some other skeleton type'). [Recut 2026-12-27 (cowir-sprites) from the same raw drawing (2026-07-15), no new art: the first cut threw away his dark plum outline with the black backdrop. The ground shadow is left out; the attack frame keeps its mirror.]",
       "drawn_facing": "right",
       "facing_baked_frames": [
         2,
         3
       ],
-      "facing_reviewed": "d2e767505786d411a061008d756c174935f1a6a7c95b4e04bf5f643cca7d0f5f",
+      "facing_reviewed": "ab4e774a2e1dec4f0bdd00e60a4296e0cceeb6608fe09663f6a9114612a1623c",
       "frame_facing": {
         "idle": "rr",
         "attack": "rr",
@@ -5073,9 +5073,9 @@
         }
       },
       "generator": "legacy AI-gen (pre-2026-07-02 bulk regen; identity preserved via mass revert of homogenizing regen — cowir-main msg 2516/user feedback)",
-      "source": "idle 0 shipped; idle 1, attack 2-3, hit 4-5, dead 6-7 from the paid S4 motion regen (gpt-image-2.6-sunburst, strips shadow_knight__idle__1795156765, shadow_knight__attack__1795156706, shadow_knight__hit__1795156726, shadow_knight__dead__1795156745), installed by tools/install_motion_regen.py at $0. Replaces the 2026-11-11 idle repoint (ruling 23683): the legacy frames held other creatures; these were drawn from this sheet's own idle and are the same creature. EARLIER (kept for its history; its ranges no longer apply): reuses shadow_knight sheet — the Warden wears the guard's own plate; freed when Mordaine got her T2 sheet | 2026-09-06 facing audit (struktured: 'lots of backward sprites'): drawn facing LEFT, flip baked into the pixels per-frame; monsters face RIGHT. hit 4-5, dead 6-7 -> frame 0, the idle picture: this legacy sheet holds a different creature in those frames (cowir-main ruling 23683, option a, tip 2; manifest only, PNG untouched; a regen swaps the ranges back).",
+      "source": "idle 0 shipped; idle 1, attack 2-3, hit 4-5, dead 6-7 from the paid S4 motion regen (gpt-image-2.6-sunburst, strips shadow_knight__idle__1795156765, shadow_knight__attack__1795156706, shadow_knight__hit__1795156726, shadow_knight__dead__1795156745), installed by tools/install_motion_regen.py at $0. Replaces the 2026-11-11 idle repoint (ruling 23683): the legacy frames held other creatures; these were drawn from this sheet's own idle and are the same creature. EARLIER (kept for its history; its ranges no longer apply): reuses shadow_knight sheet — the Warden wears the guard's own plate; freed when Mordaine got her T2 sheet | 2026-09-06 facing audit (struktured: 'lots of backward sprites'): drawn facing LEFT, flip baked into the pixels per-frame; monsters face RIGHT. hit 4-5, dead 6-7 -> frame 0, the idle picture: this legacy sheet holds a different creature in those frames (cowir-main ruling 23683, option a, tip 2; manifest only, PNG untouched; a regen swaps the ranges back). [2026-12-27 (cowir-sprites, $0): idle 0 is now the redrawn idle 1 raised one pixel; the shipped idle 0 had see-through holes, so it flickered; the flat pale backdrop between his legs is cleared from idle and attack.]",
       "drawn_facing": "right",
-      "facing_reviewed": "74bac81856feb16e700cc84252686ca6a6368408436435e8b47ae751012c8547",
+      "facing_reviewed": "f70ae0c9aa4075d4cc139d597059638efc7ca727294edd15f4ca7ba49dd27279",
       "frame_facing": {
         "idle": "rr",
         "attack": "rr",

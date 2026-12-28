@@ -801,6 +801,9 @@ static func place_choice_menu(menu: Node, dialogue: Node) -> void:
 		dialogue.lift_held_box()  # no room under the text: the prompt goes to the top and the menu under it
 		text = dialogue.held_text_rect()
 		top = choice_menu_top(p.position.y, p.size.y, text, vp_h)
+		if top < text.end.y and top + p.size.y > text.position.y and dialogue.has_method("step_aside"):
+			dialogue.step_aside()  # both cannot be whole: the line was read whole before this menu came, so it goes rather than lose its last words
+			top = p.position.y
 	p.position.y = top
 
 

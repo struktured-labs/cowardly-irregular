@@ -1,6 +1,6 @@
 extends GutTest
 ## 2026-11-28 (cowir-story): after the turn-in a giver has no quest business, so it fell back to its constructor lines, and the five
-## W1 dragon-village givers kept describing their problem as still open (Kes: "There's a man on the road east in gold armor. He won't
+## W1 dragon-village givers kept describing their problem as still open (Kes: "There's a man in gold armor by the south gate. He won't
 ## move." after you moved him). A quest may author dialogue.idle_after_complete, which the scripted path speaks once it is complete.
 
 const NPCScript := preload("res://src/exploration/OverworldNPC.gd")
@@ -51,7 +51,7 @@ const W4_GIVERS := {
 	## The tunnels' junction: "a spring is ticking too fast", after the beacon walked the rats to the cool section. 2026-12-18.
 	"world4_below_specification": "rat_patrol_junction",
 }
-const OPEN_LINE := "There's a man on the road east in gold armor. He won't move."
+const OPEN_LINE := "There's a man in gold armor by the south gate. He won't move."
 
 var _saved_quests: Dictionary
 
