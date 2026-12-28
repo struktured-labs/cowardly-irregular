@@ -2124,7 +2124,8 @@
       "file": "assets/audio/sfx/victory_slam.ogg",
       "prompt": "Huge close-miked drum hit with a sharp rimshot crack on top, loud and full-bodied, deep resonant thump underneath a bright snapping attack, powerful cinematic percussion hit, strong and forward in the mix",
       "duration_seconds": 0.6,
-      "prompt_influence": 0.7
+      "prompt_influence": 0.7,
+      "repair": "2026-12-28: overtones added by tools/lift_low_cue.py (0.8 -17.5 4) from the take before it: 96% of it lay under 120 Hz, so on a TV every win landed without its drum, 21 dB under its own fanfare; now 10 dB clear, and still under the S-rank slam. Not heard by struktured yet."
     },
     "chain_next": {
       "file": "assets/audio/sfx/chain_next.ogg",

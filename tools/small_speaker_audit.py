@@ -23,7 +23,6 @@ SR = 44100
 CUT_HZ = 250.0
 LOST_DB = 15.0
 ON_PURPOSE = {
-    "victory_slam": "a drum inside the victory music, never alone; judge it there",
     "thump_med": "nothing plays the thump_* family yet; it is meant as body under another hit",
 }
 
