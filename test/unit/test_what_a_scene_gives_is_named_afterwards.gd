@@ -1,6 +1,6 @@
 extends GutTest
 
-## Madame Orrery's scene put a Fool Card and a luck charm in the bag and nothing ever said so; the charm is not even mentioned (2026-12-28).
+## Madame Orrery's scene put a Fool Card and a luck charm in the bag and no line on screen named them as received (2026-12-28).
 
 const STUB := "res://test/unit/_test_game_loop_stub.gd"
 
