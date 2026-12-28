@@ -62,6 +62,18 @@ func test_a_replay_gives_nothing_and_says_nothing() -> void:
 	assert_eq(_toasted(), "")
 
 
+## Skipping Bram's scene put his shield in the bag without a word: the reveal went with the skip.
+func test_a_skipped_reveal_is_named_too() -> void:
+	_d._commit_skipped_grant({"item": "untested_shield", "name": "The Untested Shield"})
+	_d._say_what_was_given()
+	assert_string_contains(_toasted(), "Received: The Untested Shield")
+
+
+func test_a_scene_never_played_at_all_says_it_as_well() -> void:
+	_d.commit_unplayed_side_effects("world1_bram_shield")
+	assert_string_contains(_toasted(), "Received: The Untested Shield")
+
+
 func test_the_end_of_a_scene_asks_for_it() -> void:
 	var src := FileAccess.get_file_as_string("res://src/cutscene/CutsceneDirector.gd")
 	assert_gt(src.find("timeout.connect(_say_what_was_given)"), src.find("cutscene_finished.emit(finished_id)"), "after everyone heard that it ended")

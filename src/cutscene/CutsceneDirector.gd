@@ -1252,7 +1252,9 @@ func _commit_skipped_grant(step: Dictionary) -> void:
 		return
 	if _replay:
 		return
-	_add_item_to_party_leader(item_id, int(step.get("quantity", 1)))
+	var quantity: int = int(step.get("quantity", 1))
+	if _add_item_to_party_leader(item_id, quantity):
+		_remember_given(item_id, quantity, str(step.get("name", "")))
 
 
 func _step_grant_item(step: Dictionary) -> void:
@@ -1270,7 +1272,8 @@ func _step_grant_item(step: Dictionary) -> void:
 		return
 	var quantity: int = int(step.get("quantity", 1))
 	if not _replay:  # a replay shows the reveal, it does not grant the item again
-		_add_item_to_party_leader(item_id, quantity)
+		if _add_item_to_party_leader(item_id, quantity) and _skipping:
+			_remember_given(item_id, quantity, str(step.get("name", "")))
 	if _skipping:
 		return
 	var popup_data = {
@@ -1309,9 +1312,15 @@ func _step_give_item(step: Dictionary) -> void:
 	if _replay:
 		return
 	if _add_item_to_party_leader(item_id, quantity):
-		var named: String = str(ItemSystem.get_item(item_id).get("name", "")) if ItemSystem else ""
-		if named != "":
-			_handed_over.append(named if quantity == 1 else "%s x%d" % [named, quantity])
+		_remember_given(item_id, quantity)
+
+
+## A key item's own reveal says its name; one whose scene was skipped never had a reveal, so it is kept here too.
+func _remember_given(item_id: String, quantity: int, called: String = "") -> void:
+	if called == "" and ItemSystem:
+		called = str(ItemSystem.get_item(item_id).get("name", ""))
+	if called != "":
+		_handed_over.append(called if quantity == 1 else "%s x%d" % [called, quantity])
 
 
 ## Once the scene is over and nothing chained: what came into the bag on the way. In the scene it would talk over the story; unsaid, nobody knew they had it.
@@ -2209,6 +2218,7 @@ func commit_unplayed_side_effects(cutscene_id: String) -> void:
 	_skipping = was_skipping
 	_replay = was_replay
 	_aborted = was_aborted
+	_say_what_was_given()
 
 
 func _apply_remaining_set_flag_steps(steps: Array, from_index: int) -> void:
