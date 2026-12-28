@@ -216,7 +216,7 @@ func test_a_room_sounds_the_same_however_you_arrived() -> void:
 		SoundManager.play_area_music(str(asks[0]))
 		await get_tree().process_frame
 		await get_tree().process_frame
-		var walked: String = SoundManager._music_player.stream.resource_path.get_file() if SoundManager._music_player.stream else "<walked:none>"
+		var walked: String = SoundManager.bed_of(SoundManager._music_player.stream).resource_path.get_file() if SoundManager._music_player.stream else "<walked:none>"
 
 		## ⛔ DRIVEN THE WAY BaseInterior._ready DRIVES IT, third argument included. An arm that calls
 		## play_area_music with one argument is not simulating a cold start, it is simulating a caller
@@ -229,7 +229,7 @@ func test_a_room_sounds_the_same_however_you_arrived() -> void:
 		SoundManager.play_area_music(str(asks[0]), 0.0, home)
 		await get_tree().process_frame
 		await get_tree().process_frame
-		var cold: String = SoundManager._music_player.stream.resource_path.get_file() if SoundManager._music_player.stream else "<cold:none>"
+		var cold: String = SoundManager.bed_of(SoundManager._music_player.stream).resource_path.get_file() if SoundManager._music_player.stream else "<cold:none>"
 
 		checked += 1
 		assert_eq(cold, walked,

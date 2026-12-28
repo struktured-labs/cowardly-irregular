@@ -26,13 +26,18 @@ func test_the_victory_letters_know_a_wrapped_song() -> void:
 	assert_eq(overlay._letters_under_key(), SONG)
 
 
-## Every line in src/ that takes a path off a music player, whatever the local name for it, must go through bed_of.
+## Every line that takes a path off a music player, whatever the local name for it, must go through bed_of. The tests too:
+## two of them called Mordaine's fight silent the day her song got a solo.
 func test_nothing_reads_the_path_off_a_music_player() -> void:
 	var direct := RegEx.create_from_string("(_music_player(_b)?|\\bmp)\\.stream\\)?\\.resource_path")
 	assert_not_null(direct.search("str(SoundManager._music_player.stream.resource_path)"), "CONTROL: the old spelling is caught")
 	var files: Array[String] = []
 	_walk("res://src", files)
-	assert_gt(files.size(), 300, "VOID: walked only %d scripts" % files.size())
+	var game := files.size()
+	_walk("res://test/unit", files)
+	files.erase((get_script() as Script).resource_path)
+	assert_gt(game, 300, "VOID: walked only %d scripts of the game" % game)
+	assert_gt(files.size() - game, 1000, "VOID: walked only %d tests" % (files.size() - game))
 	var readers := 0
 	var wrong: Array[String] = []
 	for path in files:

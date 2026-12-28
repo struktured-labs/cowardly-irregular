@@ -107,7 +107,7 @@ func test_the_area_a_player_left_is_what_the_fight_inherits() -> void:
 		var want: String = str(SoundManager._music_manifest[want_id].get("file", "")).get_file()
 		assert_not_null(SoundManager._music_player.stream,
 			"FLOOR: a fight after '%s' loaded no stream at all" % area)
-		var got: String = SoundManager._music_player.stream.resource_path.get_file() if SoundManager._music_player.stream else "<none>"
+		var got: String = SoundManager.bed_of(SoundManager._music_player.stream).resource_path.get_file() if SoundManager._music_player.stream else "<none>"
 		assert_eq(got, want,
 			"a fight entered from '%s' played %s instead of %s" % [area, got, want])
 
@@ -137,7 +137,7 @@ func test_every_world_fights_to_its_own_bed() -> void:
 			## for that world and reads exactly like a pair that passed.
 			assert_not_null(SoundManager._music_player.stream,
 				"FLOOR: play_music(\"%s\") in %s loaded no stream at all" % [key, suffix])
-			var got: String = SoundManager._music_player.stream.resource_path.get_file() if SoundManager._music_player.stream else "<none>"
+			var got: String = SoundManager.bed_of(SoundManager._music_player.stream).resource_path.get_file() if SoundManager._music_player.stream else "<none>"
 			assert_eq(got, want_file,
 				"play_music(\"%s\") in world %d (%s) played %s — the manifest authors %s for this world, so a fight here is scored by somewhere else" % [key, int(world_num), suffix, got, want_file])
 			pairs += 1
