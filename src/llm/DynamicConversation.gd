@@ -74,6 +74,9 @@ const SIGN_OFF_FALLBACK: String = "Take care, traveler. Safe journeys."
 ## Passed as complete_json's fallback: "no answer". A canned line there comes back looking like the model's own words.
 const NO_ANSWER: Dictionary = {}
 
+## Timeouts in a row before the rest of a talk goes to the authored lines unasked. Two, because a model that is only loading misses the first.
+const TIMEOUTS_BEFORE_QUIET: int = 2
+
 ## When true, the NPC reply and next player choices are fetched in a single
 ## combined LLM call (halves round trips when the prompt budget allows).
 ## Flag-gated so both code paths remain testable in isolation.
@@ -131,6 +134,7 @@ var _choice_menu:    DialogueChoiceMenu = null
 var _active:         bool   = false
 ## Shared with LLMService for the request this conversation is waiting on; abort() cancels it.
 var _llm_token:      Dictionary = {}
+var _timeouts_in_a_row: int = 0
 ## R2 — the player node frozen by run(), tracked so abort() can restore
 ## movement even when called from outside the run() coroutine (e.g. a
 ## scene-change-triggered teardown). Cleared on normal completion.
@@ -236,6 +240,7 @@ func run(player: Node) -> void:
 	_last_player_line = ""
 	_pending_choices.clear()
 	_has_pending_choices = false
+	_timeouts_in_a_row = 0
 	_party_state = _resolve_party_state()
 	_player_lines.clear()
 	_memory_lines = ConversationMemory.recall(get_node_or_null("/root/GameState"), _npc_id)
@@ -770,6 +775,8 @@ func _cleanup_ui() -> void:
 # ── Utility ───────────────────────────────────────────────────────────────────
 
 func _llm_available() -> bool:
+	if _timeouts_in_a_row >= TIMEOUTS_BEFORE_QUIET:
+		return false
 	# Engine.has_singleton("LLMService") is ALWAYS FALSE for autoloads in Godot 4
 	# (it only matches native engine singletons). Look up the autoload node via
 	# the scene tree root instead.
@@ -783,10 +790,13 @@ func _safe_complete_json(prompt: String, schema: Dictionary, fallback: Variant, 
 	if svc == null:
 		return fallback
 	_llm_token = {"cancelled": false}
-	var opts: Dictionary = {svc.CANCEL_TOKEN: _llm_token}
+	var report: Dictionary = {}
+	var opts: Dictionary = {svc.CANCEL_TOKEN: _llm_token, "report": report}
 	if not wire.is_empty():
 		opts["wire_schema"] = wire
 	var result: Variant = await svc.complete_json(prompt, schema, fallback, opts)
+	## Only a timeout made the player wait; a refusal fails at once and is worth asking again.
+	_timeouts_in_a_row = _timeouts_in_a_row + 1 if str(report.get("detail", "")).contains("timed out") else 0
 	return result
 
 

@@ -14,7 +14,8 @@ const BATTLE_RULES: Array = [{"enabled": true,
 	"conditions": [{"type": "always"}],
 	"actions": [{"type": "attack", "target": "lowest_hp_enemy"}, {"type": "defer"}]}]  # nothing is drawn after a defer
 
-## A word of each editor's rules that fits its cell at 100% and not at 200%. (A long spell name, "Praesidium", is too wide even at 100%: older, not judged here.)
+## A word of each editor's rules that fits its cell at 100% and not at 200%. (A long spell name, "Praesidium", is too wide even at 100%, and the next
+## smaller step of the pixel face is half the size: keeping it whole that way was tried and read worse. It needs room, not a smaller font.)
 const LONG_WORDS := {GRIND: "Default", BATTLE: "ALWAYS"}
 
 var _ag: Dictionary
@@ -108,6 +109,41 @@ func test_a_word_that_never_fits_stops_at_the_authored_size() -> void:
 	var fnt: Font = probe.get_theme_font("font")
 	assert_gt(fnt.get_string_size("Unbreakablethaumaturgy", HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x, 82.0, "CONTROL: it does not fit at 14 px")
 	assert_eq(TextScale.scaled_to_words("Unbreakablethaumaturgy", 14, 82.0, fnt), 14)
+
+
+## cowir-main, cowir-ai and cowir-music saw it in battle_200.png: the next rule's cell cut "OR" in half; DEFER touched "+ACTION".
+func test_the_or_tag_and_the_cell_after_a_defer_have_their_room() -> void:
+	var rules: Array = [{"enabled": true, "conditions": [{"type": "always"}], "actions": [{"type": "defer"}]},
+		{"enabled": true, "conditions": [{"type": "always"}], "actions": [{"type": "defer"}]}]
+	for scale in [1.0, 1.5, 2.0]:
+		var ed: Control = await _open(BATTLE, scale, rules)
+		var tag: Label = null
+		var cells: Array = []
+		for c in ed._grid_container.get_children():
+			if c.is_queued_for_deletion():
+				continue
+			if c is Label and (c as Label).text == "OR":
+				tag = c
+			elif c.has_meta("cell_type"):
+				cells.append(c)
+		assert_not_null(tag, "CONTROL: two rules have an OR between them")
+		assert_gt(cells.size(), 6, "CONTROL: both rules are drawn")
+		if tag == null:
+			return
+		if scale > 1.0:  # at 100% the line's box is taller than its ink and nothing touched
+			var ink := Rect2(tag.position, Vector2(tag.size.x, tag.get_theme_font("font").get_height(tag.get_theme_font_size("font_size"))))
+			for c: Control in cells:
+				assert_false(Rect2(c.position, Vector2(ed.CELL_WIDTH, ed._cell_h())).intersects(ink), "at %s the OR is clear of the %s cell" % [scale, c.get_meta("cell_type")])
+		var defer_x := -1.0
+		var next_x := INF
+		for c: Control in cells:
+			if str(c.get_meta("cell_type")) == "action" and int(c.get_meta("row")) == 0:
+				defer_x = c.position.x
+		for c: Control in cells:
+			if int(c.get_meta("row")) == 0 and c.position.x > defer_x:
+				next_x = minf(next_x, c.position.x)
+		assert_gt(defer_x, 0.0, "CONTROL: the DEFER cell is found")
+		assert_gte(next_x - defer_x - ed.CELL_WIDTH, float(ed.CELL_PADDING), "at %s what follows a DEFER does not touch it" % scale)
 
 
 ## Only a cell with a long word gives way: one whose words fit keeps the whole Text Size.
