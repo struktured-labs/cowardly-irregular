@@ -816,7 +816,7 @@ func _place_wanderers() -> void:
 			"hints": [
 				{"flag": "", "text": "Harmonia Village is just southwest of here. Talk to Elder Theron."},
 				{"flag": "prologue_complete", "text": "The cave northwest of the village... it whispers at night."},
-				{"flag": "chapter1_complete", "text": "That cave goes deep. Five floors, they say. A king of rats at the bottom."},
+				{"flag": "chapter1_complete", "text": "That cave goes deep. Six floors, they say. A king of rats at the bottom."},
 				{"flag": "rat_king_defeated", "text": "You actually beat it? Then look past the cave — the castle is showing itself now. That's not a coincidence."},
 				{"flag": "world1_mordaine_defeated", "text": "Beyond the portal... they say the world looks completely different."},
 			],

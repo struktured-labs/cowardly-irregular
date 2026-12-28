@@ -64,6 +64,11 @@ if [ "${1:-}" = "--selftest" ]; then
     ok "an unreadable solo is refused" "$(go "$T/junk")" 4
     mk "$T/empty"; rm "$T/empty/assets/audio/music_solo/"*
     ok "a solo folder with nothing in it is refused" "$(go "$T/empty")" 2
+    if [ "$(stat -c%s assets/audio/music_solo/battle_imp.ogg 2>/dev/null || echo 0)" -gt 10000 ]; then  # absent or an LFS pointer: nothing to encode
+        mk "$T/jit"; for d in music music_solo; do cp "assets/audio/$d/battle_imp.ogg" "$T/jit/assets/audio/$d/a.ogg"; done
+        ffmpeg -v error -y -i "$T/jit/assets/audio/music/a.ogg" -map 0:a:0 -vn -c:a libvorbis -b:a 32k -ac 1 -map_metadata -1 "$T/jit/stage/assets/audio/music/a.ogg"
+        ok "a master with jittery page times still matches its song" "$(go "$T/jit" 32)" 0
+    fi
     mk "$T/hi"; ok "at 96k the master is copied" "$(go "$T/hi" 96) $(cmp -s "$T/hi/assets/audio/music_solo/a.ogg" "$T/hi/stage/assets/audio/music_solo/a.ogg" && echo same)" "0 same"
     [ "$fails" -eq 0 ] || { echo "SELFTEST FAILED: $fails"; exit 1; }
     echo "selftest: all arms as expected"; exit 0
@@ -86,8 +91,9 @@ for f in "${SOLOS[@]}"; do
     [ -f "$f.import" ] && [ -f "$bed.import" ] || die 4 "$n: no .import beside the solo or its song"
     [ "$(loop_of "$f.import")" = "$(loop_of "$bed.import")" ] || die 4 "$n: solo and song loop differently (.import)"
     [ "$MASTERS" -eq 0 ] || continue
+    # asetpts=N counts the samples afresh: an ogg's own page times jitter, and the imp's solo came out 192 samples longer than its song.
     if [ "$KBPS" -ge 96 ]; then cp -f -- "$f" "$out"
-    else ffmpeg -v error -y -i "$f" -map 0:a:0 -vn -c:a libvorbis -b:a "${KBPS}k" -ac 1 "${AR[@]}" -map_metadata -1 "$out" </dev/null; fi
+    else ffmpeg -v error -y -i "$f" -map 0:a:0 -vn -af "asettb=1/sr,asetpts=N" -c:a libvorbis -b:a "${KBPS}k" -ac 1 "${AR[@]}" -map_metadata -1 "$out" </dev/null; fi
     a="$(shape "$out")"; b="$(shape "$STAGE/$bed")"
     [ -n "$a" ] && [ "$a" = "$b" ] || die 4 "$n: solo and song do not match after encoding ('$a' against '$b')"
     echo "[solo]     $n @ ${KBPS} kbps, $(stat -c%s "$out") B, same shape as its song ($a)"

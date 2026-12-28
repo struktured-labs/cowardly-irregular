@@ -33,3 +33,26 @@ func test_no_two_lore_signs_in_the_dragon_caves_say_the_same_thing() -> void:
 				seen[s.text] = s.at
 	assert_gt(total, 15, "CONTROL: the four caves' signs were read")
 	assert_eq(repeats, [], "a cave sign copied from another floor or cave")
+
+
+## The Fire cave's sign said "A lever" beside a pressure plate that starts a fight (2026-12-27); the lever is across the floor.
+func test_a_sign_beside_a_plate_does_not_call_it_a_lever() -> void:
+	var beside := 0
+	for path in CAVES + ["res://src/maps/dungeons/CastleHarmonia.gd", "res://src/maps/dungeons/ContrarianDepths.gd"]:
+		var cave: Object = (load(path) as GDScript).new()
+		var lore: Dictionary = (load(path) as GDScript).get_script_constant_map().get("_LORE", {})
+		for floor_num in lore:
+			for entry in lore[floor_num]:
+				var near := {"S": INF, "L": INF}
+				var rows: Array = cave.floor_layouts[floor_num]
+				for y in rows.size():
+					for x in str(rows[y]).length():
+						var ch: String = str(rows[y])[x]
+						if near.has(ch):
+							near[ch] = minf(near[ch], (entry["pos"] as Vector2).distance_to(Vector2(x, y)))
+				if near["S"] > 2.0 or near["L"] <= near["S"]:
+					continue
+				beside += 1
+				assert_false(str(entry["text"]).to_lower().contains("lever"), "%s floor %d: '%s' stands beside a plate" % [path.get_file(), floor_num, entry["text"]])
+		cave.free()
+	assert_gt(beside, 1, "CONTROL: some signs stand beside a plate (%d)" % beside)

@@ -1,0 +1,131 @@
+extends GutTest
+
+## Beating a dungeon's boss left the party four or five floors down with nothing to do but walk back. A gate to the front door now
+## stands near the boss floor's stair once the boss is gone.
+
+const DIR := "res://src/maps/dungeons/"
+const CAVES := ["WhisperingCave", "FireDragonCave", "IceDragonCave", "LightningDragonCave", "ShadowDragonCave", "CastleHarmonia", "ContrarianDepths"]
+
+var _saved: Dictionary = {}
+var _party: Array[Dictionary] = []
+
+
+func before_each() -> void:
+	_saved = GameState.game_constants.duplicate(true)
+	_party = GameState.player_party
+	var somebody: Array[Dictionary] = [{"name": "Hero"}]
+	GameState.player_party = somebody  # DragonCave reads a beaten boss only for a party
+
+
+func after_each() -> void:
+	GameState.game_constants = _saved
+	GameState.player_party = _party
+
+
+func _boss_floor(stem: String, beaten: bool) -> Node2D:
+	var cave: Node2D = (load(DIR + stem + ".gd") as GDScript).new()
+	var flag: String = "cave_rat_king_defeated" if stem == "WhisperingCave" else cave.boss_flag_key
+	GameState.game_constants["dungeon_flags"] = {flag: beaten}
+	GameState.game_constants.erase("%s_skipped" % cave.get("cave_id"))
+	cave.current_floor = cave.total_floors
+	cave.set_meta("restoring_floor", true)
+	var vp := SubViewport.new()
+	vp.world_2d = World2D.new()
+	add_child_autofree(vp)
+	vp.add_child(cave)
+	return cave
+
+
+func _way_out(cave: Node2D) -> AreaTransition:
+	return cave.transitions.get_node_or_null("WayOut") as AreaTransition
+
+
+## Every cell the party can walk to from `start`; the stairs and the boss's cell included.
+func _reach(rows: Array, start: Vector2i) -> Dictionary:
+	var seen := {start: true}
+	var todo: Array[Vector2i] = [start]
+	while not todo.is_empty():
+		var c: Vector2i = todo.pop_back()
+		for d in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var n: Vector2i = c + d
+			if n.y < 0 or n.y >= rows.size() or n.x < 0 or n.x >= str(rows[n.y]).length() or seen.has(n):
+				continue
+			if str(rows[n.y])[n.x] in "MlGZVFNOW":
+				continue
+			seen[n] = true
+			todo.append(n)
+	return seen
+
+
+func test_no_way_out_while_the_boss_stands() -> void:
+	for stem in CAVES:
+		assert_null(_way_out(_boss_floor(stem, false)), "%s: walk in, fight, then leave" % stem)
+
+
+func test_once_beaten_it_stands_where_the_party_can_reach_it() -> void:
+	for stem in CAVES:
+		var cave := _boss_floor(stem, true)
+		var gate := _way_out(cave)
+		assert_not_null(gate, "%s has a way out" % stem)
+		if gate == null:
+			continue
+		assert_true(gate.require_interaction, "%s: pressed, never walked into" % stem)
+		var rows: Array = cave.floor_layouts[cave.total_floors]
+		var cell := Vector2i(gate.position / 32.0)
+		assert_true(_reach(rows, Vector2i(cave.spawn_points["boss"] / 32.0)).has(cell), "%s: %s can be walked to from the fight" % [stem, cell])
+		for key in ["stairs_down", "boss"]:
+			if cave.spawn_points.has(key):
+				var gap: Vector2 = (gate.position - cave.spawn_points[key]).abs()
+				assert_gte(maxf(gap.x, gap.y), 48.0, "%s: clear of %s" % [stem, key])
+
+
+## Out by the front door, exactly as if they had walked: same map, same spot, and the next visit starts on floor 1.
+func test_it_leads_to_the_front_door() -> void:
+	for stem in CAVES:
+		var cave := _boss_floor(stem, true)
+		var gate := _way_out(cave)
+		if gate == null:
+			assert_not_null(gate, stem)
+			continue
+		var went: Array = []
+		cave.area_transition.connect(func(map, spawn): went.append([map, spawn]))
+		var key := ("whispering_cave" if stem == "WhisperingCave" else str(cave.cave_id)) + "_floor"
+		GameState.game_constants[key] = cave.total_floors
+		gate.transition_triggered.emit(gate.target_map, gate.target_spawn)
+		var door: Array = ["overworld", "cave_entrance"] if stem == "WhisperingCave" else [cave.overworld_exit_map, cave.overworld_exit_spawn]
+		assert_eq(went, [door], "%s: outside its own front door" % stem)
+		assert_false(GameState.game_constants.has(key), "%s: the next visit starts at the top" % stem)
+
+
+## In the castle the cell below the gate is rock (cowir-main, 2026-12-28): Confirm has to take it from every floor cell around it, by the
+## game's own press.
+func test_confirm_takes_it_from_every_floor_cell_around() -> void:
+	var from := {Vector2i.LEFT: OverworldPlayer.Direction.RIGHT, Vector2i.RIGHT: OverworldPlayer.Direction.LEFT,
+		Vector2i.UP: OverworldPlayer.Direction.DOWN, Vector2i.DOWN: OverworldPlayer.Direction.UP}
+	for stem in CAVES:
+		var cave := _boss_floor(stem, true)
+		var gate := _way_out(cave)
+		assert_not_null(gate, stem)
+		if gate == null:
+			continue
+		var went: Array = []
+		cave.area_transition.connect(func(map, _spawn): went.append(map))
+		var rows: Array = cave.floor_layouts[cave.total_floors]
+		var cell := Vector2i(gate.position / 32.0)
+		var pressed := 0
+		for step: Vector2i in from:
+			var at: Vector2i = cell + step
+			if not str(rows[at.y])[at.x] in ".i":
+				continue
+			cave.player.teleport((Vector2(at) + Vector2(0.5, 0.5)) * 32.0)
+			cave.player.current_direction = from[step]
+			gate._triggered = false
+			went.clear()
+			for i in 4:
+				await get_tree().physics_frame
+			cave.controller._on_interaction_requested()
+			assert_eq(went.size(), 1, "%s: from %s, facing the gate at %s" % [stem, at, cell])
+			pressed += 1
+		assert_gt(pressed, 2, "%s: CONTROL: the gate has floor around it (%d cells)" % [stem, pressed])
+		if stem == "CastleHarmonia":
+			assert_eq(str(rows[cell.y + 1])[cell.x], "M", "CONTROL: in the castle the cell below is rock")
