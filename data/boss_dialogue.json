@@ -1916,8 +1916,8 @@
         "The Sneering Courtier: 'Nearly swayed. One more verse — and do resist the urge to draw that dreary steel.'"
       ]
     },
-    "_held_lines_why": "Attacking him resets nothing, so this is not spoken. Its new words wait for struktured's answer on the Courtier (cowir-main 39859).",
-    "_held_lines": ["The Sneering Courtier: 'One sway landed. Two more and I concede — but hack at me and we begin again.'"],
+    "_comment_held_why": "Attacking him resets nothing, so this is not spoken. Its new words wait for struktured's answer on the Courtier (cowir-main 39859).",
+    "_comment_held_lines": ["The Sneering Courtier: 'One sway landed. Two more and I concede — but hack at me and we begin again.'"],
     "scripted_intents": [
       {
         "id": "rebuff",
