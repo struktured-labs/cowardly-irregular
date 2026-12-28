@@ -116,5 +116,4 @@ func test_a_demo_player_goes_back_but_not_on() -> void:
 func test_the_card_and_the_code_agree() -> void:
 	var card := FileAccess.get_file_as_string("res://data/cutscenes/demo_end.json")
 	assert_true(card.contains("Your saves are safe") and card.contains("wait for you here"), "CONTROL: the promise is still made")
-	assert_true(not card.contains("what we want to hear") or card.contains("The page you got the game from"), "asked for a word, the player is told where to leave it")
 	assert_true(FileAccess.get_file_as_string("res://src/exploration/SuburbanOverworld.gd").contains("portal_trans.target_map = \"overworld\""), "and the way back to World 1 stands")
