@@ -82,3 +82,30 @@ func test_the_row_sets_it_and_a_restart_keeps_it() -> void:
 	assert_eq(GameState.sound_delay_ms, int(Menu.SOUND_DELAY_PRESETS.back()), "it stops at the last step")
 	assert_eq(Menu.SOUND_DELAY_PRESETS.size(), Menu.SOUND_DELAY_LABELS.size(), "every step has its label")
 	assert_lte(int(Menu.SOUND_DELAY_PRESETS.back()), GameState.SOUND_DELAY_MAX_MS, "and a load does not clip it")
+
+
+## Every settings file written before .943 has no such key, and a damaged one may hold anything.
+func test_an_older_settings_file_loads_as_it_did() -> void:
+	SaveSystem.save_settings()
+	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH))
+	assert_true(saved.has("sound_delay_ms"), "CONTROL: a file written now has it")
+	var was_flashes: bool = GameState.reduce_flashes
+	saved.erase("sound_delay_ms")
+	saved["reduce_flashes"] = not was_flashes
+	_write(saved)
+	GameState.sound_delay_ms = 0
+	SaveSystem.load_settings()
+	assert_eq(GameState.sound_delay_ms, 0, "no key, no delay: as before")
+	assert_eq(GameState.reduce_flashes, not was_flashes, "and the rest of the file is still read")
+	for odd: Array in [[9999, GameState.SOUND_DELAY_MAX_MS], [-50, 0], ["loud", 0]]:
+		saved["sound_delay_ms"] = odd[0]
+		_write(saved)
+		SaveSystem.load_settings()
+		assert_eq(GameState.sound_delay_ms, int(odd[1]), "a damaged value (%s) stays in range" % str(odd[0]))
+	GameState.reduce_flashes = was_flashes
+
+
+func _write(settings: Dictionary) -> void:
+	var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+	f.store_string(JSON.stringify(settings))
+	f.close()
