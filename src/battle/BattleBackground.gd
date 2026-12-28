@@ -483,39 +483,42 @@ func set_terrain(terrain: TerrainType) -> void:
 
 func set_terrain_from_string(terrain_name: String) -> void:
 	"""Set terrain from string name (for easy integration)"""
+	set_terrain(terrain_named(terrain_name))
+
+
+static func terrain_named(terrain_name: String) -> TerrainType:
 	match terrain_name.to_lower():
 		"plains", "overworld":
-			set_terrain(TerrainType.PLAINS)
+			return TerrainType.PLAINS
 		"cave", "dungeon", "ice_cave", "dark_cave", "storm_cave", "lava_cave":
-			set_terrain(TerrainType.CAVE)
+			return TerrainType.CAVE
 		"forest", "woods":
-			set_terrain(TerrainType.FOREST)
+			return TerrainType.FOREST
 		"village", "town":
-			set_terrain(TerrainType.VILLAGE)
+			return TerrainType.VILLAGE
 		"boss":
-			set_terrain(TerrainType.BOSS)
+			return TerrainType.BOSS
 		"ice", "snow", "frozen":
-			set_terrain(TerrainType.ICE)
+			return TerrainType.ICE
 		"desert", "sand":
-			set_terrain(TerrainType.DESERT)
+			return TerrainType.DESERT
 		"swamp", "marsh", "bog":
-			set_terrain(TerrainType.SWAMP)
+			return TerrainType.SWAMP
 		"coast", "beach", "shore":
-			set_terrain(TerrainType.COAST)
+			return TerrainType.COAST
 		"volcanic", "lava", "fire":
-			set_terrain(TerrainType.VOLCANIC)
+			return TerrainType.VOLCANIC
 		"suburban", "urban":
-			set_terrain(TerrainType.SUBURBAN)
+			return TerrainType.SUBURBAN
 		"steampunk", "clockwork":
-			set_terrain(TerrainType.STEAMPUNK)
+			return TerrainType.STEAMPUNK
 		"industrial", "factory":
-			set_terrain(TerrainType.INDUSTRIAL)
+			return TerrainType.INDUSTRIAL
 		"digital", "cyber", "neon":
-			set_terrain(TerrainType.DIGITAL)
+			return TerrainType.DIGITAL
 		"void", "abstract", "ethereal":
-			set_terrain(TerrainType.ABSTRACT)
-		_:
-			set_terrain(TerrainType.PLAINS)
+			return TerrainType.ABSTRACT
+	return TerrainType.PLAINS
 
 
 func _draw_background() -> void:
@@ -719,6 +722,20 @@ static func all_layered_folders() -> Array:
 	return out
 
 
+## Every picture a battle at this terrain and place draws behind it, so BattlePreloader can read them ahead.
+static func backdrop_files(terrain_name: String, source: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	var terrain := terrain_named(terrain_name)
+	var folder := layered_folder_for(terrain, source)
+	if folder != "":
+		for layer in load_layer_spec(folder).get("layers", []):
+			if layer_is_revealed(layer):
+				out.append(folder + str(layer.get("texture", "")))
+	else:
+		out.append(str(BACKDROP_PATHS.get(terrain, "")))
+	return PackedStringArray(Array(out).filter(func(p): return p != "" and ResourceLoader.exists(p)))
+
+
 func _try_load_layered_backdrop() -> bool:
 	var folder := layered_folder_for(current_terrain, backdrop_source)
 	if folder == "":
@@ -780,18 +797,32 @@ func _try_load_layered_backdrop() -> bool:
 
 
 ## The part of a layer that has pixels: a mostly-clear layer drawn whole costs a full screen of fill per frame (Android TV, cowir-main 37305).
+## Finding it reads the picture back from the GPU, which stalls a TV, so each layer is measured once and remembered.
+static var _used_rects: Dictionary = {}
+
+
 static func drawn_region(tex: Texture2D, native: Vector2, frames: int, drift: float) -> Rect2:
 	var full := Rect2(Vector2.ZERO, Vector2(native.x * maxi(frames, 1), native.y) if drift == 0.0 else native)
-	var img: Image = tex.get_image() if tex else null
-	if img == null or img.is_empty():
-		return full
-	if img.is_compressed():
-		img.decompress()
-	var used := Rect2(img.get_used_rect())
+	var used := _used_rect_of(tex)
 	if not used.has_area():
 		return full
 	if drift != 0.0 or frames > 1:
 		return Rect2(0.0, used.position.y, full.size.x, used.size.y)
+	return used
+
+
+static func _used_rect_of(tex: Texture2D) -> Rect2:
+	var key := tex.resource_path if tex else ""
+	if key != "" and _used_rects.has(key):
+		return _used_rects[key]
+	var img: Image = tex.get_image() if tex else null
+	if img == null or img.is_empty():
+		return Rect2()
+	if img.is_compressed():
+		img.decompress()
+	var used := Rect2(img.get_used_rect())
+	if key != "":
+		_used_rects[key] = used
 	return used
 
 
