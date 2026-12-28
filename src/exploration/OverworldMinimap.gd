@@ -69,6 +69,7 @@ const SHORT_NAMES: Dictionary = {
 	"grimhollow_entrance": "Grim",
 	"sandrift_entrance": "Sand",
 	"ironhaven_entrance": "Iron",
+	"scriptura_entrance": "Capital",
 	"steampunk_portal": "Portal",
 	"backwards_warren_cave": "Warren",
 	# W2-W6 landed with ZERO named markers -- every dot on five of the six minimaps was anonymous,

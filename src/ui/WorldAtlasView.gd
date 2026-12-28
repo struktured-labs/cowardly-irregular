@@ -23,7 +23,7 @@ const FULL_NAMES := {
 	"castle_entrance": "Castle Harmonia", "cave_entrance": "Whispering Cave", "ice_dragon_cave": "Glacial Sanctum",
 	"shadow_dragon_cave": "Abyssal Hollow", "lightning_dragon_cave": "Stormspire", "fire_dragon_cave": "Infernal Grotto",
 	"frosthold_entrance": "Frosthold", "eldertree_entrance": "Eldertree", "grimhollow_entrance": "Grimhollow",
-	"sandrift_entrance": "Sandrift", "ironhaven_entrance": "Ironhaven", "backwards_warren_cave": "Backwards Warren",
+	"sandrift_entrance": "Sandrift", "ironhaven_entrance": "Ironhaven", "scriptura_entrance": "Scriptura", "backwards_warren_cave": "Backwards Warren",
 	"maple_heights_entrance": "Maple Heights", "rivet_row_entrance": "Rivet Row", "node_prime_entrance": "Node Prime",
 	"server_farm": "Server Farm", "vertex_entrance": "The Vertex", "the_question": "The Question",
 }
