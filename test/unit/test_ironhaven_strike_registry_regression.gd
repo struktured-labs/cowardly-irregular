@@ -45,4 +45,4 @@ func test_ledger_reads_real_battle_count() -> void:
 	GameState.battles_won = prev
 	var src := FileAccess.get_file_as_string("res://src/maps/interiors/IronhavenStrikeRegistryInterior.gd")
 	assert_true("The Ledger" in src and "Registrar Hessa" in src, "ledger + registrar present")
-	assert_true("cave east" in src, "Voltharion foreshadow survives")
+	assert_true("cave far west" in src, "Voltharion foreshadow survives")

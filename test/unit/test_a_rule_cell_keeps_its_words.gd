@@ -14,8 +14,7 @@ const BATTLE_RULES: Array = [{"enabled": true,
 	"conditions": [{"type": "always"}],
 	"actions": [{"type": "attack", "target": "lowest_hp_enemy"}, {"type": "defer"}]}]  # nothing is drawn after a defer
 
-## A word of each editor's rules that fits its cell at 100% and not at 200%. (A long spell name, "Praesidium", is too wide even at 100%, and the next
-## smaller step of the pixel face is half the size: keeping it whole that way was tried and read worse. It needs room, not a smaller font.)
+## A word of each editor's rules that fits its cell at 100% and not at 200%.
 const LONG_WORDS := {GRIND: "Default", BATTLE: "ALWAYS"}
 
 var _ag: Dictionary
@@ -144,6 +143,75 @@ func test_the_or_tag_and_the_cell_after_a_defer_have_their_room() -> void:
 				next_x = minf(next_x, c.position.x)
 		assert_gt(defer_x, 0.0, "CONTROL: the DEFER cell is found")
 		assert_gte(next_x - defer_x - ed.CELL_WIDTH, float(ed.CELL_PADDING), "at %s what follows a DEFER does not touch it" % scale)
+
+
+func _cast(path: String, id: String) -> Array:
+	var action := {"type": "ability", "id": id, "target": "lowest_hp_ally"} if path == BATTLE else {"type": "member_ability", "member": "cleric", "ability": id}
+	return [{"enabled": true, "conditions": [{"type": "always"}], "actions": [action]}]
+
+
+func _icon_and_label(ed: Control) -> Array:
+	for cell in ed._grid_container.get_children():
+		if cell.is_queued_for_deletion() or str(cell.get_meta("cell_type", "")) != "action":
+			continue
+		for icon in cell.find_children("AbilityIcon*", "TextureRect", true, false):
+			for l in cell.get_children():
+				if l is Label and (l as Label).autowrap_mode != TextServer.AUTOWRAP_OFF:
+					return [icon, l]
+	return []
+
+
+## "Praesidium" beside its icon was two pieces at every Text Size. Under the icon it has the whole cell, at the size the player chose or the authored one.
+func test_a_long_spell_name_goes_under_its_icon_whole() -> void:
+	var presets: Array = (load("res://src/ui/SettingsMenu.gd") as GDScript).get_script_constant_map().get("TEXT_SIZE_PRESETS", [])
+	assert_gt(presets.size(), 1, "FLOOR: the Text Size steps resolve")
+	for path in [BATTLE, GRIND]:
+		for scale in presets:
+			var ed: Control = await _open(path, float(scale), _cast(path, "protect"))
+			var pair := _icon_and_label(ed)
+			assert_eq(pair.size(), 2, "CONTROL: %s draws the cast with its icon at %s" % [path, scale])
+			if pair.size() != 2:
+				continue
+			var icon: TextureRect = pair[0]
+			var l: Label = pair[1]
+			var px: int = l.get_theme_font_size("font_size")
+			assert_true(l.text.contains("Praesidium"), "CONTROL: '%s'" % l.text)
+			assert_gte(px, mini(14, TextScale.scaled(14)), "at %s it is not shrunk to fit" % scale)
+			assert_lte(l.get_theme_font("font").get_string_size("Praesidium", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x, l.size.x, "at %s, %d px, it is one word" % [scale, px])
+			if TextScale.scaled(14) >= 14:  # at 80% the word fits beside its icon and nothing needs to move
+				assert_lte(icon.position.y + icon.size.y, l.position.y, "at %s the icon stands above the text" % scale)
+				assert_lte(l.position.y + l.size.y, float(ed._cell_h()), "at %s the text ends inside the cell" % scale)
+
+
+func test_a_short_spell_name_stays_beside_its_icon() -> void:
+	for path in [BATTLE, GRIND]:
+		var ed: Control = await _open(path, 1.0, _cast(path, "fire"))
+		var pair := _icon_and_label(ed)
+		assert_eq(pair.size(), 2, "CONTROL: %s draws the cast with its icon" % path)
+		if pair.size() == 2:
+			assert_eq((pair[0] as TextureRect).position.x, 4.0, "the icon keeps the cell's left edge")
+			assert_gte((pair[1] as Label).position.x, (pair[0] as TextureRect).position.x + (pair[0] as TextureRect).size.x, "and the text its right")
+
+
+## cowir-controller's remote pictures at 200%: "AND" between two conditions read "AN", cut by the next cell.
+func test_the_and_between_two_conditions_is_whole() -> void:
+	var presets: Array = (load("res://src/ui/SettingsMenu.gd") as GDScript).get_script_constant_map().get("TEXT_SIZE_PRESETS", [])
+	var rules: Array = [{"enabled": true, "conditions": [{"type": "hp_percent", "op": "<", "value": 50}, {"type": "mp_percent", "op": ">=", "value": 27}], "actions": [{"type": "defer"}]}]
+	var judged := 0
+	for path in [BATTLE, GRIND]:
+		for scale in presets:
+			var ed: Control = await _open(path, float(scale), rules if path == BATTLE else [{"enabled": true, "conditions": [GRIND_RULES[0]["conditions"][0], GRIND_RULES[0]["conditions"][0]], "actions": GRIND_RULES[0]["actions"]}])
+			for c in ed._grid_container.get_children():
+				if c.is_queued_for_deletion():
+					continue
+				for l in c.get_children():
+					if l is Label and (l as Label).text == "AND":
+						judged += 1
+						var px: int = (l as Label).get_theme_font_size("font_size")
+						var w: float = (l as Label).get_theme_font("font").get_string_size("AND", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+						assert_gte(l.position.x, 0.0, "%s at %s starts inside its gap" % [path.get_file(), scale])
+						assert_lte(l.position.x + w, float(ed.CONNECTOR_WIDTH), "%s at %s ends before the next cell" % [path.get_file(), scale])
+	assert_eq(judged, presets.size() * 2, "CONTROL: one AND a size in each editor")
 
 
 ## Only a cell with a long word gives way: one whose words fit keeps the whole Text Size.

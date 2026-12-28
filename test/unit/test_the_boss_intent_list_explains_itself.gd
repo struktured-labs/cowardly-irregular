@@ -105,10 +105,10 @@ func test_the_inert_intents_are_excluded_by_EVIDENCE_not_by_punctuation() -> voi
 	## nothing for five of them: 0.000 over 400 rolls each, against rotate_aggro's
 	## 0.600), so the exclusion is an authored list carrying that evidence.
 	##
-	## Fails if anyone describes one of the five, and equally if the list is
+	## Fails if anyone describes one of them, and equally if the list is
 	## quietly emptied to make the test above pass.
-	assert_eq(DP.BOSS_INTENT_INERT.size(), 5,
-		"five intents are measured inert; changing that count needs a new measurement, not an edit")
+	assert_eq(DP.BOSS_INTENT_INERT, ["focus_healer", "defense_boost"],
+		"two intents are measured inert; the three resists left when _raise_posture_ward made them real")
 	for id in DP.BOSS_INTENT_INERT:
 		assert_false(DP.INTENT_DESCRIPTIONS.has(str(id)),
 			"'%s' produces no action — it must not be described as a working posture" % str(id))
@@ -127,10 +127,23 @@ func test_rotate_aggro_is_described_because_it_actually_fires() -> void:
 func test_an_undescribed_intent_is_still_offered() -> void:
 	## It must render bare rather than vanish: withholding an intent the boss's
 	## data authored would silently narrow the allowlist the validator enforces.
-	var p: String = _prompt(["aggress", "fire_resist"])
-	assert_true(p.find("- fire_resist") != -1,
+	var p: String = _prompt(["aggress", "focus_healer"])
+	assert_true(p.find("- focus_healer") != -1,
 		"an undescribed intent must still appear in the list")
-	assert_eq(p.find("fire_resist:"), -1, "but without an invented explanation")
+	assert_eq(p.find("focus_healer:"), -1, "but without an invented explanation")
+
+
+## The claim is checked against the battle, not against its own words: each described resist raises that ward, for the rounds it names.
+func test_each_resist_does_what_the_model_is_told() -> void:
+	const WORDS := {1: "one round", 2: "two rounds", 3: "three rounds"}
+	for element in ["fire", "ice", "lightning"]:
+		var id: String = element + "_resist"
+		assert_string_contains(_prompt([id]), "- %s: ward yourself against %s for %s" % [id, element, WORDS[BattleManager.POSTURE_WARD_ROUNDS]])
+		var boss := Combatant.new()
+		boss.initialize({"name": "Boss", "max_hp": 500, "max_mp": 50, "attack": 10, "defense": 10, "magic": 10, "speed": 10})
+		add_child_autofree(boss)
+		BattleManager._raise_posture_ward(boss, id, true)
+		assert_true(boss.has_status(element + Combatant.ELEMENT_WARD_SUFFIX), "%s really wards against %s" % [id, element])
 
 
 # ── the surrounding contract must survive ─────────────────────────────────────
