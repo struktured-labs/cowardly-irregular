@@ -880,7 +880,7 @@ const STATUS_ALIASES := {
 const DISPELLABLE_POSITIVE_STATUSES := [
 	"barrier", "invisible", "evasion", "reflect",
 	"physical_reflect", "prismatic_reflect", "magic_block",
-	"regen",
+	"regen", "fire_ward", "ice_ward", "lightning_ward",
 ]
 
 
@@ -1324,11 +1324,24 @@ func calculate_elemental_modifier(element: String) -> float:
 	if element in elemental_immunities:
 		return 0.0
 	elif element in elemental_weaknesses:
-		return 1.5 * brand
-	elif element in elemental_resistances:
+		return (1.0 if is_warded_against(element) else 1.5) * brand
+	elif element in elemental_resistances or is_warded_against(element):
 		return 0.5 * brand
 
 	return 1.0 * brand
+
+
+## A boss's "<element>_resist" posture stands behind a ward for a while: the element drops one step, weak to normal or normal to resisted.
+const ELEMENT_WARD_SUFFIX := "_ward"
+
+
+func is_warded_against(element: String) -> bool:
+	return element != "" and has_status(element + ELEMENT_WARD_SUFFIX)
+
+
+## Weak to it right now: what a rule or a counter should ask, for a ward closes a weakness while it lasts.
+func is_weak_to(element: String) -> bool:
+	return element in elemental_weaknesses and not is_warded_against(element)
 
 
 ## A fire hit that landed spends the brand. Called after the hit, never from a preview.

@@ -6780,6 +6780,12 @@ func _apply_pending_facing(body: Node) -> void:
 		body._update_sprite()
 
 
+## Every way INTO a dungeon comes through here; a battle return and a reload do not, so only a new visit brings the full fights back. The suffix is DragonCave.WALKED_SUFFIX.
+func _forget_walked_floors(map_id: String) -> void:
+	if GameState:
+		GameState.game_constants.erase(map_id + "_walked")
+
+
 func _on_area_transition(target_map: String, spawn_point: String) -> void:
 	"""Handle contextual area transition based on destination type."""
 	# 2026-07-14: struktured playtest — a random encounter can fire the same physics frame the player crosses into an auto-enter AreaTransition; both scene changes race, screen freezes. Bail here if the battle transition already committed.
@@ -6814,6 +6820,7 @@ func _on_area_transition(target_map: String, spawn_point: String) -> void:
 	spawn_point = str(routed["spawn"])
 
 	_set_current_map_id(target_map)
+	_forget_walked_floors(target_map)
 	_spawn_point = spawn_point
 	_player_position = routed["position"] as Vector2
 	_pending_facing = int(routed["facing"])
