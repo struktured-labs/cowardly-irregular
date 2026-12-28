@@ -1303,7 +1303,8 @@
       "file": "assets/audio/sfx/group_all_out.ogg",
       "prompt": "Massive coordinated strike, multiple heavy impacts landing simultaneously like a stampede hitting a wall, thunderous collective body blow with deep bass shockwave, earthquake punch",
       "duration_seconds": 1.5,
-      "prompt_influence": 0.7
+      "prompt_influence": 0.7,
+      "repair": "2026-12-28: overtones added by tools/lift_low_cue.py (0.6 -19 3) from the take before it. 97% of it lay under 120 Hz; above 250 Hz, what a TV or laptop speaker plays, it stood -10 dB against World 1's battle and boss music, now 17 or more. Not heard by struktured yet."
     },
     "group_combo_magic": {
       "file": "assets/audio/sfx/group_combo_magic.ogg",
@@ -1321,7 +1322,8 @@
       "file": "assets/audio/sfx/group_limit_break.ogg",
       "prompt": "Ultimate power unleashed, ascending energy buildup into a devastating explosion, reality-warping shockwave with deep bass rumble and bright crystalline shatter at the peak",
       "duration_seconds": 2.5,
-      "prompt_influence": 0.7
+      "prompt_influence": 0.7,
+      "repair": "2026-12-28: overtones added by tools/lift_low_cue.py (0.6 -17 3) from the take before it. 97% of it lay under 120 Hz; above 250 Hz, what a TV or laptop speaker plays, it stood -10 dB against World 1's battle and boss music, now 15 or more. Not heard by struktured yet."
     },
     "heal": {
       "file": "assets/audio/sfx/heal_v4.ogg",
