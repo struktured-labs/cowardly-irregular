@@ -71,6 +71,8 @@ func _faults(cards: AdvanceQueueCards, edge: float) -> Array:
 	var bad: Array = []
 	var boxes: Array = []
 	for c in cards._cards:
+		if not c.visible:
+			continue
 		var l: Label = c.find_child("Text", true, false)
 		var px: int = l.get_theme_font_size("font_size")
 		var font: Font = l.get_theme_font("font")
@@ -92,6 +94,7 @@ func _faults(cards: AdvanceQueueCards, edge: float) -> Array:
 
 func test_queued_labels_are_whole_and_clear_of_the_party_panel() -> void:
 	var seen := {}
+	var folded := 0
 	var bad: Array = []
 	for s in _presets():
 		for menu_at in [Vector2(430, 34), Vector2(430, 440)]:  # a front-rank hero's menu, and a low one: down and up
@@ -107,8 +110,19 @@ func test_queued_labels_are_whole_and_clear_of_the_party_panel() -> void:
 			seen[l.get_theme_font_size("font_size")] = true
 			for why in _faults(cards, (r[2] as Control).get_global_rect().position.x):
 				bad.append("@%s menu at %s: %s" % [s, menu_at, why])
+			var shown: Array = cards._cards.filter(func(c): return c.visible)
+			var away: int = 5 - shown.size()
+			var first: String = (shown[0].find_child("Badge", true, false) as Label).text
+			folded += 1 if away > 0 else 0
+			if (away > 0) != first.begins_with("+%d" % maxi(1, away)):
+				bad.append("@%s menu at %s: %d away, but the first label says '%s'" % [s, menu_at, away, first])
+			if shown.size() < 2 or not cards._cards[4].visible:
+				bad.append("@%s menu at %s: the newest two do not both show" % [s, menu_at])
+			if away == 0 and menu_at.y < 100.0 and (shown[-1] as Control).get_global_rect().end.y > r[0].menu_floor_y() + 0.5:
+				bad.append("@%s: the last label covers the hint bar and none folded away" % s)
 			r[0].queue_free()
 			await get_tree().process_frame
+	assert_gt(folded, 0, "CONTROL: a queue too long for the field was seen")
 	assert_gt(seen.size(), 2, "the words really grew with Text Size: %s" % [seen.keys()])
 	assert_eq(bad, [], "\n".join(PackedStringArray(bad)))
 
