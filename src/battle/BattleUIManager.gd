@@ -872,7 +872,12 @@ func _party_marks_line(label: RichTextLabel, member: Combatant, cost: String) ->
 		for mod in (member.active_buffs + member.active_debuffs) if party_compact_tier >= 1 else []:
 			ups += 1 if float(mod.get("modifier", 1.0)) > 1.0 else 0
 			downs += 1 if float(mod.get("modifier", 1.0)) < 1.0 else 0
-		marks = " [color=yellow]!%d[/color]%s" % [ills.size() + downs, " [color=aqua]▲%d[/color]" % ups if ups > 0 else ""]
+		var helps: String = " [color=aqua]▲%d[/color]" % ups if ups > 0 else ""
+		marks = " [color=yellow]!%d[/color]%s" % [ills.size() + downs, helps]
+		## One thing wrong is named ("PSN") wherever that is no wider than the two marks a row already gives its buffs.
+		var named: String = _status_code(member, str(ills[0]), false) + helps
+		if ills.size() + downs == 1 and suffix_text_width(label, named) <= suffix_text_width(label, " ▲0 ▼0"):
+			marks = named
 	label.custom_minimum_size.x = suffix_text_width(label, marks) if party_compact_tier >= 2 and marks != "" else 0.0
 	var line: String = ""
 	var found := false
@@ -906,11 +911,11 @@ func _status_forms(member: Combatant, ills: Array) -> Array[String]:
 
 
 ## A status as its badge over the hero reads: " PSN3", in the badge's colour.
-func _status_code(member: Combatant, status: String) -> String:
+func _status_code(member: Combatant, status: String, with_turns: bool = true) -> String:
 	var badges: Dictionary = (load("res://src/battle/BattleScene.gd") as GDScript).get_script_constant_map().get("STATUS_ICON_CONFIG", {})
 	var badge: Dictionary = badges.get(status, {"label": status.substr(0, 3).to_upper(), "color": Color(0.8, 0.8, 0.8)})
 	var turns: int = int(member.status_durations.get(status, -1))
-	return " [color=#%s]%s%s[/color]" % [(badge["color"] as Color).to_html(false), badge["label"], str(turns) if turns > 0 else ""]
+	return " [color=#%s]%s%s[/color]" % [(badge["color"] as Color).to_html(false), badge["label"], str(turns) if turns > 0 and with_turns else ""]
 
 
 ## False for the statuses that help their bearer.

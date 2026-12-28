@@ -432,7 +432,7 @@ const PER_BATTLE_METAS: Array[String] = [
 	"_signature_fired", "_cadence", "_base_speed", "_boss_face_index", "_calibrant_recalibrated",
 	"_learned_adaptation", "_learns_element_counts", "_last_ability_against", "_bark_n",
 	"_in_shared_damage_redirect", "_shadow_step_unswung", "_armor_thorns_element", "_robbed",
-	"counter_round", "counters_this_round", "counter_miss_bonus", "_drain_base", "_ult", "_face_signature", "_oath_held", "_oath_due",
+	"counter_round", "counters_this_round", "counter_miss_bonus", "_drain_base", "_ult", "_face_signature", "_oath_held", "_oath_due", "_cue_guard", "_cue_cast", "_cue_flank",
 	## ⚠️ TRAILING UNDERSCORE = PREFIX, and these two are why the clear cannot be exact-match only:
 	## the boss-bark trackers are COMPOSED (`"_bark_adv_" + face_key`), so removing the literal string
 	## would remove nothing. My own ratchet caught them on its first run, one minute after I wrote it —
@@ -552,6 +552,8 @@ func _ready() -> void:
 		damage_dealt.connect(_on_damage_dealt_for_party_line)
 	if not damage_dealt.is_connected(_douse_ember_brands):
 		damage_dealt.connect(_douse_ember_brands)
+	if not damage_dealt.is_connected(_speak_to_the_hit):
+		damage_dealt.connect(_speak_to_the_hit)
 
 
 func set_terrain(terrain: String) -> void:
@@ -1618,6 +1620,8 @@ func _apply_weakness_cycles() -> void:
 		enemy.elemental_weaknesses.append(active)
 		SoundManager.play_sequence_beat(str(PRISM_CUES.get(active, "")))
 		battle_log_message.emit("[color=cyan]%s's prism rotates — now vulnerable to %s![/color]" % [enemy.combatant_name, active.to_upper()])
+		if current_round % 3 == 2:  # its first turn of the core, then every third: a lesson, not a refrain
+			_speak_cue(enemy, "aspect_shift")
 
 
 ## msg 2805 cycle 18: Mordaine phase-2 Calibrant recalibrate. Struktured verdict: "Mordaine too easy" — she's the sorceress-usurper + first mask of the Calibrant, so meta-aware mechanics fit her identity better than stat inflation. Trigger: first time she crosses 50% HP in a battle. Effect: she swaps her weakness element (data-authored) with a resistance element via monster_data.calibrant_recalibrate_swap. Player was leaning into holy → she resists it, exposes a new weakness they must pivot to. Latched one-shot per battle via meta flag.
@@ -1846,6 +1850,7 @@ func _start_new_round() -> void:
 		if combatant.is_alive:
 			combatant.end_turn()
 			combatant.reset_for_new_round()
+	_poll_guard_cues()
 
 	## Tick 438: passive MP regen — wires mp_recovery's
 	## meta_effects.mp_regen_percent (5% per round) into the round
@@ -3283,10 +3288,53 @@ func _speak_the_opening(boss: Combatant, action: Dictionary) -> void:
 		return
 	if not boss.is_alive or boss.active_buffs.any(func(b): return str(b.get("stat", "")) == "defense" and float(b.get("modifier", 1.0)) > 1.0):
 		return
+	_speak_cue(boss, "after_release")
+
+
+## One of the lines a boss keeps for `cue`, spoken because the thing it states has just happened. False when it has none.
+func _speak_cue(boss: Combatant, cue: String) -> bool:
 	var dlg = get_node_or_null("/root/BossDialogue")
-	var lines: Array = dlg.get_cue_lines(_boss_persona_id(boss), "after_release") if dlg != null and dlg.has_method("get_cue_lines") else []
-	if not lines.is_empty():
-		_speak_boss_bark(boss, str(lines.pick_random()))
+	if boss == null or not is_instance_valid(boss) or not boss.is_alive or dlg == null or not dlg.has_method("get_cue_lines"):
+		return false
+	var lines: Array = dlg.get_cue_lines(_boss_persona_id(boss), cue)
+	if lines.is_empty():
+		return false
+	_speak_boss_bark(boss, str(lines.pick_random()))
+	return true
+
+
+## The Lockward's counter stance raises his attack while it stands: "Now is a trap" when it goes up, "The flank is open" when it runs out.
+func _poll_guard_cues() -> void:
+	var dlg = get_node_or_null("/root/BossDialogue")
+	if dlg == null or not dlg.has_method("get_cue_lines"):
+		return
+	for foe in enemy_party:
+		if foe == null or not is_instance_valid(foe) or not foe.is_alive or dlg.get_cue_lines(_boss_persona_id(foe), "guard_up").is_empty():
+			continue
+		var stands: bool = foe.active_buffs.any(func(b): return str(b.get("stat", "")) == "attack" and float(b.get("modifier", 1.0)) > 1.0)
+		var was: String = str(foe.get_meta("_cue_guard", ""))
+		if stands and was != "up":
+			foe.set_meta("_cue_guard", "up")
+			foe.set_meta("_cue_flank", false)
+			_speak_cue(foe, "guard_up")
+		elif not stands and was == "up":
+			foe.set_meta("_cue_guard", "down")
+			_speak_cue(foe, "guard_down")
+
+
+## A foe with a changing weakness answers the cast that just hit it, when the answer differs from its last; the Lockward grants a hit through the opening once per opening.
+func _speak_to_the_hit(target: Combatant, amount: int, _is_crit: bool, element: String, _elemental_mod: float) -> void:
+	if amount <= 0 or target == null or not is_instance_valid(target) or not (target in enemy_party) or not target.has_meta("monster_type") or not EncounterSystem:
+		return
+	var row: Dictionary = EncounterSystem.monster_database.get(str(target.get_meta("monster_type", "")), {})
+	if element != "" and not (row.get("weakness_cycle", []) as Array).is_empty():
+		var answer: String = "cast_matched" if target.is_weak_to(element) else "cast_mismatched"
+		if str(target.get_meta("_cue_cast", "")) != answer:
+			target.set_meta("_cue_cast", answer)
+			_speak_cue(target, answer)
+	elif str(target.get_meta("_cue_guard", "")) == "down" and not bool(target.get_meta("_cue_flank", false)):
+		target.set_meta("_cue_flank", true)
+		_speak_cue(target, "flank_struck")
 
 
 ## The charge turn: the boss spends it gathering, and says so in its own words when story authored them.
@@ -5195,6 +5243,7 @@ func _execute_next_action() -> void:
 	action_executed.emit(combatant, action, action.get("targets", [action.get("target")]))
 	if is_instance_valid(combatant) and combatant in enemy_party:
 		_speak_the_opening(combatant, action)
+	_poll_guard_cues()
 
 	# Delay between actions — scale with battle speed for snappy feel.
 	# 0.1s base lets each action's animation breathe but doesn't add dead
@@ -11207,6 +11256,24 @@ func _intent_ability_bias(combatant: Combatant) -> Dictionary:
 	return boss_dlg.intent_bias(_boss_persona_id(combatant), intent)
 
 
+## A duel that is not won by damage counts its phases from its own goal, or "Nearly swayed" is said to a Bard who swayed nobody. 0 = the boss's HP decides.
+func _duel_phase_by_goal(boss: Combatant) -> int:
+	if not (boss in enemy_party) or not EncounterSystem or not bool((EncounterSystem.monster_database.get(str(boss.get_meta("monster_type", "")), {}) as Dictionary).get("spotlight_duel", false)):
+		return 0
+	var need: float = float(_win_condition.get("value", 0))
+	if need <= 0.0:
+		return 0
+	match str(_win_condition.get("type", "")):
+		"status_threshold":
+			var had: float = float(boss.get_meta("_%s_stacks" % str(_win_condition.get("status", "")), 0))
+			return clampi(1 + int(had * 3.0 / need), 1, 3)
+		"survive_turns":
+			## "Halfway" at half the rounds, "The last stretch" at three quarters.
+			var lasted: float = float(maxi(0, current_round - 1)) / need
+			return 3 if lasted >= 0.75 else (2 if lasted >= 0.5 else 1)
+	return 0
+
+
 ## Rounds a ward raised by a "<element>_resist" posture stands.
 const POSTURE_WARD_ROUNDS := 2
 
@@ -11248,6 +11315,9 @@ func _update_boss_dialogue_phase(combatant: Combatant, quiet: bool = false) -> v
 		new_phase = 3
 	elif hp_pct < 66.0:
 		new_phase = 2
+	var by_goal: int = _duel_phase_by_goal(combatant)
+	if by_goal > 0:
+		new_phase = by_goal
 
 	var last_phase: int = combatant.get_meta("boss_dialogue_phase", 0)
 	if new_phase <= last_phase:
