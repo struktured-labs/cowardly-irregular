@@ -264,7 +264,7 @@ func test_every_real_ability_fits_the_cell_it_derives() -> void:
 		if fnt == null:
 			continue
 		var px: int = TextScale.scaled(14)
-		var inner: float = float(ed.CELL_WIDTH - 12)
+		var inner: float = float(ed.CELL_WIDTH - ed.CELL_INSET)
 		var brk: int = (load(GE) as GDScript).get_script_constant_map()["CELL_TEXT_BREAK"]
 		var probe := Label.new()
 		probe.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -304,7 +304,7 @@ func test_every_offered_item_fits_the_cell_it_derives() -> void:
 		if fnt == null:
 			continue
 		var px: int = TextScale.scaled(14)
-		var inner: float = float(ed.CELL_WIDTH - 12)
+		var inner: float = float(ed.CELL_WIDTH - ed.CELL_INSET)
 		var brk: int = (load(GE) as GDScript).get_script_constant_map()["CELL_TEXT_BREAK"]
 		var probe := Label.new()
 		probe.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
