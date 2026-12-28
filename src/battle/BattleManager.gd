@@ -3085,9 +3085,10 @@ func _process_ai_selection(combatant: Combatant) -> void:
 		_end_selection_turn()
 		return
 
-	# Check for per-character autobattle script (players only)
-	var char_id = _get_character_id(combatant)
-	if is_player_controlled and (AutobattleSystem.is_autobattle_enabled(char_id) or is_guest(combatant)):
+	## Everyone on the party's side plays by their own rules, whatever sent the turn here: autobattle, a guest, a hero
+	## still locked before their duel, or Trust. Below this line is the MONSTER AI; a locked Cleric used to land in it
+	## and recast a ward at 1 HP while two tips said they follow their autobattle rules (#1251).
+	if is_player_controlled:
 		_process_grid_autobattle(combatant)
 		return
 
@@ -3111,9 +3112,7 @@ func _process_ai_selection(combatant: Combatant) -> void:
 	# NOTE: Enemies do NOT defer. Deferring caused stall bugs (battles frozen
 	# when all party members deferred and enemies also randomly deferred).
 	# Enemies always attack — defer is a player-only mechanic.
-	## Enemies only. A player character routed here (trusted / spotlight-locked) used to take
-	## this branch too, and it hardcodes basic attacks — a Cleric spent 3 AP on ~41-damage
-	## swings instead of casting. PCs fall through to the ability-aware decision below.
+	## Enemies only: this hardcodes basic attacks, and a Cleric once spent 3 AP on ~41-damage swings here instead of casting.
 	var should_advance = not is_player_controlled and randf() < 0.15 and combatant.current_ap >= 0 \
 			and not BossCadence.is_charging(combatant.get_meta("_cadence", {}))
 
