@@ -51,13 +51,13 @@ func after_each() -> void:
 	_svc.llm_enabled = _orig_enabled
 
 
-func _fail() -> void:
+func _refuse() -> void:
 	_be.prime_next_error("connection refused")
 
 
 func test_merged_replies_are_their_own_lines_in_order() -> void:
 	for want in [OWN[1], OWN[2]]:
-		_fail()
+		_refuse()
 		var got: Dictionary = await _dc._fetch_combined_reply()
 		assert_eq(got.get("reply", ""), want)
 		assert_eq((got.get("choices", []) as Array).size(), DynamicConversation.REQUESTED_CHOICES, "and the player still has things to say")
@@ -65,7 +65,7 @@ func test_merged_replies_are_their_own_lines_in_order() -> void:
 
 func test_single_replies_are_too() -> void:
 	for want in [OWN[1], OWN[2]]:
-		_fail()
+		_refuse()
 		assert_eq(await _dc._fetch_npc_reply(), want)
 
 
@@ -80,7 +80,7 @@ func test_no_line_is_said_twice_in_a_talk() -> void:
 	var heard: Array = []
 	for i in 5:
 		_dc._exchange_count = i
-		_fail()
+		_refuse()
 		heard.append(await _dc._fetch_npc_reply())
 	assert_eq(heard.slice(0, 2), [OWN[1], OWN[2]])
 	for line in heard.slice(2):
@@ -90,7 +90,7 @@ func test_no_line_is_said_twice_in_a_talk() -> void:
 func test_a_reply_from_the_model_uses_none_of_them_up() -> void:
 	_be.prime_next('{"reply": "Rats, mostly.", "choices": ["How many?", "Where?", "Show me."]}')
 	assert_eq((await _dc._fetch_combined_reply()).get("reply", ""), "Rats, mostly.")
-	_fail()
+	_refuse()
 	assert_eq(await _dc._fetch_npc_reply(), OWN[1])
 
 
