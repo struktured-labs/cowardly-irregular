@@ -7486,7 +7486,6 @@ func _execute_physical_ability(caster: Combatant, ability: Dictionary, targets: 
 				break  # don't keep hitting after a kill
 			var hit_damage: int = target.take_damage(damage, false)
 			actual_damage += hit_damage
-		target.blow_share = 1.0
 			damage_dealt.emit(target, hit_damage, is_crit, "", 1.0)
 
 			## Tick 421: permadeath enforcement for physical ability path —
@@ -7499,6 +7498,7 @@ func _execute_physical_ability(caster: Combatant, ability: Dictionary, targets: 
 			## says: "Status effects, debuffs, and holy magic bypass this
 			## absorption"). Element gate at the helper covers holy magic.
 			_maybe_heal_from_damage(target, hit_damage, "")
+		target.blow_share = 1.0
 
 		# Warden's Key crescendo (msg 2481/2483): if Backstab or Mug landed against a target whose steal_response was already consumed, halve the Vault-Cracked debuff modifier — "the crack widens." Fires once per ability cast, not per internal hit, and only when damage actually landed. Engine 25% floor caps meaningful stacks (Steal 0.5 → Backstab 1 = 0.25 → floor); subsequent hits no-op silently.
 		if actual_damage > 0:
