@@ -1319,6 +1319,8 @@ func _say_what_was_given() -> void:
 	if _active or _handed_over.is_empty() or not is_inside_tree():
 		return
 	Toast.show(get_parent(), "Received: %s" % ", ".join(_handed_over), Toast.SUCCESS_COLOR, 3.5)
+	if SoundManager:
+		SoundManager.play_pickup("item_obtain")
 	_handed_over.clear()
 
 
