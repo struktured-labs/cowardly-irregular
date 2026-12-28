@@ -2301,8 +2301,20 @@ func _on_quit_to_title() -> void:
 func _return_to_title_after_demo_end() -> void:
 	print("[GAME] Demo end card finished — returning to title (auto-saved where the party stands)")
 	current_state = LoopState.EXPLORATION  # the scene is over; mid-cutscene the save is refused
-	if SaveSystem and SaveSystem.has_method("auto_save"):
-		SaveSystem.auto_save()
+	InputLockManager.push_lock("demo_end")  # a browser takes a moment to store it; the teardown pops every lock
+	var left := [false]
+	var leave := func(_said = null) -> void:
+		if not left[0]:
+			left[0] = true
+			_show_the_title_after_the_demo()
+	if SaveSystem == null or not SaveSystem.auto_save():
+		leave.call()
+		return
+	SaveSystem.save_failed.connect(leave, CONNECT_ONE_SHOT)  # refused or no answer: the title still comes
+	SaveSystem.after_saved(SaveSystem.AUTO_SAVE_SLOT, leave)
+
+
+func _show_the_title_after_the_demo() -> void:
 	_story_chain_depth = 0
 	_cutscene_cooldown = false
 	# Do not flush the deferred Spotlight Unlocked tip into the cave we are leaving.
@@ -2576,6 +2588,12 @@ func _demo_mode() -> bool:
 	if GameState and "game_constants" in GameState:
 		return bool(GameState.game_constants.get("demo_mode", false))
 	return false
+
+
+## A demo player back on the World 2 street may return to World 1; any other way on is the end card again.
+func _demo_stops_before(target_map: String) -> bool:
+	return _demo_mode() and _get_world_for_map(_current_map_id) == 2 and _get_world_for_map(target_map) != 1 \
+			and bool(GameState.game_constants.get("cutscene_flag_demo_end_world2_complete", false))
 
 
 ## In World 1, with a beaten Masterite whose fragment has not been found: that player went back to finish, and the demo lets them.
@@ -6796,6 +6814,9 @@ func _on_area_transition(target_map: String, spawn_point: String) -> void:
 		push_warning("[GAMELOOP] Area transition to '%s' suppressed — battle transition already in flight" % target_map)
 		return
 	if _transition_in_progress:
+		return
+	if _demo_stops_before(target_map):
+		_play_story_cutscene("demo_end")
 		return
 	_transition_in_progress = true
 	_arm_transition_watchdog()
