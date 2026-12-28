@@ -193,6 +193,27 @@ func test_a_short_spell_name_stays_beside_its_icon() -> void:
 			assert_gte((pair[1] as Label).position.x, (pair[0] as TextureRect).position.x + (pair[0] as TextureRect).size.x, "and the text its right")
 
 
+## cowir-controller's remote pictures at 200%: "AND" between two conditions read "AN", cut by the next cell.
+func test_the_and_between_two_conditions_is_whole() -> void:
+	var presets: Array = (load("res://src/ui/SettingsMenu.gd") as GDScript).get_script_constant_map().get("TEXT_SIZE_PRESETS", [])
+	var rules: Array = [{"enabled": true, "conditions": [{"type": "hp_percent", "op": "<", "value": 50}, {"type": "mp_percent", "op": ">=", "value": 27}], "actions": [{"type": "defer"}]}]
+	var judged := 0
+	for path in [BATTLE, GRIND]:
+		for scale in presets:
+			var ed: Control = await _open(path, float(scale), rules if path == BATTLE else [{"enabled": true, "conditions": [GRIND_RULES[0]["conditions"][0], GRIND_RULES[0]["conditions"][0]], "actions": GRIND_RULES[0]["actions"]}])
+			for c in ed._grid_container.get_children():
+				if c.is_queued_for_deletion():
+					continue
+				for l in c.get_children():
+					if l is Label and (l as Label).text == "AND":
+						judged += 1
+						var px: int = (l as Label).get_theme_font_size("font_size")
+						var w: float = (l as Label).get_theme_font("font").get_string_size("AND", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+						assert_gte(l.position.x, 0.0, "%s at %s starts inside its gap" % [path.get_file(), scale])
+						assert_lte(l.position.x + w, float(ed.CONNECTOR_WIDTH), "%s at %s ends before the next cell" % [path.get_file(), scale])
+	assert_eq(judged, presets.size() * 2, "CONTROL: one AND a size in each editor")
+
+
 ## Only a cell with a long word gives way: one whose words fit keeps the whole Text Size.
 func test_a_cell_of_short_words_keeps_the_full_size() -> void:
 	var ed: Control = await _open(GRIND, 2.0, GRIND_RULES)
