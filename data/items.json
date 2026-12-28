@@ -1843,10 +1843,10 @@
     "name": "Leaning Ember",
     "category": 4,
     "target_type": 4,
-    "description": "An ember that leans, without any wind or heat source, toward the direction Mordaine's magic reach is currently touching. In Sella's pocket it pointed east. In your pack it will do the same.",
+    "description": "An ember that leans, without any wind or heat source, toward the direction Mordaine's magic reach is currently touching. In Sella's pocket it pointed at the capital. In your pack it will do the same.",
     "effects": {},
     "cost": 0,
-    "flavor": "Warm to the touch. Not lit. 'If it starts to lean, in your pocket, in your pack — put it down and look east.'"
+    "flavor": "Warm to the touch. Not lit. 'If it starts to lean, in your pocket, in your pack — put it down and look where it leans.'"
   },
   "watchers_charm": {
     "id": "watchers_charm",

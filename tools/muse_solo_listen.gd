@@ -38,6 +38,9 @@ func _init() -> void:
 	await process_frame
 	gl._create_party()
 	var bus := AudioServer.get_bus_index("MusicDuck")
+	## Every duck slot first: a boss's first charge adds one, Godot rebuilds the whole bus for it, and a tape already on it comes back empty.
+	while AudioServer.get_bus_effect_count(bus) <= sm.CHARGE_DUCK_EFFECT_SLOT:
+		AudioServer.add_bus_effect(bus, AudioEffectAmplify.new())
 	var tape := AudioEffectRecord.new()
 	AudioServer.add_bus_effect(bus, tape)
 	tape.set_recording_active(true)

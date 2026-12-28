@@ -650,15 +650,16 @@ func _create_action_cell(row_idx: int, act_idx: int, action: Dictionary) -> Cont
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.text = _format_action(action)
 	var box := _action_text_box(action)
-	label.position = Vector2(box.x, 2)
+	var head := _icon_head(action)
+	label.position = Vector2(box.x, 2.0 + head)
 	label.add_theme_font_size_override("font_size", _cell_px(label.text, box.y))
 	label.add_theme_color_override("font_color", style.text)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.size = Vector2(box.y, _cell_h() - 4)
+	label.size = Vector2(box.y, _cell_h() - 4.0 - head)
 	cell.add_child(label)
 	if action.get("type", "") == "member_ability" and str(action.get("ability", "")) != "":
-		AbilityIcons.attach_to_cell(cell, str(action.get("ability", "")))
+		_seat_icon(AbilityIcons.attach_to_cell(cell, str(action.get("ability", ""))), action)
 
 	# Mouse: click to edit, hover to highlight
 	MenuMouseHelper.make_clickable(cell, act_idx, CELL_WIDTH, _cell_h(),
@@ -931,13 +932,13 @@ func _cell_h() -> int:
 		for rule in rules:
 			var r: Dictionary = rule as Dictionary
 			for cond in r.get("conditions", []):
-				texts.append([_format_condition(cond), inner])
+				texts.append([_format_condition(cond), inner, 0.0])
 			for act in r.get("actions", []):
-				texts.append([_format_action(act), _action_text_box(act as Dictionary).y])
+				texts.append([_format_action(act), _action_text_box(act as Dictionary).y, _icon_head(act as Dictionary)])
 		for t in texts:
 			var px: int = _cell_px(str(t[0]), float(t[1]))
 			for flags in [CELL_TEXT_BREAK, CELL_TEXT_BREAK_LONG_WORD]:
-				tallest = maxf(tallest, fnt.get_multiline_string_size(str(t[0]), HORIZONTAL_ALIGNMENT_CENTER, float(t[1]), px, -1, flags).y)
+				tallest = maxf(tallest, fnt.get_multiline_string_size(str(t[0]), HORIZONTAL_ALIGNMENT_CENTER, float(t[1]), px, -1, flags).y + float(t[2]))
 	_cell_h_cache = int(ceil(maxf(float(CELL_HEIGHT), tallest + 8.0)))
 	return _cell_h_cache
 
@@ -950,9 +951,32 @@ func _cell_px(text: String, width: float) -> int:
 ## Where an action's text sits: a cast carries its ability icon at x 4..20, so its text starts right of it and wraps narrower.
 const ICON_TEXT_X := 22.0
 func _action_text_box(action: Dictionary) -> Vector2:
-	if str(action.get("type", "")) == "member_ability" and str(action.get("ability", "")) != "":
+	if _icon_head(action) > 0.0:
+		return Vector2(2.0, CELL_WIDTH - 4.0)
+	if _has_icon(action):
 		return Vector2(ICON_TEXT_X, CELL_WIDTH - ICON_TEXT_X - 6.0)
 	return Vector2(6.0, CELL_WIDTH - 12.0)
+
+
+## A name with a word too wide to stand beside its icon ("Praesidium", 102 px in 82) but not too wide for the cell: the icon goes above it.
+const ICON_HEAD := 20.0
+func _icon_head(action: Dictionary) -> float:
+	var fnt: Font = get_theme_font("font", "Label")
+	if fnt == null or not _has_icon(action):
+		return 0.0
+	var widest := 0.0
+	for word in _format_action(action).replace("\n", " ").split(" ", false):
+		widest = maxf(widest, fnt.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, mini(CELL_FONT, TextScale.scaled(CELL_FONT))).x)
+	return ICON_HEAD if widest > CELL_WIDTH - ICON_TEXT_X - 6.0 and widest <= CELL_WIDTH - 4.0 else 0.0
+
+
+func _has_icon(action: Dictionary) -> bool:
+	return str(action.get("type", "")) == "member_ability" and str(action.get("ability", "")) != ""
+
+
+func _seat_icon(icon: TextureRect, action: Dictionary) -> void:
+	if icon != null and _icon_head(action) > 0.0:
+		icon.position = Vector2((CELL_WIDTH - icon.size.x) * 0.5, 4.0)
 
 
 func _row_stride() -> int:

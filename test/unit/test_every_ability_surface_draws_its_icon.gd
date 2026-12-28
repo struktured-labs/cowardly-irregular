@@ -224,6 +224,7 @@ func test_no_cell_text_starts_under_its_icon() -> void:
 	}
 	var overlaps: Array = []
 	var judged := 0
+	var stacked := 0
 	for where in makers:
 		for id in _ability_ids():
 			var cell: Control = makers[where].call(id)
@@ -248,7 +249,10 @@ func test_no_cell_text_starts_under_its_icon() -> void:
 				tw = minf(tw, label.size.x)
 			var start := label.position.x + (label.size.x - tw) / 2.0
 			judged += 1
-			if start < icon.position.x + icon.size.x:
+			var above := icon.position.y + icon.size.y <= label.position.y  # a name too long to stand beside its icon goes under it (.943)
+			stacked += 1 if above else 0
+			if not above and start < icon.position.x + icon.size.x:
 				overlaps.append("%s %s '%s' starts at %.0f, icon ends %.0f" % [where, id, first, start, icon.position.x + icon.size.x])
 	assert_gt(judged, 700, "CONTROL: every ability was measured on all three surfaces (%d)" % judged)
 	assert_eq(overlaps, [], "%d cell(s) start their text under the icon: %s" % [overlaps.size(), str(overlaps.slice(0, 6))])
+	assert_between(stacked, 1, judged / 3, "CONTROL: some long names stand under their icon, most cells keep it beside the text (%d of %d)" % [stacked, judged])

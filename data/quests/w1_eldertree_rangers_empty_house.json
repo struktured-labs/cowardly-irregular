@@ -103,7 +103,7 @@
     },
     {
       "step": 3,
-      "description": "Enter the forest. Find what is hunting there.",
+      "description": "Search the trees just south of Elder Vesper. Find what is hunting there.",
       "type": "custom",
       "required_flag": "quest_w1_eldertree_rangers_house_searched",
       "flag_on_complete": "w1_tempo_defeated"

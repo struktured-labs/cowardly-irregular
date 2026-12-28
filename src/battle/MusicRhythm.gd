@@ -157,14 +157,15 @@ static func judge(stem: String, position_s: float, pitch_scale: float = 1.0, len
 	return {"kind": "", "bonus": 0.0, "miss_ms": beat_d / pitch}
 
 
-## The judgement right now, from the live (or injected) clock. {} kind when off.
+## The judgement right now, from the live (or injected) clock. {} kind when off. The player answers what they HEAR, so late speakers
+## (Settings, Sound Delay) are taken off here and only here: a Muse's entrance and her solo's lift are the game's own, on one clock.
 static func judge_now(autobattle: bool = false) -> Dictionary:
 	if not is_enabled(autobattle):
 		return {"kind": "", "bonus": 0.0, "miss_ms": INF}
 	var c := clock()
 	if c.is_empty():
 		return {"kind": "", "bonus": 0.0, "miss_ms": INF}
-	return judge(str(c.get("stem", "")), float(c.get("position_s", -1.0)), float(c.get("pitch_scale", 1.0)), float(c.get("length_s", 0.0)), float(c.get("correction_s", 0.0)))
+	return judge(str(c.get("stem", "")), float(c.get("position_s", -1.0)), float(c.get("pitch_scale", 1.0)), float(c.get("length_s", 0.0)), float(c.get("correction_s", 0.0)) - GameState.sound_delay_ms / 1000.0)
 
 
 ## The audible bed as the player hears it now, {stem, position_s, pitch_scale} with the latency taken off, or {} when there is nothing to hear.

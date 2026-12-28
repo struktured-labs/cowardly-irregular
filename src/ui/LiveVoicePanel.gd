@@ -26,7 +26,7 @@ const BUTTON_FONT := 14
 const HEADER_TEXT := "LIVE VOICE"
 const BLURB_TEXT := "A local speech server voices lines the game writes. Off: you hear the shipped recordings."
 ## The longest line _status_label ever shows, so the panel reserves room for it.
-const LONGEST_STATUS := "No LLM backend reachable — Compose needs one (Settings → Configure BYOK, or local Ollama). The rule grid and presets work fine without it."
+const LONGEST_STATUS := "No LLM backend reachable — Compose needs one (Settings → Set Up Your AI Server, or local Ollama). The rule grid and presets work fine without it."
 const CONNECT_WAIT_SEC := 3.0
 const TEST_TIMEOUT_SEC := 12.0
 const SAMPLE_FALLBACK := "This is how I sound when the game speaks for me."

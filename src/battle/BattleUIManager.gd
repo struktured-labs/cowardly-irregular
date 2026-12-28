@@ -1146,6 +1146,24 @@ func enemy_list_cap() -> float:
 	return maxf(first_name, card_top - _scene.LOG_PANEL_GAP - log_need - panel.offset_top - chrome)
 
 
+## The list ends under the last whole line that fits: at 200% it stopped halfway through the second foe's "Healthy".
+func _whole_lines_within(room: float) -> float:
+	var best := 0.0
+	for box in _enemy_status_boxes:
+		if not is_instance_valid(box):
+			continue
+		for part in ["Name", "AP"]:
+			var label := box.get_node_or_null(part) as RichTextLabel
+			if label == null or label.get_line_count() < 1:
+				continue
+			var line: float = label.size.y / label.get_line_count()
+			for i in label.get_line_count():
+				var end: float = box.position.y + label.position.y + line * (i + 1)
+				if end <= room + 0.5:
+					best = maxf(best, end)
+	return best if best > 0.0 else room
+
+
 func _fit_enemy_scroll() -> void:
 	var scroll := _enemy_scroll()
 	if scroll == null:
@@ -1153,7 +1171,10 @@ func _fit_enemy_scroll() -> void:
 	var list := scroll.get_node_or_null("EnemyList") as Control
 	if list == null:
 		return
-	var want: float = minf(list.get_combined_minimum_size().y, enemy_list_cap())
+	var tall: float = list.get_combined_minimum_size().y
+	var want: float = minf(tall, enemy_list_cap())
+	if want < tall:
+		want = _whole_lines_within(want)
 	if not is_equal_approx(scroll.custom_minimum_size.y, want):
 		scroll.custom_minimum_size.y = want
 
@@ -1300,7 +1321,25 @@ func _update_enemy_member_status(idx: int, enemy: Combatant) -> void:
 		# One line per enemy, not two: a five-enemy roster ran the panel into the TURN ORDER card. The HP node keeps its text.
 		hp_label.visible = false
 		if ap_label and ap_label is RichTextLabel:
-			ap_label.text = hp_label.text if is_dead else ap_label.text + ("\n" if goal != "" else " · ") + hp_label.text  # a goal gets its own line: "Hold out" and "0/7" were split
+			var sep := "\n" if goal != "" else " · "
+			if not is_dead and goal == "" and _enemy_line_is_tight(ap_label, enemy.current_ap, hp_label.get_parsed_text().get_slice(" · ", 0)):
+				ap_label.text = ap_label.text.replace("]AP: ", "]")
+				sep = " "
+			ap_label.text = hp_label.text if is_dead else ap_label.text + sep + hp_label.text  # a goal gets its own line: "Hold out" and "0/7" were split
+
+
+## At 150% "AP: +0 · Healthy" took two lines, so a second foe's "Healthy" was cut in half under the panel's edge. True when
+## that line does not fit but "+0 Healthy" does; the number keeps its AP colour.
+func _enemy_line_is_tight(label: RichTextLabel, ap: int, state: String) -> bool:
+	var font := label.get_theme_font("normal_font")
+	var px := label.get_theme_font_size("normal_font_size")
+	## Before its first layout the label has no width; the panel does, less its padding.
+	var panel := _scene.get_node_or_null("UI/EnemyStatusPanel") as Control
+	var room: float = label.size.x if label.size.x >= 40.0 else (panel.size.x - 20.0 if panel != null else 0.0)
+	if font == null or room <= 0.0:
+		return false
+	var wide := func(t: String) -> float: return font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	return wide.call("AP: %+d · %s" % [ap, state]) > room and wide.call("%+d %s" % [ap, state]) <= room
 
 
 ## Bestiary intel for a monster you've DEFEATED before: " · Weak: Fire ·
