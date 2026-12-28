@@ -96,14 +96,14 @@
   "objectives": [
     {
       "step": 1,
-      "description": "Sit for Madame Orrery's reading.",
+      "description": "Sit for Madame Orrery's reading, at her wagon east of Harmonia.",
       "type": "talk",
       "target_npc": "madame_orrery_w1",
       "flag_on_complete": "quest_world1_fools_spread_reading_received"
     },
     {
       "step": 2,
-      "description": "Find the man who knows too much and says it wrong.",
+      "description": "In Harmonia, find the man who knows too much and says it wrong.",
       "type": "talk",
       "target_npc": "phil_the_lost",
       "required_flag": "quest_world1_fools_spread_reading_received",
@@ -111,7 +111,7 @@
     },
     {
       "step": 3,
-      "description": "Return the folded paper to Madame Orrery.",
+      "description": "Return the folded paper to Madame Orrery, at her wagon east of Harmonia.",
       "type": "talk",
       "target_npc": "madame_orrery_w1",
       "required_flag": "quest_world1_fools_spread_paper_obtained"
