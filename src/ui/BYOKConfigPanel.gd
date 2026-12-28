@@ -149,7 +149,7 @@ func _build_ui() -> void:
 	add_child(panel_bg)
 
 	var header := Label.new()
-	header.text = "CUSTOM LLM BACKEND / BYOK"
+	header.text = "YOUR AI SERVER"
 	var header_px: int = TextScale.scaled(HEADER_FONT)
 	header.add_theme_font_size_override("font_size", header_px)
 	header.add_theme_color_override("font_color", HEADER_COLOR)
@@ -338,7 +338,7 @@ func _content_h(panel_w: float) -> float:
 	var form_w: float = panel_w - 48
 	var row_h: float = maxf(float(TextScale.scaled(LABEL_FONT)) + LINE_PAD + 6.0, CONTROL_MIN_H) + ROW_GAP
 	row_h = maxf(row_h, _text_h("Custom model", _label_col_w(), TextScale.scaled(LABEL_FONT)) + ROW_GAP)
-	return 16.0 + _text_h("CUSTOM LLM BACKEND / BYOK", inner, TextScale.scaled(HEADER_FONT)) \
+	return 16.0 + _text_h("YOUR AI SERVER", inner, TextScale.scaled(HEADER_FONT)) \
 			+ ROW_GAP + _text_h("Key is stored on this device only. Never sent to my server. Never logged.", inner, TextScale.scaled(NOTE_FONT)) \
 			+ SECTION_GAP + 6.0 * row_h \
 			+ _text_h("Logs use the masked form abcd…WXYZ, never the raw value.", form_w, TextScale.scaled(NOTE_FONT)) \
@@ -543,14 +543,14 @@ func _on_save_pressed() -> void:
 	var problem: String = _config_problem(cfg)
 	if Toast:
 		if problem != "" and not bool(GameState.llm_custom_backend_enabled):
-			Toast.show(self, "BYOK INCOMPLETE — %s" % problem, STATUS_FAIL_COLOR)
+			Toast.show(self, "AI SERVER INCOMPLETE — %s" % problem, STATUS_FAIL_COLOR)
 		elif problem != "":
-			Toast.show(self, "BYOK saved and ON — but %s" % problem, Toast.WARNING_COLOR)
+			Toast.show(self, "AI server saved and ON — but %s" % problem, Toast.WARNING_COLOR)
 		else:
 			var masked: String = ""
 			if GameState.has_method("get_llm_custom_api_key_masked"):
 				masked = GameState.get_llm_custom_api_key_masked()
-			Toast.show(self, "BYOK saved and ON (key=%s)" % (masked if masked != "" else "<empty>"),
+			Toast.show(self, "AI server saved and ON (key=%s)" % (masked if masked != "" else "<empty>"),
 				Toast.SUCCESS_COLOR)
 	closed.emit()
 	queue_free()
@@ -650,9 +650,9 @@ func _typed_config() -> Dictionary:
 ## The toggle is not a problem: Test probes the typed fields, and since .547 the toggle waits for a saved endpoint, so refusing on it was a dead end.
 func _config_problem(cfg: Dictionary) -> String:
 	if str(cfg.get("base_url", "")) == "":
-		return "Base URL is empty. BYOK stays OFF and the game falls back to local Ollama."
+		return "Base URL is empty. Your AI server stays OFF and the game falls back to local Ollama."
 	if str(cfg.get("model", "")) == "":
-		return "Model is empty. BYOK stays OFF and the game falls back to local Ollama."
+		return "Model is empty. Your AI server stays OFF and the game falls back to local Ollama."
 	if str(cfg.get("api_format", "")) == "openai" and str(cfg.get("api_key", "")) == "":
 		return "OpenAI-compatible format with no API key — the endpoint will reject this."
 	return ""

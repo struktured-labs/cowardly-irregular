@@ -888,15 +888,16 @@ func _create_action_cell(row_idx: int, act_idx: int, action: Dictionary, count: 
 	else:
 		label.text = action_text
 	var box := _action_text_box(action)
-	label.position = Vector2(box.x, 2)
+	var head := _icon_head(action)
+	label.position = Vector2(box.x, 2.0 + head)
 	label.add_theme_font_size_override("font_size", _cell_px(label.text, box.y))
 	label.add_theme_color_override("font_color", style.text)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.size = Vector2(box.y, _cell_h() - 4)
+	label.size = Vector2(box.y, _cell_h() - 4.0 - head)
 	cell.add_child(label)
 	if action.get("type", "") == "ability" and str(action.get("id", "")) != "":
-		AbilityIcons.attach_to_cell(cell, str(action.get("id", "")))
+		_seat_icon(AbilityIcons.attach_to_cell(cell, str(action.get("id", ""))), action)
 
 	# Cycle badge if count > 1
 	if count > 1:
@@ -942,15 +943,16 @@ func _create_collapsed_action_cell(row_idx: int, first_action: Dictionary, total
 		type_text = AbilityIcons.name_of(str(first_action.get("id", "Ability")))
 	label.text = "%s... ×%d" % [type_text, total_count]
 	var box := _action_text_box(first_action)
-	label.position = Vector2(box.x, 4)
+	var head := _icon_head(first_action)
+	label.position = Vector2(box.x, 4.0 + head)
 	label.add_theme_font_size_override("font_size", _cell_px(label.text, box.y))
 	label.add_theme_color_override("font_color", style.text)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.size = Vector2(box.y, _cell_h() - 8)
+	label.size = Vector2(box.y, _cell_h() - 8.0 - head)
 	cell.add_child(label)
 	if first_type == "ability" and str(first_action.get("id", "")) != "":
-		AbilityIcons.attach_to_cell(cell, str(first_action.get("id", "")))
+		_seat_icon(AbilityIcons.attach_to_cell(cell, str(first_action.get("id", ""))), first_action)
 
 	# Stack indicator badge
 	var badge = Label.new()
@@ -1206,8 +1208,13 @@ func _create_and_connector() -> Control:
 
 	var label = Label.new()
 	label.text = "AND"
-	label.position = Vector2(6, 10)
-	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	## The gap between two conditions is fixed, so the word takes the largest size it holds and stands in its middle: at 200% the next cell cut it to "AN".
+	var px: int = _cell_px(label.text, CONNECTOR_WIDTH - 4.0)
+	var tag := get_theme_font("font", "Label").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px)
+	label.add_theme_font_size_override("font_size", px)
+	bg.size = Vector2(maxf(32.0, tag.x + 2.0), maxf(20.0, tag.y))
+	bg.position.x = (CONNECTOR_WIDTH - bg.size.x) * 0.5
+	label.position = Vector2((CONNECTOR_WIDTH - tag.x) * 0.5, bg.position.y + (bg.size.y - tag.y) * 0.5)
 	label.add_theme_color_override("font_color", style.get("text", CONNECTOR_COLOR))
 	container.add_child(label)
 	return container
@@ -1413,9 +1420,32 @@ const CELL_TEXT_BREAK := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUN
 ## began UNDER the icon once the label stopped clamping wider than its cell (test_every_ability_surface_draws_its_icon).
 const ICON_TEXT_X := 22.0
 func _action_text_box(action: Dictionary) -> Vector2:
-	if str(action.get("type", "")) == "ability" and str(action.get("id", "")) != "":
+	if _icon_head(action) > 0.0:
+		return Vector2(2.0, CELL_WIDTH - 4.0)
+	if _has_icon(action):
 		return Vector2(ICON_TEXT_X, CELL_WIDTH - ICON_TEXT_X - 6.0)
 	return Vector2(6.0, CELL_WIDTH - 12.0)
+
+
+## A name with a word too wide to stand beside its icon ("Praesidium", 102 px in 82) but not too wide for the cell: the icon goes above it.
+const ICON_HEAD := 20.0
+func _icon_head(action: Dictionary) -> float:
+	var fnt: Font = get_theme_font("font", "Label")
+	if fnt == null or not _has_icon(action):
+		return 0.0
+	var widest := 0.0
+	for word in _format_action(action).replace("\n", " ").split(" ", false):
+		widest = maxf(widest, fnt.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, mini(14, TextScale.scaled(14))).x)
+	return ICON_HEAD if widest > CELL_WIDTH - ICON_TEXT_X - 6.0 and widest <= CELL_WIDTH - 4.0 else 0.0
+
+
+func _has_icon(action: Dictionary) -> bool:
+	return str(action.get("type", "")) == "ability" and str(action.get("id", "")) != ""
+
+
+func _seat_icon(icon: TextureRect, action: Dictionary) -> void:
+	if icon != null and _icon_head(action) > 0.0:
+		icon.position = Vector2((CELL_WIDTH - icon.size.x) * 0.5, 4.0)
 
 
 func _cell_h() -> int:
@@ -1433,7 +1463,7 @@ func _cell_h() -> int:
 			for act in r.get("actions", []):
 				var box_w: float = _action_text_box(act as Dictionary).y   # an ability's text is narrower: it sits right of its icon
 				tallest = maxf(tallest, fnt.get_multiline_string_size(_format_action(act),
-					HORIZONTAL_ALIGNMENT_CENTER, box_w, _cell_px(_format_action(act), box_w), -1, CELL_TEXT_BREAK).y)
+					HORIZONTAL_ALIGNMENT_CENTER, box_w, _cell_px(_format_action(act), box_w), -1, CELL_TEXT_BREAK).y + _icon_head(act as Dictionary))
 	_cell_h_cache = int(ceil(maxf(float(CELL_HEIGHT), tallest + 8.0)))
 	return _cell_h_cache
 
