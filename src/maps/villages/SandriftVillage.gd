@@ -370,9 +370,15 @@ func _setup_npcs() -> void:
 	npcs.add_child(kit)
 
 	# Caravan Master Kes — water_on_the_road giver, east edge of the bazaar.
-	var kes = _create_npc("Caravan Master Kes", "traveler", Vector2(22 * TILE_SIZE,5 * TILE_SIZE), [
+	# Before the cave there is no trouble yet: whoever it is about has not come, and the quest is not offered.
+	var _kes_before := [
+		"Forty barrels of water and a route. That's the whole trade.",
+		"We rest here a night, then out by the south gate at dawn. Same as every month.",
+		"The desert will argue with you. The road never has.",
+	]
+	var kes = _create_npc("Caravan Master Kes", "traveler", Vector2(22 * TILE_SIZE,5 * TILE_SIZE), _kes_before if not _after_cave_done else [
 		"Nine days camped at the edge of a town I was supposed to pass through.",
-		"There's a man on the road east in gold armor. He won't move.",
+		"There's a man in gold armor by the south gate. He won't move.",
 		"He doesn't want a toll. He wants PROOF. Of legitimate business.",
 		"I have forty barrels of water and a route. What proof is that?",
 	])

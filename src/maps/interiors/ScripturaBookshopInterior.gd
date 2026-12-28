@@ -981,7 +981,7 @@ func _create_old_regular(NPCScript) -> void:
 	regular.npc_type = "elder"
 	regular.position = Vector2(4 * TILE_SIZE, 9 * TILE_SIZE)
 	regular.dialogue_lines = [
-		"Same chair, same corner, forty years running. Aldrin's father used to shoo me out at closing. Aldrin just leaves the door unlocked.",
+		"Same chair, same corner, forty years running. The last owner used to shoo me out at closing. Aldrin just leaves the door unlocked.",
 		"I've read everything in this shop twice over. Still come back. It was never really about the books.",
 		"*nodding off by the stove* ...five more pages...",
 		"This city keeps a record of everything except the things worth remembering. This shop's the opposite. Suits me fine.",

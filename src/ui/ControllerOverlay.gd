@@ -185,7 +185,14 @@ func _rebuild_context() -> void:
 		queue_redraw()
 
 
+## A picture of a gamepad with L and R helps nobody who holds a TV remote; the console's own line names its keys (first remote run, 2026-12-28).
+static func draws_a_pad() -> bool:
+	return not KeyLabel.remote_only()
+
+
 func _draw() -> void:
+	if not draws_a_pad():
+		return
 	var dy := Vector2(0, chrome_shift())
 	var bg_rect = Rect2(Vector2.ZERO, pad_size())
 	draw_rect(bg_rect, BG_COLOR)

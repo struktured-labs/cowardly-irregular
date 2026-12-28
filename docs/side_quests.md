@@ -537,7 +537,7 @@ World 1 side quests play the genre straight. They feel like classic JRPG optiona
 
 **Trigger:** Harmonia Village, at the start of the game. A woman named Rowan is sitting near the village well with a letter she can't finish writing. She mentions it only if the player interacts with her specifically.
 
-**Description:** Rowan's brother Aldrin went to Scriptura six months ago and stopped writing. She wants word of him but can't leave the village. She asks if, should the party reach the capital, they might look for him.
+**Description:** Rowan's brother Aldrin went to Scriptura years ago, and stopped writing six months back. She wants word of him but can't leave the village. She asks if, should the party reach the capital, they might look for him.
 
 **Steps:**
 1. Accept Rowan's request. She gives the party a family signet ring so Aldrin will know they're trustworthy.

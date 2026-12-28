@@ -727,6 +727,27 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 			_setup_transition_collision(boss_area, Vector2(TILE_SIZE * 2, TILE_SIZE * 2))
 			transitions.add_child(boss_area)
 			DebugLogOverlay.log("[%s] Boss trigger at %s" % [cave_name, boss_area.position])
+		elif boss_defeated and total_floors > 1:
+			var way_out := way_out_beside_the_stair(floor_layouts[floor_num], spawn_points, _sign_taken, TILE_SIZE, overworld_exit_map, overworld_exit_spawn)
+			_setup_transition_collision(way_out, InteractGeometry.STAIRS_BOX)
+			way_out.transition_triggered.connect(_on_transition_triggered)
+			transitions.add_child(way_out)
+
+
+## With the boss gone nothing below is left to do, so a gate to the front door stands near the boss floor's stair. It is pressed, never
+## walked into, and it keeps off the boss's own cell, where the victory scenes play.
+static func way_out_beside_the_stair(rows: Array, spawns: Dictionary, taken: Dictionary, tile: int, map: String, spawn: String) -> AreaTransition:
+	var kept := taken.duplicate()
+	kept.merge(Signpost.trigger_halo(spawns, tile, Signpost.TOUCH_SPAWNS))
+	var near: Vector2 = spawns.get("stairs_down", spawns["default"])
+	var gate: AreaTransition = AreaTransitionScript.new()
+	gate.name = "WayOut"
+	gate.require_interaction = true
+	gate.indicator_text = "Way out"
+	gate.position = Signpost.floor_spot(rows, Vector2i(near / tile) + Vector2i(3, 0), tile, kept)
+	gate.target_map = map
+	gate.target_spawn = spawn
+	return gate
 
 
 func _add_stair_visuals() -> void:

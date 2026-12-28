@@ -81,6 +81,7 @@ const LEAVE_TEXT := "Leave"
 
 
 func _ready() -> void:
+	add_to_group(Mode7Prompt.ACTION_GROUP)
 	_leaves_a_room = _is_inside_a_room()
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
@@ -296,6 +297,11 @@ func _drive_screen_prompt() -> void:
 	_indicator_label.visible = showing
 	if showing:
 		Mode7Prompt.place(_indicator_label, get_viewport_rect().size, Mode7Prompt.ROW_ACTION)
+	Mode7Prompt.share_action_row(self, _indicator_label, true)
+
+
+func _action_row_label() -> CanvasItem:
+	return _indicator_label
 
 
 ## Pinned over sprites, the label is drawn ACROSS a player standing in the doorway; lift it clear of their head, measured off their own sprite.
@@ -328,6 +334,7 @@ func _player_sprite_rect_local() -> Rect2:
 
 ## A scene can drop out of Mode 7 under a live transition; put the label back where flat maps expect it.
 func _return_prompt_to_the_world() -> void:
+	Mode7Prompt.share_action_row(self, _indicator_label, false)
 	Mode7Prompt.drop(self, _prompt_layer, _indicator_label, FLAT_OFFSET, FLAT_FONT)
 	## `drop` restores the raw offset and zeroes the width, so the centring is redone or it holds
 	## only until the player's first trip through a Mode 7 map.
