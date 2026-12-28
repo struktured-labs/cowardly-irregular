@@ -29457,7 +29457,7 @@
     },
     "beat_pyrroth_magma_tell": {
       "file": "assets/audio/sfx/beat_pyrroth_magma_tell.ogg",
-      "prompt": "One beat of Pyrroth's signature kit (main 29781, battle 29770), fired by a phase's \"sfx\" key in battle time. Magma Eruption's TELEGRAPH turn: a floor rumble that swells and never resolves, so the turn reads as a warning (brace/Defer). Also the intro's floor-glow beat (cutscenes 29788). numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "prompt": "One beat of Pyrroth's signature kit (main 29781, battle 29770), fired by a phase's \"sfx\" key in battle time. Magma Eruption's TELEGRAPH turn: a floor rumble under rock splitting faster and faster, that swells and never resolves, so the turn reads as a warning (brace/Defer). Also the intro's floor-glow beat (cutscenes 29788). numpy synthesis, deterministic per seed; not heard by struktured yet. 2026-12-28: the rock-crack layer added and 2 dB up; the rumble alone sat under 400 Hz and stood 7.6 dB over his music at its worst, the other dragons' gather 13.5 to 16.",
       "duration_seconds": 1.2,
       "source": "tools/gen_sequence_beats.py beat_pyrroth_magma_tell"
     },

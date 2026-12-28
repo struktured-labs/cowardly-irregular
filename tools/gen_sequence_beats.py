@@ -180,7 +180,10 @@ def beat_pyrroth_magma_tell(rng):
     groan = .5 * sweep(38, 52, 1.2) * grow
     bubbles = mix(*[at(.25 * hp(rng.standard_normal(N(.06)), 900) * env(N(.06), .002, 30), t0)
                     for t0 in rng.uniform(.3, 1.1, 7)])
-    return mix(rumble, groan, bubbles)
+    ## Rock splitting, thicker toward the end. The rumble alone sat under 400 Hz, in Pyrroth's own drums, and a TV hardly plays it.
+    cracks = mix(np.zeros(n), *[at(k * hp(lp(rng.standard_normal(N(.05)), 2600), 700) * env(N(.05), .001, 12), t0)
+                                for t0, k in zip(1.12 * np.sort(rng.uniform(0, 1, 26)) ** .6, np.linspace(.5, 1.5, 26))])
+    return mix(rumble, groan, bubbles, cracks)
 
 
 def beat_pyrroth_magma_impact(rng):
@@ -288,7 +291,7 @@ BEATS = {
     "beat_smoke_bomb_puff": (beat_smoke_bomb_puff, 37, -19.0),
     "beat_scan_lock": (beat_scan_lock, 41, -19.0),
     "beat_raise_halo": (beat_raise_halo, 43, REF_DB),
-    "beat_pyrroth_magma_tell": (beat_pyrroth_magma_tell, 47, REF_DB - 1.5),
+    "beat_pyrroth_magma_tell": (beat_pyrroth_magma_tell, 47, REF_DB + .5),
     "beat_pyrroth_magma_impact": (beat_pyrroth_magma_impact, 53, REF_DB + 2.0),
     "beat_pyrroth_brand_tell": (beat_pyrroth_brand_tell, 59, -18.0),
     "beat_pyrroth_inferno_impact": (beat_pyrroth_inferno_impact, 71, REF_DB + 2.3),
