@@ -6516,7 +6516,14 @@ func _maybe_cover_ally(attacker: Combatant, target: Combatant) -> Combatant:
 	_cover_mitigation = clampf(best_coverer._get_passive_meta_effect_sum("cover_damage_reduction"), 0.0, 0.75)
 	battle_log_message.emit("[color=cyan]%s covers %s![/color]" % [best_coverer.combatant_name, target.combatant_name])
 	print("[COVER_ALLY] %s intercepts the hit meant for %s" % [best_coverer.combatant_name, target.combatant_name])
+	_hear_the_step_in()
 	return best_coverer
+
+
+## A blow that lands on somebody else than it was aimed at says why, before it lands.
+func _hear_the_step_in() -> void:
+	if not turbo_mode:
+		SoundManager.play_sequence_beat("beat_steps_in")
 
 
 ## Diamond: the tank takes about one in three single blows meant for another hero. A hero who taunted this foe keeps it.
@@ -6524,6 +6531,8 @@ func _diamond_steps_in(attacker: Combatant, target: Combatant) -> Combatant:
 	if _find_taunter(attacker, player_party) == target:
 		return target
 	var taker = BattleFormation.who_takes(target, player_party, randf()) if BattleFormation.current == BattleFormation.DIAMOND else target
+	if taker != target:
+		_hear_the_step_in()
 	if taker != target and not _diamond_said:
 		_diamond_said = true
 		battle_log_message.emit("[color=cyan]Diamond holds: %s steps in front of %s.[/color]" % [taker.combatant_name, target.combatant_name])

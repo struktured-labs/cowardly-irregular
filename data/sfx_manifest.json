@@ -29481,6 +29481,12 @@
       "duration_seconds": 0.8,
       "source": "tools/gen_sequence_beats.py beat_boss_ward_rise"
     },
+    "beat_steps_in": {
+      "file": "assets/audio/sfx/beat_steps_in.ogg",
+      "prompt": "Somebody takes a blow meant for a friend (the cover passive, and the Diamond formation from .944): one quick boot, then plate and shield set, done before the hit lands. Every time, because the log names Diamond only once a fight. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 0.29,
+      "source": "tools/gen_sequence_beats.py beat_steps_in"
+    },
     "beat_prism_fire": {
       "file": "assets/audio/sfx/beat_prism_fire.ogg",
       "prompt": "A boss whose one weakness turns (Prismatic Construct, The Examiner) stopping on red: a low warm flare, after three clicks of its glass core. The Mage's duel is won by casting the color it shows. numpy synthesis, deterministic per seed; not heard by struktured yet.",
