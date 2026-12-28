@@ -13,6 +13,7 @@ var _saved: Dictionary = {}
 
 func before_each() -> void:
 	_saved = GameState.game_constants.duplicate(true)
+	_cave().free()  # stamps the map version, as the first way in does; without it the next cave clears its state, this file's included
 	for suffix in DragonCave.PUZZLE_STATE_SUFFIXES:
 		GameState.game_constants.erase("fire_dragon_cave" + suffix)
 		GameState.game_constants.erase("whispering_cave" + suffix)
