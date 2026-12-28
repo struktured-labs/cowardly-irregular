@@ -356,6 +356,7 @@ var _battle_low_water_pct: float = 100.0
 var _full_autobattle: bool = true          # False if any player turn was manual
 var _c3_nonbasic_used: bool = false        # Milo's thesis quest: any player ability/item this battle (execution-level, so advance-embedded use counts)
 var _c3_clutch_crit: bool = false          # Milo's thesis quest: a player landed a crit while under 10% HP this battle
+var _diamond_said: bool = false  # the formation's step-in is told once a fight
 var _cover_mitigation: float = 0.0         # set by _maybe_cover_ally when a hit is redirected, consumed at damage time
 var _autobattle_player_turns: int = 0      # Player turns handled by autobattle
 var _manual_player_turns: int = 0          # Player turns handled manually
@@ -712,6 +713,7 @@ func start_battle(players: Array[Combatant], enemies: Array[Combatant]) -> void:
 	_execution_phase_count = 0
 	_one_shot_achieved = false
 	_setup_turns_used = 0
+	_diamond_said = false
 	_all_enemies_initial_count = enemies.size()
 
 	## Tick 406: reset per-battle mimic tracking.
@@ -6473,7 +6475,7 @@ func _maybe_cover_ally(attacker: Combatant, target: Combatant) -> Combatant:
 			best_threshold = threshold
 			best_coverer = ally
 	if best_coverer == null:
-		return target
+		return _diamond_steps_in(attacker, target)
 	## A protector braces for a hit they chose to take, so the redirect is a net
 	## gain rather than a pure HP transfer. Data-driven: absent the meta_effect
 	## this is 0.0 and cover behaves exactly as before. Clamped because passive
@@ -6482,6 +6484,21 @@ func _maybe_cover_ally(attacker: Combatant, target: Combatant) -> Combatant:
 	battle_log_message.emit("[color=cyan]%s covers %s![/color]" % [best_coverer.combatant_name, target.combatant_name])
 	print("[COVER_ALLY] %s intercepts the hit meant for %s" % [best_coverer.combatant_name, target.combatant_name])
 	return best_coverer
+
+
+## Diamond: the tank takes about one in three single blows meant for another hero. A hero who taunted this foe keeps it.
+func _diamond_steps_in(attacker: Combatant, target: Combatant) -> Combatant:
+	if _find_taunter(attacker, player_party) == target:
+		return target
+	var taker = BattleFormation.who_takes(target, player_party, randf()) if BattleFormation.current == BattleFormation.DIAMOND else target
+	if taker != target and not _diamond_said:
+		_diamond_said = true
+		battle_log_message.emit("[color=cyan]Diamond holds: %s steps in front of %s.[/color]" % [taker.combatant_name, target.combatant_name])
+	return taker
+
+
+func _formation_share(attacker: Combatant, target: Combatant, party_wide: bool) -> float:
+	return BattleFormation.blow_share(party_wide) if attacker in enemy_party and target in player_party else 1.0
 
 
 ## Consumed once per covered hit. Cleared on read so a cover that never lands
@@ -6849,7 +6866,9 @@ func _land_attack_strike(attacker: Combatant, actual_target: Combatant, roll: Di
 		_trigger_monster_counter(actual_target, attacker)
 		return
 
+	actual_target.blow_share = _formation_share(attacker, actual_target, false)
 	var actual_damage = actual_target.take_damage(damage, false, defence_share)
+	actual_target.blow_share = 1.0
 	damage_dealt.emit(actual_target, actual_damage, is_crit, "", 1.0)
 	## Retaliation, not negation: the hit lands in full and then the armour bites back.
 	_retaliate_armor_thorns(attacker, actual_target, actual_damage)
@@ -7461,11 +7480,13 @@ func _execute_physical_ability(caster: Combatant, ability: Dictionary, targets: 
 		damage = _consume_cover_mitigation(damage)
 		var hits: int = max(1, int(ability.get("hits", 1)))
 		var actual_damage: int = 0
+		target.blow_share = _formation_share(caster, target, str(ability.get("target_type", "")) == "all_enemies")
 		for hit_idx in range(hits):
 			if not target.is_alive:
 				break  # don't keep hitting after a kill
 			var hit_damage: int = target.take_damage(damage, false)
 			actual_damage += hit_damage
+		target.blow_share = 1.0
 			damage_dealt.emit(target, hit_damage, is_crit, "", 1.0)
 
 			## Tick 421: permadeath enforcement for physical ability path —
@@ -7857,6 +7878,7 @@ func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Arr
 		## live while the grind looped it; struktured 2026-10-06: wire it. Each hit is its own take, popup
 		## and death check, as on the physical path; the total feeds drain, recoil and the log below.
 		var hits: int = max(1, int(ability.get("hits", 1)))
+		target.blow_share = _formation_share(caster, target, str(ability.get("target_type", "")) == "all_enemies")
 		for hit_idx in range(hits):
 			if not target.is_alive:
 				break
@@ -7872,6 +7894,7 @@ func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Arr
 				hit_damage = target.take_damage(damage, true)
 			actual_damage += hit_damage
 			damage_dealt.emit(target, hit_damage, false, element, elemental_mod)
+		target.blow_share = 1.0
 		if ignores_defense or ignores_resistance:
 			battle_log_message.emit("[color=magenta]✦ %s pierces through %s's defenses![/color]" % [caster.combatant_name, target.combatant_name])
 
