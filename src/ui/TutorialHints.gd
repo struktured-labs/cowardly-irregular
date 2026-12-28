@@ -47,6 +47,10 @@ const HINTS = {
 		"title": "Boss Fight",
 		"body": "Bosses have multiple phases. Watch for pattern changes and adapt your strategy. Masterites each have a unique fighting style — learn it.",
 	},
+	"on_the_beat": {
+		"title": "On the Beat",
+		"body": "That wasn't luck. Confirm an attack right on the music's beat and it is likelier to crit. The first beat of a bar, the Downbeat, pays the most, in songs that make it plain. Only physical attacks you choose by hand count, not spells and not Auto. A script can keep perfect time. It just can't feel it.",
+	},
 	"quest_log": {
 		"title": "Quest Log",
 		"body": "Lost? Open the menu ({field_menu}) and check Quest Log for your current objective. The minimap also shows a pulsing gold dot at your destination.",

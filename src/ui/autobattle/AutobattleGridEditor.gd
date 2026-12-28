@@ -669,7 +669,7 @@ func _refresh_grid() -> void:
 
 		# Draw OR connector between rows
 		if row_idx < rules.size() - 1:
-			_draw_or_connector(y_offset - ROW_SPACING / 2)
+			_draw_or_connector(y_offset - _row_gap() / 2.0)
 
 	# Update cursor position
 	_update_cursor()
@@ -742,6 +742,7 @@ func _draw_rule_row(row_idx: int, rule: Dictionary, y_offset: float) -> void:
 
 		# If this is defer, gray out remaining slots
 		if action.get("type") == "defer":
+			x_offset += CELL_PADDING
 			break
 
 		action_idx += count
@@ -1237,11 +1238,15 @@ func _draw_or_connector(y_pos: float) -> void:
 	bg.color = Color(0.5, 0.3, 0.1, 0.6)
 	bg.position = Vector2(4, y_pos - 10)
 	bg.size = Vector2(28, 20)
+	if TextScale.scaled(14) > 14:
+		var tag := _or_size()
+		bg.size = Vector2(maxf(28.0, tag.x + 8.0), maxf(20.0, tag.y))
+		bg.position.y = y_pos - bg.size.y * 0.5
 	_grid_container.add_child(bg)
 
 	var label = Label.new()
 	label.text = "OR"
-	label.position = Vector2(8, y_pos - 8)
+	label.position = Vector2(8, y_pos - 8) if TextScale.scaled(14) <= 14 else bg.position + Vector2(4, 0)
 	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", Color.ORANGE)
 	_grid_container.add_child(label)
@@ -1442,7 +1447,18 @@ func _cell_px(text: String, width: float) -> int:
 ## height makes two copies of one quantity a collision waiting to happen rather than a tidiness
 ## point -- the cursor reads row * stride while the rows are laid out by it.
 func _row_stride() -> int:
-	return _cell_h() + ROW_SPACING
+	return _cell_h() + _row_gap()
+
+
+## The gap between two rules holds the "OR" tag: at 200% the tag outgrew it and the next rule's cell cut it in half.
+func _row_gap() -> int:
+	if TextScale.scaled(14) <= 14:
+		return ROW_SPACING
+	return maxi(ROW_SPACING, int(ceil(_or_size().y)) + 4)
+
+
+func _or_size() -> Vector2:
+	return get_theme_font("font", "Label").get_string_size("OR", HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(14))
 
 
 ## The key legend's two lines wrap at the strip's width (wraps, never shrinks: at Text Size 2.0 the first line ran off

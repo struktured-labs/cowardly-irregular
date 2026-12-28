@@ -423,15 +423,16 @@ func taunt_for_intent(boss_id: String, intent_id: String) -> String:
 ## existing deterministic pick_intent() so the boss still acts. The LLM
 ## is never load-bearing; it's strictly an override layer.
 ##
-## Returns { intent_id, taunt_line, reason }. `reason` is empty in the
+## Returns { intent_id, taunt_line, reason, from_model }. `from_model` is false on every fallback: the
+## intent_id is then a NEW random roll, not the plan the boss already holds. `reason` is empty in the
 ## fallback path. `taunt_line` may also be empty if the boss has no
 ## authored taunts for the intent that was picked. `reason` reaches no
-## consumer today — BattleManager reads intent_id and taunt_line only.
+## consumer today — BattleManager reads the other three.
 ##
 ## MUST be awaited.
 func pick_intent_async(ctx: BossIntentContext, opts: Dictionary = {}) -> Dictionary:
 	if ctx == null:
-		return {"intent_id": "", "taunt_line": "", "reason": ""}
+		return {"intent_id": "", "taunt_line": "", "reason": "", "from_model": false}
 
 	# Deterministic baseline — used as the fallback at the bottom AND as
 	# the immediate return when LLM isn't available. Computing it upfront
@@ -442,6 +443,7 @@ func pick_intent_async(ctx: BossIntentContext, opts: Dictionary = {}) -> Diction
 		"intent_id":  str(det.get("intent_id", "")),
 		"taunt_line": str(det.get("taunt_line", "")),
 		"reason":     "",
+		"from_model": false,
 	}
 
 	var llm = get_node_or_null("/root/LLMService")
@@ -487,6 +489,7 @@ func pick_intent_async(ctx: BossIntentContext, opts: Dictionary = {}) -> Diction
 		"intent_id":  chosen_id,
 		"taunt_line": final_taunt,
 		"reason":     str(validated.get("reason", "")),
+		"from_model": true,
 	}
 
 
