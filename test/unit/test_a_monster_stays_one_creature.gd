@@ -156,10 +156,10 @@ const EYE_REVIEWED := {
 	"permadeath_reaper/hit": "b6f3c6fd08fe7e442385508d4a680ba24ef9ef0332e97d370148857689fc70c8",
 	"permadeath_reaper/dead": "d25c26ca951f3358716500db196026e87dd5c04be145df880f8a9925c7bdb5c0",
 	## cowir-sprites 2026-11-20: mushroom redrawn; its body is tan with purple outlines, which is what the strips draw.
-	"mushroom/idle": "bccee4bd83893643382ec2b17e9fb34582135cc9bfa462a09b7b62a2184eea9a",
-	"mushroom/attack": "9d3bdf07d50a2f15e20cb6d4b5d35fa9f8c53183fb9683dccc99e6d1438485ae",
-	"mushroom/hit": "c9780b82b0e8f9e98d35a5e6e129fcea588d83de72c6c73078d5ab70b9ada5ab",
-	"mushroom/dead": "65d35c0871e0679c720b129ed3e9fce93456369061faa5e32bebd49b93ef296b",
+	"mushroom/idle": "99a30c2fc977ba7b2d55a05d1f81a3725c2086495b07c3449211ac1831f5beef",
+	"mushroom/attack": "d1e4442a25063d2d4579cf30ff7f9d29ceb07095c9284c474e2ea59a56a03d47",
+	"mushroom/hit": "6be815e5308be65a43fa12cf56f49335f8c6ee4b5230e40e3b53686d67662203",
+	"mushroom/dead": "691508143eb8d84a10accead3872b1c89344c2e2d23ad7b666b637f73063cf33",
 	## cowir-sprites 2026-11-20: cog_swarm redrawn; told the haze above it is smoke, so no strip grows a smokestack.
 	"cog_swarm/idle": "4b0382bc45f90d46728961a3a2ee8690d6b661f2d721180659c8978b2560677c",
 	"cog_swarm/attack": "089c8d05e7d9b76bad8752cd471857aa839eff0a223dedb321dc9308f88acf21",
