@@ -15,7 +15,7 @@
     "blood_wolf_alpha": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "cc56e1aabf3a0f0454f3ad46ec1c63d265b8b9c6ff0e2e95d5cb63b7868c1bb6",
+      "battle_sha256": "d2f3db9876af6932eae202c0036eff6ffd3981635105d56c145bbacf9f73dd9e",
       "drawn_facing": "left"
     },
     "bone_warden": {
@@ -63,7 +63,7 @@
     "corrupted_sprite": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "f13fb6def09000aa3b3fbf9b5686c4b99f42a659f398266058d625a6b2804d8b",
+      "battle_sha256": "42d1f9883eb7bce1de51853eb66c9add00eb1e8701efcf1523b38a87916b8a13",
       "drawn_facing": "right"
     },
     "cranky_lady": {
@@ -75,7 +75,7 @@
     "crystal_golem": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "c3da4ee6ce120bdfc551b1cebdb401b3169b0da78a66ca53e65871f31a3f9c25",
+      "battle_sha256": "14f07bc98e99ad056e96894e36caf854aa419ef88cd1a939b9efc34265e51548",
       "drawn_facing": "front"
     },
     "cursed_armor": {
@@ -93,19 +93,19 @@
     "diseased_rat": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "e2d21b28198c391828652c7a1aa46acba41e9ab59907518b79538fa395862497",
+      "battle_sha256": "318c78ab4d6e9321f7dc4896aebdff96ac74ff0e06031cb38c29ccf80d129370",
       "drawn_facing": "right"
     },
     "elder_mushroom": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "de72253b68933398a688aadef0d1225815dcdcfedf0fe1265903b93e4f89bf45",
+      "battle_sha256": "1dc0eae30c9a35bbc1b9ab7abaac5b83e53ff99d781773dedb2afd41f2bef4ab",
       "drawn_facing": "right"
     },
     "elemental": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "abe77fc9aab920b859a93f51c5485d1f6027bc4d42afaae55a81c503fde58e82",
+      "battle_sha256": "65ad06777656ca7b19ecb0074460644863d7b949e3ff331f09455540a92621d0",
       "drawn_facing": "right"
     },
     "empty_set": {
@@ -129,31 +129,31 @@
     "fungoid": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "d3944166de5ff43b65a40c55f2a4ea51f5a1be46546e74ac50d6822084bfb980",
+      "battle_sha256": "530583f54287c78e9c083b97d8648a7f508ed5f86b18862e216f8c89c8bed702",
       "drawn_facing": "left"
     },
     "giant_bat": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "5fc1ae3f234502ae31da9528a93a1ee02822da86abafedceda7a3d036f795262",
+      "battle_sha256": "05eb0fe7bf0128f0b8ae2ca23f664c68e9de5ca2300e4f4ee9a91ef27ea65955",
       "drawn_facing": "left"
     },
     "glitch_entity": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "760952f40c0619254135155647558579490820a3dbcc0cf6a66f46924820c57b",
+      "battle_sha256": "083c8f81918fd458ecaa39e7f1fead7a15a01df6f124462fa9a3e7ff0fa04471",
       "drawn_facing": "right"
     },
     "ice_wolf": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "7fd597ab9a194fc92a116b6e376735301d23a69a8bf6682f924a090c6357856d",
+      "battle_sha256": "edbeab63a04c323ed2834a3f3f3d46050ab321136261b2fbaf0fbf19355ab29a",
       "drawn_facing": "right"
     },
     "ironback_beetle": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "57356cef756cff585f6805b77266904ca4a9bde35ff394ddcdcce950673736b8",
+      "battle_sha256": "b76e9eb69fb14b2811cd51b8944fc7f5bc91de919a2cbac64e79c18cf38023d0",
       "drawn_facing": "left"
     },
     "masterite_arbiter_abstract": {
@@ -285,7 +285,7 @@
     "masterite_warden_medieval": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "46aadb4d99d28e42cf0ef23e91461a8f6b98cbee30bd4e4fbc835d01d4e08da6",
+      "battle_sha256": "1f66e5f9a84e18b216f488270398073086bbda7cdf3f1cf22213fdffeacc749c",
       "drawn_facing": "right"
     },
     "masterite_warden_steampunk": {
@@ -429,7 +429,7 @@
     "treasure_mimic": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "4f587de3e0c8792ba743a00828a8cc59a624b0d5416aec5e159a426f19d3b51d",
+      "battle_sha256": "46f3770a5bb320912d8043acb435984df165d7bb5656c2d66df61303a42d643d",
       "drawn_facing": "right"
     },
     "unassuming_dog": {
@@ -441,7 +441,7 @@
     "viper": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "c9aefc83d28372513f230fb75e113ce99fbf43d0e10b1372aa27c56a7ab64607",
+      "battle_sha256": "890db37432939f60fce285c321017385b9099d2ec2cf3ba9ab598f6e1b329995",
       "drawn_facing": "left"
     }
   }
