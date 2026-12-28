@@ -1216,7 +1216,9 @@ func _place_dungeon_signposts(floor_num: int) -> void:
 
 	if spawn_points.has("stairs_up"):
 		var up_sign = Signpost.new()
-		if floor_num == total_floors - 1:
+		if floor_num == total_floors - 1 and boss_defeated:
+			up_sign.sign_text = "▲ Floor %d · way out" % (floor_num + 1)  # the boss is gone; up there stands the gate to the front door
+		elif floor_num == total_floors - 1:
 			up_sign.sign_text = "▲ Boss floor ahead ⚠"
 		else:
 			up_sign.sign_text = "▲ Floor %d" % (floor_num + 1)

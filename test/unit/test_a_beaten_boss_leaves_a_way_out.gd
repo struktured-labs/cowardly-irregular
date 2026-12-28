@@ -129,3 +129,28 @@ func test_confirm_takes_it_from_every_floor_cell_around() -> void:
 		assert_gt(pressed, 2, "%s: CONTROL: the gate has floor around it (%d cells)" % [stem, pressed])
 		if stem == "CastleHarmonia":
 			assert_eq(str(rows[cell.y + 1])[cell.x], "M", "CONTROL: in the castle the cell below is rock")
+
+
+## The stair up to a beaten boss's floor still warned "Boss floor ahead"; it says where the way out is instead.
+func test_the_floor_below_stops_warning_of_a_boss_that_is_gone() -> void:
+	for stem in CAVES:
+		if stem == "WhisperingCave":
+			continue  # its stairs carry no such sign
+		for beaten in [false, true]:
+			var cave := _boss_floor(stem, beaten)
+			cave.current_floor = cave.total_floors - 1
+			cave.tile_map.clear()
+			cave._generate_map_for_floor(cave.current_floor)
+			for i in 2:
+				await get_tree().process_frame
+			var says: Array = []
+			for n in cave.transitions.get_children():
+				if n is Signpost and n.sign_text.begins_with("▲"):
+					says.append(n.sign_text)
+			assert_eq(says.size(), 1, "%s: CONTROL: one sign at the stair up" % stem)
+			if says.is_empty():
+				continue
+			if beaten:
+				assert_eq(says[0], "▲ Floor %d · way out" % cave.total_floors, stem)
+			else:
+				assert_string_contains(says[0], "Boss floor ahead", "%s: CONTROL: the warning while the boss stands" % stem)
