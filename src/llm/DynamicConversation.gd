@@ -405,12 +405,12 @@ func _do_player_turn(player: Node) -> void:
 	_state = State.NPC_REPLY
 
 
-## The player's line as the box shows it: whoever leads the party says it.
+## The player's line as the box shows it: whoever leads the party says it. The model wrote it, and the box reads markup.
 static func _said_by_the_leader(words: String) -> Dictionary:
 	var leader: Dictionary = GameState.get_party_leader() if GameState else {}
 	var job = leader.get("job", leader.get("job_id", "fighter"))
 	var id: String = str(job.get("id", "fighter")) if job is Dictionary else str(job)
-	return {"speaker": str(leader.get("name", id.capitalize())), "text": words, "theme": id, "portrait": id}
+	return {"speaker": str(leader.get("name", id.capitalize())), "text": LLMService.escape_markup(words), "theme": id, "portrait": id}
 
 
 func _do_npc_reply() -> void:

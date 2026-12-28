@@ -5,13 +5,13 @@ extends GutTest
 const ASKED := "Who actually started the fire?"
 
 
-func _held() -> CutsceneDialogue:
+func _held(words: String = ASKED) -> CutsceneDialogue:
 	var npc := NPCDialogue.new()
 	add_child_autofree(npc)
 	npc.say_lines([{"speaker": "Old Wen", "text": "The mill burned.", "theme": "villager", "portrait": "villager"}], true)
 	npc._dialogue._finish_typing()
 	npc._dialogue._advance_dialogue()
-	npc.hold_said_line(DynamicConversation._said_by_the_leader(ASKED))
+	npc.hold_said_line(DynamicConversation._said_by_the_leader(words))
 	return npc._dialogue
 
 
@@ -39,3 +39,9 @@ func test_a_choice_in_a_conversation_reaches_the_box() -> void:
 	var src := FileAccess.get_file_as_string("res://src/llm/DynamicConversation.gd")
 	var turn := src.substr(src.find("func _do_player_turn"), src.find("func _do_npc_reply") - src.find("func _do_player_turn"))
 	assert_gt(turn.find("hold_said_line"), turn.find("_is_farewell(chosen)"), "a real choice is held; a farewell or a cancel is not")
+
+
+## The choices are the model's own text and the box reads BBCode (cowir-ai 40230).
+func test_markup_in_a_choice_is_shown_not_obeyed() -> void:
+	var d := _held("[color=red]Hi[/color] [there")
+	assert_eq(d._text_label.get_parsed_text(), "[color=red]Hi[/color] [there", "every bracket is drawn")
