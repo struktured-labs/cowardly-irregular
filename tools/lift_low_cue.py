@@ -6,7 +6,7 @@
 
 A cue whose energy sits under 250 Hz is felt on big speakers and missing on small ones. This adds the harmonics of its own
 low notes (asymmetric saturation, kept between 250 and 2600 Hz), following the cue's own shape, so nothing new is heard,
-only more of the same sound. Loudness (LUFS) stays where it was unless you name one. The bass trim turns down what lies
+only more of the same sound. Loudness (LUFS over its loudest 400 ms) stays where it was unless you name one. The bass trim turns down what lies
 under 110 Hz, for a cue whose sub-bass eats the whole peak. Rate and channels are the input's own.
 
 Run it on the take from git, not on its own output: a second pass adds harmonics of harmonics.
@@ -57,10 +57,11 @@ def loudness(x, sr, ch):
     pad = np.concatenate([x, np.zeros((sr, ch))]).astype("<f4").tobytes()
     log = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-f", "f32le", "-ar", str(sr), "-ac", str(ch), "-i", "-", "-af", "ebur128",
                           "-f", "null", "-"], input=pad, capture_output=True).stderr.decode("utf-8", "replace")
-    got = [line.split()[1] for line in log.splitlines() if line.strip().startswith("I:")]
-    if not got or float(got[-1]) < -69:
+    ## The integrated figure skips quiet blocks, so on a 0.6 s cue it jumps by 6 dB with one block; the loudest 400 ms does not.
+    got = [float(line.split("M:")[1].split()[0]) for line in log.splitlines() if " M:" in line]
+    if not got or max(got) < -69:
         raise SystemExit("REFUSING: the cue would not measure, so its level would be a guess")
-    return float(got[-1])
+    return max(got)
 
 
 def write(src, dst, amount, lufs=None, trim_db=0.0):
