@@ -153,6 +153,8 @@ var _pop: bool = false
 ## What the last pop did, in order ("expand", "step_out:rogue", "dialogue", "step_back:rogue", "collapse", "restored"). The tests read it; nothing else does.
 var pop_trace: Array[String] = []
 var _actors: Dictionary = {}
+var _last_speaker: String = ""
+var _pop_listeners: Array = []  # who stands in the row while others talk
 var _stage_hidden: Array = []
 var _stage_cam_base_offset: Vector2 = Vector2.INF
 ## Ids of actors conscripted from nearby live NPCs, nearest-first (struktured msg 2392: "they can move the npcs around as puppets too which are likely to be close by the scene").
@@ -1628,6 +1630,7 @@ func _end_staging() -> void:
 		if a and is_instance_valid(a):
 			a.queue_free()
 	_actors.clear()
+	_last_speaker = ""
 	for n in _stage_hidden:
 		if n and is_instance_valid(n):
 			n.visible = true
@@ -1649,6 +1652,38 @@ func _get_actor(id: String) -> CutsceneActor:
 	if a and is_instance_valid(a):
 		return a
 	return null
+
+
+## The figure on the stage that a line's speaker belongs to: "Elder Theron" is the actor `elder`, "Villager at the Well" is `well_villager`. The id with the most words in the name wins, so a child's mother is not the child.
+func _actor_who_says(speaker: String) -> CutsceneActor:
+	var said: PackedStringArray = speaker.to_lower().replace("'s", "").split(" ", false)
+	var best: CutsceneActor = null
+	var most := 0
+	for id in _actors:
+		var words: PackedStringArray = str(id).trim_prefix("pop_").split("_", false)
+		var all_in := words.size() > most
+		for w in words:
+			all_in = all_in and said.has(w)
+		if all_in and _get_actor(str(id)) != null:
+			best = _get_actor(str(id))
+			most = words.size()
+	return best
+
+
+## Whoever starts to talk bobs once, and in a party pop the listeners turn to them. A boss keeps still.
+func _on_line_shown(speaker: String) -> void:
+	if speaker == _last_speaker or _skipping:
+		return
+	_last_speaker = speaker
+	var who := _actor_who_says(speaker)
+	if who == null:
+		return
+	if not who.keeps_still:
+		who.bob()
+	for job in _pop_listeners:
+		var listener := _get_actor("pop_%s" % str(job))
+		if listener != null:
+			listener.face_toward(who.global_position)
 
 
 ## {"type":"spawn_actor","id":"elder","kind":"npc","archetype":"old_man",
@@ -1901,7 +1936,9 @@ func _step_party_pop(step: Dictionary) -> void:
 			listener.face_toward(opener.global_position)  # they walked outward, so the ends of the row had their backs to the talk
 	if not _skipping:
 		pop_trace.append("dialogue")
+		_pop_listeners = puppets.filter(func(j): return not speakers.has(j))
 		await _step_dialogue({"lines": lines})
+		_pop_listeners = []
 	if not _skipping:
 		var back := {}
 		for job in speakers:
@@ -2911,10 +2948,11 @@ func _step_show_figure(step: Dictionary) -> void:
 		return
 	_step_hide_prop({"prop": id})
 	if _in_the_place and _get_live_stage() != null:  # not a big one and the small one that waits on its tile
-		for small in _get_live_stage().find_children("BossMarker*", "Node2D", true, false):
-			if small.visible:
-				small.visible = false
-				_stage_hidden.append(small)
+		for shape in ["BossMarker*", "MasteriteSilhouette"]:
+			for small in _get_live_stage().find_children(shape, "Node2D", true, false):
+				if small.visible:
+					small.visible = false
+					_stage_hidden.append(small)
 	var tex: Texture2D = load(path)
 	var cell := Vector2(float(row.get("frame_width", 256)), float(row.get("frame_height", 256)))
 	var pose := str(step.get("pose", "idle"))
@@ -3004,17 +3042,20 @@ func _kick_up_dust(spr: Node2D, feet: Vector2) -> CPUParticles2D:
 	var dust := CPUParticles2D.new()
 	dust.name = "Dust"
 	dust.local_coords = false
-	dust.amount = 40
-	dust.lifetime = 0.5
+	dust.amount = 22
+	dust.lifetime = 0.6
+	dust.explosiveness = 0.35
+	dust.randomness = 0.8
+	dust.lifetime_randomness = 0.5
 	dust.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	dust.emission_rect_extents = Vector2(70, 5)
+	dust.emission_rect_extents = Vector2(64, 9)
 	dust.direction = Vector2.UP
 	dust.spread = 60.0
-	dust.gravity = Vector2(0, 60)
-	dust.initial_velocity_min = 20.0
-	dust.initial_velocity_max = 70.0
-	dust.scale_amount_min = 8.0
-	dust.scale_amount_max = 18.0
+	dust.gravity = Vector2(0, 40)
+	dust.initial_velocity_min = 12.0
+	dust.initial_velocity_max = 90.0
+	dust.scale_amount_min = 6.0
+	dust.scale_amount_max = 24.0
 	dust.color = Color(0.8, 0.69, 0.52, 0.75)
 	var thins := Gradient.new()
 	thins.set_color(0, Color.WHITE)
@@ -3130,6 +3171,7 @@ func _get_or_create_dialogue() -> Node:
 	var CutsceneDialogueClass = load("res://src/cutscene/CutsceneDialogue.gd")
 	_dialogue = CutsceneDialogueClass.new()
 	_dialogue.people_of_world = _people_of_world
+	_dialogue.line_shown.connect(_on_line_shown)
 	add_child(_dialogue)
 	return _dialogue
 

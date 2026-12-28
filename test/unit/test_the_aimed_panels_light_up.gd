@@ -185,6 +185,22 @@ func test_the_rows_that_pick_nobody_or_need_no_list() -> void:
 	assert_eq(_commands.aims_of({"id": "ability_firaga", "data": {"ability_id": "firaga"}}).size(), 3, "a spell that always hits everyone lights everyone")
 
 
+## At 200% it stood in the top corner, on "AP: +0" (cowir-main's look at the pictures, 2026-12-26).
+func test_the_arrowhead_keeps_off_the_first_line() -> void:
+	## A foe's panel at 100, 150 and 200%, read off the pictures. The first line's height is its font's.
+	for row in [[Vector2(185, 60), 1.0], [Vector2(185, 120), 1.5], [Vector2(185, 150), 2.0]]:
+		var box: Vector2 = row[0]
+		var h: float = minf(8.0 * row[1], box.y / 3.0)
+		for p in UIManager._aim_arrow(box, h):
+			assert_between(p.x, box.x - h, box.x, "at the right edge")
+			assert_gt(p.y, 18.0 * row[1], "under the first line of a %s panel" % box)
+			assert_lt(p.y, box.y, "and inside it")
+	for box in [Vector2(185, 100), Vector2(270, 94)]:
+		for p in UIManager._aim_arrow(box, 16.0, true):
+			assert_lt(p.x, -5.0, "a hero's stands outside the panel, where no bar is drawn over it")
+			assert_between(p.y, 0.0, box.y, "beside its own hero")
+
+
 ## The panel itself, read back from what it drew.
 func test_only_the_aimed_panel_is_drawn_on() -> void:
 	var ui = UIManager.new(_scene)

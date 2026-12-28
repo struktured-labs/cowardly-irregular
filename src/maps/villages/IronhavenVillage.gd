@@ -350,7 +350,13 @@ func _setup_npcs() -> void:
 		"It still has gears, though. Nothing you did had gears.",
 		"That is what I have. Gears. It is not nothing."
 	]
-	var bolt = _create_npc("Apprentice Bolt", "villager", Vector2(10 * TILE_SIZE,16 * TILE_SIZE), _bolt_post if _after_cave_done else _bolt_pre)
+	var _bolt_post_dragon := [
+		"The fire dragon is down? Pete came home with EYEBROWS today.",
+		"That is data. I put it in the thesis. Chapter four: Eyebrows.",
+		"I asked him how you did it. He said you just kept going. That is not a mechanism.",
+		"...I am building one that just keeps going."
+	]
+	var bolt = _create_npc("Apprentice Bolt", "villager", Vector2(10 * TILE_SIZE,16 * TILE_SIZE), _bolt_post_dragon if _pyrroth_down else (_bolt_post if _after_cave_done else _bolt_pre))
 	npcs.add_child(bolt)
 
 	# Barkeep Ember (warm)

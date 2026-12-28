@@ -46,7 +46,7 @@ func test_battle_scene_routes_her_id_to_her_track() -> void:
 func test_play_music_actually_puts_her_track_on_the_player() -> void:
 	# THE runtime proof: the manifest path resolves and the player holds her stream.
 	SoundManager.play_music("boss_mordaine")
-	var stream = SoundManager._music_player.stream
+	var stream = SoundManager.bed_of(SoundManager._music_player.stream)  # a song with solos is wrapped
 	assert_not_null(stream, "play_music must set a stream")
 	assert_true(str(stream.resource_path).ends_with("boss_mordaine.ogg"),
 		"the player must hold boss_mordaine.ogg, got: %s" % str(stream.resource_path if stream else "null"))
