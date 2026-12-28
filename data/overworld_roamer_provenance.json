@@ -249,7 +249,7 @@
     "masterite_tempo_medieval": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "20172ab8ea273da83dab050ce34190b8d9abd9c32b862818ae5f82b0dec0812d",
+      "battle_sha256": "24082976c48462dc7b325c0bc1c65ec3b85287a13ec06932da3125402f1f4a33",
       "drawn_facing": "left"
     },
     "masterite_tempo_steampunk": {
@@ -309,7 +309,7 @@
     "mushroom": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "1866db12592c1d44a859680ad49696d304d7090ead5b37113a943ed3b8c7d9f2",
+      "battle_sha256": "d050a1024818f1ae2b44e43dc9d00925f351f496f06d96fc71ffc98e36a5a283",
       "drawn_facing": "front"
     },
     "new_age_retro_hippie": {
@@ -375,7 +375,7 @@
     "shadow_knight": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "74bac81856feb16e700cc84252686ca6a6368408436435e8b47ae751012c8547",
+      "battle_sha256": "f70ae0c9aa4075d4cc139d597059638efc7ca727294edd15f4ca7ba49dd27279",
       "drawn_facing": "right"
     },
     "shift_supervisor": {
@@ -399,7 +399,7 @@
     "specter": {
       "start": 0,
       "end": 1,
-      "battle_sha256": "8349623249aafed7a7f3a7bd7a2be477f45f4de00dd76654de295acf57401b7e",
+      "battle_sha256": "2f55cbe587aeaff4c64fde699ba685c9bc0e09195f892ec751b1f941adf70299",
       "drawn_facing": "front"
     },
     "spiteful_crow": {
