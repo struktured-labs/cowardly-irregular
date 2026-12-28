@@ -92,6 +92,34 @@ func show_queue(entries: Array, anchor: Rect2, scene, animate: bool) -> void:
 	for i in range(keep):
 		if is_instance_valid(_cards[i]):
 			_cards[i].position = _slot(i, anchor, _cards[i].custom_minimum_size.x)
+	_fold_away(anchor, scene)
+
+
+## At a large Text Size a full queue reaches down over the hint bar: then only the newest cards show, the first of them saying how many came before ("+2").
+func _fold_away(anchor: Rect2, scene) -> void:
+	var floor_y: float = scene.menu_floor_y() if is_instance_valid(scene) and scene.has_method("menu_floor_y") else get_viewport_rect().size.y
+	var up: bool = _slot(1, anchor).y < _slot(0, anchor).y
+	var hidden := 0
+	if not up:
+		while hidden < _cards.size() - 2 and _slot(_cards.size() - 1 - hidden, anchor).y + CARD_H * _grow() > floor_y:
+			hidden += 1
+	for i in _cards.size():
+		var card: PanelContainer = _cards[i]
+		if not is_instance_valid(card):
+			continue
+		card.visible = i >= hidden
+		var badge: Label = card.find_child("Badge", true, false)
+		var own: String = BADGES[mini(i, BADGES.size() - 1)]
+		var says: String = "+%d  %s" % [hidden, own] if hidden > 0 and i == hidden else own
+		if badge.text != says:
+			badge.text = says
+			_fit(card)
+		if i >= hidden and (hidden > 0 or card.has_meta("folded")):
+			card.set_meta("folded", hidden > 0)
+			if card.has_meta("place_tween") and card.get_meta("place_tween") is Tween:
+				(card.get_meta("place_tween") as Tween).kill()  # it aims at the slot of an unfolded queue
+			card.position = _slot(i - hidden, anchor, card.custom_minimum_size.x)
+			card.modulate.a = 1.0
 
 
 ## How much larger than authored the card text is drawn; the card, its icon and the step between cards grow with it.
@@ -167,6 +195,7 @@ func _place(card: Control, i: int, anchor: Rect2, animate: bool) -> void:
 	card.position = Vector2(rest.x, anchor.position.y if rest.y < anchor.position.y else anchor.end.y - card.custom_minimum_size.y)
 	card.modulate.a = 0.0
 	var t: Tween = card.create_tween()
+	card.set_meta("place_tween", t)
 	t.set_parallel(true)
 	t.tween_property(card, "position", rest, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	t.tween_property(card, "modulate:a", 1.0, 0.10)
@@ -222,6 +251,7 @@ func _make_card(i: int, info: Dictionary) -> PanelContainer:
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(h)
 	var badge := Label.new()
+	badge.name = "Badge"
 	badge.text = BADGES[mini(i, BADGES.size() - 1)]
 	_style_label(badge, Color(1.0, 0.85, 0.3))
 	h.add_child(badge)
