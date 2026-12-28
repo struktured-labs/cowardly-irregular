@@ -331,7 +331,7 @@ func unavailable_reason() -> String:
 	var every: int = int(PROBE_INTERVAL_SEC)
 	match unavailable_kind():
 		"key_rejected":
-			return "%s rejected the API key (HTTP %d) - the server IS reachable, so re-check the key in Configure BYOK. Retrying cannot fix this one." % [_probe_url(), _last_probe_code]
+			return "%s rejected the API key (HTTP %d) - the server IS reachable, so re-check the key in Set Up Your AI Server. Retrying cannot fix this one." % [_probe_url(), _last_probe_code]
 		"not_found":
 			return "%s answered HTTP 404 - the host is reachable but lists no models at that path, so check the Base URL against your provider's docs." % _probe_url()
 		"rate_limited":
