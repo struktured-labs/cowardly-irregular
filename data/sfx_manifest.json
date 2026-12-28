@@ -995,7 +995,8 @@
       "file": "assets/audio/sfx/door_close.ogg",
       "prompt": "Heavy wooden door shutting firmly, solid thud of thick oak closing with a deep latch click, dungeon door sealing",
       "duration_seconds": 0.8,
-      "prompt_influence": 0.7
+      "prompt_influence": 0.7,
+      "repair": "2026-12-28: overtones added by tools/lift_low_cue.py (0.5 -21) from the take before it. Above 250 Hz its thud stood 1.5 dB clear of Harmonia's music and under the caves' and the field's; now 14 and 7, still softer than door_open. Not heard by struktured yet."
     },
     "door_house_open": {
       "file": "assets/audio/sfx/door_house_open.ogg",
