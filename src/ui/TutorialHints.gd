@@ -53,7 +53,7 @@ const HINTS = {
 	},
 	"late_speakers": {
 		"title": "Late Speakers",
-		"body": "You keep time well, only always the same bit behind. That is usually the TV or a wireless speaker playing sound late, not you. Settings → Sound Delay: try {sound_delay}.",
+		"body": "People are late in different ways. You are late by the same bit every time. That is usually the TV or a wireless speaker playing sound late, not you. Settings → Sound Delay: try {sound_delay}.",
 	},
 	"quest_log": {
 		"title": "Quest Log",
