@@ -85,7 +85,7 @@ fi
 MASTERS=0; [ "${1:-}" != "--masters" ] || { MASTERS=1; set -- 96 -; }
 TRIAL=0
 if [ "${1:-}" = "--encoded" ]; then
-    # .943: the masters matched and the web encode of one pair did not, which only the staged build would have said, an hour into the gate.
+    # The imp's masters matched and their 32k encodes did not (24k, the web rate, was fine). --masters cannot see that; the staged build says it an hour in.
     RATE="${2:-$(sed -nE 's/^WEB_AUDIO_KBPS="\$\{WEB_AUDIO_KBPS:-([0-9]+)\}".*/\1/p' tools/deploy_web.sh 2>/dev/null | head -1)}"
     [ -n "$RATE" ] || die 2 "tools/deploy_web.sh names no WEB_AUDIO_KBPS"
     mkdir -p tmp; TRIAL=1; T="$(mktemp -d "$PWD/tmp/solo_encoded.XXXXXX")"; trap 'rm -rf "$T"' EXIT; set -- "$RATE" "$T"
