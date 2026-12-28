@@ -321,6 +321,8 @@ func _place_name(lbl: Label, dot_px: float, bounds: Rect2, taken: Array[Rect2]) 
 
 
 func footer_text() -> String:
+	if KeyLabel.remote_only():
+		return "↑↓←→ Pan   %s: Zoom   %s: Close" % [KeyLabel.first_key("ui_accept", "OK"), KeyLabel.first_key("ui_cancel", "Back")]
 	return KeyLabel.on_tv("↑↓←→ Pan   %s / %s / Wheel: Zoom   %s / RClick: Close" % [InputProfileManager.hint_for_action("battle_defer"),
 		InputProfileManager.hint_for_action("battle_advance"), InputProfileManager.hint_for_action("ui_cancel")])
 
@@ -364,6 +366,13 @@ func _input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("ui_cancel") and not event.is_echo():
 		_close()
+		get_viewport().set_input_as_handled()
+		return
+	## A TV remote has no shoulders: OK steps in, and from the closest view back out.
+	if KeyLabel.remote_only() and event.is_action_pressed("ui_accept") and not event.is_echo():
+		set_zoom((_zoom_i + 1) % ZOOMS.size())
+		if SoundManager:
+			SoundManager.play_ui("menu_move")
 		get_viewport().set_input_as_handled()
 		return
 	var zoom := 0

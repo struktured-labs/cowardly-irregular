@@ -7,14 +7,19 @@ const DIR := "res://src/maps/dungeons/"
 const CAVES := ["WhisperingCave", "FireDragonCave", "IceDragonCave", "LightningDragonCave", "ShadowDragonCave", "CastleHarmonia", "ContrarianDepths"]
 
 var _saved: Dictionary = {}
+var _party: Array[Dictionary] = []
 
 
 func before_each() -> void:
 	_saved = GameState.game_constants.duplicate(true)
+	_party = GameState.player_party
+	var somebody: Array[Dictionary] = [{"name": "Hero"}]
+	GameState.player_party = somebody  # DragonCave reads a beaten boss only for a party
 
 
 func after_each() -> void:
 	GameState.game_constants = _saved
+	GameState.player_party = _party
 
 
 func _boss_floor(stem: String, beaten: bool) -> Node2D:
@@ -90,3 +95,37 @@ func test_it_leads_to_the_front_door() -> void:
 		var door: Array = ["overworld", "cave_entrance"] if stem == "WhisperingCave" else [cave.overworld_exit_map, cave.overworld_exit_spawn]
 		assert_eq(went, [door], "%s: outside its own front door" % stem)
 		assert_false(GameState.game_constants.has(key), "%s: the next visit starts at the top" % stem)
+
+
+## In the castle the cell below the gate is rock (cowir-main, 2026-12-28): Confirm has to take it from every floor cell around it, by the
+## game's own press.
+func test_confirm_takes_it_from_every_floor_cell_around() -> void:
+	var from := {Vector2i.LEFT: OverworldPlayer.Direction.RIGHT, Vector2i.RIGHT: OverworldPlayer.Direction.LEFT,
+		Vector2i.UP: OverworldPlayer.Direction.DOWN, Vector2i.DOWN: OverworldPlayer.Direction.UP}
+	for stem in CAVES:
+		var cave := _boss_floor(stem, true)
+		var gate := _way_out(cave)
+		assert_not_null(gate, stem)
+		if gate == null:
+			continue
+		var went: Array = []
+		cave.area_transition.connect(func(map, _spawn): went.append(map))
+		var rows: Array = cave.floor_layouts[cave.total_floors]
+		var cell := Vector2i(gate.position / 32.0)
+		var pressed := 0
+		for step: Vector2i in from:
+			var at: Vector2i = cell + step
+			if not str(rows[at.y])[at.x] in ".i":
+				continue
+			cave.player.teleport((Vector2(at) + Vector2(0.5, 0.5)) * 32.0)
+			cave.player.current_direction = from[step]
+			gate._triggered = false
+			went.clear()
+			for i in 4:
+				await get_tree().physics_frame
+			cave.controller._on_interaction_requested()
+			assert_eq(went.size(), 1, "%s: from %s, facing the gate at %s" % [stem, at, cell])
+			pressed += 1
+		assert_gt(pressed, 2, "%s: CONTROL: the gate has floor around it (%d cells)" % [stem, pressed])
+		if stem == "CastleHarmonia":
+			assert_eq(str(rows[cell.y + 1])[cell.x], "M", "CONTROL: in the castle the cell below is rock")

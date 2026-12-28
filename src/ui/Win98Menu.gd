@@ -619,7 +619,7 @@ func _update_tooltip() -> void:
 	if selected_index >= 0 and selected_index < menu_items.size():
 		tooltip_text = menu_items[selected_index].get("tooltip", "")
 
-	_parent_tooltip_gives_way(tooltip_text != "")
+	_parent_tooltip_gives_way(tooltip_text != "" or (parent_menu is Win98Menu and is_instance_valid(parent_menu) and parent_menu._stepped_aside))
 	if tooltip_text == "" or _rows_over_description:
 		if _tooltip_label and is_instance_valid(_tooltip_label):
 			_tooltip_label.visible = false
@@ -1588,7 +1588,7 @@ func _row_aimed_at(at: Vector2) -> int:
 		return -1
 	var menu: Node = self
 	while menu is Win98Menu:
-		if (menu as Win98Menu).get_global_rect().has_point(at):
+		if not (menu as Win98Menu)._stepped_aside and (menu as Win98Menu).get_global_rect().has_point(at):
 			return -1
 		menu = (menu as Win98Menu).parent_menu
 	var spot: Vector2 = host.get_global_transform_with_canvas().affine_inverse() * at
@@ -1607,7 +1607,7 @@ func _row_aimed_at(at: Vector2) -> int:
 func _on_item_pressed(index: int) -> void:
 	"""Handle menu item selection (mouse click)"""
 	# Guard against accidental clicks during setup
-	if not _can_accept_input:
+	if not _can_accept_input or _stepped_aside:
 		return
 
 	if index >= menu_items.size():
@@ -1643,6 +1643,8 @@ func _close_entire_tree() -> void:
 
 func _on_item_hover(index: int) -> void:
 	"""Handle hovering over menu item"""
+	if _stepped_aside:
+		return
 	if index != selected_index:
 		_play_move_sound()
 		selected_index = index
@@ -1932,6 +1934,7 @@ func _open_submenu(parent_index: int, item: Dictionary) -> void:
 
 	# Animate slide and fade in - multiply by time_scale for consistent speed
 	var tween = create_tween()
+	submenu._opening = tween
 	tween.set_parallel(true)
 	tween.tween_property(submenu, "position", submenu_pos, 0.1 * Engine.time_scale).set_ease(Tween.EASE_OUT)
 	tween.tween_property(submenu, "modulate:a", 1.0, 0.08 * Engine.time_scale)
@@ -2058,14 +2061,26 @@ func _set_chain_dim(dimmed: bool) -> void:
 	var m = _get_root_menu()
 	while m and is_instance_valid(m):
 		if dimmed:
+			## A quick player opens the next list while this one still fades in: finish that first, or it came back half faded.
+			if m != self and m._opening != null and m._opening.is_valid():
+				m._opening.custom_step(1.0e3)
+				m._opening.kill()
 			if not m.has_meta("pre_dim_alpha"):
 				m.set_meta("pre_dim_alpha", m.modulate.a)
-			m.modulate.a = minf(m.modulate.a, 0.65 if m == self else 0.35)
+			m._stepped_aside = m != self and TextScale.scaled(100) >= ASIDE_FROM_PERCENT
+			m.modulate.a = minf(m.modulate.a, 0.65 if m == self else (0.0 if m._stepped_aside else 0.35))
 		elif m.has_meta("pre_dim_alpha"):
+			m._stepped_aside = false
 			m.modulate.a = m.get_meta("pre_dim_alpha")
 			m.remove_meta("pre_dim_alpha")
 		m = m.submenu
 	_keep_chosen_row_solid(dimmed)
+
+
+## From this text size the faded menus behind a target list are gone, not faint: their rows and icons stood on the enemy panel and the turn order.
+const ASIDE_FROM_PERCENT := 150
+var _stepped_aside: bool = false
+var _opening: Tween = null
 
 
 ## The faded list still has one row to read: the one the cursor is on. Its own alpha undoes the list's.

@@ -1746,6 +1746,7 @@
     "scripted_intents": [
       {
         "id": "brace",
+        "cue": "guard_up",
         "name": "Brace",
         "conditions": {
           "min_phase": 1,
@@ -1758,6 +1759,7 @@
       },
       {
         "id": "expose_flank",
+        "cue": "guard_down",
         "name": "Expose Flank",
         "conditions": {
           "min_phase": 1,
@@ -1770,6 +1772,7 @@
       },
       {
         "id": "reward_positioning",
+        "cue": "flank_struck",
         "name": "Reward Positioning",
         "conditions": {
           "min_phase": 2,
@@ -1848,6 +1851,7 @@
     "scripted_intents": [
       {
         "id": "shift_aspect",
+        "cue": "aspect_shift",
         "name": "Shift Aspect",
         "conditions": {
           "min_phase": 1,
@@ -1861,6 +1865,7 @@
       },
       {
         "id": "punish_mismatch",
+        "cue": "cast_mismatched",
         "name": "Punish Mismatch",
         "conditions": {
           "min_phase": 2,
@@ -1873,6 +1878,7 @@
       },
       {
         "id": "reward_read",
+        "cue": "cast_matched",
         "name": "Reward the Read",
         "conditions": {
           "min_phase": 2,
@@ -1910,6 +1916,8 @@
         "The Sneering Courtier: 'Nearly swayed. One more verse — and do resist the urge to draw that dreary steel.'"
       ]
     },
+    "_comment_held_why": "Attacking him resets nothing, so this is not spoken. Its new words wait for struktured's answer on the Courtier (cowir-main 39859).",
+    "_comment_held_lines": ["The Sneering Courtier: 'One sway landed. Two more and I concede — but hack at me and we begin again.'"],
     "scripted_intents": [
       {
         "id": "rebuff",
@@ -1932,7 +1940,6 @@
           "weight": 1.0
         },
         "taunt_lines": [
-          "The Sneering Courtier: 'One sway landed. Two more and I concede — but hack at me and we begin again.'",
           "The Sneering Courtier: 'You raise your voice, not your sword. Finally, some manners.'"
         ]
       },

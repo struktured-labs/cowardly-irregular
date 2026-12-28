@@ -4,6 +4,18 @@ extends GutTest
 
 const DIRS := "res://src/maps/villages/"
 
+var _constants: Dictionary = {}
+
+
+## After the cave, when the trouble these quests are about has come.
+func before_each() -> void:
+	_constants = GameState.game_constants.duplicate(true)
+	GameState.game_constants["cutscene_flag_rat_king_defeated"] = true
+
+
+func after_each() -> void:
+	GameState.game_constants = _constants
+
 
 func _village(stem: String) -> Node2D:
 	var vp := SubViewport.new()
@@ -43,6 +55,7 @@ func test_the_man_in_gold_armor_is_by_the_south_gate() -> void:
 	assert_false(FileAccess.get_file_as_string("res://data/quests/w1_sandrift_water_on_the_road.json").contains("road east"), "nor does the quest say east anywhere else")
 	for n in v.npcs.get_children():
 		if str(n.get("npc_id")) == "caravan_master_kes":
+			assert_string_contains("\n".join(n.dialogue_lines), "in gold armor by the south gate", "and Kes says so too")
 			assert_false("\n".join(n.dialogue_lines).contains("road east"), "nor does Kes")
 
 
