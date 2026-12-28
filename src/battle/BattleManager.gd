@@ -1109,8 +1109,36 @@ func apply_post_battle_restore(party: Array) -> Dictionary:
 	return out
 
 
+## A fight whose scene was taken away before it ended (a grind stopped in the middle of one): nobody won it, so it pays nothing and tells nobody it ended.
+## Without this its freed foes counted as beaten ones, and the stop was a free win (cowir-controller 40212, cowir-main 40213).
+func abandon_battle() -> void:
+	print("[BATTLE] Abandoned at round %d: the fight was left, no rewards" % current_round)
+	_respawn_guests()
+	_release_llm_asks(true)
+	_wd_armed = false
+	undo_stat_drain(player_party.filter(func(p): return is_instance_valid(p)))
+	defer_victory_payout = false
+	chain_groups = 1
+	chain_link = 0
+	chain_total = 0
+	_win_condition = {}
+	_wc_withhold_rounds = 0
+	_wc_struck_this_round = false
+	_wc_phase_index = 0
+	SoundManager.stop_voice()
+	_cleanup_battle()
+
+
+## Freed foes leave the roster before anything reads it; a beaten one is still there, only not alive.
+func _drop_freed_foes() -> void:
+	for i in range(enemy_party.size() - 1, -1, -1):
+		if not is_instance_valid(enemy_party[i]):
+			enemy_party.remove_at(i)
+
+
 func end_battle(victory: bool) -> void:
 	"""End the current battle"""
+	_drop_freed_foes()
 	_respawn_guests()
 	_release_llm_asks(true)
 	_wd_armed = false
@@ -1530,7 +1558,7 @@ func _get_battle_reward_multiplier() -> float:
 			max_multiplier = max(max_multiplier, float(enemy.get_meta("reward_multiplier")))
 			continue
 		# Check if enemy has reward_multiplier in their data
-		if enemy.has_method("get") and enemy.get("_enemy_data"):
+		if is_instance_valid(enemy) and enemy.has_method("get") and enemy.get("_enemy_data"):
 			var data = enemy.get("_enemy_data")
 			if data is Dictionary and data.has("reward_multiplier"):
 				max_multiplier = max(max_multiplier, data["reward_multiplier"])
@@ -10277,6 +10305,9 @@ func _check_victory_conditions() -> bool:
 	# whose parties are populated, and gating on it breaks the win-condition harness.
 	if player_party.is_empty() and enemy_party.is_empty():
 		return true
+	if not enemy_party.is_empty() and not enemy_party.any(func(e): return is_instance_valid(e)):
+		abandon_battle()
+		return true
 	## Validity-first suppresses a freed-member SCRIPT ERROR; the verdict is identical either way
 	var players_alive = _party_is_standing()
 	var enemies_alive = enemy_party.any(func(e): return is_instance_valid(e) and e.is_alive)
@@ -11101,7 +11132,8 @@ func _check_one_shot() -> void:
 		return  # No swing yet, or the kill was a round-start tick rather than that swing
 
 	# Check if all enemies died in the same execution phase as first damage
-	var all_dead = true
+	_drop_freed_foes()
+	var all_dead = not enemy_party.is_empty()
 	for enemy in enemy_party:
 		if enemy.is_alive:
 			all_dead = false
