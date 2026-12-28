@@ -4445,7 +4445,8 @@ func _is_stance_change(combatant: Combatant, stat: String, direction: int) -> bo
 func _on_status_lapsed(status: String, combatant: Combatant) -> void:
 	if combatant == null or not is_instance_valid(combatant) or not combatant.is_alive:
 		return
-	if _last_acting_combatant != null or landed_beat(status) == "":
+	## A boss's ward has no landed beat, but its end is the news: the weakness it hid is open again.
+	if _last_acting_combatant != null or (landed_beat(status) == "" and not status.ends_with(Combatant.ELEMENT_WARD_SUFFIX)):
 		return
 	_queue_change_beat(WORE_OFF_BEAT, combatant)
 
