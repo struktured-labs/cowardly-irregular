@@ -1208,15 +1208,13 @@ func _create_and_connector() -> Control:
 
 	var label = Label.new()
 	label.text = "AND"
-	label.position = Vector2(6, 10)
-	## The gap between two conditions is fixed, so the word takes the largest size it holds: at 200% the next cell cut it to "AN".
+	## The gap between two conditions is fixed, so the word takes the largest size it holds and stands in its middle: at 200% the next cell cut it to "AN".
 	var px: int = _cell_px(label.text, CONNECTOR_WIDTH - 4.0)
+	var tag := get_theme_font("font", "Label").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px)
 	label.add_theme_font_size_override("font_size", px)
-	if px > 14:
-		var tag := get_theme_font("font", "Label").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px)
-		bg.size = Vector2(maxf(32.0, tag.x + 4.0), maxf(20.0, tag.y))
-		bg.position.x = (CONNECTOR_WIDTH - bg.size.x) * 0.5
-		label.position = Vector2((CONNECTOR_WIDTH - tag.x) * 0.5, bg.position.y)
+	bg.size = Vector2(maxf(32.0, tag.x + 2.0), maxf(20.0, tag.y))
+	bg.position.x = (CONNECTOR_WIDTH - bg.size.x) * 0.5
+	label.position = Vector2((CONNECTOR_WIDTH - tag.x) * 0.5, bg.position.y + (bg.size.y - tag.y) * 0.5)
 	label.add_theme_color_override("font_color", style.get("text", CONNECTOR_COLOR))
 	container.add_child(label)
 	return container
