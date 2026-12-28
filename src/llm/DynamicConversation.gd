@@ -400,7 +400,17 @@ func _do_player_turn(player: Node) -> void:
 		_player_lines.append(_last_player_line)
 
 	# Player made a real choice — advance to NPC reply.
+	if _npc_dialogue != null and is_instance_valid(_npc_dialogue) and _npc_dialogue.has_method("hold_said_line"):
+		_npc_dialogue.hold_said_line(_said_by_the_leader(chosen))
 	_state = State.NPC_REPLY
+
+
+## The player's line as the box shows it: whoever leads the party says it.
+static func _said_by_the_leader(words: String) -> Dictionary:
+	var leader: Dictionary = GameState.get_party_leader() if GameState else {}
+	var job = leader.get("job", leader.get("job_id", "fighter"))
+	var id: String = str(job.get("id", "fighter")) if job is Dictionary else str(job)
+	return {"speaker": str(leader.get("name", id.capitalize())), "text": words, "theme": id, "portrait": id}
 
 
 func _do_npc_reply() -> void:
