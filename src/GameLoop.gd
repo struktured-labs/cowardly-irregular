@@ -2297,9 +2297,12 @@ func _on_quit_to_title() -> void:
 
 
 ## After the END OF THE ALPHA card: go to the title instead of resuming the cave.
-## Does not reset_game_state and does not write or delete saves — the last save stays as the player left it.
+## Does not reset_game_state or touch a slot the player saved in. It writes the auto-save, on the World 2 sidewalk: the arrival's own auto-save is refused while its scene plays, so Continue used to lead back before the portal and through the ending again.
 func _return_to_title_after_demo_end() -> void:
-	print("[GAME] Demo end card finished — returning to title (save intact)")
+	print("[GAME] Demo end card finished — returning to title (auto-saved where the party stands)")
+	current_state = LoopState.EXPLORATION  # the scene is over; mid-cutscene the save is refused
+	if SaveSystem and SaveSystem.has_method("auto_save"):
+		SaveSystem.auto_save()
 	_story_chain_depth = 0
 	_cutscene_cooldown = false
 	# Do not flush the deferred Spotlight Unlocked tip into the cave we are leaving.

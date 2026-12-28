@@ -85,3 +85,22 @@ func test_a_non_demo_build_does_not_take_the_title_path() -> void:
 	var src := FileAccess.get_file_as_string("res://src/GameLoop.gd")
 	assert_true(src.contains("cutscene_id == \"demo_end\" and _demo_mode()"),
 		"a normal build is excluded from the title return by _demo_mode()")
+
+
+## The last card says "The story will wait for you here, on the sidewalk" and nothing was saved there (2026-12-28).
+func test_the_party_is_saved_where_it_stands_before_the_title() -> void:
+	var src := FileAccess.get_file_as_string("res://src/GameLoop.gd")
+	var from := src.find("func _return_to_title_after_demo_end()")
+	var body := src.substr(from, src.find("\nfunc ", from + 10) - from)
+	var state := body.find("current_state = LoopState.EXPLORATION")
+	var saved := body.find("SaveSystem.auto_save()")
+	assert_gt(state, 0, "a save is refused mid-cutscene, so the scene ends first")
+	assert_gt(saved, state, "then it saves")
+	assert_gt(body.find("party.clear()"), saved, "while the party is still there")
+	assert_gt(body.find("_exploration_scene.queue_free()"), saved, "and so is the street they stand on")
+
+
+func test_the_card_and_the_code_agree() -> void:
+	var card := FileAccess.get_file_as_string("res://data/cutscenes/demo_end.json")
+	assert_true(card.contains("Your saves are safe") and card.contains("wait for you here"), "CONTROL: the promise is still made")
+	assert_true(FileAccess.get_file_as_string("res://src/exploration/SuburbanOverworld.gd").contains("portal_trans.target_map = \"overworld\""), "and the way back to World 1 stands")
