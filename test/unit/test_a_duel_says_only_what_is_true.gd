@@ -26,6 +26,11 @@ func _hear(_b, line: String) -> void:
 	_said.append(line)
 
 
+## The last line heard, or "": reading an empty list would stop the test without failing it.
+func _last() -> String:
+	return "" if _said.is_empty() else str(_said[-1])
+
+
 func _c(n: String) -> Combatant:
 	var c := Combatant.new()
 	c.initialize({"name": n, "max_hp": 1000, "max_mp": 90, "attack": 20, "defense": 10, "magic": 20, "speed": 10})
@@ -63,9 +68,9 @@ func test_the_construct_answers_the_cast_that_hit_it() -> void:
 	_duel("mage_prismatic_construct")
 	_foe.elemental_weaknesses.assign(["ice"])
 	BattleManager._speak_to_the_hit(_foe, 30, false, "fire", 1.0)
-	assert_true(_said[-1] in _pool("mage_prismatic_construct", "cast_mismatched"), "fire at an ice face: %s" % _said[-1])
+	assert_true(_last() in _pool("mage_prismatic_construct", "cast_mismatched"), "fire at an ice face: %s" % _last())
 	BattleManager._speak_to_the_hit(_foe, 30, false, "ice", 1.5)
-	assert_true(_said[-1] in _pool("mage_prismatic_construct", "cast_matched"), "ice at an ice face: %s" % _said[-1])
+	assert_true(_last() in _pool("mage_prismatic_construct", "cast_matched"), "ice at an ice face: %s" % _last())
 	var n: int = _said.size()
 	BattleManager._speak_to_the_hit(_foe, 30, false, "ice", 1.5)
 	BattleManager._speak_to_the_hit(_foe, 30, false, "", 1.0)
@@ -95,6 +100,9 @@ func test_the_lockwards_guard_lines_follow_his_stance() -> void:
 	_foe.end_turn()
 	_foe.end_turn()
 	BattleManager._poll_guard_cues()
+	assert_eq(_said.size(), 2, "one line as it runs out")
+	if _said.size() < 2:
+		return
 	assert_true(_said[1] in _pool("rogue_lockward", "guard_down"), "the flank is open when it has run out")
 	BattleManager._speak_to_the_hit(_foe, 30, false, "", 1.0)
 	BattleManager._speak_to_the_hit(_foe, 30, false, "", 1.0)

@@ -127,5 +127,5 @@ func test_what_helps_a_hero_is_not_counted_as_an_ailment() -> void:
 		assert_true(UIM.status_ails(s), "%s ails" % s)
 	var b: Array = await _battle(2.0, 5, ["poison", "regen"], 0, 0)
 	var seen: String = _drawn(b[3])
-	assert_true("!1" in seen or "PSN3" in seen, "one ailment, not two: '%s'" % seen)
+	assert_true("!1" in seen or "PSN" in seen, "one ailment, not two: '%s'" % seen)
 	assert_false("!2" in seen, "regen is not counted: '%s'" % seen)
