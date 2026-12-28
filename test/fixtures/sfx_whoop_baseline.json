@@ -259,18 +259,18 @@
       "file": "assets/audio/sfx/formation_shadow_strike.ogg"
     },
     "status_poison": {
-      "early_hz": 199.3,
-      "late_hz": 226.0,
-      "rms_db": -24.0,
-      "low_hz": 158.5,
-      "high_hz": 298.4,
-      "sweep": 1.88,
-      "rho_time": 0.09,
-      "rho_energy": -0.19,
+      "early_hz": 407.0,
+      "late_hz": 439.9,
+      "rms_db": -20.2,
+      "low_hz": 342.6,
+      "high_hz": 495.6,
+      "sweep": 1.45,
+      "rho_time": 0.26,
+      "rho_energy": 0.01,
       "direction": "rise",
       "whoops": false,
       "gate_widened": false,
-      "sha256": "a43cd54da4dee3e0027d5e1b91418c473bf896b2606c924a43285379653b99c2",
+      "sha256": "2c1a6f1e413cd67f39fccd2d09fa55f67d13a2e3d2c2acafb2c89af4e3da4a89",
       "file": "assets/audio/sfx/status_poison.ogg"
     },
     "status_pacify": {
