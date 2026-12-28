@@ -1,7 +1,7 @@
 extends GutTest
 
 ## The BYOK row said "Use a custom HTTPBackend (OpenAI / Ollama)": a class name the player never sees,
-## and two providers when Configure BYOK offers six presets. The text now says what it is in the
+## and two providers when Set Up Your AI Server offers six presets. The text now says what it is in the
 ## player's words, every provider it names must be a real preset, and the row it points at must exist below.
 
 const SETTINGS := "res://src/ui/SettingsMenu.gd"
@@ -36,16 +36,16 @@ func test_every_provider_it_names_is_a_preset() -> void:
 		var offered: bool = false
 		for l in labels:
 			offered = offered or str(l).contains(word)
-		assert_true(offered, "the setting promises %s, which Configure BYOK does not offer: %s" % [word, str(labels)])
+		assert_true(offered, "the setting promises %s, which Set Up Your AI Server does not offer: %s" % [word, str(labels)])
 	assert_gte(named, 2, "CONTROL: the description must name at least two providers for this arm to judge anything")
 
 
 func test_configure_byok_is_where_it_says() -> void:
 	var src: String = FileAccess.get_file_as_string(SETTINGS)
-	var toggle_at: int = src.find("\"Custom LLM Backend / BYOK (experimental)\"")
-	var config_at: int = src.find("\"Configure BYOK\"")
+	var toggle_at: int = src.find("\"Use Your Own AI Server (experimental)\"")
+	var config_at: int = src.find("\"Set Up Your AI Server\"")
 	assert_gt(toggle_at, -1, "CONTROL: the BYOK toggle row must be found")
-	assert_gt(config_at, toggle_at, "the text says 'Configure BYOK' is below the toggle; it must be built after it")
-	assert_true(_desc().contains("'Configure BYOK'"), "the text must name the row it sends the player to")
+	assert_gt(config_at, toggle_at, "the text says 'Set Up Your AI Server' is below the toggle; it must be built after it")
+	assert_true(_desc().contains("'Set Up Your AI Server'"), "the text must name the row it sends the player to")
 	assert_true(src.substr(toggle_at, 200).contains("BYOK_DESCRIPTION"),
 		"the row must show the const this file judges, not a second copy of the text")

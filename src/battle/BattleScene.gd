@@ -9666,7 +9666,8 @@ func _bubble_keep_out_rects() -> Array:
 	var m = active_win98_menu
 	var depth: int = 0
 	while m != null and is_instance_valid(m) and depth < 8:
-		if m.is_visible_in_tree():
+		# A menu that went away for aiming is at alpha 0, still "visible": it must not hide a plate or push a bubble.
+		if m.is_visible_in_tree() and m.get("_stepped_aside") != true:
 			out.append(m.get_global_rect())
 		var tip = m.get("_tooltip_label")
 		if is_instance_valid(tip) and tip is Control and tip.is_visible_in_tree():

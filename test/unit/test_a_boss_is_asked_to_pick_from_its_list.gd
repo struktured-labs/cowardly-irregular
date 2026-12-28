@@ -95,13 +95,13 @@ func _intent_line(prompt: String, id: String) -> String:
 
 
 func test_a_posture_with_a_lean_says_which_attacks_it_favours() -> void:
-	await _ask('{"intent_id": "eruption", "reason": "", "taunt": "Burn."}', ["scorch", "eruption", "fire_resist"], "pyrroth")
+	await _ask('{"intent_id": "eruption", "reason": "", "taunt": "Burn."}', ["scorch", "eruption", "focus_healer"], "pyrroth")
 	var p: String = _be.last_prompt
 	assert_ne(p, "", "CONTROL: the boss ask reached the recording model")
 	var scorch: String = _intent_line(p, "scorch")
 	assert_true(scorch.contains("lean into") and scorch.contains("fire_breath") and scorch.contains("magma_eruption"), "scorch must name the attacks its bias raises, got: %s" % scorch)
 	assert_true(_intent_line(p, "eruption").contains("magma_eruption"), "eruption must name Magma Eruption")
-	assert_eq(_intent_line(p, "fire_resist").strip_edges(), "- fire_resist", "a posture that raises nothing gets no invented meaning")
+	assert_eq(_intent_line(p, "focus_healer").strip_edges(), "- focus_healer", "a posture that raises nothing gets no invented meaning")
 
 
 func test_a_described_posture_keeps_its_words_and_adds_the_lean() -> void:

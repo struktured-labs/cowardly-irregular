@@ -125,7 +125,7 @@ func _draw_rain_drums() -> void:
 func _draw_signal_scope() -> void:
 	# Brass signal scope on a tripod at the M positions (rows 5-6
 	# cols 5-6). Centerpiece — what Drogal stands behind when he's
-	# watching the east horizon.
+	# watching the west horizon.
 	var brass = Color(0.78, 0.62, 0.30)
 	var brass_dark = Color(0.50, 0.38, 0.18)
 	var lens = Color(0.35, 0.55, 0.80)
@@ -176,7 +176,7 @@ func _setup_npcs() -> void:
 	drogal.position = Vector2(7 * TILE_SIZE, 5 * TILE_SIZE)
 	drogal.dialogue_lines = [
 		"Keep your voice down. She listens by the drums when she's quiet.",
-		"Storm comes from the east. Always the east. Always Voltharion.",
+		"Storm comes from the west. Always the west. Always Voltharion.",
 		"She doesn't speak in words. She speaks in current — through bones, through iron.",
 		"When you feel your fillings buzz, run. That's the warning.",
 		"The old stories say she was a queen before. Now she's just weather.",
@@ -187,7 +187,7 @@ func _setup_npcs() -> void:
 	if _gs != null and _gs.is_story_flag_set("lightning_dragon_defeated"):
 		drogal.dialogue_lines = [
 			"You can speak up. Nobody's listening by the drums any more. I keep checking.",
-			"Storm came from the west yesterday. The WEST. I didn't know which way to stand.",
+			"Storm came from the east yesterday. The EAST. I didn't know which way to stand.",
 			"My fillings haven't buzzed since you came back. I miss knowing when to run.",
 			"The old stories say she was a queen before. I tell that part first now.",
 			"You wore the metal armor in there, didn't you. I said to leave it here. Of course you wore it.",

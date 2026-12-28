@@ -1625,6 +1625,10 @@ func _cleanup_battle() -> void:
 
 
 ## Round management
+## The one weakness that is live now, by ear: each color stops on its own sound.
+const PRISM_CUES := {"fire": "beat_prism_fire", "ice": "beat_prism_ice", "lightning": "beat_prism_lightning", "holy": "beat_prism_holy"}
+
+
 ## Rotate cycling weaknesses (mage duel's prismatic construct) — one element live at a time, shifting every weakness_cycle_turns rounds
 func _apply_weakness_cycles() -> void:
 	if EncounterSystem == null or EncounterSystem.monster_database.is_empty():
@@ -1644,6 +1648,7 @@ func _apply_weakness_cycles() -> void:
 			continue
 		enemy.elemental_weaknesses.clear()
 		enemy.elemental_weaknesses.append(active)
+		SoundManager.play_sequence_beat(str(PRISM_CUES.get(active, "")))
 		battle_log_message.emit("[color=cyan]%s's prism rotates — now vulnerable to %s![/color]" % [enemy.combatant_name, active.to_upper()])
 		if current_round % 3 == 2:  # its first turn of the core, then every third: a lesson, not a refrain
 			_speak_cue(enemy, "aspect_shift")
@@ -11344,6 +11349,7 @@ func _raise_posture_ward(boss: Combatant, intent_id: String, quiet: bool) -> voi
 	if not quiet:
 		battle_log_message.emit("[color=cyan]%s wards against %s: %s for %d rounds.[/color]" % [boss.combatant_name, element,
 			"no longer a weakness" if element in boss.elemental_weaknesses else "half damage", POSTURE_WARD_ROUNDS])
+		SoundManager.play_sequence_beat("beat_boss_ward_rise")
 
 
 func _update_boss_dialogue_phase(combatant: Combatant, quiet: bool = false) -> void:
