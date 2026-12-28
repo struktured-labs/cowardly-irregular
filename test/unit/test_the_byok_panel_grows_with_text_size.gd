@@ -281,32 +281,26 @@ func test_the_buttons_never_overlap_and_keep_their_size_at_every_preset() -> voi
 	assert_eq(bad.size(), 0, "the buttons overlap, leave the panel, or shrink their captions: %s" % str(bad))
 
 
-# ── the overrun at large text is MEASURED and BOUNDED ───────────────────────
+# ── the panel holds everything at every Text Size ───────────────────────────
 #
-# Measured on a 1280x720 viewport: the ladder needs 490px at 1.0x against a 520px panel, and
-# 767px at 2.0x against the 640px a 720p screen allows — a 127px shortfall. No arrangement of
-# fonts fixes that; it needs a scrolling panel or fewer rows, which is a design call. This arm
-# exists so the shortfall cannot grow, and so the exemption above is explained rather than
-# silenced: if a preset the screen CAN hold starts overrunning, it reds.
+# It was 720 px wide at every size, so at 2.0x it needed 218 px more height than a 720p screen has: "Test Connection"
+# lay on the note and the status, the only sign that a key works, was cut to "S...". It now widens with the text.
 
-func test_the_overrun_at_large_text_is_bounded() -> void:
+func test_everything_fits_at_every_text_size() -> void:
 	var allow: float = get_viewport().get_visible_rect().size.y - 80.0
-	var worst: float = 0.0
-	var fits: Array = []
 	for scale in PRESETS:
 		var p := _panel_at(float(scale))
 		var need: float = p._content_h(p._panel_w())
-		if need <= allow:
-			fits.append(str(scale))
-		else:
-			worst = maxf(worst, need - allow)
-	assert_gt(fits.size(), 0, "CONTROL: at least the default must fit, or the panel is broken outright")
-	assert_true("1.0" in fits or "1" in fits or fits.has("1.0"),
-		"the SHIPPED default must fit the screen: fitting presets %s" % str(fits))
-	# 127px was the 2026-11 bound on the smooth face; the pixel line adds ~91px of measured
-	# content at 2.0x (218 observed). Pin the new measured shortfall so it cannot grow again.
-	assert_lt(worst, 230.0,
-		"the shortfall at large text must stay bounded; %.0fpx over a %.0fpx allowance" % [worst, allow])
+		assert_lte(need, allow, "at %sx the rows, the longest status and the buttons need %.0f px of %.0f" % [scale, need, allow])
+
+
+func test_the_status_is_whole_and_above_the_buttons() -> void:
+	for scale in PRESETS:
+		var p := _panel_at(float(scale))
+		var status: Label = p._status_label
+		p._set_status(LONG_STATUS, Color.RED)
+		assert_eq(status.text, LONG_STATUS, "at %sx the longest failure is shown whole" % scale)
+		assert_lte(status.position.y + status.size.y, p._test_btn.position.y, "at %sx it ends above the buttons" % scale)
 
 
 # ── CONTROL: the extent these arms read is the TEXT, not a box I assigned ────
