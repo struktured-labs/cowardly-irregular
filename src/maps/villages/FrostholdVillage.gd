@@ -369,9 +369,9 @@ func _setup_npcs() -> void:
 	]
 	var _lumi_post_dragon := [
 		"The ice dragon's gone! My snowman found out first. He was facing that way.",
-		"I made a little Glacius so the mountain won't be lonely. He has his own hat.",
-		"He doesn't guard anything. He's off duty now. I think that's nice.",
-		"Mom says he's blocking the door. So he guards ONE thing."
+		"I made a little Glacius so the mountain won't be lonely. She has her own hat.",
+		"She doesn't guard anything. She's off duty now. I think that's nice.",
+		"Mom says she's blocking the door. So she guards ONE thing."
 	]
 	# In bed by night.
 	_on_shift(false, func(): return _create_npc("Child Lumi", "child", Vector2(13 * TILE_SIZE,6 * TILE_SIZE), _lumi_post_dragon if _glacius_down else (_lumi_post if _after_cave_done else _lumi_pre)))
