@@ -424,6 +424,11 @@ const W1_SPINE_FLAGS: Array[String] = [
 ]
 
 
+## The road to the capital opens when Theron has shown the party the castle: the cave is behind them, and nobody in Scriptura can spoil him.
+func _scriptura_road_is_open(gs: Node) -> bool:
+	return gs != null and gs.castle_harmonia_revealed()
+
+
 func _castle_is_earned(gs: Node) -> bool:
 	"""Castle Harmonia opens only after the whole W1 spine; a player who already beat Mordaine keeps access."""
 	if gs.is_story_flag_set("world1_mordaine_defeated"):
@@ -546,6 +551,8 @@ func _setup_transitions() -> void:
 		_add_area_transition("CastleHarmonia", "castle_harmonia", "default",
 			spawn_points.get("castle_entrance", Vector2.ZERO), "Enter Castle Harmonia")
 
+	# Its own gate: it once shared the castle's, and when that came to ask for all four dragons (2026-08-22) the capital, three quests' goal, went with it.
+	if _scriptura_road_is_open(gs):
 		# Scriptura capital district — the capital notices Harmonia once the cave
 		# is cleared (Rowan's letter routes the player here). Anchored beside the
 		# Harmonia entrance on the central grassland so it's on known-walkable
@@ -1232,6 +1239,8 @@ func _place_signposts() -> void:
 		{"pos": Vector2(58, 32), "text": "⚠ The Backwards Warren — optional. It knows."},
 	]
 	for s in signs:
+		if "Scriptura" in s["text"] and not _scriptura_road_is_open(_get_game_state()):
+			continue  # no sign to a road that is not there yet
 		var post = Signpost.new()
 		post.sign_text = s["text"]
 		post.position = Vector2(s["pos"].x * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2, s["pos"].y * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2)

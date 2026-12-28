@@ -30268,15 +30268,16 @@
       "description": "Mage voiced dialogue (world1_spotlight_mage_ch3)",
       "file": "assets/audio/sfx/hero_line_mage_0019.ogg",
       "speaker": "Mage",
-      "line": "Watch the color. Whatever it is, the answer is the other one.",
-      "spoken": "Watch the color. Whatever it is, the answer is the other one.",
-      "source_sha": "c2ca69627e99885f",
+      "line": "Watch the color. Whatever it shows me, I cast the same.",
+      "spoken": "Watch the color. Whatever it shows me, I cast the same.",
+      "source_sha": "28351a55e1fbeff3",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
       "seed": 42,
-      "whisper_heard": "Watch the color. Whatever it is, the answer is the other one.",
-      "gain_db": 1.6
+      "whisper_heard": "Watch the color. Whatever it shows me I cast the same",
+      "gain_db": 0.0,
+      "whisper_score": 1.0
     },
     "hero_line_mage_0020": {
       "description": "Mage voiced dialogue (world1_spotlight_mage_ch3)",
