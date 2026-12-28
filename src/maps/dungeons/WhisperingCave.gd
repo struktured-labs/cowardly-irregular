@@ -518,6 +518,11 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 			print("[BOSS] Cave Rat King boss trigger created at %s (global: %s)" % [boss_area.position, boss_area.global_position])
 			print("[BOSS] Boss collision - layer: %d, mask: %d, monitoring: %s, monitorable: %s" % [boss_area.collision_layer, boss_area.collision_mask, boss_area.monitoring, boss_area.monitorable])
 			print("[BOSS] Walk to position %s and press A to fight!" % spawn_points["boss"])
+		elif boss_defeated:
+			var way_out := DragonCave.way_out_beside_the_stair(floor_layouts[floor_num], spawn_points, _sign_taken, TILE_SIZE, "overworld", "cave_entrance")
+			_setup_transition_collision(way_out, InteractGeometry.STAIRS_BOX)
+			way_out.transition_triggered.connect(_on_transition_triggered)
+			transitions.add_child(way_out)
 
 
 func _add_stair_visuals() -> void:

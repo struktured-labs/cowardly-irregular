@@ -35,6 +35,7 @@ const TILE_SIZE: int = 32
 
 
 func _ready() -> void:
+	add_to_group(Mode7Prompt.ACTION_GROUP)
 	# Save-tracking footgun guard: a chest that never overrode chest_id shares
 	# its opened-flag ("chest_" + id) with every other forgetter — open one and
 	# all of them vanish. Nothing legitimately uses the "chest_001" default, so
@@ -427,6 +428,10 @@ const _POPUP_MARGIN := 16.0
 const _POPUP_LOCAL_OFFSET := Vector2(-120.0, -110.0)
 const _POPUP_SIZE := Vector2(240.0, 60.0)
 
+func _action_row_label() -> CanvasItem:
+	return name_label
+
+
 ## Screen-space prompts follow the player's drawn position, not the chest's world offset.
 func _process(_delta: float) -> void:
 	if InteractGeometry.is_mode7():
@@ -437,11 +442,13 @@ func _process(_delta: float) -> void:
 		var vp := get_viewport_rect().size
 		if name_label != null and name_label.visible:
 			Mode7Prompt.place(name_label, vp, Mode7Prompt.ROW_ACTION)
+			Mode7Prompt.share_action_row(self, name_label, true)
 		if dialogue_box != null and dialogue_box.visible:
 			Mode7Prompt.place_control(dialogue_box, vp, Mode7Prompt.ROW_POPUP)
 	elif _prompt_layer != null or _popup_layer != null:
 		if _prompt_layer != null:
 			Mode7Prompt.drop(self, _prompt_layer, name_label, FLAT_NAME_OFFSET, FLAT_NAME_FONT)
+			Mode7Prompt.share_action_row(self, name_label, false)
 			_prompt_layer = null
 		if _popup_layer != null:
 			Mode7Prompt.drop_control(self, _popup_layer, dialogue_box, Vector2.ZERO)

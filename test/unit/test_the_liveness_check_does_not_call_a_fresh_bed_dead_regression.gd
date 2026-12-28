@@ -3,7 +3,7 @@ extends GutTest
 ## Regression 2026-09-28: every battle after a one-round battle logged "game audio mixer is dead" when both beds entered at the same point.
 ## Both samples were play()'s seek on the calling thread; the mixer never ran between them. 16 of 16 battles in a real log fit that rule.
 
-const ENTRY_A := "battle_imp"
+const ENTRY_A := "battle_cranky_lady"  # plain beds both: a song with solos is wrapped and reports its first position differently
 const ENTRY_B := "battle_medieval"
 
 

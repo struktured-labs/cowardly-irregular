@@ -6,7 +6,7 @@ class_name IronhavenStrikeRegistryInterior
 ## on every lightning bolt that has ever hit the village. The memorable thing
 ## is THE LEDGER — it counts the player's REAL battles_won as "storms
 ## survived" (read fresh each entry), and one entry it refuses to file
-## foreshadows Voltharion in the cave east of the village.
+## foreshadows Voltharion in the cave far west of the village.
 
 const ROOM_LAYOUT = [
 	"WWWWWWWWWWWWWW",
@@ -123,7 +123,7 @@ func _setup_npcs() -> void:
 		"Every bolt that hits Ironhaven gets filed. Date, wattage, what it was aiming at, what it hit instead.",
 		"Lightning is honest. It never claims it meant to do that. People could learn.",
 		"Form 7-K is for strikes. Form 7-K-b is for strikes that were personal. You'd be surprised how many are.",
-		"There's one strike the registry refuses to file. It's been going on for years. It lives in the cave east of here and it has a NAME.",
+		"There's one strike the registry refuses to file. It's been going on for years. It lives in a cave far west of here, and it has a NAME.",
 	]
 	## Once Voltharion is beaten, the people who watched for that dragon stop watching.
 	var _gs := get_node_or_null("/root/GameState")

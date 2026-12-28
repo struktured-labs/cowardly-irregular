@@ -192,7 +192,7 @@ func _init() -> void:
 const _LORE := {
 	1: [
 		{"pos": Vector2(9, 1), "text": "Infernal Grotto. Mind the lava. It minds you back."},
-		{"pos": Vector2(9, 11), "text": "A lever, conveniently unlabeled. What could possibly go wrong."},
+		{"pos": Vector2(9, 11), "text": "A plate in the floor, conveniently unlabeled. What could possibly go wrong."},
 	],
 	2: [
 		{"pos": Vector2(2, 1), "text": "The way on is locked. The key is somewhere in this maze."},
