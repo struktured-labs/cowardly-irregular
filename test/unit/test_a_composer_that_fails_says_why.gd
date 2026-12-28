@@ -149,7 +149,7 @@ func test_the_toggle_being_off_does_not_send_the_player_to_byok() -> void:
 		"the toggle is the cause, so the toggle is what the reason must name: '%s'" % why)
 	## Not "BYOK is absent" — it is the step AFTER the toggle, and naming it is right. What must
 	## not happen is sending the player to BYOK FIRST when a toggle is what blocks them.
-	assert_true(why.find("Dynamic Dialogue") < why.find("BYOK"),
+	assert_true(why.find("Dynamic Dialogue") < why.find("Set Up Your AI Server"),
 		"the blocking cause must come before the server remedy: '%s'" % why)
 	var o: Control = _overlay()
 	assert_true(o._status_label.text.find("Dynamic Dialogue") != -1,
@@ -163,7 +163,7 @@ func test_a_ready_toggle_with_no_reachable_backend_names_byok() -> void:
 	_svc._active_backend = null
 	assert_false(_rc.has_llm(), "PREMISE: enabled but nothing ready is still unavailable")
 	var why: String = _rc.llm_unavailable_reason()
-	assert_true(why.find("BYOK") != -1,
+	assert_true(why.find("Set Up Your AI Server") != -1,
 		"with the toggle ON the server is the cause, so name where to set one: '%s'" % why)
 	assert_eq(why.find("Dynamic Dialogue"), -1,
 		"and must not blame a toggle that is on: '%s'" % why)
@@ -202,7 +202,7 @@ func test_the_notice_the_player_reads_names_both_remedies() -> void:
 	assert_false(_rc.has_llm(), "PREMISE: nothing ready, so the notice fires")
 	var o: Control = _overlay()
 	var shown: String = o._status_label.text
-	for needle in ["BYOK", "Ollama", "work fine without it"]:
+	for needle in ["Set Up Your AI Server", "Ollama", "work fine without it"]:
 		assert_true(shown.find(needle) != -1,
 			"the notice a player reads must contain '%s': '%s'" % [needle, shown])
 

@@ -270,7 +270,7 @@ func open(domain: String, character_id: String, current_rules: Array) -> void:
 			## The whole notice comes from the composer, which derives it from has_llm()'s own
 			## branches. It used to be a local literal naming BYOK unconditionally — the wrong
 			## place to send a player whose Dynamic Dialogue toggle is simply off.
-			var notice: String = "No LLM backend reachable — Compose needs one (Settings → Configure BYOK, or local Ollama). The rule grid and presets work fine without it."
+			var notice: String = "No LLM backend reachable — Compose needs one (Settings → Set Up Your AI Server, or local Ollama). The rule grid and presets work fine without it."
 			if rc != null and rc.has_method("llm_unavailable_reason"):
 				notice = str(rc.llm_unavailable_reason())
 			_status_label.text = notice
@@ -421,6 +421,7 @@ func _on_cancel_pressed() -> void:
 
 func _set_thinking(active: bool) -> void:
 	if _status_label != null:
+		_status_label.remove_theme_color_override("font_color")  # or it keeps the last failure's red
 		_status_label.text = "Thinking... this can take up to half a minute. You can cancel." if active else ""
 	if _compose_button != null:
 		_compose_button.disabled = active

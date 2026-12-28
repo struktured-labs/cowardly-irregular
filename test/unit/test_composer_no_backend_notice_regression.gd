@@ -16,7 +16,7 @@ func test_open_surfaces_no_backend_notice_upfront() -> void:
 	var body := src.substr(i, src.find("\nfunc ", i + 10) - i)
 	assert_true("has_llm" in body, "open() checks availability via RuleComposer.has_llm")
 	assert_true("No LLM backend reachable" in body, "the notice names the problem")
-	assert_true("BYOK" in body and "Ollama" in body, "the notice points at both remedies")
+	assert_true("Set Up Your AI Server" in body and "Ollama" in body, "the notice points at both remedies")
 	assert_true("work fine without it" in body, "the notice reassures — manual flows are unaffected")
 
 

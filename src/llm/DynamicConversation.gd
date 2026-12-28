@@ -135,6 +135,8 @@ var _active:         bool   = false
 ## Shared with LLMService for the request this conversation is waiting on; abort() cancels it.
 var _llm_token:      Dictionary = {}
 var _timeouts_in_a_row: int = 0
+## Next of the NPC's own lines to say when the model gives no reply. From the second: the first is their greeting.
+var _own_line_next: int = 1
 ## R2 — the player node frozen by run(), tracked so abort() can restore
 ## movement even when called from outside the run() coroutine (e.g. a
 ## scene-change-triggered teardown). Cleared on normal completion.
@@ -241,6 +243,7 @@ func run(player: Node) -> void:
 	_pending_choices.clear()
 	_has_pending_choices = false
 	_timeouts_in_a_row = 0
+	_own_line_next = 1
 	_party_state = _resolve_party_state()
 	_player_lines.clear()
 	_memory_lines = ConversationMemory.recall(get_node_or_null("/root/GameState"), _npc_id)
@@ -589,7 +592,7 @@ func _fetch_player_choices() -> Array[String]:
 ## from _fetch_npc_opening which is for greetings.
 func _fetch_npc_reply() -> String:
 	if not _llm_available():
-		return DialoguePrompts._fallback_reply_line(_exchange_count)
+		return _own_reply()
 
 	var recent: Array = []
 	if _event_log != null:
@@ -616,6 +619,8 @@ func _fetch_npc_reply() -> String:
 	)
 	_set_thinking(false)
 
+	if not _has_line(raw):
+		return _own_reply()
 	var validated: Dictionary = DialoguePrompts.validate_npc_reply(raw, _exchange_count)
 	return str(validated.get("line", DialoguePrompts._fallback_reply_line(_exchange_count)))
 
@@ -626,10 +631,12 @@ func _fetch_npc_reply() -> String:
 func _fetch_combined_reply() -> Dictionary:
 	# Caller pre-checks _llm_available — fast path the unavailable case.
 	if not _llm_available():
-		return DialoguePrompts._fallback_combined(
+		var unasked: Dictionary = DialoguePrompts._fallback_combined(
 			REQUESTED_CHOICES,
 			_exchange_count,
 		)
+		unasked["reply"] = _own_reply()
+		return unasked
 
 	var recent: Array = []
 	if _event_log != null:
@@ -658,11 +665,14 @@ func _fetch_combined_reply() -> Dictionary:
 	)
 	_set_thinking(false)
 
-	return DialoguePrompts.validate_combined_reply(
+	var combined: Dictionary = DialoguePrompts.validate_combined_reply(
 		raw,
 		REQUESTED_CHOICES,
 		_exchange_count,
 	)
+	if not _has_line(raw, "reply"):
+		combined["reply"] = _own_reply()
+	return combined
 
 
 # ── UI helpers ────────────────────────────────────────────────────────────────
@@ -811,8 +821,16 @@ func _safe_complete_json(prompt: String, schema: Dictionary, fallback: Variant, 
 
 
 ## False when the request failed or the model sent a blank line; the caller then says the authored one.
-func _has_line(raw: Variant) -> bool:
-	return raw is Dictionary and str((raw as Dictionary).get("line", "")).strip_edges() != ""
+func _has_line(raw: Variant, key: String = "line") -> bool:
+	return raw is Dictionary and str((raw as Dictionary).get(key, "")).strip_edges() != ""
+
+
+## What an NPC says when the model gave no reply: their own scripted lines in order, each once a talk, and "I see." only when those run out.
+func _own_reply() -> String:
+	if _own_line_next < _fallback_lines.size():
+		_own_line_next += 1
+		return str(_fallback_lines[_own_line_next - 1])
+	return DialoguePrompts._fallback_reply_line(_exchange_count)
 
 
 func _fallback_npc_line() -> String:

@@ -94,7 +94,7 @@ func test_nothing_names_the_castle_before_the_reveal() -> void:
 func test_after_the_reveal_everything_names_it() -> void:
 	_state(["rat_king_defeated", "world1_rat_king_defeat_complete", REVEAL])
 	assert_true(GameState.castle_harmonia_revealed(), "Theron's scene reveals it")
-	assert_eq(_strip(), "> Break the four dragon seals to open Castle Harmonia", "the strip moves on to the seals")
+	assert_eq(_strip(), "> Break the dragon seals. Next: Pyrroth, by Ironhaven", "the strip moves on to the seals")
 	var text := _log_text()
 	assert_true(text.contains("✓  The castle appears on the ridge"), "the log ticks the reveal")
 	assert_true(text.contains("Confront Chancellor Mordaine in Castle Harmonia"), "and lists what lies ahead")

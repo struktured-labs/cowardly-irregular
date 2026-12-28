@@ -21,7 +21,7 @@ const _VALID_DOMAINS := [DOMAIN_AUTOBATTLE, DOMAIN_AUTOGRIND]
 ## The no-backend notice: names the problem, BOTH remedies, and the reassurance. One copy,
 ## because two of has_llm()'s branches mean the same thing — and because dropping "Ollama"
 ## from one of two copies is exactly what test_composer_no_backend_notice_regression caught.
-const NO_BACKEND_NOTICE := "No LLM backend reachable — Compose needs one (Settings → Configure BYOK, or local Ollama). The rule grid and presets work fine without it."
+const NO_BACKEND_NOTICE := "No LLM backend reachable — Compose needs one (Settings → Set Up Your AI Server, or local Ollama). The rule grid and presets work fine without it."
 
 ## Said when the model answered but the answer was not rules. The player's prompt is not at
 ## fault, so the line must not read as "your prompt was rejected".
@@ -29,11 +29,11 @@ const UNREADABLE_REPLY := "The model's answer could not be read as rules — try
 
 ## Said when no answer arrived at all, so rewording the ask cannot help.
 const TOO_SLOW := "The model did not answer in time. Your request was not the problem — try again, or use a faster model."
-const KEY_REFUSED := "The server refused the API key. Check it in Settings → Configure BYOK."
+const KEY_REFUSED := "The server refused the API key. Check it in Settings → Set Up Your AI Server."
 const SERVER_BUSY := "The server says it has had too many requests. Wait a moment, then try again."
 const NO_ANSWER := "No answer came back from the model. Check that its server is running, then try again."
 const NO_TEXT := "The server answered, but with nothing in it to use. Try again, or use a different model."
-const SERVER_ERROR := "The server answered with an error (HTTP %d) instead of rules. Check the server and model in Settings → Configure BYOK."
+const SERVER_ERROR := "The server answered with an error (HTTP %d) instead of rules. Check the server and model in Settings → Set Up Your AI Server."
 
 
 const DialoguePromptsScript := preload("res://src/llm/DialoguePrompts.gd")
@@ -55,7 +55,7 @@ func llm_unavailable_reason() -> String:
 		return "No LLM backend reachable: this version of the game cannot use one. The rule grid and presets work fine without it."
 	var svc = get_node_or_null("/root/LLMService")
 	if svc != null and "llm_enabled" in svc and not bool(svc.llm_enabled):
-		return "No LLM backend reachable: Dynamic Dialogue is off — turn it on in Settings, then set a server (Configure BYOK, or local Ollama). The rule grid and presets work fine without it."
+		return "No LLM backend reachable: Dynamic Dialogue is off — turn it on in Settings, then set a server (Set Up Your AI Server, or local Ollama). The rule grid and presets work fine without it."
 	return NO_BACKEND_NOTICE
 
 ## Which of the lines above fits LLMService's report; the server's own text stays out of it, since some servers echo part of the key.

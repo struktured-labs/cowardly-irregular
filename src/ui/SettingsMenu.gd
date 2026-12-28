@@ -30,6 +30,8 @@ const TEXT_SPEED_LABELS = ["Slow", "Normal", "Fast", "Instant"]
 ## Tick 222: text size scale presets — accessibility. Consumers multiply base font sizes by the float.
 const TEXT_SIZE_PRESETS: Array = [0.8, 1.0, 1.25, 1.5, 2.0]
 const TEXT_SIZE_LABELS: Array = ["80%", "100%", "125%", "150%", "200%"]
+const SOUND_DELAY_PRESETS: Array = [0, 50, 100, 150, 200, 250]
+const SOUND_DELAY_LABELS: Array = ["0 ms", "50 ms", "100 ms", "150 ms", "200 ms", "250 ms"]
 
 ## Current settings
 var encounter_rate: float = 1.0  # Default 100%
@@ -52,6 +54,7 @@ var text_size_index: int = 1
 # Tick 226: color-blind friendly palette for damage popups.
 var color_blind_mode: bool = false
 var reduce_flashes: bool = false
+var sound_delay_index: int = 0
 var screen_shake_enabled: bool = true
 var advance_commits_at_limit: bool = false
 var left_right_confirm: bool = false
@@ -97,7 +100,7 @@ var llm_custom_backend_enabled: bool = false  # tick 40: BYOK master switch (opt
 const PARTY_DIALOGUE_DESCRIPTION := "Party battle lines are written live by the LLM instead of scripted (needs Dynamic Dialogue ON)"
 const REBALANCE_DESCRIPTION := "Retunes difficulty itself: after wipes and boss wins, small confident nudges apply at once; bigger ones, and any from level-ups or new areas, wait for your review (needs Dynamic Dialogue ON)"
 ## Every provider it names is a BYOKConfigPanel preset; test_the_byok_setting_says_what_it_is.
-const BYOK_DESCRIPTION := "Use your own LLM server or API key: OpenAI, OpenRouter, Groq, local Ollama and more. Set it up in 'Configure BYOK' below."
+const BYOK_DESCRIPTION := "Use your own LLM server or API key: OpenAI, OpenRouter, Groq, local Ollama and more. Set it up in 'Set Up Your AI Server' below."
 var llm_rebalance_enabled: bool = false  # tick 42: LLM-guided rebalance daemon (opt-in)
 var debug_all_pcs_unlocked: bool = false  # Bypass spotlight gates; only visible when debug_log_enabled
 var dev_full_kits: bool = false  # Item 18: grant all level-gated abilities to the party (testing)
@@ -189,6 +192,7 @@ func _ready() -> void:
 			color_blind_mode = bool(GameState.color_blind_mode)
 		if "reduce_flashes" in GameState:
 			reduce_flashes = bool(GameState.reduce_flashes)
+		sound_delay_index = maxi(0, SOUND_DELAY_PRESETS.find(GameState.sound_delay_ms))
 		if "screen_shake_enabled" in GameState:
 			screen_shake_enabled = GameState.screen_shake_enabled
 		if "advance_commits_at_limit" in GameState:
@@ -534,6 +538,19 @@ func _build_ui() -> void:
 	MenuMouseHelper.make_clickable(text_size_item, text_size_idx, 400, 60,
 		_on_setting_click.bind(text_size_idx), _on_setting_hover.bind(text_size_idx))
 
+	var delay_idx: int = _settings_items.size()
+	var delay_item = _create_option_setting_small(
+		"Sound Delay",
+		"For a TV or wireless speakers that play sound late: raise it until attacks you time to the music say \"On beat!\"",
+		SOUND_DELAY_LABELS,
+		sound_delay_index,
+		delay_idx
+	)
+	vbox.add_child(delay_item)
+	_settings_items.append({"control": delay_item, "type": "option", "id": "sound_delay"})
+	MenuMouseHelper.make_clickable(delay_item, delay_idx, 400, 60,
+		_on_setting_click.bind(delay_idx), _on_setting_hover.bind(delay_idx))
+
 	# Tick 226: color-blind friendly palette toggle (accessibility). Swaps damage popup colors to deuteranopia-safe alternatives (cyan heal, yellow crit).
 	var cb_idx: int = _settings_items.size()
 	var cb_item = _create_toggle_setting(
@@ -615,7 +632,7 @@ func _build_ui() -> void:
 	if can_reach_servers:
 		var byok_idx: int = _settings_items.size()
 		var byok_item = _create_toggle_setting(
-			"Custom LLM Backend / BYOK (experimental)",
+			"Use Your Own AI Server (experimental)",
 			BYOK_DESCRIPTION,
 			llm_custom_backend_enabled,
 			byok_idx
@@ -751,11 +768,11 @@ func _build_ui() -> void:
 			"LLM Connection",
 			_get_llm_status_subtitle(),
 			"llm_connection")
-	# tick 50: Configure BYOK — always available on desktop, hidden
+	# tick 50: Set Up Your AI Server — always available on desktop, hidden
 	# on web (browser sandbox can't safely hold keys).
 	if can_reach_servers:
 		add_action.call(
-			"Configure BYOK",
+			"Set Up Your AI Server",
 			"URL + model + API key for a custom LLM backend",
 			"byok_config")
 	if can_reach_servers:
@@ -1715,6 +1732,13 @@ func _adjust_setting(delta: int) -> void:
 		_save_text_speed()
 		if SoundManager:
 			MenuPaging.play_step_cue(text_speed_index_was, text_speed_index)
+	elif item["id"] == "sound_delay":
+		var sound_delay_index_was: int = sound_delay_index
+		sound_delay_index = clampi(sound_delay_index + delta, 0, SOUND_DELAY_PRESETS.size() - 1)
+		_update_small_option_display(selected_index, sound_delay_index, SOUND_DELAY_PRESETS.size())
+		_save_sound_delay()
+		if SoundManager:
+			MenuPaging.play_step_cue(sound_delay_index_was, sound_delay_index)
 	elif item["id"] == "text_size":
 		# Tick 222: accessibility text scale.
 		var text_size_index_was: int = text_size_index
@@ -2022,7 +2046,7 @@ func _get_llm_status_subtitle() -> String:
 		# A reachable server says nothing about the MODEL: the probe GETs the listing endpoint,
 		# which carries no model, so a bogus one read as "Connected" while every line fell back.
 		if not bool(info.get("model_present", true)):
-			return "SERVER IS UP but it has no model called %s (it listed %d) — pick one in Configure BYOK." % [model, int(info.get("server_model_count", 0))]
+			return "SERVER IS UP but it has no model called %s (it listed %d) — pick one in Set Up Your AI Server." % [model, int(info.get("server_model_count", 0))]
 		if bool(info.get("local_model", false)):
 			return "Connected — the local model this game started (%s). Select to re-check." % str(info.get("local_model_file", model))
 		return "Connected — %s. Select to re-check." % model
@@ -2042,9 +2066,9 @@ func _get_llm_status_subtitle() -> String:
 	# Default "" on purpose: an absent key is UNKNOWN, not a diagnosis.
 	match str(info.get("kind", "")):
 		"key_rejected":
-			return "KEY REJECTED (HTTP %d) — server is up. Fix it in Configure BYOK; retrying will not." % code
+			return "KEY REJECTED (HTTP %d) — server is up. Fix it in Set Up Your AI Server; retrying will not." % code
 		"not_found":
-			return "NO MODELS AT THAT URL (404) — check the Base URL in Configure BYOK."
+			return "NO MODELS AT THAT URL (404) — check the Base URL in Set Up Your AI Server."
 		"rate_limited":
 			return "RATE LIMITED (429) — clears on its own; retrying every %ds." % every
 		"http_error":
@@ -2100,6 +2124,14 @@ func _save_color_blind_mode_setting() -> void:
 		GameState.color_blind_mode = color_blind_mode
 	settings_changed.emit("color_blind_mode", color_blind_mode)
 	print("[SETTINGS] Color-blind friendly mode: %s" % ("ON" if color_blind_mode else "OFF"))
+	_persist_settings()
+
+
+func _save_sound_delay() -> void:
+	"""Save the sound delay setting"""
+	GameState.sound_delay_ms = int(SOUND_DELAY_PRESETS[sound_delay_index])
+	settings_changed.emit("sound_delay_ms", GameState.sound_delay_ms)
+	print("[SETTINGS] Sound delay set to %d ms" % GameState.sound_delay_ms)
 	_persist_settings()
 
 
@@ -2228,7 +2260,7 @@ func _byok_configured() -> bool:
 func _refuse_unconfigured_byok() -> void:
 	if SoundManager:
 		SoundManager.play_ui("menu_error")
-	Toast.show_warning(self, "BYOK needs an endpoint first — open Configure BYOK, pick a provider and model, then Save")
+	Toast.show_warning(self, "No AI server set yet — open Set Up Your AI Server, pick a provider and model, then Save")
 
 
 ## The panel's Save can turn BYOK OFF (fields cleared), and this row must not keep reading ON behind it.
