@@ -598,6 +598,7 @@ func _ready() -> void:
 	BattleManager.muse_booked.connect(_on_muse_booked)
 	if BattleManager.has_signal("beat_hit"):
 		BattleManager.beat_hit.connect(_on_beat_hit)  # beat-timed crit popup
+	BattleManager.speakers_seem_late.connect(_on_speakers_seem_late)
 	BattleManager.monster_summoned.connect(_on_monster_summoned)
 	BattleManager.boss_charge_changed.connect(_on_boss_charge_sound)
 	BattleManager.boss_charge_broken.connect(_on_boss_charge_broken)
@@ -760,6 +761,8 @@ func _exit_tree() -> void:
 		BattleManager.muse_booked.disconnect(_on_muse_booked)
 	if BattleManager.has_signal("beat_hit") and BattleManager.beat_hit.is_connected(_on_beat_hit):
 		BattleManager.beat_hit.disconnect(_on_beat_hit)
+	if BattleManager.speakers_seem_late.is_connected(_on_speakers_seem_late):
+		BattleManager.speakers_seem_late.disconnect(_on_speakers_seem_late)
 	if BattleManager.monster_summoned.is_connected(_on_monster_summoned):
 		BattleManager.monster_summoned.disconnect(_on_monster_summoned)
 	if BattleManager.boss_charge_changed.is_connected(_on_boss_charge_sound):
@@ -10958,6 +10961,11 @@ static func _explain_the_beat(parent: Node) -> void:
 	_beats_hit += 1
 	if _beats_hit >= BEATS_BEFORE_THE_TIP:
 		TutorialHints.show(parent, "on_the_beat")
+
+
+func _on_speakers_seem_late() -> void:
+	if not turbo_mode and not autogrind_console_mode:
+		TutorialHints.show(self, "late_speakers")
 
 
 func _on_beat_hit(combatant: Combatant, kind: String) -> void:

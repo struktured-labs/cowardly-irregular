@@ -51,6 +51,10 @@ const HINTS = {
 		"title": "On the Beat",
 		"body": "That wasn't luck. Confirm an attack right on the music's beat and it is likelier to crit. The first beat of a bar, the Downbeat, pays the most, in songs that make it plain. Only physical attacks you choose by hand count, not spells and not Auto. A script can keep perfect time. It just can't feel it.",
 	},
+	"late_speakers": {
+		"title": "Late Speakers",
+		"body": "You keep time well, only always the same bit behind. That is usually the TV or a wireless speaker playing sound late, not you. Settings → Sound Delay: try {sound_delay}.",
+	},
 	"quest_log": {
 		"title": "Quest Log",
 		"body": "Lost? Open the menu ({field_menu}) and check Quest Log for your current objective. The minimap also shows a pulsing gold dot at your destination.",
@@ -266,6 +270,7 @@ static func resolve_tokens(text: String) -> String:
 	out = out.replace("{advance}", _control_name(ipm, "battle_advance", "W"))
 	out = out.replace("{auto}", _control_name(ipm, "battle_toggle_auto", "Tab"))
 	out = out.replace("{options}", _options_name(ipm))
+	out = out.replace("{sound_delay}", "%d ms" % (MusicRhythm.suggested_delay_ms if MusicRhythm.suggested_delay_ms > 0 else 100))
 	return out
 
 

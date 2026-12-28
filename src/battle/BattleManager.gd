@@ -8221,6 +8221,7 @@ func _apply_music_aggression_damage(attacker: Combatant, damage: int) -> int:
 ## ---- Beat-timed crits (MusicRhythm.gd): sampled when the player CONFIRMS, spent by that round's physical hits ----
 
 signal beat_hit(combatant: Combatant, kind: String)
+signal speakers_seem_late()
 var _beat_bonus: Dictionary = {}  # instance_id -> {round, bonus}
 
 
@@ -8237,6 +8238,9 @@ func _stamp_beat(combatant: Combatant, eligible: bool) -> void:
 	_beat_bonus.erase(combatant.get_instance_id())
 	if not eligible or not (combatant in player_party):
 		return
+	if MusicRhythm.speakers_seem_late(MusicRhythm.press_offset_ms()):
+		print("[MUSIC-RHYTHM] presses land late by the same amount: Sound Delay %d ms would fit" % MusicRhythm.suggested_delay_ms)
+		speakers_seem_late.emit()
 	var j: Dictionary = MusicRhythm.judge_now(false)
 	if str(j.get("kind", "")) == "":
 		return
