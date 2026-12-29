@@ -111,5 +111,6 @@ func test_the_rows_the_page_names_exist() -> void:
 		assert_has(labels, label)
 	assert_string_contains(FileAccess.get_file_as_string("res://src/ui/SettingsMenu.gd"), '"Dash: Always On"')
 	var battle := FileAccess.get_file_as_string("res://src/battle/BattleCommandMenu.gd")
-	for row in ['"label": "Defer"', '"label": "Auto: this turn"', '"label": "Formation: %s"', '"Speed: %s"']:
+	for row in ['"label": "Defer"', '"label": "Auto: this turn"', '"Formation: %s"', '"Speed: %s"']:
 		assert_string_contains(battle, row)
+	assert_string_contains(BattleCommandMenu.formation_label(false), "Formation: ")
