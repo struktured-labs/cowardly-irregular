@@ -463,15 +463,23 @@ func _process(_delta: float) -> void:
 			_popup_layer = Mode7Prompt.lift_control(self, dialogue_box)
 		var vp := get_viewport_rect().size
 		if name_label != null and name_label.visible:
-			var player := get_tree().get_first_node_in_group("player") as Node2D
-			name_label.text = _said() + (way_to(player.global_position, global_position) if player != null else "")
-			Mode7Prompt.place(name_label, vp, Mode7Prompt.ROW_ACTION)
-			Mode7Prompt.share_action_row(self, name_label, true)
+			var top: Variant = Mode7Overlay.drawn_tops.get(get_instance_id())
+			if top is Vector2:
+				name_label.text = _said()
+				Mode7Prompt.place_over(name_label, vp, top)
+				name_label.self_modulate.a = 1.0
+			else:
+				var player := get_tree().get_first_node_in_group("player") as Node2D
+				name_label.text = _said() + (way_to(player.global_position, global_position) if player != null else "")
+				name_label.remove_meta(Mode7Prompt.OVER_ITS_THING)
+				Mode7Prompt.place(name_label, vp, Mode7Prompt.ROW_ACTION)
+				Mode7Prompt.share_action_row(self, name_label, true)
 		if dialogue_box != null and dialogue_box.visible:
 			Mode7Prompt.place_control(dialogue_box, vp, Mode7Prompt.ROW_POPUP)
 	elif _prompt_layer != null or _popup_layer != null:
 		if _prompt_layer != null:
 			name_label.text = _said()
+			name_label.remove_meta(Mode7Prompt.OVER_ITS_THING)
 			Mode7Prompt.drop(self, _prompt_layer, name_label, FLAT_NAME_OFFSET - Vector2(0, Mode7Prompt.grown_by(name_label, FLAT_NAME_FONT)), TextScale.scaled(FLAT_NAME_FONT))
 			Mode7Prompt.share_action_row(self, name_label, false)
 			_prompt_layer = null

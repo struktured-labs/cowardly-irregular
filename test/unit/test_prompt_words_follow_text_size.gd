@@ -123,3 +123,25 @@ func test_two_doors_side_by_side_never_mix_their_words() -> void:
 			assert_eq(shown, [false, true], "only the nearer door's words show")
 		for n in [a, b, player]:
 			n.free()
+
+
+## Road to Scriptura at 200%: "Treasure ↓" hung over the player and pointed at the gate. On Mode 7 the word stands over its own drawn chest.
+func test_a_mode7_chest_word_stands_over_its_own_chest() -> void:
+	Mode7Overlay.is_active = true
+	for size in [1.0, 1.5, 2.0]:
+		GameState.set_text_size_scale(size)
+		var c := _chest()
+		var top := Vector2(615.0, 640.0)
+		Mode7Overlay.drawn_tops[c.get_instance_id()] = top
+		c.name_label.visible = true
+		c._process(0.0)
+		var l: Label = c.name_label
+		var foot := Vector2(l.position.x + l.size.x * 0.5, l.position.y + l.size.y)
+		assert_eq(l.text, "Treasure", "no arrow over the chest itself at %s" % size)
+		assert_lt(foot.distance_to(top), Mode7Overlay.cell_px, "the word's foot is within a tile of the chest at %s" % size)
+		assert_true(l.size.x <= 1280.0 and l.position.x >= 0.0, "on screen")
+		Mode7Overlay.drawn_tops.erase(c.get_instance_id())
+		c._process(0.0)
+		assert_true(l.text.begins_with("Treasure"), "CONTROL: with no drawn chest it falls back to the head row")
+		assert_gt(l.size.x, 1000.0, "CONTROL: the head row spans the screen")
+		c.free()
