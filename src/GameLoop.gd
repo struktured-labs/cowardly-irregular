@@ -3896,6 +3896,7 @@ func _create_party_from_customizations(customizations: Array) -> void:
 	# feedback. _create_party() (the default-party path) already calls
 	# this; the character-creation path was the only one missing it.
 	_wire_party_level_up_listeners()
+	_sync_party_to_game_state()  # same as _create_party: the saves' gate and the shops read the copy, not the live party
 
 
 ## The path lived as five separate string literals across GameLoop and TitleScreen; a staged write
@@ -4299,6 +4300,7 @@ func _create_party() -> void:
 	# tick 55: wire the level-up listener so the rebalance daemon sees
 	# the passive progression signal in addition to wipes / boss defeats.
 	_wire_party_level_up_listeners()
+	_sync_party_to_game_state()  # every save's gate reads GameState.player_party; a new game that never opened the menu was refused as having no party
 
 
 ## tick 55: connect each Combatant's leveled_up signal to the daemon
