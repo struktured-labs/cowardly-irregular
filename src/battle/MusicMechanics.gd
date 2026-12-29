@@ -166,6 +166,18 @@ static func mood_label(i: float) -> String:
 	return "neutral"
 
 
+## What the music does to this fight, in the words the log uses, or "" when it does nothing. The foes' half is read from what moves
+## THEM: Glacius's song is mellow by its words and still drives him on, and the line used to say that foes hang back.
+static func sway_line(autobattle: bool = false) -> String:
+	var i := intensity(autobattle)
+	var a := aggression(autobattle)
+	if i == 0.0 and a == 0.0:
+		return ""
+	var label := mood_label(i) if i != 0.0 else ("driving" if a > 0.0 else "gentle")
+	var foes := "foes press the attack" if a > 0.0 else ("foes hang back" if a < 0.0 else "foes unmoved")
+	return "%s - %s" % [label, foes] + (", crit %+d%%" % int(round(crit_shift(autobattle) * 100.0)) if i != 0.0 else "")
+
+
 ## Additive crit chance from the music (negative on mellow tracks).
 static func crit_shift(autobattle: bool = false) -> float:
 	return intensity(autobattle) * float(balance("crit_max_shift", 0.05))
@@ -190,6 +202,9 @@ static func aggro_chance(is_boss: bool, autobattle: bool = false) -> float:
 static func aggro_lean(action_type: String, ability_kind: String, is_boss: bool, roll: float, autobattle: bool = false) -> String:
 	var i := intensity(autobattle)
 	if i == 0.0 or roll >= aggro_chance(is_boss, autobattle):
+		return ""
+	## A row whose aggression says the opposite was corrected by hand; the mood its words were read as must not pull against it.
+	if i * aggression(autobattle) < 0.0:
 		return ""
 	if i > 0.0:
 		var passive := action_type == "defer" or (action_type == "ability" and ability_kind in ["healing", "support", "buff"])
