@@ -985,7 +985,7 @@ func _execute_action(action: Dictionary) -> void:
 			acted = true
 			var ability_id = action.get("ability_id", "")
 			if held:
-				_log("%s holds %s — %s" % [combatant.combatant_name, ability_id, {"revive": "everyone is standing", "cleanse": "no one is ailing", "mp": "no one needs MP"}.get(_premise_kind(ability_id), "no one needs it")])
+				_log("%s holds %s — %s" % [combatant.combatant_name, ability_id, {"revive": "no eligible ally to revive", "cleanse": "no one is ailing", "mp": "no one needs MP"}.get(_premise_kind(ability_id), "no eligible target")])
 			var targets = [] if held else _retarget_ability_targets(combatant, ability_id, action.get("targets", []))
 			if targets.size() == 1:
 				targets = [_hero_taunt_lock(combatant, targets[0])]
@@ -997,7 +997,7 @@ func _execute_action(action: Dictionary) -> void:
 			var item_id = action.get("item_id", "")
 			var targets = action.get("targets", [])
 			if held:
-				_log("%s holds %s — %s" % [combatant.combatant_name, item_id, "everyone is standing" if _item_premise_kind(item_id) == "revive" else "no one needs it"])
+				_log("%s holds %s — %s" % [combatant.combatant_name, item_id, "no eligible ally to revive" if _item_premise_kind(item_id) == "revive" else "no eligible target"])
 			elif item_id != "" and targets.size() > 0:
 				_resolve_item(combatant, item_id, _retarget_item_target(combatant, item_id, targets[0]))
 
@@ -1617,7 +1617,8 @@ func _retarget_item_target(caster, item_id: String, target):
 	if bm == null or not bm.has_method("smart_heal_target") or not bm.has_method("smart_revive_target"):
 		return target
 	var side: Array = _player_party if caster in _player_party else _enemy_party
-	return bm.smart_heal_target(target, side, item_id) if kind == "heal" else bm.smart_revive_target(target, side)
+	var hero = caster if caster in _player_party else null
+	return bm.smart_heal_target(target, side, item_id, hero) if kind == "heal" else bm.smart_revive_target(target, side, hero)
 
 
 ## Mega Potion, Mega Ether, Megalixir: an all-ally heal reaches the user's living side once, as live's does.
@@ -1693,12 +1694,13 @@ func _retarget_ability_targets(caster, ability_id: String, targets: Array) -> Ar
 	var bm = _get_autoload("BattleManager") if kind != "" else null
 	if bm and bm.has_method("smart_heal_target") and bm.has_method("smart_revive_target") and bm.has_method("smart_cleanse_target") and bm.has_method("smart_mp_target"):
 		var side: Array = _player_party if caster in _player_party else _enemy_party
+		var hero = caster if caster in _player_party else null
 		var aimed
 		match kind:
 			"heal":
-				aimed = bm.smart_heal_target(targets[0], side)
+				aimed = bm.smart_heal_target(targets[0], side, "", hero)
 			"revive":
-				aimed = bm.smart_revive_target(targets[0], side)
+				aimed = bm.smart_revive_target(targets[0], side, hero)
 			"mp":
 				aimed = bm.smart_mp_target(targets[0], side)
 			_:

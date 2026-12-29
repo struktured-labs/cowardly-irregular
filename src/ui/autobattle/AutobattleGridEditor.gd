@@ -3269,6 +3269,7 @@ func _open_more_actions() -> void:
 		"options": [
 			{"id": "set_target", "label": "Choose this action's target   (T)"},
 			{"id": "toggle_row", "label": "Enable / disable this rule    (Tab)"},
+			{"id": "fallback", "label": "If a heal or revive loses its target..."},
 			{"id": "copy_code", "label": "Copy share code               (Shift+E)"},
 			{"id": "paste_code", "label": "Paste share code              (Shift+I)"},
 			{"id": "export", "label": "Export script to file         (E)"},
@@ -3283,6 +3284,32 @@ func _open_more_actions() -> void:
 	_open_option_picker(spec)
 
 
+## Each row shows the current choice. Confirm toggles it and keeps that row selected.
+func _open_fallback_rules(selected: int = 0) -> void:
+	var heal := AutobattleSystem.fallback_enabled(char_script, "heal")
+	var revive := AutobattleSystem.fallback_enabled(char_script, "revive")
+	var skip := bool(char_script.get("skip_redirected_heals", false))
+	_open_option_picker({
+		"title": "When a target changes",
+		"kind": "fallback_rules",
+		"selected": selected,
+		"options": [
+			{"id": "heal", "label": "Heal fails → " + ("Lowest HP%" if heal else "Hold")},
+			{"id": "revive", "label": "Revive fails → " + ("First fallen ally" if revive else "Hold")},
+			{"id": "skip", "label": "Redirect heals to me → " + ("No" if skip else "Yes")},
+		],
+	})
+
+
+func _toggle_fallback_rule(chosen_id: String) -> void:
+	char_script = char_script.duplicate(true)
+	if chosen_id == "skip":
+		char_script["skip_redirected_heals"] = not char_script.get("skip_redirected_heals", false)
+	else:
+		AutobattleSystem.toggle_fallback(char_script, chosen_id)
+	_open_fallback_rules(["heal", "revive", "skip"].find(chosen_id))
+
+
 func _commit_more_action(chosen_id: String) -> void:
 	match chosen_id:
 		"set_target":
@@ -3290,6 +3317,8 @@ func _commit_more_action(chosen_id: String) -> void:
 		"toggle_row":
 			_toggle_row_enabled()
 			SoundManager.play_ui("menu_select")
+		"fallback":
+			_open_fallback_rules()
 		"copy_code":
 			_copy_share_code()
 		"paste_code":
@@ -3315,6 +3344,8 @@ func _commit_option_choice(kind: String, chosen_id: String, ctx: Dictionary) -> 
 	match kind:
 		"more_actions":
 			_commit_more_action(chosen_id)
+		"fallback_rules":
+			_toggle_fallback_rule(chosen_id)
 		"condition_type":
 			if chosen_id == DELETE_CONDITION_ID:
 				_delete_current_cell()

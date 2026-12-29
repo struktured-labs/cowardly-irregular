@@ -1137,6 +1137,45 @@ func get_character_script(character_id: String) -> Dictionary:
 	return create_default_character_script(character_id)
 
 
+## #397. These rules run at resolution, after the queued target stops qualifying.
+## Keep them out of the first-match selection grid. Old profiles inherit both redirects,
+## while an explicitly empty list means hold both actions.
+const FALLBACK_RULES := {
+	"heal": {"conditions": [{"type": "heal_target_invalid"}], "actions": [{"type": "heal_lowest_hp"}]},
+	"revive": {"conditions": [{"type": "revive_target_invalid"}], "actions": [{"type": "revive_first_fallen"}]},
+}
+
+
+func fallback_rules(script: Dictionary) -> Array:
+	var rows = script.get("fallback_rules")
+	return rows if rows is Array else FALLBACK_RULES.values()
+
+
+func fallback_enabled(script: Dictionary, kind: String) -> bool:
+	var rule: Dictionary = FALLBACK_RULES[kind]
+	for row in fallback_rules(script):
+		if row is Dictionary and row.get("conditions") == rule["conditions"]:
+			return row.get("enabled", true) == true and row.get("actions") == rule["actions"]
+	return false
+
+
+func toggle_fallback(script: Dictionary, kind: String) -> void:
+	var rule: Dictionary = FALLBACK_RULES[kind]
+	var rows := fallback_rules(script).filter(func(row):
+		return not (row is Dictionary and row.get("conditions") == rule["conditions"]))
+	if not fallback_enabled(script, kind):
+		rows.append(rule.duplicate(true))
+	script["fallback_rules"] = rows
+
+
+## A battle lookup must not create profiles for temporary combatants.
+func resolution_script(hero: Combatant) -> Dictionary:
+	var id := hero.rules_id()
+	if id != CompanionData.ID and not character_profiles.has(id):
+		return {}
+	return get_character_script(id)
+
+
 ## Render a character's active rules as prose an LLM can reason about.
 ## Priority order is the strategy — rules are numbered because first match wins.
 func describe_script_for_llm(character_id: String, max_rules: int = 6) -> String:
