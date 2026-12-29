@@ -336,3 +336,24 @@ func test_an_ordinary_attack_advance_is_unchanged() -> void:
 		return
 	assert_eq(str(launched[0].get("type", "")), "advance")
 	assert_eq((launched[0].get("actions", []) as Array).size(), 2)
+
+
+func test_a_duelist_cycles_stance_and_keeps_the_turn() -> void:
+	var field := _field()
+	var scene: QuietScene = field["scene"]
+	var cmd = field["menu"]
+	SceneScript.current_formation = SceneScript.PartyFormation.V_FORMATION
+	assert_eq(cmd._formation_row()["label"], "Formation: V-Formation")
+	scene.party_members.resize(1)
+	BattleManager.player_party.assign(scene.party_members)
+	var row: Dictionary = cmd._formation_row()
+	assert_eq(row["label"], "Stance: Balanced")
+	assert_string_contains(row["tooltip"], "next formation")
+	var m = _win([row], scene, cmd)
+	m.selected_index = 0
+	_advance(m)
+	assert_eq(m.menu_items[0]["label"], "Stance: Front Line")
+	m._submit_actions()
+	assert_eq(m.menu_items[0]["label"], "Stance: Back Row")
+	assert_eq(_player_actions().size(), 0)
+	assert_eq(_ids(m), [])
