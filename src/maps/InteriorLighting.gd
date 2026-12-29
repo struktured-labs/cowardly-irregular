@@ -8,7 +8,7 @@ extends CanvasModulate
 ## A lit room by day: a little under white, warm, so a lamp's pool shows.
 const DAY_AMBIENT := Color(0.86, 0.82, 0.76)
 ## The same room at night, lamps aside: cool and dim, never black.
-const NIGHT_AMBIENT := Color(0.34, 0.36, 0.52)
+const NIGHT_AMBIENT := Color(0.47, 0.49, 0.65)
 ## How dark it is outside before the room starts to follow, and over what span of the sky's luminance.
 const DARK_START := 0.95
 const DARK_SPAN := 0.45

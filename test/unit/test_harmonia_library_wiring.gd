@@ -100,3 +100,36 @@ func test_teleport_menu_lists_library() -> void:
 	var src := _read(TELEPORT_MENU)
 	assert_true(src.contains("harmonia_library"),
 		"TeleportMenu must list harmonia_library for debug")
+
+
+func test_silence_sign_hangs_on_the_shelves_above_the_readers() -> void:
+	var room := HarmoniaLibraryInterior.new()
+	autofree(room)
+	room.decorations = Node2D.new()
+	room.add_child(room.decorations)
+	room._create_back_shelves()
+	room._create_silence_sign()
+	var shelves := room.decorations.get_node("BackShelves") as Sprite2D
+	var sign := room.decorations.get_node("SilenceSign") as Label
+	assert_not_null(sign)
+	if sign == null:
+		return
+	assert_true(sign.text.begins_with("SILENCE"))
+	assert_gte(sign.get_theme_font_size("font_size"), 12)
+	assert_true(sign.has_theme_stylebox_override("normal"), "the lettering has its own backing")
+	assert_gt(sign.size.x, 0.0)
+	assert_true(Rect2(shelves.position, shelves.texture.get_size()).encloses(sign.get_rect()))
+	assert_gte(sign.position.y, float(room.TILE_SIZE), "below the section headings")
+
+
+func test_the_library_floor_is_lighter_than_its_walls() -> void:
+	var room := HarmoniaLibraryInterior.new()
+	autofree(room)
+	var boards := InteriorArt.tile("floor", room._get_area_id(), room._draw_floor_tile)
+	var wall := InteriorArt.tile("wall", room._get_area_id(), room._draw_wall_tile)
+	var lighter := 0
+	for y in room.TILE_SIZE:
+		for x in room.TILE_SIZE:
+			if boards.get_pixel(x, y).get_luminance() > wall.get_pixel(x, y).get_luminance() + 0.08:
+				lighter += 1
+	assert_gt(lighter, room.TILE_SIZE * room.TILE_SIZE * 0.7, "open floor stands out from masonry")
