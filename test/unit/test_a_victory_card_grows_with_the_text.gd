@@ -115,15 +115,26 @@ func test_control_five_cards_are_built_at_every_size() -> void:
 		assert_eq(cards.size(), 5, "Text Size %s must build one card per party member" % [LABELS[i]])
 
 
-func test_one_hundred_percent_is_unchanged() -> void:
-	## cowin-main's first condition. At and below 100% the scale is exactly 1.0, so every geometry
-	## call returns the original literal and the screen is pixel-identical to before this change.
-	for scale in [0.8, 1.0]:
-		var o: Control = await _overlay_at(scale)
-		assert_almost_eq(o._cscale, 1.0, 0.0001,
-			"at Text Size %.0f%% the cards must not scale at all" % [scale * 100.0])
-		assert_almost_eq(o._cw(), OverlayScript.CARD_W, 0.0001, "card width must be the literal")
-		assert_almost_eq(o._ch(), OverlayScript.CARD_H, 0.0001, "card height must be the literal")
+func test_the_small_preset_keeps_its_authored_card() -> void:
+	var o: Control = await _overlay_at(0.8)
+	assert_almost_eq(o._cscale, 1.0, 0.0001)
+	assert_almost_eq(o._cw(), OverlayScript.CARD_W, 0.0001)
+	assert_almost_eq(o._ch(), OverlayScript.CARD_H, 0.0001)
+
+
+func test_the_default_card_uses_the_readable_pixel_size_for_every_result() -> void:
+	var o: Control = await _overlay_at(1.0)
+	var cards: Array = []
+	_cards(o, cards)
+	assert_eq(cards.size(), 5)
+	for card in cards:
+		for part in ["TopLine", "LvChip", "RestoreLine", "GainsLine"]:
+			var label := card.find_child(part, true, false) as Label
+			assert_not_null(label, part)
+			if label != null:
+				assert_gte(UiFont.scale_for(label.get_theme_font_size("font_size")), 2, part)
+	assert_almost_eq(o._cscale, 1.0, 0.0001, "only measured content adds height at the default size")
+	assert_almost_eq(o._cw(), OverlayScript.CARD_W * 1.25, 0.01, "room for the full level-up line")
 
 
 func test_the_post_tween_top_line_is_never_drawn_outside_its_card() -> void:

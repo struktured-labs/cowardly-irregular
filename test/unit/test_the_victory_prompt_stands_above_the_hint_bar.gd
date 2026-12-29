@@ -127,9 +127,14 @@ func test_at_100_percent_the_prompt_rests_clear_of_the_hint_bar() -> void:
 	assert_almost_eq(prompt.position.y, rest, 1.0, "the prompt rests on .792's line, lifted only as far as the hint bar needs")
 	var margin: float = maxf(OverlayScript.STRIP_BOTTOM_MARGIN, vp.y - rest + OverlayScript.PROMPT_GAP + 2.0)
 	assert_almost_eq(o._bottom_margin(vp.y), margin, 0.5, "and the column stands clear of the prompt (.792's 64, or more where the prompt lifted)")
-	assert_almost_eq(o._ch(), OverlayScript.CARD_H, 0.01, "a card keeps its .792 height: its content fits inside it")
-	assert_almost_eq(o._gap, OverlayScript.CARD_GAP, 0.01, "and the cards keep their .792 gap")
-	assert_false(o._compact, "and their .792 padding: compact is only for a column that overflows")
+	# A default level-up now has three readable lines. The column still has to fit above the prompt.
+	var room := vp.y - margin - o._stack_top()
+	assert_lte(5.0 * o._ch() + 4.0 * o._gap, room + 0.5)
+	var available_gap := (room - 5.0 * o._ch()) / 4.0
+	assert_almost_eq(o._gap, minf(available_gap, OverlayScript.CARD_GAP), 0.01, "keep the full gap whenever it fits")
+	assert_gte(o._gap, OverlayScript.MIN_CARD_GAP)
+	if o._compact:
+		assert_false((o.find_child("LvChip", true, false) as Label).visible, "compact cards fold the level into the top row")
 
 
 func test_with_no_hint_bar_the_prompt_rests() -> void:

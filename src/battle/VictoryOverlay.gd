@@ -92,8 +92,14 @@ func _raw_text_scale() -> float:
 	return float(TextScale.scaled(1000)) / 1000.0
 
 
-## How much the cards may grow IN HEIGHT. Only ever GROWS — at 80% Text Size the cards stay exactly
-## as they are today, so 100% and below are pixel-identical to before this change.
+## The 11–13 px labels all draw at 1x on the shipped pixel face. Use the readable
+## tier from 100% up. Keep the smaller preset and the larger presets' own scaling.
+func _card_font(base: int) -> int:
+	var px := TextScale.scaled(base)
+	return maxi(px, UiFont.body_px()) if px >= base else px
+
+
+## Height starts at the authored size. The measured contents can raise it further.
 ##
 ## The cap is the point of the function: at 200% five cards would need 5*148 + 4*16 = 804px of the
 ## 600px the stack has between the y=56 clamp and the bottom strip, so an uncapped scale would push
@@ -148,6 +154,9 @@ func _stack_top() -> float:
 ## that the column still starts clear of the log.
 func _fit_card_width_scale(vp_x: float) -> float:
 	var want: float = maxf(1.0, _raw_text_scale())
+	# The default now draws the same glyphs as 125%. Give the level-up suffix the same room.
+	if want < 1.25 and UiFont.scale_for(_card_font(13)) >= 2:
+		want = 1.25
 	var cap: float = (vp_x - 8.0 - _left_wall(vp_x)) / CARD_W
 	return clampf(want, 1.0, maxf(1.0, cap))
 
@@ -1008,7 +1017,7 @@ func _make_card(cr: Dictionary) -> PanelContainer:
 	# A KO who was paid still needs the bar. A KO with +0 stays bar-less so the card keeps reading "KO".
 	var earned_down: bool = not alive and (int(cr.get("exp_gained", 0)) > 0 or bool(cr.get("leveled_up", false)))
 	top.text = "%s  %s" % [cr.get("name", "?"), "+0 EXP" if alive else "KO"]
-	top.add_theme_font_size_override("font_size", TextScale.scaled(13))
+	top.add_theme_font_size_override("font_size", _card_font(13))
 	top.add_theme_color_override("font_color", Color.WHITE if alive else Color(0.6, 0.45, 0.45))
 	## Outlined so the line reads over any backdrop while the card itself stays translucent.
 	top.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
@@ -1030,7 +1039,7 @@ func _make_card(cr: Dictionary) -> PanelContainer:
 		var lv := Label.new()
 		lv.name = "LvChip"
 		lv.text = "LV %d" % level_before(cr)
-		lv.add_theme_font_size_override("font_size", TextScale.scaled(12))
+		lv.add_theme_font_size_override("font_size", _card_font(12))
 		lv.add_theme_color_override("font_color", Color(1.0, 0.86, 0.35) if alive else Color(0.65, 0.6, 0.55))
 		lv.add_theme_color_override("font_outline_color", Color(0, 0, 0, 1))
 		lv.add_theme_constant_override("outline_size", 4)
@@ -1054,7 +1063,7 @@ func _make_card(cr: Dictionary) -> PanelContainer:
 	rest.name = "RestoreLine"
 	rest.visible = false
 	rest.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	rest.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	rest.add_theme_font_size_override("font_size", _card_font(12))
 	rest.add_theme_color_override("font_color", Color(0.45, 0.85, 1.0))
 	rest.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	rest.add_theme_constant_override("outline_size", 4)
@@ -1069,7 +1078,7 @@ func _make_card(cr: Dictionary) -> PanelContainer:
 	gains.text = ""
 	gains.visible = false
 	gains.clip_text = true  # one compact line — the 700px 5-level-up clip rule
-	gains.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	gains.add_theme_font_size_override("font_size", _card_font(11))
 	gains.add_theme_color_override("font_color", Color(1.0, 1.0, 0.3))
 	gains.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	gains.add_theme_constant_override("outline_size", 4)
