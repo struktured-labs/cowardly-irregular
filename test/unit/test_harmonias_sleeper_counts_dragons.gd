@@ -52,3 +52,20 @@ func test_the_sleeper_dreams_the_count() -> void:
 		else:
 			assert_true(lines.has(Harmonia.SLEEPER_COUNTS[n - 1]), "%d beaten: %s" % [n, Harmonia.SLEEPER_COUNTS[n - 1]])
 		v.free()
+
+
+## "Cluck Norris" was a man shouting about SEVENTEEN chickens, named after one of Aldwick's SEVEN hens (cowir-story 2026-12-29).
+func test_aldwicks_neighbour_is_not_named_after_a_hen() -> void:
+	var v: Node = (load("res://src/maps/villages/HarmoniaVillage.tscn") as PackedScene).instantiate()
+	add_child(v)
+	await get_tree().process_frame
+	var ned: Node = null
+	for npc in v.find_children("*", "", true, false):
+		assert_ne(str(npc.get("npc_name")), "Cluck Norris", "the hen keeps her own name")
+		if str(npc.get("npc_name")) == "Excitable Ned":
+			ned = npc
+	assert_not_null(ned, "CONTROL: Ned stands in Harmonia")
+	if ned != null:
+		assert_true(ned.dialogue_lines.has("Aldwick says seven. I counted SEVENTEEN."), "the two counts explain each other")
+		assert_eq(ned._resolve_archetype(), "young_man", "he keeps the look he had")
+	v.free()

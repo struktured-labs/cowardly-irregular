@@ -600,14 +600,15 @@ func _setup_npcs() -> void:
 	npcs.add_child(notebook)
 
 	# Chicken Chaser wannabe
-	var chicken = _create_npc("Cluck Norris", "villager", Vector2(14 * TILE_SIZE, 25 * TILE_SIZE), [
-		"HAVE YOU SEEN MY CHICKENS?!",
+	var chicken = _create_npc("Excitable Ned", "villager", Vector2(14 * TILE_SIZE, 25 * TILE_SIZE), [
+		"HAVE YOU SEEN ALDWICK'S CHICKENS?!",
 		"They escaped during the last monster attack!",
-		"I had SEVENTEEN of them!",
-		"...What do you mean 'wrong game'?",
-		"Every game needs a chicken guy!",
+		"Aldwick says seven. I counted SEVENTEEN.",
+		"...They move around a lot. Some of them twice.",
+		"Every village needs a chicken guy!",
 		"*bawk bawk*"
 	])
+	chicken.sprite_archetype = "young_man"  # the look he had as "Cluck Norris"; a villager's look otherwise follows a hash of the name
 	npcs.add_child(chicken)
 
 	# Fourth Wall Breaker
