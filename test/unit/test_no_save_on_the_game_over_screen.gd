@@ -40,3 +40,13 @@ func test_saving_comes_back_when_the_screen_goes() -> void:
 	remove_child(g)
 	assert_true(SaveSystem.can_quick_save(), "a screen that left the tree no longer blocks")
 	add_child(g)
+
+
+func test_the_speedrunner_autosave_also_waits_out_game_over() -> void:
+	var src: String = FileAccess.get_file_as_string("res://src/exploration/OverworldPlayer.gd")
+	var at: int = src.find("func _on_autosave_timer_timeout")
+	var body: String = src.substr(at, src.find("\n\n\n", at) - at)
+	assert_gt(at, -1, "the passive's timer handler exists")
+	var gate: int = body.find("_game_over_is_showing()")
+	assert_gt(gate, -1, "its force_quick_save skips every save gate, so it must ask about Game Over itself")
+	assert_lt(gate, body.find("force_quick_save()"), "and before it saves")
