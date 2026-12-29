@@ -123,7 +123,7 @@ func test_subtitle_covers_every_distinguishable_state() -> void:
 	var src: String = _read(SETTINGS_PATH)
 	assert_true(src.find("Dynamic Dialogue is OFF") != -1,
 		"toggle-off must be named distinctly — the remedy is a toggle, not a server")
-	assert_true(src.find("No LLM backend configured") != -1,
+	assert_true(src.find("No AI server configured") != -1,
 		"no-backend must be named distinctly — the remedy is BYOK config")
 	assert_true(src.find("UNREACHABLE") != -1,
 		"unreachable must be named distinctly — the remedy is starting the server")

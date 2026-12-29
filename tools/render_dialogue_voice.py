@@ -2082,7 +2082,8 @@ def boss_scene_jobs(speakers: list, sfx: dict, scenes: dict, tuning: dict) -> tu
         recs = everyone
         if any(b in wav or any(b in k for k, _ in recs) for b in BOSS_RECAST_BARRED):
             raise SystemExit(f"--boss-scenes will not render {who!r}: Glacius is not to be recorded")
-        stem = re.sub(r"_\d+$", "", recs[0][0])
+        ## A battle bark's key sorts first ("lightning_dragon_bark_..."), and a scene line filed under it is held to a bark's 1.5 s.
+        stem = re.sub(r"(_bark_.*|_\d+)$", "", next((k for k, _ in recs if "_bark_" not in k), recs[0][0]))
         n = 1 + max((int(m.group(1)) for k in sfx if (m := re.fullmatch(re.escape(stem) + r"_(\d+)", k))), default=-1)
         tune = tuning.get(wav, {})
         meta = {"voice": wav, "voice_attr": recs[0][1]["voice"], "gender": recs[0][1].get("voice_gender", ""), "exag": ex, "cfg": cfg}
@@ -2718,6 +2719,12 @@ def _refuses(fn) -> bool:
     return False
 
 
+def _scene_key_beside_barks() -> list:
+    sfx = dict([_boss_rec("boss_line_a_dragon_bark_big_hit_0", "Ow.", "Volt", "volt.wav"), _boss_rec("boss_line_volt_00", "Hello.", "Volt", "volt.wav")])
+    scenes = {"s": {"steps": [{"speaker": "Volt", "text": "When I pull the storm in, duck."}]}}
+    return [j["key"] for j in boss_scene_jobs(["Volt"], sfx, scenes, {})[0]]
+
+
 def _bark_after_clear() -> bool:
     sfx = {"voice_a_b": {"file": "f", "source_sha": "aa"}}
     texts, heard = {"voice_a_b": "Hi. Bye."}, {"voice_a_b": "Bye."}
@@ -3293,6 +3300,7 @@ def selftest() -> int:
          and "no delivery is used by most" in _scene_refusal_in("Tie", dict([_boss_rec("boss_line_tie_00", "A.", "Tie", "t.wav"), _boss_rec("boss_line_tie_01", "B.", "Tie", "t.wav", "0.35")]))),
         ("a silent boss line that opens with a stage direction is held, not recorded",
          [(w, l) for w, _s, l in boss_scene_jobs(["Arbiter"], *_SCENE_FIX)[1]] == [("Arbiter", "The Arbiter sighs. 'Again.'")]),
+        ("a scene line is not filed as one of the boss's battle barks", _scene_key_beside_barks() == ["boss_line_volt_01"]),
         ("a boss recorded in two voices, Glacius, or one with nothing silent is refused rather than guessed",
          "use 2 voices" in _scene_refusal("Two") and "Glacius" in _scene_refusal("Glacius")
          and "no silent cutscene line" in _scene_refusal("Nobody")),

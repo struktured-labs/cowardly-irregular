@@ -74,6 +74,7 @@ const _RuleComposerOverlayScene := preload("res://src/ui/autobattle/RuleComposer
 
 ## Grid layout constants
 const CELL_WIDTH = 110
+const CELL_INSET := 8.0  # both sides together. At 12, "Attack" was one pixel too wide at 200% and stood small beside a large "Ignis"
 const CELL_HEIGHT = 44
 const CELL_PADDING = 16  # More spacing between cells
 const ROW_SPACING = 24   # More spacing between OR rows
@@ -690,6 +691,7 @@ func _draw_rule_row(row_idx: int, rule: Dictionary, y_offset: float) -> void:
 		if not is_enabled:
 			cell.modulate.a = 0.4  # Gray out disabled rows
 		_grid_container.add_child(cell)
+		_settle_cell_label(cell)
 		x_offset += CELL_WIDTH
 
 		# AND connector between conditions (with dedicated space)
@@ -738,6 +740,7 @@ func _draw_rule_row(row_idx: int, rule: Dictionary, y_offset: float) -> void:
 		if not is_enabled:
 			cell.modulate.a = 0.4  # Gray out disabled rows
 		_grid_container.add_child(cell)
+		_settle_cell_label(cell)
 		x_offset += CELL_WIDTH
 
 		# If this is defer, gray out remaining slots
@@ -840,12 +843,12 @@ func _create_condition_cell(row_idx: int, cond_idx: int, condition: Dictionary) 
 	# size cannot shrink it (the grind twin measured a 201 px label in its 108 px cell; overworld scan 22866).
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.text = _format_condition(condition)
-	label.position = Vector2(6, 4)
-	label.add_theme_font_size_override("font_size", _cell_px(label.text, CELL_WIDTH - 12))
+	label.position = Vector2(CELL_INSET * 0.5, 4)
+	label.add_theme_font_size_override("font_size", _cell_px(label.text, CELL_WIDTH - CELL_INSET))
 	label.add_theme_color_override("font_color", style.text)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.size = Vector2(CELL_WIDTH - 12, _cell_h() - 8)
+	label.size = Vector2(CELL_WIDTH - CELL_INSET, _cell_h() - 8)
 	cell.add_child(label)
 
 	# Mouse: click to edit, hover to highlight
@@ -1424,7 +1427,14 @@ func _action_text_box(action: Dictionary) -> Vector2:
 		return Vector2(2.0, CELL_WIDTH - 4.0)
 	if _has_icon(action):
 		return Vector2(ICON_TEXT_X, CELL_WIDTH - ICON_TEXT_X - 6.0)
-	return Vector2(6.0, CELL_WIDTH - 12.0)
+	return Vector2(CELL_INSET * 0.5, CELL_WIDTH - CELL_INSET)
+
+
+## A label sized before it joins the tree keeps the taller box it needed then: at 80% it stood 9 px past the cell and its words sat low.
+func _settle_cell_label(cell: Control) -> void:
+	for ch in cell.get_children():
+		if ch is Label and (ch as Label).autowrap_mode != TextServer.AUTOWRAP_OFF:
+			(ch as Label).size = Vector2((ch as Label).size.x, _cell_h() - 4.0 - (ch as Label).position.y)
 
 
 ## A name with a word too wide to stand beside its icon ("Praesidium", 102 px in 82) but not too wide for the cell: the icon goes above it.
@@ -1452,7 +1462,7 @@ func _cell_h() -> int:
 	if _cell_h_cache > 0:
 		return _cell_h_cache
 	var fnt: Font = get_theme_font("font", "Label")
-	var inner: float = float(CELL_WIDTH - 12)
+	var inner: float = float(CELL_WIDTH - CELL_INSET)
 	var tallest: float = 0.0
 	if fnt:
 		for rule in rules:

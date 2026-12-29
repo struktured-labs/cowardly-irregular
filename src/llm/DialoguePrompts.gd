@@ -409,7 +409,7 @@ Put the fallback (a rule with {type:'always'} condition) last, if any."""
 ## disabled, or its response fails validation. rules_json is an empty JSON
 ## array so callers can parse it exactly like a live response.
 const FALLBACK_RULE_COMPOSITION: Dictionary = {
-	"name": "Draft — LLM unavailable",
+	"name": "Draft — AI unavailable",
 	"description": "Curated fallback; edit or pick a template.",
 	"rules_json": "[]",
 }

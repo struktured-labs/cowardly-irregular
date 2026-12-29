@@ -67,7 +67,7 @@ func _hide(key: String) -> void:
 func _played() -> String:
 	if SoundManager._music_player.stream == null:
 		return ""
-	return str(SoundManager._music_player.stream.resource_path)
+	return str(SoundManager.bed_of(SoundManager._music_player.stream).resource_path)
 
 
 func test_control_the_probe_sets_the_world_it_claims_to_measure() -> void:

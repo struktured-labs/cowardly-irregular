@@ -61,6 +61,13 @@ func test_each_format_is_checked_against_its_own_listing_shape() -> void:
 		"an OpenAI model NOT in the listing must read absent")
 
 
+## Every default player was told "it has no model called llama3" by a server that listed it as llama3:latest.
+func test_a_name_without_a_tag_is_the_latest_one() -> void:
+	assert_true(_probed("ollama", "llama3", OLLAMA_LISTING).model_is_on_server(), "llama3 is llama3:latest")
+	assert_false(_probed("ollama", "qwen2.5", OLLAMA_LISTING).model_is_on_server(), "only 7b is there, so qwen2.5 (:latest) is not")
+	assert_false(_probed("ollama", "llama3:8b", OLLAMA_LISTING).model_is_on_server(), "a named tag is meant")
+
+
 # ── absence of evidence is not evidence of absence ───────────────────────────────────────────────
 
 func test_an_unparseable_or_empty_listing_reads_as_UNKNOWN_not_absent() -> void:

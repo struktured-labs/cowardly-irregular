@@ -108,21 +108,21 @@
     },
     {
       "step": 2,
-      "description": "Read the foreman's ledger in the mine office.",
+      "description": "Read the foreman's ledger in Grimhollow's mine office.",
       "type": "custom",
       "required_flag": "quest_w1_grimhollow_foremans_ledger_accepted",
       "flag_on_complete": "quest_w1_grimhollow_ledger_read"
     },
     {
       "step": 3,
-      "description": "Confront the judgment-robed man at the mine gate.",
+      "description": "Confront the judgment-robed man near Grimhollow's mine gate.",
       "type": "custom",
       "required_flag": "quest_w1_grimhollow_ledger_read",
       "flag_on_complete": "w1_arbiter_defeated"
     },
     {
       "step": 4,
-      "description": "Return to Trude.",
+      "description": "Return to Trude at the Grimhollow mine gate.",
       "type": "talk",
       "target_npc": "miner_trude",
       "required_flag": "w1_arbiter_defeated"

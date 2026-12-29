@@ -562,6 +562,7 @@ func _setup_transitions() -> void:
 		_add_area_transition("ScripturaEntrance", "scriptura_plaza", "entrance",
 			scriptura_pos, "Road to Scriptura (Capital)")
 		spawn_points["scriptura_return"] = scriptura_pos + Vector2(0, TILE_SIZE * 3)
+		spawn_points["scriptura_entrance"] = scriptura_pos  # what the minimap and the world map name
 
 
 func _add_area_transition(trans_name: String, target_map: String, target_spawn: String,

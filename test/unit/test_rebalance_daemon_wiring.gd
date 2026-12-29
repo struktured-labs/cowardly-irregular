@@ -71,7 +71,7 @@ func test_settings_menu_has_rebalance_toggle() -> void:
 	var src := _read(SETTINGS_MENU)
 	assert_true(src.contains("var llm_rebalance_enabled"),
 		"SettingsMenu must hold a local copy of the rebalance toggle state")
-	assert_true(src.contains("LLM Auto-Rebalance"),
+	assert_true(src.contains("AI Auto-Rebalance"),
 		"SettingsMenu must surface the rebalance toggle title to the user")
 	# Dispatcher branch wires the toggle to the save handler.
 	assert_true(src.contains("item[\"id\"] == \"llm_rebalance_enabled\""),

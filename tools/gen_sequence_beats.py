@@ -180,7 +180,10 @@ def beat_pyrroth_magma_tell(rng):
     groan = .5 * sweep(38, 52, 1.2) * grow
     bubbles = mix(*[at(.25 * hp(rng.standard_normal(N(.06)), 900) * env(N(.06), .002, 30), t0)
                     for t0 in rng.uniform(.3, 1.1, 7)])
-    return mix(rumble, groan, bubbles)
+    ## Rock splitting, thicker toward the end. The rumble alone sat under 400 Hz, in Pyrroth's own drums, and a TV hardly plays it.
+    cracks = mix(np.zeros(n), *[at(k * hp(lp(rng.standard_normal(N(.05)), 2600), 700) * env(N(.05), .001, 12), t0)
+                                for t0, k in zip(1.12 * np.sort(rng.uniform(0, 1, 26)) ** .6, np.linspace(.5, 1.5, 26))])
+    return mix(rumble, groan, bubbles, cracks)
 
 
 def beat_pyrroth_magma_impact(rng):
@@ -224,7 +227,8 @@ def status_ember_brand(rng):
     n = N(.4)
     tt = t(.4)
     pulse = (.6 + .4 * np.sin(2 * np.pi * 5 * tt - np.pi / 2)) * sweep(150, 118, .4) * env(n, .03, 3.5)
-    over = .35 * sweep(300, 236, .4) * env(n, .03, 5.0)
+    ## Two overtones and a coal's glow above them: the 118-150 Hz pulse alone vanished on a TV and under Pyrroth's drums.
+    over = (.6 * sweep(300, 236, .4) + .45 * sweep(600, 472, .4) + .25 * sweep(900, 708, .4)) * (.6 + .4 * np.sin(2 * np.pi * 5 * tt - np.pi / 2)) * env(n, .02, 4.0)
     crackle = mix(*[at(.2 * hp(rng.standard_normal(N(.015)), 2500) * env(N(.015), .0005, 60), t0) for t0 in rng.uniform(.04, .3, 4)])
     return mix(pulse, over, crackle)
 
@@ -288,7 +292,7 @@ BEATS = {
     "beat_smoke_bomb_puff": (beat_smoke_bomb_puff, 37, -19.0),
     "beat_scan_lock": (beat_scan_lock, 41, -19.0),
     "beat_raise_halo": (beat_raise_halo, 43, REF_DB),
-    "beat_pyrroth_magma_tell": (beat_pyrroth_magma_tell, 47, REF_DB - 1.5),
+    "beat_pyrroth_magma_tell": (beat_pyrroth_magma_tell, 47, REF_DB + .5),
     "beat_pyrroth_magma_impact": (beat_pyrroth_magma_impact, 53, REF_DB + 2.0),
     "beat_pyrroth_brand_tell": (beat_pyrroth_brand_tell, 59, -18.0),
     "beat_pyrroth_inferno_impact": (beat_pyrroth_inferno_impact, 71, REF_DB + 2.3),
@@ -298,7 +302,7 @@ BEATS = {
     "beat_prism_ice": (beat_prism_ice, 97, -22.0),
     "beat_prism_lightning": (beat_prism_lightning, 101, -19.0),
     "beat_prism_holy": (beat_prism_holy, 103, -19.0),
-    "status_ember_brand": (status_ember_brand, 79, -21.0),
+    "status_ember_brand": (status_ember_brand, 79, -18.0),
 }
 
 

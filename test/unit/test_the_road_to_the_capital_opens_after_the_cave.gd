@@ -79,3 +79,27 @@ func test_an_old_save_past_the_cave_finds_the_road() -> void:
 	assert_true(_signed(w), "and its sign")
 	assert_null(w.transitions.get_node_or_null("CastleHarmonia"), "CONTROL: the castle still waits")
 	GameState.from_dict(JSON.parse_string(JSON.stringify(here)))
+
+
+## Every other town had its name on the minimap and on the painted world map; the capital was on neither.
+func test_both_maps_name_the_capital_once_the_road_is_open() -> void:
+	for open in [false, true]:
+		if open:
+			GameState.game_constants["cutscene_flag_rat_king_defeated"] = true
+			GameState.game_constants["cutscene_flag_world1_harmonia_after_cave_complete"] = true
+		var w := _world()
+		assert_eq(w.spawn_points.has("scriptura_entrance"), open, "the place is known when the road is there")
+		var host := Node2D.new()
+		add_child_autofree(host)
+		var player := Node2D.new()
+		host.add_child(player)
+		var minimap := OverworldMinimap.new()
+		host.add_child(minimap)
+		minimap.setup(host, player, w.MAP_WIDTH, w.MAP_HEIGHT, 32, w.spawn_points)
+		var names: Array = []
+		for n in minimap._canvas.get_children():
+			if n is Label:
+				names.append(n.text)
+		assert_true(names.has("Harmonia"), "CONTROL: the minimap names its towns")
+		assert_eq(names.has("Capital"), open)
+	assert_eq(WorldAtlasView.place_label("scriptura_entrance"), "Scriptura", "the painted map says it in full")

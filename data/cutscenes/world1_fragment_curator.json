@@ -145,7 +145,7 @@
       "type": "grant_item",
       "item": "the_carried_flame",
       "name": "The Carried Flame",
-      "description": "A vial of something warm. The Curator's handwriting on the label. Casts a minor AoE fire spell on round one of battle. Tooltip: \"Lit before we arrived.\""
+      "description": "A vial of something warm. The Curator's handwriting on the label. \"Lit before we arrived.\""
     },
     {
       "type": "set_flag",

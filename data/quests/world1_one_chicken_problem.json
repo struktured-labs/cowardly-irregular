@@ -97,7 +97,7 @@
     },
     {
       "step": 3,
-      "description": "Bring the flock home to Aldwick.",
+      "description": "Bring the flock home to Aldwick in Harmonia.",
       "type": "talk",
       "target_npc": "farmer_aldwick",
       "required_flag": "quest_world1_one_chicken_problem_all_chickens"
