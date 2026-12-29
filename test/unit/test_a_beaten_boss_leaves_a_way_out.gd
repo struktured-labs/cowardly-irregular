@@ -154,5 +154,26 @@ func test_the_floor_below_stops_warning_of_a_boss_that_is_gone() -> void:
 			if beaten:
 				assert_eq(says[0], "▲ Floor %d · way out" % cave.total_floors, stem)
 			else:
-				assert_string_contains(says[0], "Boss floor ahead", "%s: CONTROL: the warning while the boss stands" % stem)
+				var warns: String = "▲ %s ⚠" % cave.boss_sign_name if cave.boss_sign_name != "" else "▲ Boss floor ahead ⚠"
+				assert_eq(says[0], warns, "%s: CONTROL: the warning while the boss stands" % stem)
 
+
+
+## World 1's stairs name the dragon or the Chancellor waiting up there, by the name the fight itself shows.
+func test_a_world1_boss_stair_names_who_waits() -> void:
+	var monsters: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/monsters.json"))
+	var named := 0
+	for stem in ["FireDragonCave", "IceDragonCave", "LightningDragonCave", "ShadowDragonCave", "CastleHarmonia"]:
+		var cave = load("res://src/maps/dungeons/%s.gd" % stem).new()
+		var full: String = ""
+		if monsters is Dictionary and (monsters as Dictionary).has(cave.boss_id):
+			full = str(monsters[cave.boss_id].get("name", ""))
+		elif monsters is Array:
+			for m in monsters:
+				if str(m.get("id", "")) == cave.boss_id:
+					full = str(m.get("name", ""))
+		assert_ne(cave.boss_sign_name, "", "%s names its boss" % stem)
+		assert_true(full.begins_with(cave.boss_sign_name), "%s: '%s' is how the fight names %s ('%s')" % [stem, cave.boss_sign_name, cave.boss_id, full])
+		named += 1
+		cave.free()
+	assert_eq(named, 5, "CONTROL: five caves read")

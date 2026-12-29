@@ -10,6 +10,7 @@ func _init() -> void:
 	cave_name = "Glacial Sanctum"
 	cave_id = "ice_dragon_cave"
 	boss_id = "ice_dragon"
+	boss_sign_name = "Glacius"
 	boss_flag_key = "ice_dragon_defeated"
 	boss_cutscene_id = "world1_glacius_intro"
 	total_floors = 5
