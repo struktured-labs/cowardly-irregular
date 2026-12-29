@@ -52,7 +52,9 @@ var _testing: bool = false
 ## Anthropic's native endpoint cannot work here and is deliberately absent.
 ## The longest line _status_label shows, so the panel reserves room for it. One copy, measured by
 ## _content_h and drawn by _build_ui.
-const LONGEST_STATUS := "Status: FAILED — model 'x' not found at http://127.0.0.1:11434/v1 (HTTP 404). Check the model name and the base URL."
+## One line at every Text Size, so a 720p screen still holds a whole failure at 200%.
+const PRIVACY_NOTE := "Your key stays on this device and goes only to the server you name here."
+const LONGEST_STATUS := "Status: FAILED — model 'qwen2.5-coder-32b-instruct-q4_k_m' not found at http://192.168.100.240:11434/v1 (HTTP 404). Check the model name and the base URL."
 
 ## Ladder spacing. The old layout put the header in a 28px box at +16 with the privacy note at
 ## +46, six rows on a flat 38px pitch, the status box at 66 and three buttons at a flat 160x36 —
@@ -128,7 +130,7 @@ func _build_ui() -> void:
 	var panel_w: float = _panel_w()
 	## Measured, not estimated: on LiveVoicePanel my arithmetic guess came to 382 where the ladder
 	## needed 441, which pushed the status label under the buttons.
-	var panel_h: float = clampf(maxf(520.0, _content_h(panel_w)), 0.0, vp.y - 80)
+	var panel_h: float = clampf(maxf(520.0, _content_h(panel_w)), 0.0, _panel_h_cap())
 	var panel_x: float = (vp.x - panel_w) / 2.0
 	var panel_y: float = (vp.y - panel_h) / 2.0
 
@@ -159,7 +161,7 @@ func _build_ui() -> void:
 	add_child(header)
 
 	var note := Label.new()
-	note.text = "Your key stays on this device and goes only to the server you name here. Logs never show it whole."
+	note.text = PRIVACY_NOTE
 	var note_px: int = TextScale.scaled(NOTE_FONT)
 	note.add_theme_font_size_override("font_size", note_px)
 	note.add_theme_color_override("font_color", DIM_COLOR)
@@ -327,10 +329,10 @@ func _content_h(panel_w: float) -> float:
 	var row_h: float = maxf(float(TextScale.scaled(LABEL_FONT)) + LINE_PAD + 6.0, CONTROL_MIN_H) + ROW_GAP
 	row_h = maxf(row_h, _text_h("Custom model", _label_col_w(), TextScale.scaled(LABEL_FONT)) + ROW_GAP)
 	return 16.0 + _text_h("YOUR AI SERVER", inner, TextScale.scaled(HEADER_FONT)) \
-			+ ROW_GAP + _text_h("Your key stays on this device and goes only to the server you name here. Logs never show it whole.", inner, TextScale.scaled(NOTE_FONT)) \
+			+ ROW_GAP + _text_h(PRIVACY_NOTE, inner, TextScale.scaled(NOTE_FONT)) \
 			+ SECTION_GAP + 6.0 * row_h \
 			+ 12.0 + _text_h(LONGEST_STATUS, form_w, TextScale.scaled(STATUS_FONT)) \
-			+ ROW_GAP + _buttons_h() + 20.0 + 16.0
+			+ ROW_GAP + _buttons_h() + 20.0
 
 
 func _text_h(text: String, w: float, px: int) -> float:
@@ -352,6 +354,14 @@ func _panel_w() -> float:
 		vp = Vector2(1280, 720)
 	## Wider as the text grows: at 200% a 720 px panel put the buttons on the note and cut the status to "S...".
 	return minf(720.0 * maxf(1.0, float(TextScale.scaled(100)) / 100.0), vp.x - 80.0)
+
+
+## The tallest the panel may be: 20 px clear of the screen top and bottom.
+func _panel_h_cap() -> float:
+	var vp: Vector2 = get_viewport_rect().size
+	if vp.y <= 0:
+		vp = Vector2(1280, 720)
+	return vp.y - 40.0
 
 
 func _label_col_w() -> float:

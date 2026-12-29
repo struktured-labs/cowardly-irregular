@@ -199,12 +199,17 @@ func test_a_box_never_shrinks_as_the_setting_rises() -> void:
 				## a capped panel legitimately gives it less. Exempt here and pinned below.
 				if (ls[i] as Label) == _panel_status(p):
 					continue
-				if (ls[i] as Label).size.y < float(prev[i]) - 0.01:
-					shrunk.append("%sx: '%s' %.0f -> %.0f" % [str(scale), (ls[i] as Label).text.substr(0, 14), float(prev[i]), (ls[i] as Label).size.y])
+				if _line_h(ls[i]) < float(prev[i]) - 0.01:
+					shrunk.append("%sx: '%s' %.0f -> %.0f" % [str(scale), (ls[i] as Label).text.substr(0, 14), float(prev[i]), _line_h(ls[i])])
 		prev = []
 		for l in ls:
-			prev.append((l as Label).size.y)
+			prev.append(_line_h(l))
 	assert_eq(shrunk.size(), 0, "a larger text size must never give a smaller box: %s" % str(shrunk))
+
+
+## Per line, because a wider panel legitimately wraps the note into fewer lines (1.5x: two lines became one).
+func _line_h(l: Label) -> float:
+	return l.size.y / float(maxi(1, l.get_line_count()))
 
 
 ## ⚠️ This used to find the label by `text.begins_with("Status:")` — an identity keyed to a VALUE
@@ -214,25 +219,24 @@ func _panel_status(p: Control) -> Label:
 	return p._status_label
 
 
-# ── the room-sized box may only shrink while the panel is AT its cap ────────
+# ── the status may only be trimmed while the panel is AT its cap ────────
 #
-# The exemption above is explained, not silenced: if the status box ever shrinks while the panel
+# The exemption above is explained, not silenced: if the status is ever trimmed while the panel
 # still has room to grow, that is the 0.8x-style regression @cowir-autogrind measured and this
 # arm reds.
 
-func test_the_status_box_shrinks_only_when_the_panel_is_capped() -> void:
-	var prev: float = -1.0
+func test_the_status_is_trimmed_only_when_the_panel_is_capped() -> void:
 	var bad: Array = []
 	for scale in PRESETS:
 		var p := _panel_at(float(scale))
 		var s: Label = _panel_status(p)
 		assert_not_null(s, "CONTROL: the status label must be findable, or the exemption is blind")
-		var cap: float = get_viewport().get_visible_rect().size.y - 80.0
+		var cap: float = get_viewport().get_visible_rect().size.y - 40.0
 		var at_cap: bool = absf(_panel_rect(p).size.y - cap) < 1.0
-		if prev >= 0.0 and s.size.y < prev - 0.01 and not at_cap:
-			bad.append("%sx: %.0f -> %.0f with the panel %.0f under its %.0f cap" % [
-				str(scale), prev, s.size.y, _panel_rect(p).size.y, cap])
-		prev = s.size.y
+		## Trimmed means it lost room it needed; fewer lines in a wider panel is not a loss.
+		if s.text != s.tooltip_text and not at_cap:
+			bad.append("%sx: trimmed to '%s' with the panel %.0f under its %.0f cap" % [
+				str(scale), s.text.right(12), _panel_rect(p).size.y, cap])
 	assert_eq(bad.size(), 0,
 		"the status box may only lose room when the panel has none left to give: %s" % str(bad))
 
@@ -287,7 +291,7 @@ func test_the_buttons_never_overlap_and_keep_their_size_at_every_preset() -> voi
 # lay on the note and the status, the only sign that a key works, was cut to "S...". It now widens with the text.
 
 func test_everything_fits_at_every_text_size() -> void:
-	var allow: float = get_viewport().get_visible_rect().size.y - 80.0
+	var allow: float = get_viewport().get_visible_rect().size.y - 40.0
 	for scale in PRESETS:
 		var p := _panel_at(float(scale))
 		var need: float = p._content_h(p._panel_w())
