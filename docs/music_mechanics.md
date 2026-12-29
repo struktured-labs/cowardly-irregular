@@ -7,16 +7,32 @@ Numbers: `data/music_mechanics.json` → `balance`. Per-track moods: `assets/aud
 ## What the music does
 
 The battle track that is **actually audible** (`SoundManager.playing_track_stem()`) gives the fight a mood each round:
-an **intensity** from -1 (mellow) to +1 (intense) and a **lead instrument**.
+an **intensity** from -1 (mellow) to +1 (intense) and an aggression score. The solo timeline separately determines which Muse can appear.
 
 | Mechanic | Intense track | Mellow track | Knob (default) |
 |---|---|---|---|
 | Aggro lean | An enemy's Default or support/heal turn may become an attack | An enemy's plain attack may become a Default | `aggro_max_shift` 0.25 (bosses × `aggro_boss_scale` 0.5) |
 | Crit shift | Everyone's crit chance goes up | Everyone's crit chance goes down (never below 0) | `crit_max_shift` 0.05 |
 | Damage skew | Damage rolls lean to the top of their normal range | They lean to the bottom | `damage_skew_strength` 0.5 |
-| Muse cameo | A little musician for the lead instrument shows up and helps the party | same | `cameo_chance_per_round` 0.12, `cameo_min_round` 2, `cameo_max_per_battle` 1, Bard × `cameo_bard_multiplier` 1.5 |
+| Muse cameo | A successful roll reserves the next eligible solo | same | `cameo_chance_per_round` 0.12, `cameo_min_round` 1, `cameo_max_per_battle` 1, Bard × `cameo_bard_multiplier` 1.5 |
 
-All effects scale with |intensity|; |intensity| below `mood_deadzone` (0.15) counts as neutral.
+Intensity controls the aggro lean, crit shift and damage skew. Values below the 0.15 dead zone in magnitude count as neutral.
+Cameo odds are independent of intensity.
+
+## Timing an attack
+
+`MusicRhythm.judge_now` samples the music clock when the player confirms an attack or physical ability.
+With the default settings, a press within 80 ms of a beat adds 8 percentage points to crit chance.
+A downbeat within 110 ms awards 15 points instead. Mood and timing together add at most 15 points
+before the normal crit cap. Autobattle gets no timing bonus by default. Sound Delay adjusts the
+player’s timing window while Muse entrances stay on the song clock.
+
+`assets/audio/music_rhythm.json` stores timing by file stem. A song with `downbeat_confidence` of
+at least 0.8 uses its bar line throughout. Below that threshold, only a `bar_stretches` entry can
+award a downbeat. Each entry gives the start (inclusive), end (exclusive) in seconds and bar phase
+in beats from the row’s first beat. For example, phase 2 in 4/4 makes beats 2, 6 and 10 downbeats
+when counting from zero. The analyzer requires the mix and separated instruments to agree for
+at least three consecutive four-bar sections. Ordinary beats still count outside those sections.
 
 ## Muses: one system, two ways in
 
@@ -26,13 +42,16 @@ A Muse shows up in one of two ways:
 
 - **Petition:** when a player **Bard** casts Lullaby, Battle Hymn, Discord or Riff, a Muse may answer (25%). The battle
   track picks which one, exactly as for a cameo, never the spell (struktured, 2026-12-23). No fitting Muse = nobody comes.
-- **Cameo (music lane):** at round start the battle track's lead-instrument family may bring its Muse on its own
-  (`instrument_muse` in `data/music_mechanics.json`).
+- **Cameo** rolls at round start, from round one. The default chance is 12%, or 18% with a Bard.
 
-The family is cowir-music's measured lead, never the label in `battle_moods.json`. No row, confidence under `lead_min_confidence`, or a family no
-Muse holds (synth, strings, organ, reeds) = nobody comes.
+Both routes share one booking per battle. Turbo and autogrind skip bookings.
+`MuseCue` follows the playing track’s `solos` in `music_rhythm.json`. Each solo’s instrument maps to
+a Muse through `instrument_muse` in `data/music_mechanics.json`. Synth, strings, organ and reed have
+no Muse. A track without an eligible solo brings nobody.
 
-At most one Muse per battle, drop-ins and petitions together (`cameo_max_per_battle`).
+Booking reserves the next eligible performance. The effect lands on the solo’s first beat.
+Consecutive solos can bring several Muses on one booking, with each Muse’s effect applied once.
+`SoloLift` keeps a synchronized copy of the song ready so the featured instrument can come forward.
 
 | Muse | Brought by family | Effect (`status`, PROVISIONAL) | Line |
 |---|---|---|---|
@@ -51,7 +70,7 @@ real buffs and debuffs, not inert status labels.
 
 ## Reading it in play
 
-- Battle log: `Music: intense (brass) - foes press the attack, crit +5%.` whenever the mood changes.
+- Battle log: `Music: intense - foes press the attack, crit +5%.` whenever the mood changes.
 - Battle log when an enemy is leaned: `The music riles X up: it attacks!` / `The music calms X: it holds back.`
 - Muse: a gold banner top-centre (petition or cameo) plus log lines (`♪ Dolce answers the petition. …` or `Cameo! …`).
 - Godot log: `[MUSIC-MECH] ...` lines for each mood latch and cameo.
@@ -60,7 +79,7 @@ real buffs and debuffs, not inert status labels.
 
 - `"enabled": false` in the table, or env `COWIR_MUSIC_MECHANICS=0`: all off, Muses included.
 - `"active_in_autobattle": false`: off while autobattle is on.
-- Env `COWIR_FORCE_CAMEO=1`: a cameo fires on the first eligible round (debug/testing).
+- Env `COWIR_FORCE_CAMEO=1`: force the cameo roll to pass, then wait for an eligible solo (debug/testing).
 - Under GUT everything is off unless a test sets `MusicMechanics.enabled_override = 1`.
 
 ## Design decisions (music lane's calls; Carmelo asked for no design questions)
@@ -70,7 +89,7 @@ real buffs and debuffs, not inert status labels.
 3. **Weather for everyone.** Aggro, crit and skew hit both sides. Cameos only help the party; a Bard makes them more likely.
 4. **Lean, don't rewrite.** The aggro lean only post-processes the archetype AI's own pick. Boss cadences, ultimates, Cheese It!, counters and Masterite AI are untouched; bosses lean at half strength.
 5. **Mood from the prompt.** Track moods come from keywords in each track's Suno prompt/style, which put 8 of 100 battle tracks mellow, 12 neutral and 80 intense, in line with "very few battle songs should be passive".
-6. **Not built, because #502 marks them shelved:** per-song stingers, beat-synced attacks and the passive rhythm reward (these also need beat-marker data), and muse lore and story.
+6. **Timing is optional.** A mistimed press gets no timing bonus. The attack still proceeds.
 
 ## Merge with lane/main-muses (2026-12-09)
 
