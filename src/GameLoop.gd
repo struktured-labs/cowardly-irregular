@@ -2301,12 +2301,13 @@ func _on_quit_to_title() -> void:
 func _return_to_title_after_demo_end() -> void:
 	print("[GAME] Demo end card finished — returning to title (auto-saved where the party stands)")
 	current_state = LoopState.EXPLORATION  # the scene is over; mid-cutscene the save is refused
-	InputLockManager.push_lock("demo_end")  # a browser takes a moment to store it; the teardown pops every lock
+	InputLockManager.push_lock("demo_end")  # a browser takes a moment to store it; _show_the_title_after_the_demo's pop_all releases it
 	var left := [false]
 	var leave := func(_said = null) -> void:
 		if not left[0]:
 			left[0] = true
 			_show_the_title_after_the_demo()
+	_sync_party_to_game_state()  # its gate reads GameState.player_party, which a new game that never opened the menu has not filled yet
 	if SaveSystem == null or not SaveSystem.auto_save():
 		leave.call()
 		return
@@ -3895,6 +3896,7 @@ func _create_party_from_customizations(customizations: Array) -> void:
 	# feedback. _create_party() (the default-party path) already calls
 	# this; the character-creation path was the only one missing it.
 	_wire_party_level_up_listeners()
+	_sync_party_to_game_state()  # same as _create_party: the saves' gate and the shops read the copy, not the live party
 
 
 ## The path lived as five separate string literals across GameLoop and TitleScreen; a staged write
@@ -4298,6 +4300,7 @@ func _create_party() -> void:
 	# tick 55: wire the level-up listener so the rebalance daemon sees
 	# the passive progression signal in addition to wipes / boss defeats.
 	_wire_party_level_up_listeners()
+	_sync_party_to_game_state()  # every save's gate reads GameState.player_party; a new game that never opened the menu was refused as having no party
 
 
 ## tick 55: connect each Combatant's leveled_up signal to the daemon

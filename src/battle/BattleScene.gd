@@ -298,13 +298,7 @@ var _party_rank_x: Array[float] = []  # each member's body-centre x, laid out fr
 ## Party formation system
 enum PartyFormation { V_FORMATION, FRONT_LINE, BACK_ROW, DIAMOND, SPREAD }
 const FORMATION_NAMES = BattleFormation.NAMES
-const FORMATION_DESCRIPTIONS = [
-	"Balanced positioning",
-	"+10% ATK, -10% DEF",
-	"+10% DEF, -10% ATK",
-	"Tank absorbs hits",
-	"Resist AoE attacks",
-]
+const FORMATION_DESCRIPTIONS = BattleFormation.DESCRIPTIONS
 ## Persists across battles in BattleFormation; start_battle reapplies the row's stats after the buff wipe.
 static var current_formation: int:
 	get:
@@ -598,6 +592,7 @@ func _ready() -> void:
 	BattleManager.muse_booked.connect(_on_muse_booked)
 	if BattleManager.has_signal("beat_hit"):
 		BattleManager.beat_hit.connect(_on_beat_hit)  # beat-timed crit popup
+	BattleManager.speakers_seem_late.connect(_on_speakers_seem_late)
 	BattleManager.monster_summoned.connect(_on_monster_summoned)
 	BattleManager.boss_charge_changed.connect(_on_boss_charge_sound)
 	BattleManager.boss_charge_broken.connect(_on_boss_charge_broken)
@@ -760,6 +755,8 @@ func _exit_tree() -> void:
 		BattleManager.muse_booked.disconnect(_on_muse_booked)
 	if BattleManager.has_signal("beat_hit") and BattleManager.beat_hit.is_connected(_on_beat_hit):
 		BattleManager.beat_hit.disconnect(_on_beat_hit)
+	if BattleManager.speakers_seem_late.is_connected(_on_speakers_seem_late):
+		BattleManager.speakers_seem_late.disconnect(_on_speakers_seem_late)
 	if BattleManager.monster_summoned.is_connected(_on_monster_summoned):
 		BattleManager.monster_summoned.disconnect(_on_monster_summoned)
 	if BattleManager.boss_charge_changed.is_connected(_on_boss_charge_sound):
@@ -4445,7 +4442,8 @@ func _is_stance_change(combatant: Combatant, stat: String, direction: int) -> bo
 func _on_status_lapsed(status: String, combatant: Combatant) -> void:
 	if combatant == null or not is_instance_valid(combatant) or not combatant.is_alive:
 		return
-	if _last_acting_combatant != null or landed_beat(status) == "":
+	## A boss's ward has no landed beat, but its end is the news: the weakness it hid is open again.
+	if _last_acting_combatant != null or (landed_beat(status) == "" and not status.ends_with(Combatant.ELEMENT_WARD_SUFFIX)):
 		return
 	_queue_change_beat(WORE_OFF_BEAT, combatant)
 
@@ -10959,6 +10957,11 @@ static func _explain_the_beat(parent: Node) -> void:
 	_beats_hit += 1
 	if _beats_hit >= BEATS_BEFORE_THE_TIP:
 		TutorialHints.show(parent, "on_the_beat")
+
+
+func _on_speakers_seem_late() -> void:
+	if not turbo_mode and not autogrind_console_mode:
+		TutorialHints.show(self, "late_speakers")
 
 
 func _on_beat_hit(combatant: Combatant, kind: String) -> void:

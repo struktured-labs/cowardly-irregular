@@ -95,6 +95,8 @@ func test_the_party_is_saved_where_it_stands_before_the_title() -> void:
 	var state := body.find("current_state = LoopState.EXPLORATION")
 	assert_gt(state, 0, "a save is refused mid-cutscene, so the scene ends first")
 	assert_gt(body.find("SaveSystem.auto_save()"), state, "then it saves")
+	var synced := body.find("_sync_party_to_game_state()")
+	assert_true(synced > 0 and synced < body.find("SaveSystem.auto_save()"), "the live party reaches the save's own check first: a new game that never opened the menu was refused as having no party")
 	assert_true(body.contains("after_saved(SaveSystem.AUTO_SAVE_SLOT, leave)"), "the title waits until it is really stored, in a browser too")
 	assert_true(body.contains("save_failed.connect(leave"), "and still comes when a browser refuses")
 	assert_false(body.contains("party.clear()"), "nothing is taken down before that")

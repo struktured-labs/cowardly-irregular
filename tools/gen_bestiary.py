@@ -179,7 +179,7 @@ ENTRIES: dict[str, dict[str, str]] = {
     },
     "ice_dragon": {
         "epithet": "Glacius, the Frozen Sovereign",
-        "flavor": "Entombed in permafrost so long that the glacier has become part of him. His breath does not burn; it skips cause and effect and arrives at aftermath.",
+        "flavor": "Entombed in permafrost so long that the glacier has become part of her. Her breath does not burn; it skips cause and effect and arrives at aftermath.",
     },
     "lightning_dragon": {
         "epithet": "Voltharion, the Storm's Edge",

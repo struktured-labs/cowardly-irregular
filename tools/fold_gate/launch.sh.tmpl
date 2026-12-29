@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# launchNNN.sh — run webgateNNN.sh as its own systemd unit inside devjobs.slice (nice 19, capped; struktured's
+# rule after the 2026-12-28 freeze), so neither a session exit nor a closed terminal can stop it.
+# Done when tmp/webgate@NNN@.out ends with an EXIT line.
+cd @REPO@
+: > tmp/webgate@NNN@.out
+systemd-run --user --unit="cowir-gate@NNN@" --collect -q -p WorkingDirectory=@REPO@ \
+  bash -c 'DEVJOB_MEM=${DEVJOB_MEM:-24G} devjob bash tmp/webgate@NNN@.sh >> tmp/webgate@NNN@.out 2>&1; echo "EXIT $?" >> tmp/webgate@NNN@.out'
+systemctl --user is-active "cowir-gate@NNN@"

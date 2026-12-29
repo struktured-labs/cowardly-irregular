@@ -9,13 +9,13 @@ const CONSOLE := "res://src/ui/autogrind/AutogrindUI.gd"
 const AutogrindState := preload("res://test/unit/helpers/autogrind_state.gd")
 const GRIND_RULES: Array = [{"enabled": true,
 	"conditions": [{"type": "party_hp_avg", "op": "<", "value": 35}],
-	"actions": [{"type": "switch_profile", "character_id": "hero", "profile_index": 0}]}]
+	"actions": [{"type": "stop_grinding"}]}]
 const BATTLE_RULES: Array = [{"enabled": true,
 	"conditions": [{"type": "always"}],
 	"actions": [{"type": "attack", "target": "lowest_hp_enemy"}, {"type": "defer"}]}]  # nothing is drawn after a defer
 
 ## A word of each editor's rules that fits its cell at 100% and not at 200%.
-const LONG_WORDS := {GRIND: "Default", BATTLE: "ALWAYS"}
+const LONG_WORDS := {GRIND: "GRINDING", BATTLE: "ALWAYS"}
 
 var _ag: Dictionary
 var _scale: float = 1.0
@@ -180,7 +180,7 @@ func test_a_long_spell_name_goes_under_its_icon_whole() -> void:
 			assert_lte(l.get_theme_font("font").get_string_size("Praesidium", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x, l.size.x, "at %s, %d px, it is one word" % [scale, px])
 			if TextScale.scaled(14) >= 14:  # at 80% the word fits beside its icon and nothing needs to move
 				assert_lte(icon.position.y + icon.size.y, l.position.y, "at %s the icon stands above the text" % scale)
-				assert_lte(l.position.y + l.size.y, float(ed._cell_h()), "at %s the text ends inside the cell" % scale)
+			assert_lte(l.position.y + l.size.y, float(ed._cell_h()), "at %s the text ends inside the cell" % scale)
 
 
 func test_a_short_spell_name_stays_beside_its_icon() -> void:
@@ -212,6 +212,17 @@ func test_the_and_between_two_conditions_is_whole() -> void:
 						assert_gte(l.position.x, 0.0, "%s at %s starts inside its gap" % [path.get_file(), scale])
 						assert_lte(l.position.x + w, float(ed.CONNECTOR_WIDTH), "%s at %s ends before the next cell" % [path.get_file(), scale])
 	assert_eq(judged, presets.size() * 2, "CONTROL: one AND a size in each editor")
+
+
+## cowir-main, .943's pictures: in one row "Ignis Low HP Foe" stood large and "Attack Low HP Foe" small, for one pixel.
+func test_the_commonest_action_takes_the_whole_text_size() -> void:
+	var ed: Control = await _open(BATTLE, 2.0, [{"enabled": true, "conditions": [{"type": "always"}],
+		"actions": [{"type": "ability", "id": "fire", "target": "lowest_hp_enemy"}, {"type": "attack", "target": "lowest_hp_enemy"}]}])
+	var sizes: Dictionary = {}
+	for l: Label in _word_labels(ed):
+		sizes[l.text.split("\n")[0]] = l.get_theme_font_size("font_size")
+	assert_eq(sizes.get("Ignis", 0), 28, "CONTROL: the short spell is at the full 200%: %s" % sizes)
+	assert_eq(sizes.get("Attack", 0), 28, "and the attack beside it is the same size: %s" % sizes)
 
 
 ## Only a cell with a long word gives way: one whose words fit keeps the whole Text Size.

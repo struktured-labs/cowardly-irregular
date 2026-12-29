@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# webgateNNN.sh — the release gate since .941: deploy_web's own suite on the fold commit, then the staged web
+# build and its browser smoke, all UNPUBLISHED, then the chain's pre-gate checks. A web-only red split .939 after
+# desktop shipped; this order shows it before anything is public. Launch it with launchNNN.sh, never from a
+# session's shell: the .943 run died with blackmage at 14:15 and a session exit kills its children too.
+set -u
+cd @REPO@
+S0="$(git rev-parse HEAD)"
+XDG_DATA_HOME=$PWD/tmp/xdg tools/deploy_web.sh --gates-only "v3.33.@NNN@-alpha" > tmp/web@NNN@.log 2>&1; W=$?
+echo "WEB EC=$W sha $S0 -> $(git rev-parse HEAD) dirty=$(git status --porcelain | wc -l)"
+command grep -aE '^[[:space:]]*(Scripts|Tests|Passing|Failing|Risky/Pending|Time)[[:space:]]+[0-9.]+s?$|\[deploy\] (gate|index)|WEB-SMOKE\] PASS|BLOCKED|itch-budget' tmp/web@NNN@.log | tail -30
+## No Totals and no BLOCKED line: the run was stopped (earlyoom prefers godot), so it is KILLED, never red or green.
+if [ "$W" -ne 0 ] && ! command grep -aqE 'BLOCKED|Failing[[:space:]]+[1-9]' tmp/web@NNN@.log; then echo "GATE@NNN@ KILLED: no verdict, run it again"; exit 3; fi
+[ "$W" -eq 0 ] || { tail -30 tmp/web@NNN@.log; echo "GATE@NNN@ RED"; exit 1; }
+CHAIN_PRE_ONLY=1 bash tmp/chain@NNN@.sh > tmp/pre@NNN@.out 2>&1; P=$?
+tail -40 tmp/pre@NNN@.out
+[ "$P" -eq 0 ] || { echo "GATE@NNN@ RED (pre-gate)"; exit 1; }
+[ "$(git rev-parse HEAD)" = "$S0" ] && [ -z "$(git status --porcelain)" ] || { echo "GATE@NNN@ VOID: tree moved or dirty"; exit 1; }
+echo "GATE@NNN@ GREEN $S0"

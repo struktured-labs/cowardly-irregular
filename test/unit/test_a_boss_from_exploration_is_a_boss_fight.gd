@@ -326,7 +326,7 @@ func test_the_track_each_boss_now_reaches_is_real_audio() -> void:
 	## "boss" and "battle" landed on the same stream the arm above is inert.
 	SoundManager.play_music("battle")
 	await get_tree().process_frame
-	var battle_stream: Variant = SoundManager._music_player.stream
+	var battle_stream: Variant = SoundManager.bed_of(SoundManager._music_player.stream)
 	var battle_file: String = battle_stream.resource_path.get_file().get_basename() if battle_stream != null else "<silence>"
 	assert_eq(battle_file, "battle_medieval",
 		"CONTROL: the generic \"battle\" alias resolved to '%s'; the world rewrite is not working, so the \"boss\" arm proves nothing" % battle_file)
