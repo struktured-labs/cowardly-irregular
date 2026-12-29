@@ -88,7 +88,7 @@ func _build_ui() -> void:
 	_note = note
 
 	var stance := Label.new()
-	stance.text = "Your party stands in %s: %s." % [BattleFormation.NAMES[BattleFormation.current], BattleFormation.DESCRIPTIONS[BattleFormation.current]]
+	stance.text = BattleFormation.stance_line(party)
 	stance.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	stance.add_theme_color_override("font_color", Color(0.7, 0.85, 1.0))
 	stance.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

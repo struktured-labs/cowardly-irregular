@@ -175,7 +175,7 @@ def _existing_max(repo: Path, job: str) -> int:
     return mx
 
 
-# --reword KEY=TEXT: a recorded hero line whose dialogue now says TEXT, re-taken under its own key.
+# --reword KEY=TEXT: a recorded hero or boss line whose dialogue now says TEXT, re-taken under its own key.
 REWORDS: dict = {}
 
 
@@ -231,10 +231,10 @@ def parse_say(items: list) -> dict:
 
 
 def reword_keys(rewords: dict, recast: frozenset, sfx: dict) -> dict:
-    """--reword's KEY=TEXT, refused unless KEY is a recorded hero line being re-cast."""
-    bad = sorted(k for k in rewords if k not in recast or not k.startswith("hero_line_") or not isinstance(sfx.get(k), dict))
+    """--reword's KEY=TEXT, refused unless KEY is a recorded hero or boss line being re-cast (a boss line still refuses Glacius)."""
+    bad = sorted(k for k in rewords if k not in recast or not k.startswith(("hero_line_", "boss_line_")) or not isinstance(sfx.get(k), dict))
     if bad:
-        raise SystemExit(f"--reword names keys that are not recorded hero lines being re-cast: {', '.join(bad)}")
+        raise SystemExit(f"--reword names keys that are not recorded hero or boss lines being re-cast: {', '.join(bad)}")
     return rewords
 
 
@@ -3368,10 +3368,13 @@ def selftest() -> int:
          and recast_entry({"line": "L", "spoken": "S", "seed": 42}, {"line": "X", "spoken": "Y", "seed": 10}) == {"line": "L", "spoken": "S", "seed": 10}),
         ("--apply hands a reworded key's rewording to recast_entry",
          'recast_entry(sfx[r["key"]], new, bool(r.get("respelled")), r["key"] in REWORDS)' in __import__("inspect").getsource(apply_to_repo)),
-        ("--reword refuses a key not being re-cast, not a hero line, or not recorded",
-         all(_exits(lambda r=r: reword_keys(r, frozenset({"hero_line_mage_0005", "boss_line_x_01", "hero_line_mage_0009"}), {"hero_line_mage_0005": {}, "hero_line_mage_0006": {}, "boss_line_x_01": {}}))
-             for r in ({"hero_line_mage_0006": "t"}, {"boss_line_x_01": "t"}, {"hero_line_mage_0009": "t"}))
+        ("--reword refuses a key not being re-cast, not a recorded line, or not recorded",
+         all(_exits(lambda r=r: reword_keys(r, frozenset({"hero_line_mage_0005", "boss_line_x_01", "hero_line_mage_0009", "voice_x_hit"}), {"hero_line_mage_0005": {}, "hero_line_mage_0006": {}, "boss_line_x_01": {}, "voice_x_hit": {}}))
+             for r in ({"hero_line_mage_0006": "t"}, {"voice_x_hit": "t"}, {"hero_line_mage_0009": "t"}))
          and reword_keys({"hero_line_mage_0005": "t"}, frozenset({"hero_line_mage_0005"}), {"hero_line_mage_0005": {}}) == {"hero_line_mage_0005": "t"}),
+        ("--reword takes a recorded boss line being re-cast, and Glacius is still refused at render",
+         reword_keys({"boss_line_x_01": "t"}, frozenset({"boss_line_x_01"}), {"boss_line_x_01": {}}) == {"boss_line_x_01": "t"}
+         and _refuses(lambda: boss_recast_jobs(["boss_line_glacius_02"], reworded(_BOSS_SFX, {"boss_line_glacius_02": "New."}), _BOSS_TUNE))),
         ("a branch that records lines its base does not names them, so a stale base cannot pass for clean",
          newer_recordings({"hero_line_a_0001": {}, "voice_x_hit": {}}, {"hero_line_a_0001": {}, "boss_line_b_02": {}, "hero_line_c_0003": {},
                                                                     "voice_y_hit": {}}) == ["boss_line_b_02", "hero_line_c_0003"]),

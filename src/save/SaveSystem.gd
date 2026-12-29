@@ -356,6 +356,8 @@ func can_quick_save() -> bool:
 		return false
 	if _is_cutscene_active():
 		return false
+	if _game_over_is_showing():
+		return false
 	if _party_is_wiped():
 		return false
 	if _party_is_absent():
@@ -375,6 +377,8 @@ func _save_block_reason() -> String:
 		return "Cannot save inside this room — leave to a village or overworld first"
 	if _is_cutscene_active():
 		return "Cannot save mid-cutscene — wait for the scene to finish"
+	if _game_over_is_showing():
+		return "Cannot save on the Game Over screen"
 	if _party_is_absent():
 		return "No party loaded — nothing to save yet"
 	if _party_is_wiped():
@@ -447,6 +451,11 @@ func _is_player_inside_interior() -> bool:
 	if root != null and root.has_method("is_inside_interior"):
 		return root.is_inside_interior()
 	return false
+
+
+## A lost duel leaves four healthy heroes and the duelist down, so the wipe gate passes; the timed autosave then overwrote slot 98 with the dead duelist (#1253).
+func _game_over_is_showing() -> bool:
+	return is_inside_tree() and get_tree().get_first_node_in_group(GameOverScreen.SHOWING_GROUP) != null
 
 
 func _is_cutscene_active() -> bool:
