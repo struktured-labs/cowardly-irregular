@@ -22,7 +22,7 @@ func test_a_loaded_party_is_not_replaced_by_a_fresh_one() -> void:
 	var src := FileAccess.get_file_as_string("res://src/GameLoop.gd")
 	var body := _body_of(src, "func _restore_party_from_save_data() -> bool:")
 	assert_ne(body, "", "the load path exists")
-	var call := RegEx.create_from_string("\\n\\t+[^#\\n]*_create_party(_from_customizations)?\\(")
+	var call := RegEx.create_from_string("\\n\\t+(await )?_create_party(_from_customizations)?\\(")
 	assert_null(call.search(body), "the load path builds from the save, never from the defaults the sync would then write")
 
 
