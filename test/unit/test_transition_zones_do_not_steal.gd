@@ -37,6 +37,22 @@ const MODE7_WORLDS := {
 }
 
 
+var _sound_area_was: String = ""
+var _sound_suffix_was: String = ""
+
+
+func before_each() -> void:
+	_sound_area_was = SoundManager._current_area
+	_sound_suffix_was = SoundManager._current_world_suffix
+
+
+func after_each() -> void:
+	await get_tree().process_frame
+	## Building worlds and villages changes the music world; later tests (the boss-music check) must see the one we found.
+	SoundManager._current_area = _sound_area_was
+	SoundManager._current_world_suffix = _sound_suffix_was
+
+
 func _boxes(world) -> Array:
 	var out: Array = []
 	if world.transitions == null:
