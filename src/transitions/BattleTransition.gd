@@ -942,7 +942,7 @@ func _strip(i: int, count: int, upright: bool) -> Rect2:
 
 
 func _play_drip() -> void:
-	await _run_down(_fragments.duplicate(), 0.42)
+	await _run_down(_fragments.duplicate(), 0.36)
 	_clear_fragments()
 
 
@@ -956,14 +956,14 @@ func _open_drip() -> void:
 		column.add_child(_flat(PackedVector2Array([strip.position, Vector2(strip.end.x, 0.0), Vector2(strip.end.x, 12.0), Vector2(strip.position.x, 12.0)]), _light))
 		columns.append(column)
 	_ink.visible = false
-	await _run_down(columns, 0.34)
+	await _run_down(columns, 0.26)
 
 
 func _run_down(columns: Array[CanvasItem], seconds: float) -> void:
 	var tween := _wall_tween()
 	tween.set_parallel(true)
 	for i in columns.size():
-		var late := sin(float(i) / float(columns.size() - 1) * PI) * 0.07 + randf_range(0.0, 0.07)
+		var late := sin(float(i) / float(columns.size() - 1) * PI) * 0.045 + randf_range(0.0, 0.045)
 		tween.tween_property(columns[i], "position:y", columns[i].position.y + _viewport_size.y + 14.0, seconds).set_delay(late).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
 	await _await_tween_safe(tween)
 
