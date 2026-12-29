@@ -309,3 +309,15 @@ func test_a_src_script_an_isolated_test_names_is_flagged_publish_only() -> void:
 		"the isolated consumer of OverworldPlayer.gd was not named:\n%s" % text)
 	var control := _list("src/battle/BattleManager.gd")
 	assert_false(control.contains("PUBLISH-ONLY"), "CONTROL: BattleManager.gd, which no isolated test names, was flagged:\n%s" % control)
+
+
+## .945: a new title PNG skipped the artist ledger guard, which walks "res://" + "assets/sprites" and so never holds "res://assets.
+func test_a_walker_that_joins_its_root_in_two_pieces_is_selected() -> void:
+	var out: Array = []
+	OS.execute("bash", ["-c", "cd %s && PRE_READY_NAMES=1 PRE_READY_PATHS=%s bash %s --list 2>&1" % [
+			ProjectSettings.globalize_path("res://").trim_suffix("/"), _q("assets/sprites/ui/new_picture.png"), TOOL]], out, true)
+	var text := "\n".join(out)
+	assert_true(text.contains("guard test/unit/"),
+		"CONTROL: PRE_READY_NAMES=1 must list guards by path, or the next assert proves nothing:\n%s" % text.substr(0, 600))
+	assert_true(text.contains("guard test/unit/test_artist_sprite_ledger_regression.gd"),
+		"a new sprite must select the artist ledger guard:\n%s" % text.substr(0, 600))
