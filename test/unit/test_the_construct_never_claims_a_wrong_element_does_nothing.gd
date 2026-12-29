@@ -15,6 +15,8 @@ func test_its_mismatch_lines_admit_the_spell_landed() -> void:
 		for claim in SAYS_IT_DID_NOTHING:
 			assert_false(claim in str(line).to_lower(), "a wrong element lands, so not '%s': %s" % [claim, line])
 		assert_string_contains(str(line), "scratch")
+	for line in construct["defeat_lines"]:
+		assert_false("untouched" in str(line).to_lower(), "a Mage who lost still landed spells: %s" % line)
 
 
 func test_a_wrong_element_really_lands_at_full() -> void:
