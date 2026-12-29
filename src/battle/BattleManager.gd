@@ -3371,6 +3371,16 @@ func _speak_to_the_hit(target: Combatant, amount: int, _is_crit: bool, element: 
 		_speak_cue(target, "flank_struck")
 
 
+## A foe that wants no steel says so when a hero's blow lands on it, at most once a round.
+func _speak_to_the_blade(attacker: Combatant, target: Combatant, amount: int) -> void:
+	if amount <= 0 or not (attacker in player_party) or target == null or not is_instance_valid(target) or not (target in enemy_party):
+		return
+	if int(target.get_meta("_cue_blade_round", -1)) == current_round:
+		return
+	if _speak_cue(target, "blade_struck"):
+		target.set_meta("_cue_blade_round", current_round)
+
+
 ## The charge turn: the boss spends it gathering, and says so in its own words when story authored them.
 func _execute_boss_charge(boss: Combatant, ability_id: String) -> void:
 	var ult: Dictionary = _ultimate_config(JobSystem.get_ability(ability_id))
@@ -6907,6 +6917,7 @@ func _land_attack_strike(attacker: Combatant, actual_target: Combatant, roll: Di
 	var actual_damage = actual_target.take_damage(damage, false, defence_share)
 	actual_target.blow_share = 1.0
 	damage_dealt.emit(actual_target, actual_damage, is_crit, "", 1.0)
+	_speak_to_the_blade(attacker, actual_target, actual_damage)
 	## Retaliation, not negation: the hit lands in full and then the armour bites back.
 	_retaliate_armor_thorns(attacker, actual_target, actual_damage)
 
@@ -7553,6 +7564,7 @@ func _execute_physical_ability(caster: Combatant, ability: Dictionary, targets: 
 			var hit_damage: int = target.take_damage(damage, false)
 			actual_damage += hit_damage
 			damage_dealt.emit(target, hit_damage, is_crit, "", 1.0)
+			_speak_to_the_blade(caster, target, hit_damage)
 
 			## Tick 421: permadeath enforcement for physical ability path —
 			## permakill_strike from the reaper lands here. Per-hit so a

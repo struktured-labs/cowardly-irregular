@@ -147,3 +147,27 @@ func test_a_boss_won_by_damage_still_counts_its_hp() -> void:
 func test_the_courtiers_false_threat_is_not_spoken() -> void:
 	for it in BossDialogue._data["bard_hostile_courtier"]["scripted_intents"]:
 		assert_false(it["taunt_lines"].any(func(l): return "we begin again" in l), "attacking him resets nothing")
+
+
+## Played duel (.944 slot): "Your blade glances off my composure" came before any blow, and again right after a Lullaby.
+func test_the_courtier_rebuffs_a_blade_only_when_one_lands() -> void:
+	var blade: Array = _pool("bard_hostile_courtier", "blade_struck")
+	for phase in [1, 2, 3]:
+		for i in 60:
+			assert_false(BossDialogue.pick_intent("bard_hostile_courtier", phase)["taunt_line"] in blade, "never by chance, phase %d" % phase)
+	_duel("bard_hostile_courtier")
+	BattleManager.current_round = 1
+	BattleManager._speak_to_the_blade(_hero, _foe, 0)
+	assert_eq(_said, [], "a blow that did nothing is no blade")
+	BattleManager._speak_to_the_blade(_foe, _hero, 30)
+	assert_eq(_said, [], "her own blow on the hero is not one")
+	BattleManager._speak_to_the_blade(_hero, _foe, 12)
+	assert_true(_last() in blade, "a hero's blow lands: %s" % _last())
+	BattleManager._speak_to_the_blade(_hero, _foe, 12)
+	assert_eq(_said.size(), 1, "once a round")
+	BattleManager.current_round = 2
+	BattleManager._speak_to_the_blade(_hero, _foe, 12)
+	assert_eq(_said.size(), 2, "and again the next round")
+	var src: String = FileAccess.get_file_as_string("res://src/battle/BattleManager.gd")
+	assert_eq(src.count("_speak_to_the_blade(attacker, actual_target, actual_damage)"), 1, "an Attack that lands asks")
+	assert_eq(src.count("_speak_to_the_blade(caster, target, hit_damage)"), 1, "a physical skill that lands asks")

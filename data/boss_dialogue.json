@@ -1920,6 +1920,18 @@
     "_comment_held_lines": ["The Sneering Courtier: 'One sway landed. Two more and I concede — but hack at me and we begin again.'"],
     "scripted_intents": [
       {
+        "id": "blade_rebuffed",
+        "cue": "blade_struck",
+        "name": "Blade Rebuffed",
+        "conditions": {
+          "min_phase": 1,
+          "weight": 1.0
+        },
+        "taunt_lines": [
+          "The Sneering Courtier waves a hand. 'Your blade glances off my composure. Try charm, not chopping.'"
+        ]
+      },
+      {
         "id": "rebuff",
         "name": "Rebuff",
         "conditions": {
@@ -1927,7 +1939,6 @@
           "weight": 1.3
         },
         "taunt_lines": [
-          "The Sneering Courtier waves a hand. 'Your blade glances off my composure. Try charm, not chopping.'",
           "The Sneering Courtier: 'Lullaby. Discord. A well-placed word. THAT is how one wins a court — not with a cudgel.'",
           "The Sneering Courtier: 'Sway me thrice. Damage is simply... beneath the occasion.'"
         ]
