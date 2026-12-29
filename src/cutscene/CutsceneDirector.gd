@@ -2080,7 +2080,7 @@ func _step_camera_focus(step: Dictionary) -> void:
 	## A pan moves the view by camera.offset, which the camera's own limits do not hold back: on a
 	## Castle Harmonia floor (640 px wide, exactly the 1280 px screen at zoom 2) world1_mordaine_speaks'
 	## camera_focus [512, 240] slid the floor left and left a ~370 px band of nothing down the right.
-	new_offset = _offset_that_keeps_the_map_in_view(cam, new_offset)
+	new_offset = _offset_that_keeps_the_map_in_view(cam, new_offset, float(step.get("scenery_above_map", 0.0)))
 	_run_camera_tween(cam, new_offset, step)
 	await _await_pan(cam, new_offset)
 
@@ -2088,7 +2088,7 @@ func _step_camera_focus(step: Dictionary) -> void:
 ## Pulls a pan's destination offset back so the view stays inside the camera's limits, the same edges
 ## the follow camera stops at. An axis whose map is no wider than the view is centred on the map.
 ## A camera with default (unlimited) limits is left alone.
-func _offset_that_keeps_the_map_in_view(cam: Camera2D, dest: Vector2) -> Vector2:
+func _offset_that_keeps_the_map_in_view(cam: Camera2D, dest: Vector2, scenery_above_map := 0.0) -> Vector2:
 	if cam == null:
 		return dest
 	var vp := cam.get_viewport()
@@ -2103,7 +2103,8 @@ func _offset_that_keeps_the_map_in_view(cam: Camera2D, dest: Vector2) -> Vector2
 		var hi: float = float(cam.limit_right) - view.x * 0.5
 		fixed.x = (lo + hi) * 0.5 if lo > hi else clampf(centre.x, lo, hi)
 	if cam.limit_top > -UNBOUNDED and cam.limit_bottom < UNBOUNDED and cam.limit_bottom > cam.limit_top:
-		var lo_y: float = float(cam.limit_top) + view.y * 0.5
+		# A staged pan may include painted scenery above the walkable map (Harmonia's castle vista).
+		var lo_y: float = float(cam.limit_top) - maxf(0.0, scenery_above_map) + view.y * 0.5
 		var hi_y: float = float(cam.limit_bottom) - view.y * 0.5
 		fixed.y = (lo_y + hi_y) * 0.5 if lo_y > hi_y else clampf(centre.y, lo_y, hi_y)
 	return dest + (fixed - centre)
