@@ -9608,6 +9608,8 @@ func menu_floor_y() -> float:
 ## A drawn speech bubble hides one the same way: a plate sits where the next speaker down puts its bubble (cowir-adhoc 200%).
 func _hide_name_plates_under_menus() -> void:
 	var menus: Array = _bubble_keep_out_rects()
+	## A tip's face is 92% opaque, so "Rogue uses Steal!" read through its sentences (cowir-music late_tip_200.png).
+	menus.append_array(_open_hint_rects())
 	if _log_strip != null and is_instance_valid(_log_strip):
 		_log_strip.yield_to(menus)
 	_fade_round_banner_under(menus)
@@ -9644,6 +9646,19 @@ func _hide_name_plates_under_menus() -> void:
 			if plate != null:
 				plate.self_modulate.a = a
 
+
+
+## The panels of the tutorial hints open on this screen now.
+func _open_hint_rects() -> Array:
+	var out: Array = []
+	if not is_inside_tree():
+		return out
+	for h in get_tree().get_nodes_in_group(Toast.HINT_GROUP):
+		if h is CanvasLayer and (h as CanvasLayer).visible and h.has_method("panel_rect") and h.get_viewport() == get_viewport():
+			var r: Rect2 = h.panel_rect()
+			if r.has_area():
+				out.append(r)
+	return out
 
 ## At 150/200% text the menu lies over "Round 1 - SELECT: Rogue (AP: +1)" and both texts mixed; the menu and turn order say the same.
 ## Faded, not hidden: the menus, bubbles and captions place themselves by this banner's box, which must not come and go.
