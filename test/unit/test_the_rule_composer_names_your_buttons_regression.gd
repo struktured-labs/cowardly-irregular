@@ -68,7 +68,9 @@ func test_opening_the_composer_rederives_the_captions() -> void:
 	var o = _overlay()
 	o.get_node("Panel/VBox/ButtonsHBox/CancelButton").text = "Cancel (B)"
 	o.open("autobattle", "fighter", [])
-	assert_eq(_buttons(o)["cancel"], "Cancel (%s)" % InputProfileManager.hint_for_action("ui_cancel"),
+	## With the field selected a keyboard is told Esc: Back's letter types there (cowir-ai 40194).
+	var cancel: String = KeyLabel.escape_name() if o._prompt_field.has_focus() and RealPads.none() else InputProfileManager.hint_for_action("ui_cancel")
+	assert_eq(_buttons(o)["cancel"], "Cancel (%s)" % cancel,
 		"open() left a stale caption — a pad plugged in while the composer was hidden would keep the old letters")
 
 

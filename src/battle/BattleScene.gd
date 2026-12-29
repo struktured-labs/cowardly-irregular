@@ -298,13 +298,7 @@ var _party_rank_x: Array[float] = []  # each member's body-centre x, laid out fr
 ## Party formation system
 enum PartyFormation { V_FORMATION, FRONT_LINE, BACK_ROW, DIAMOND, SPREAD }
 const FORMATION_NAMES = BattleFormation.NAMES
-const FORMATION_DESCRIPTIONS = [
-	"Balanced positioning",
-	"+10% ATK, -10% DEF",
-	"+10% DEF, -10% ATK",
-	"Tank absorbs hits",
-	"Resist AoE attacks",
-]
+const FORMATION_DESCRIPTIONS = BattleFormation.DESCRIPTIONS
 ## Persists across battles in BattleFormation; start_battle reapplies the row's stats after the buff wipe.
 static var current_formation: int:
 	get:
@@ -4448,7 +4442,8 @@ func _is_stance_change(combatant: Combatant, stat: String, direction: int) -> bo
 func _on_status_lapsed(status: String, combatant: Combatant) -> void:
 	if combatant == null or not is_instance_valid(combatant) or not combatant.is_alive:
 		return
-	if _last_acting_combatant != null or landed_beat(status) == "":
+	## A boss's ward has no landed beat, but its end is the news: the weakness it hid is open again.
+	if _last_acting_combatant != null or (landed_beat(status) == "" and not status.ends_with(Combatant.ELEMENT_WARD_SUFFIX)):
 		return
 	_queue_change_beat(WORE_OFF_BEAT, combatant)
 

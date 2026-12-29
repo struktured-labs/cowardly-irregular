@@ -45,7 +45,7 @@
     },
     {
       "step": 2,
-      "description": "Ask the Scriptweaver's Guild about posts older than the kingdom.",
+      "description": "Ask the Scriptweaver's Guild in Scriptura about posts older than the kingdom.",
       "type": "talk",
       "target_npc": "guild_scholar_scriptura",
       "required_flag": "quest_world1_thirty_seven_tally_examined",
@@ -53,7 +53,7 @@
     },
     {
       "step": 3,
-      "description": "Find the scholar's overdue book somewhere in the palace district.",
+      "description": "Find the scholar's overdue book somewhere in Scriptura's palace district.",
       "type": "fetch",
       "item_id": "overdue_guild_book",
       "count": 1,
@@ -62,7 +62,7 @@
     },
     {
       "step": 4,
-      "description": "Trade Quill the book for the record of the ancient post.",
+      "description": "Trade Quill the book at the Guild in Scriptura for the record of the ancient post.",
       "type": "talk",
       "target_npc": "guild_scholar_scriptura",
       "required_flag": "quest_world1_thirty_seven_favor_asked"

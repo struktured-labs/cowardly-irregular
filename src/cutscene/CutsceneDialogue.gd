@@ -1060,6 +1060,19 @@ func step_aside() -> void:
 		_dialogue_box.visible = false
 
 
+## The words the player just chose, held in the box while a reply is awaited; the old answer standing there again read as if it had been said twice.
+func hold_said_line(entry: Dictionary) -> void:
+	_dialogue_queue = [entry]
+	_current_index = 0
+	visible = true
+	_seat_box()
+	_show_current_line()
+	_finish_typing()
+	_dialogue_queue = []
+	_holding_last_line = true
+	_advance_hint.visible = false
+
+
 ## Put a lifted held box back where a dialogue line sits, once the menu that needed the room is gone.
 func seat_held_box() -> void:
 	_seat_box()

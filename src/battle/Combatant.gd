@@ -192,6 +192,8 @@ const AP_FLOOR: int = -4
 const AP_CEILING: int = 4
 var current_ap: int = 0  # Action Points: AP_FLOOR to AP_CEILING
 var is_defending: bool = false
+## What the party's formation leaves of the blow landing now; whoever strikes sets it and puts it back to 1 (BattleFormation.blow_share).
+var blow_share: float = 1.0
 var is_alive: bool = true
 
 ## Warden Lens lethal floor: once per battle, not once per run. Reset in BattleManager.start_battle alongside the other battle-scoped flags — NOT save-persisted, since a floor that stayed spent across a reload would silently weaken the Lens on every continue.
@@ -473,6 +475,8 @@ func damage_preview(amount: int, is_magical: bool = false, defence_scale: float 
 			float(gs_node.game_constants.get("damage_multiplier", 1.0)),
 			0.1, 10.0)
 		actual_damage = int(actual_damage * dmg_mult)
+	if blow_share != 1.0:
+		actual_damage = maxi(1, roundi(actual_damage * blow_share))
 	return actual_damage
 
 

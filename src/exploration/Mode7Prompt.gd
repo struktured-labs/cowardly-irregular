@@ -46,12 +46,53 @@ static func place_control(ctrl: Control, viewport: Vector2, row: float) -> void:
 	ctrl.position = Vector2(viewport.x * 0.5, viewport.y * 0.75 - row)
 
 
-## Spans the viewport so HORIZONTAL_ALIGNMENT_CENTER puts the text over the player's head.
-static func place(label: Label, viewport: Vector2, row: float) -> void:
+## Spans the viewport so HORIZONTAL_ALIGNMENT_CENTER puts the text over the player's head. The words follow Text Size (`grows`; people's
+## names do not yet) and grow UPWARD from the row's foot, so neither the player nor the row below is covered.
+static func place(label: Label, viewport: Vector2, row: float, grows: bool = true) -> void:
 	# A long lore line ran past both screen edges as one 18px line; wrap inside a margin instead.
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var px: int = TextScale.scaled(FONT_SIZE) if grows else FONT_SIZE
+	if label.get_theme_font_size("font_size") != px:
+		label.add_theme_font_size_override("font_size", px)
 	label.size.x = viewport.x - SCREEN_MARGIN * 2.0
-	label.position = Vector2(SCREEN_MARGIN, viewport.y * 0.75 - row)
+	var line: float = _line_height(label, FONT_SIZE)
+	var foot: float = row - line
+	if row == ROW_INFO:
+		foot += grown_by(label, FONT_SIZE)  # the action row under it has grown as well
+	var tall: float = maxf(label.get_line_count() * label.get_line_height(), line)
+	label.position = Vector2(SCREEN_MARGIN, viewport.y * 0.75 - foot - tall)
+
+
+## Meta on a label that hangs over its own thing rather than over the player: the head row is not its row.
+const OVER_ITS_THING := &"mode7_over_its_thing"
+## Over the drawn thing's head: "Treasure ↓" over the player read as treasure at whatever stood there (a road gate).
+static func place_over(label: Label, viewport: Vector2, top: Vector2) -> void:
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var px: int = TextScale.scaled(FONT_SIZE)
+	if label.get_theme_font_size("font_size") != px:
+		label.add_theme_font_size_override("font_size", px)
+	var font: Font = label.get_theme_font("font")
+	var w: float = (font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x if font != null else label.text.length() * px * 0.6) + OUTLINE * 2.0
+	label.size = Vector2(w, _line_height(label, px))
+	var x: float = clampf(top.x - w * 0.5, SCREEN_MARGIN, maxf(SCREEN_MARGIN, viewport.x - SCREEN_MARGIN - w))
+	label.position = Vector2(x, top.y - label.size.y - 4.0)
+	label.set_meta(OVER_ITS_THING, true)
+
+
+static func _line_height(label: Label, px: int) -> float:
+	var font: Font = label.get_theme_font("font")
+	return font.get_height(px) if font != null else float(px)
+
+
+## How much taller a line of `base` px stands at the player's Text Size.
+static func grown_by(label: Label, base: int) -> float:
+	return _line_height(label, TextScale.scaled(base)) - _line_height(label, base)
+
+
+## The same for a label that hangs in the world over its own thing: the font grows, and the return value is how far to lift it.
+static func grow_flat(label: Label, base: int) -> float:
+	label.add_theme_font_size_override("font_size", TextScale.scaled(base))
+	return grown_by(label, base)
 
 
 ## Returns the label to world space; a scene can leave Mode 7 while a prompt is up.
@@ -91,7 +132,7 @@ const INTERACT_FONT: int = 12
 
 
 static func style_interact_prompt(label: Label) -> void:
-	label.add_theme_font_size_override("font_size", INTERACT_FONT)
+	label.position.y -= grow_flat(label, INTERACT_FONT)
 	label.add_theme_constant_override("outline_size", 3)
 	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
@@ -134,6 +175,8 @@ static func _owns_row(owner: Node2D, group: StringName, label_of: StringName) ->
 			continue
 		var l = other.call(label_of)
 		if not (l is CanvasItem) or not (l as CanvasItem).is_visible_in_tree():
+			continue
+		if (l as CanvasItem).get_meta(OVER_ITS_THING, false):
 			continue
 		var theirs: float = _row_spot(other as Node2D, pressed).distance_to(player.global_position)
 		if theirs < mine - 0.5 or (absf(theirs - mine) <= 0.5 and other.get_instance_id() < owner.get_instance_id()):

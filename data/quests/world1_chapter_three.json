@@ -39,7 +39,7 @@
   "objectives": [
     {
       "step": 1,
-      "description": "Hear Milo's three exercises.",
+      "description": "Hear Milo's three exercises in Harmonia.",
       "type": "talk",
       "target_npc": "scholar_milo",
       "flag_on_complete": "quest_world1_chapter_three_accepted"
@@ -53,7 +53,7 @@
     },
     {
       "step": 3,
-      "description": "Tell Milo how letting go went.",
+      "description": "Tell Milo in Harmonia how letting go went.",
       "type": "talk",
       "target_npc": "scholar_milo",
       "required_flag": "quest_world1_chapter_three_autobattle_run"
@@ -67,7 +67,7 @@
     },
     {
       "step": 5,
-      "description": "Tell Milo how holding on went.",
+      "description": "Tell Milo in Harmonia how holding on went.",
       "type": "talk",
       "target_npc": "scholar_milo",
       "required_flag": "quest_world1_chapter_three_basics_only"
@@ -81,7 +81,7 @@
     },
     {
       "step": 7,
-      "description": "Bring Milo his chapter.",
+      "description": "Bring Milo in Harmonia his chapter.",
       "type": "talk",
       "target_npc": "scholar_milo",
       "required_flag": "quest_world1_chapter_three_impossible"

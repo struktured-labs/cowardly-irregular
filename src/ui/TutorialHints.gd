@@ -61,7 +61,7 @@ const HINTS = {
 	},
 	"autogrind": {
 		"title": "Autogrind",
-		"body": "Open the Autogrind panel to let the game fight battles automatically. Set interrupt rules to stop when HP is low. Higher speed = more risk. The system rewards patience... and punishes perfection.",
+		"body": "Open the Autogrind panel to let the game fight battles automatically. Set interrupt rules to stop when HP is low. The longer you go without stopping, the more it pays, and the worse it can end. The system rewards patience... and punishes perfection.",
 	},
 	"world_transition": {
 		"title": "New World",
@@ -69,8 +69,8 @@ const HINTS = {
 	},
 	"first_formation": {
 		"title": "Party Formations",
-		"remote_body": "Cycle formations from the Formation row in the command menu. Front Line boosts ATK, Back Row boosts DEF, Diamond protects with a tank, Spread resists AoE. Formations pair with Formation Specials for devastating combos.",
-		"body": "Cycle formations from the Formation row in the command menu, or press F. Front Line boosts ATK, Back Row boosts DEF, Diamond protects with a tank, Spread resists AoE. Formations pair with Formation Specials for devastating combos.",
+		"remote_body": "Change formation on the command menu's Formation row. Front Line: more ATK. Back Row: more DEF. Diamond: a Guardian or Fighter takes 1 in 3 blows meant for others. Spread: party-wide blows 15% less, single blows 10% more. Formation Specials come from who is in the party, not where they stand.",
+		"body": "Change formation on the command menu's Formation row, or press F. Front Line: more ATK. Back Row: more DEF. Diamond: a Guardian or Fighter takes 1 in 3 blows meant for others. Spread: party-wide blows 15% less, single blows 10% more. Formation Specials come from who is in the party, not where they stand.",
 	},
 	"ludicrous_speed": {
 		"title": "Ludicrous Speed",
