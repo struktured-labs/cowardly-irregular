@@ -1494,7 +1494,15 @@
 				]
 			],
 			"downbeat_witnesses_agree": false,
-			"check": "octave: measured 84.6, prompt 160; tempo drifts 1.6%; weak downbeat 0.23"
+			"check": "octave: measured 84.6, prompt 160; tempo drifts 1.6%; weak downbeat 0.23",
+			"solos": [
+				{
+					"start": 20.836,
+					"end": 40.848,
+					"beats": 28,
+					"instrument": "guitar"
+				}
+			]
 		},
 		"boss_mordaine": {
 			"bpm": 137.01,
