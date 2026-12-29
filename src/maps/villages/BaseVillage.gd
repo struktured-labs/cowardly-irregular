@@ -89,6 +89,9 @@ func _ready() -> void:
 	_setup_lighting()
 	_generate_map()
 	_setup_transitions()
+	var way_out := transitions.get_node_or_null("Exit") as AreaTransition
+	if way_out:
+		way_out.gate_art = preload("res://src/exploration/VillageExitArt.gd").texture_for(way_out.target_map)
 	_setup_buildings()
 	_setup_treasures()
 	_setup_npcs()

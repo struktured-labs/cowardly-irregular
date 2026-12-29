@@ -27,6 +27,7 @@ var label_without_gate: bool = false
 var cellar_hatch: bool = false
 ## The hatch as the village has it drawn; null paints it here.
 var cellar_hatch_art: Texture2D = null
+var gate_art: Texture2D = null
 ## Mode 7 only: the painted landmark this door's gate leads to, relative to the door. Set, a stacked door is ranked by where the player is DRAWN.
 var painted_landmark_offset: Variant = null
 
@@ -119,6 +120,15 @@ func _draw() -> void:
 		_draw_cellar_hatch()
 		return
 
+	if gate_art:
+		var size := gate_art.get_size() * 2.0
+		draw_texture_rect(gate_art, Rect2(Vector2(-size.x / 2, -size.y), size), false)
+	else:
+		_draw_banner_gate()
+	_draw_exit_arrow()
+
+
+func _draw_banner_gate() -> void:
 	var gate_type = _get_gate_type()
 	var colors = GATE_COLORS.get(gate_type, GATE_COLORS["overworld"])
 
@@ -169,6 +179,8 @@ func _draw() -> void:
 	])
 	draw_colored_polygon(tri_points, colors["banner"])
 
+
+func _draw_exit_arrow() -> void:
 	# Pulsing arrow indicator when player is nearby
 	var alpha = 0.5 + sin(_arrow_blink) * 0.3
 	var arrow_color = Color(1.0, 1.0, 0.6, alpha)

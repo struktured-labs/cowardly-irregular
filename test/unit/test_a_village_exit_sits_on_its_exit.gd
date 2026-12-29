@@ -52,6 +52,13 @@ func test_every_village_exit_trigger_covers_its_exit_tiles() -> void:
 	var villages := _villages()
 	assert_gt(villages.size(), 8, "CONTROL: the villages with an exit block were found (%d)" % villages.size())
 	var bad: Array = []
+	var later_worlds := {
+		"MapleHeightsVillage.gd": "suburban_overworld",
+		"BrasstonVillage.gd": "steampunk_overworld",
+		"RivetRowVillage.gd": "industrial_overworld",
+		"NodePrimeVillage.gd": "futuristic_overworld",
+		"VertexVillage.gd": "abstract_overworld",
+	}
 	for path in villages:
 		var vp := SubViewport.new()
 		vp.world_2d = World2D.new()
@@ -65,6 +72,20 @@ func test_every_village_exit_trigger_covers_its_exit_tiles() -> void:
 		if exit == null:
 			bad.append("%s: no Exit transition" % path.get_file())
 			continue
+		var gate := exit as AreaTransition
+		assert_not_null(gate, path)
+		var village_file := str(path).get_file()
+		if gate and later_worlds.has(village_file):
+			assert_eq(gate.target_map, later_worlds[village_file], village_file)
+			assert_true(gate.show_gate_visual, village_file)
+			assert_not_null(gate.gate_art, village_file)
+			if gate.gate_art:
+				var size := gate.gate_art.get_size() * 2.0
+				assert_eq(size.x, 60.0, "the gate spans the road")
+				assert_true(size.y > 0.0 and size.y <= 56.0, "the gate leaves room for Exit")
+			later_worlds.erase(village_file)
+		elif gate:
+			assert_null(gate.gate_art, "keep the original gate in " + village_file)
 		var shape: CollisionShape2D = null
 		for c in exit.get_children():
 			if c is CollisionShape2D:
@@ -85,6 +106,7 @@ func test_every_village_exit_trigger_covers_its_exit_tiles() -> void:
 		elif absf((left + right) / 2.0 - (lo + hi) / 2.0) > 0.51:
 			bad.append("%s: trigger centred %.1f tiles off the exit" % [path.get_file(), (left + right) / 2.0 - (lo + hi) / 2.0])
 		vp.queue_free()
+	assert_eq(later_worlds, {}, "all five later exits were checked")
 	assert_eq(bad, [], "exit triggers that miss their exit tiles: %s" % str(bad))
 
 
