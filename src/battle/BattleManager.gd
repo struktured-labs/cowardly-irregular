@@ -3322,6 +3322,7 @@ func _speak_the_opening(boss: Combatant, action: Dictionary) -> void:
 	var cfg := _cadence_config(boss)
 	if cfg.is_empty() or str(action.get("type", "")) != "ability" or str(action.get("ability_id", "")) != str(cfg["signature"]) or not is_battle_active():
 		return  # the charge turn names the same ability: the opening comes after the blow, not during the wind-up
+	boss.set_meta("_cue_rhythm", player_party.any(func(h): return h != null and is_instance_valid(h) and h.is_alive and h.is_defending))
 	if not boss.is_alive or boss.active_buffs.any(func(b): return str(b.get("stat", "")) == "defense" and float(b.get("modifier", 1.0)) > 1.0):
 		return
 	_speak_cue(boss, "after_release")
@@ -3395,10 +3396,14 @@ func _rearm_the_dip(target: Combatant, _amount: int = 0) -> void:
 		target.set_meta("_cue_dipped", false)
 
 
-## A foe that wants no steel says so when a hero's blow lands on it, at most once a round.
+## A foe that wants no steel says so when a hero's blow lands on it, at most once a round; the Knight names a blow struck after a guarded release.
 func _speak_to_the_blade(attacker: Combatant, target: Combatant, amount: int) -> void:
 	if amount <= 0 or not (attacker in player_party) or target == null or not is_instance_valid(target) or not (target in enemy_party):
 		return
+	if bool(target.get_meta("_cue_rhythm", false)):
+		target.set_meta("_cue_rhythm", false)  # guarded the blow, then struck: the rhythm read
+		if _speak_cue(target, "rhythm_read"):
+			return
 	if int(target.get_meta("_cue_blade_round", -1)) == current_round:
 		return
 	if _speak_cue(target, "blade_struck"):

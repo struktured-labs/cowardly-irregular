@@ -1652,6 +1652,18 @@
         ]
       },
       {
+        "id": "rhythm_read",
+        "cue": "rhythm_read",
+        "name": "Rhythm Read",
+        "conditions": {
+          "min_phase": 1,
+          "weight": 1.0
+        },
+        "taunt_lines": [
+          "The Skeleton Knight: 'Better — you read my rhythm now. Guard, then advance. Guard, then advance.'"
+        ]
+      },
+      {
         "id": "honor",
         "name": "Honor's Cadence",
         "conditions": {
@@ -1659,8 +1671,7 @@
           "weight": 0.8
         },
         "taunt_lines": [
-          "The Skeleton Knight: 'You fight by hand. Good. The dead have no patience for macros.'",
-          "The Skeleton Knight: 'Better — you read my rhythm now. Guard, then advance. Guard, then advance.'"
+          "The Skeleton Knight: 'You fight by hand. Good. The dead have no patience for macros.'"
         ]
       }
     ],
