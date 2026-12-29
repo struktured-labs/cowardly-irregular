@@ -45,13 +45,13 @@ func test_tower_foreshadows_voltharion_via_current_framing() -> void:
 
 func test_tower_uses_rain_drums_and_scope_decorations() -> void:
 	# Mire's bones had to be visible (room-honesty test from tick 51).
-	# Drogal's dialogue references the drums + the eastern horizon
+	# Drogal's dialogue references the drums + the western horizon
 	# (scope) — pin that the decorations match.
 	var src := _read(TOWER)
 	assert_true(src.contains("_draw_rain_drums"),
 		"tower must have a _draw_rain_drums helper — backs up Drogal's 'listens by the drums' line")
 	assert_true(src.contains("_draw_signal_scope"),
-		"tower must have a _draw_signal_scope helper — backs up the 'storm comes from the east' watching framing")
+		"tower must have a _draw_signal_scope helper — backs up the 'storm comes from the west' watching framing")
 
 
 func test_tower_exit_returns_to_ironhaven() -> void:

@@ -65,6 +65,7 @@ var _original_camera_position: Vector2 = Vector2.ZERO
 
 ## A gallery replay: the scene plays, the world does not change — no items, flags, choices, duels; staged scenes fall back to overlay.
 var _replay: bool = false
+var _handed_over: Array[String] = []  # names of what this scene slipped into the bag without a reveal
 ## True once THIS scene authored a stop_music: a later cue that is absent from the build then stays silent (authored intent), instead of bringing the world's bed back.
 var _music_stopped_by_step: bool = false
 
@@ -153,6 +154,8 @@ var _pop: bool = false
 ## What the last pop did, in order ("expand", "step_out:rogue", "dialogue", "step_back:rogue", "collapse", "restored"). The tests read it; nothing else does.
 var pop_trace: Array[String] = []
 var _actors: Dictionary = {}
+var _last_speaker: String = ""
+var _pop_listeners: Array = []  # who stands in the row while others talk
 var _stage_hidden: Array = []
 var _stage_cam_base_offset: Vector2 = Vector2.INF
 ## Ids of actors conscripted from nearby live NPCs, nearest-first (struktured msg 2392: "they can move the npcs around as puppets too which are likely to be close by the scene").
@@ -799,6 +802,9 @@ static func place_choice_menu(menu: Node, dialogue: Node) -> void:
 		dialogue.lift_held_box()  # no room under the text: the prompt goes to the top and the menu under it
 		text = dialogue.held_text_rect()
 		top = choice_menu_top(p.position.y, p.size.y, text, vp_h)
+		if top < text.end.y and top + p.size.y > text.position.y and dialogue.has_method("step_aside"):
+			dialogue.step_aside()  # both cannot be whole: the line was read whole before this menu came, so it goes rather than lose its last words
+			top = p.position.y
 	p.position.y = top
 
 
@@ -1291,7 +1297,7 @@ func _await_popup_dismissed(popup: Node) -> void:
 func _step_give_item(step: Dictionary) -> void:
 	## Silent item grant — used for ordinary consumables/items within a
 	## cutscene. The cutscene script provides surrounding narrative context
-	## so we don't surface a popup or toast (would clutter the scene).
+	## so nothing pops up in the scene; _say_what_was_given names it once it is over.
 	## Pre-fix, like grant_item, this step was silently dropped — items
 	## from cutscenes (e.g. world1_orrery's fool_card + luck_charm_minor)
 	## never reached the player's inventory.
@@ -1302,7 +1308,20 @@ func _step_give_item(step: Dictionary) -> void:
 	var quantity: int = int(step.get("quantity", 1))
 	if _replay:
 		return
-	_add_item_to_party_leader(item_id, quantity)
+	if _add_item_to_party_leader(item_id, quantity):
+		var named: String = str(ItemSystem.get_item(item_id).get("name", "")) if ItemSystem else ""
+		if named != "":
+			_handed_over.append(named if quantity == 1 else "%s x%d" % [named, quantity])
+
+
+## Once the scene is over and nothing chained: what came into the bag on the way. In the scene it would talk over the story; unsaid, nobody knew they had it.
+func _say_what_was_given() -> void:
+	if _active or _handed_over.is_empty() or not is_inside_tree():
+		return
+	Toast.show(get_parent(), "Received: %s" % ", ".join(_handed_over), Toast.SUCCESS_COLOR, 3.5)
+	if SoundManager:
+		SoundManager.play_pickup("item_obtain")
+	_handed_over.clear()
 
 
 func _step_start_timer(step: Dictionary) -> void:
@@ -1423,7 +1442,8 @@ func _step_update_item(step: Dictionary) -> void:
 	push_warning("CutsceneDirector update_item: no party member has item '%s' to swap" % old_id)
 
 
-func _add_item_to_party_leader(item_id: String, quantity: int) -> void:
+## True when it went into a bag.
+func _add_item_to_party_leader(item_id: String, quantity: int) -> bool:
 	## Mirrors TreasureChest's convention of routing item adds through the
 	## party leader's inventory. ItemsMenu aggregates inventory across
 	## all members for display, so leader-only storage is fine. Guards
@@ -1447,10 +1467,12 @@ func _add_item_to_party_leader(item_id: String, quantity: int) -> void:
 	if game_loop and "party" in game_loop and game_loop.party.size() > 0:
 		# Both Oak Street scenes give this sweater. A second copy must not enter the bag. Other key items still stack.
 		if item_id == "enchanted_sweater" and not data.is_empty() and int(data.get("category", -1)) == ItemSystem.ItemCategory.META and ItemSystem.has_method("party_item_count") and ItemSystem.party_item_count(game_loop.party, item_id) > 0:
-			return
+			return false
 		var leader = game_loop.party[0]
 		if leader and leader.has_method("add_item"):
 			leader.add_item(item_id, quantity)
+			return true
+	return false
 
 
 ## =====================
@@ -1628,6 +1650,7 @@ func _end_staging() -> void:
 		if a and is_instance_valid(a):
 			a.queue_free()
 	_actors.clear()
+	_last_speaker = ""
 	for n in _stage_hidden:
 		if n and is_instance_valid(n):
 			n.visible = true
@@ -1649,6 +1672,38 @@ func _get_actor(id: String) -> CutsceneActor:
 	if a and is_instance_valid(a):
 		return a
 	return null
+
+
+## The figure on the stage that a line's speaker belongs to: "Elder Theron" is the actor `elder`, "Villager at the Well" is `well_villager`. The id with the most words in the name wins, so a child's mother is not the child.
+func _actor_who_says(speaker: String) -> CutsceneActor:
+	var said: PackedStringArray = speaker.to_lower().replace("'s", "").split(" ", false)
+	var best: CutsceneActor = null
+	var most := 0
+	for id in _actors:
+		var words: PackedStringArray = str(id).trim_prefix("pop_").split("_", false)
+		var all_in := words.size() > most
+		for w in words:
+			all_in = all_in and said.has(w)
+		if all_in and _get_actor(str(id)) != null:
+			best = _get_actor(str(id))
+			most = words.size()
+	return best
+
+
+## Whoever starts to talk bobs once, and in a party pop the listeners turn to them. A boss keeps still.
+func _on_line_shown(speaker: String) -> void:
+	if speaker == _last_speaker or _skipping:
+		return
+	_last_speaker = speaker
+	var who := _actor_who_says(speaker)
+	if who == null:
+		return
+	if not who.keeps_still:
+		who.bob()
+	for job in _pop_listeners:
+		var listener := _get_actor("pop_%s" % str(job))
+		if listener != null:
+			listener.face_toward(who.global_position)
 
 
 ## {"type":"spawn_actor","id":"elder","kind":"npc","archetype":"old_man",
@@ -1901,7 +1956,9 @@ func _step_party_pop(step: Dictionary) -> void:
 			listener.face_toward(opener.global_position)  # they walked outward, so the ends of the row had their backs to the talk
 	if not _skipping:
 		pop_trace.append("dialogue")
+		_pop_listeners = puppets.filter(func(j): return not speakers.has(j))
 		await _step_dialogue({"lines": lines})
+		_pop_listeners = []
 	if not _skipping:
 		var back := {}
 		for job in speakers:
@@ -2911,10 +2968,11 @@ func _step_show_figure(step: Dictionary) -> void:
 		return
 	_step_hide_prop({"prop": id})
 	if _in_the_place and _get_live_stage() != null:  # not a big one and the small one that waits on its tile
-		for small in _get_live_stage().find_children("BossMarker*", "Node2D", true, false):
-			if small.visible:
-				small.visible = false
-				_stage_hidden.append(small)
+		for shape in ["BossMarker*", "MasteriteSilhouette"]:
+			for small in _get_live_stage().find_children(shape, "Node2D", true, false):
+				if small.visible:
+					small.visible = false
+					_stage_hidden.append(small)
 	var tex: Texture2D = load(path)
 	var cell := Vector2(float(row.get("frame_width", 256)), float(row.get("frame_height", 256)))
 	var pose := str(step.get("pose", "idle"))
@@ -3004,17 +3062,20 @@ func _kick_up_dust(spr: Node2D, feet: Vector2) -> CPUParticles2D:
 	var dust := CPUParticles2D.new()
 	dust.name = "Dust"
 	dust.local_coords = false
-	dust.amount = 40
-	dust.lifetime = 0.5
+	dust.amount = 22
+	dust.lifetime = 0.6
+	dust.explosiveness = 0.35
+	dust.randomness = 0.8
+	dust.lifetime_randomness = 0.5
 	dust.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	dust.emission_rect_extents = Vector2(70, 5)
+	dust.emission_rect_extents = Vector2(64, 9)
 	dust.direction = Vector2.UP
 	dust.spread = 60.0
-	dust.gravity = Vector2(0, 60)
-	dust.initial_velocity_min = 20.0
-	dust.initial_velocity_max = 70.0
-	dust.scale_amount_min = 8.0
-	dust.scale_amount_max = 18.0
+	dust.gravity = Vector2(0, 40)
+	dust.initial_velocity_min = 12.0
+	dust.initial_velocity_max = 90.0
+	dust.scale_amount_min = 6.0
+	dust.scale_amount_max = 24.0
 	dust.color = Color(0.8, 0.69, 0.52, 0.75)
 	var thins := Gradient.new()
 	thins.set_color(0, Color.WHITE)
@@ -3130,6 +3191,7 @@ func _get_or_create_dialogue() -> Node:
 	var CutsceneDialogueClass = load("res://src/cutscene/CutsceneDialogue.gd")
 	_dialogue = CutsceneDialogueClass.new()
 	_dialogue.people_of_world = _people_of_world
+	_dialogue.line_shown.connect(_on_line_shown)
 	add_child(_dialogue)
 	return _dialogue
 
@@ -3340,6 +3402,7 @@ func _end_cutscene() -> void:
 	_black_held_for_chain = hold_black  # set BEFORE the emit, so a chained scene's first step sees it
 	cutscene_finished.emit(finished_id)
 	if is_inside_tree():
+		get_tree().create_timer(TIPS_BACK_SEC).timeout.connect(_say_what_was_given)
 		get_tree().create_timer(TIPS_BACK_SEC).timeout.connect(TutorialHints.give_back)  # late enough for a chained scene to take the stage first
 	if not _active and not _bed_owed_by_the_next.is_empty():  # nothing was chained to carry the song into
 		SoundManager.restore_music_state(_bed_owed_by_the_next)

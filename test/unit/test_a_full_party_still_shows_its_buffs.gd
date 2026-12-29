@@ -76,7 +76,8 @@ func _told(box: Node, ups: int, downs: int) -> String:
 		if font.get_string_size(text.left(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > suffix.size.x + 0.5:
 			break
 		seen = text.left(i + 1)
-	var counted: bool = ("▲%d" % ups) in seen and (downs == 0 or ("▼%d" % downs) in seen)
+	## An ill hero's lowered stats join the count of what ails them: three ailments and one lowered stat read "!4".
+	var counted: bool = ("▲%d" % ups) in seen and (downs == 0 or ("▼%d" % downs) in seen or ("!%d" % (3 + downs)) in seen)
 	var named: bool = seen.count("▲") == ups and seen.count("▼") == downs and "ATK" in seen
 	var full: bool = seen.count("%") == ups + downs
 	return "" if counted or named or full else "'%s' draws as '%s' in %d px" % [text, seen, int(suffix.size.x)]

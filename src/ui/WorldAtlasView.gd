@@ -23,7 +23,7 @@ const FULL_NAMES := {
 	"castle_entrance": "Castle Harmonia", "cave_entrance": "Whispering Cave", "ice_dragon_cave": "Glacial Sanctum",
 	"shadow_dragon_cave": "Abyssal Hollow", "lightning_dragon_cave": "Stormspire", "fire_dragon_cave": "Infernal Grotto",
 	"frosthold_entrance": "Frosthold", "eldertree_entrance": "Eldertree", "grimhollow_entrance": "Grimhollow",
-	"sandrift_entrance": "Sandrift", "ironhaven_entrance": "Ironhaven", "backwards_warren_cave": "Backwards Warren",
+	"sandrift_entrance": "Sandrift", "ironhaven_entrance": "Ironhaven", "scriptura_entrance": "Scriptura", "backwards_warren_cave": "Backwards Warren",
 	"maple_heights_entrance": "Maple Heights", "rivet_row_entrance": "Rivet Row", "node_prime_entrance": "Node Prime",
 	"server_farm": "Server Farm", "vertex_entrance": "The Vertex", "the_question": "The Question",
 }
@@ -321,6 +321,8 @@ func _place_name(lbl: Label, dot_px: float, bounds: Rect2, taken: Array[Rect2]) 
 
 
 func footer_text() -> String:
+	if KeyLabel.remote_only():
+		return "↑↓←→ Pan   %s: Zoom   %s: Close" % [KeyLabel.first_key("ui_accept", "OK"), KeyLabel.first_key("ui_cancel", "Back")]
 	return KeyLabel.on_tv("↑↓←→ Pan   %s / %s / Wheel: Zoom   %s / RClick: Close" % [InputProfileManager.hint_for_action("battle_defer"),
 		InputProfileManager.hint_for_action("battle_advance"), InputProfileManager.hint_for_action("ui_cancel")])
 
@@ -364,6 +366,13 @@ func _input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("ui_cancel") and not event.is_echo():
 		_close()
+		get_viewport().set_input_as_handled()
+		return
+	## A TV remote has no shoulders: OK steps in, and from the closest view back out.
+	if KeyLabel.remote_only() and event.is_action_pressed("ui_accept") and not event.is_echo():
+		set_zoom((_zoom_i + 1) % ZOOMS.size())
+		if SoundManager:
+			SoundManager.play_ui("menu_move")
 		get_viewport().set_input_as_handled()
 		return
 	var zoom := 0

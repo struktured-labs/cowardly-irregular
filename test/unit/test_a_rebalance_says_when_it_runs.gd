@@ -49,7 +49,7 @@ func test_the_description_names_every_trigger_gameloop_fires() -> void:
 
 func test_the_row_shows_that_description() -> void:
 	var src: String = FileAccess.get_file_as_string(SETTINGS)
-	var i: int = src.find("\"LLM Auto-Rebalance (experimental)\"")
+	var i: int = src.find("\"AI Auto-Rebalance (experimental)\"")
 	assert_gt(i, -1, "CONTROL: the rebalance row's title must be found")
 	assert_true(src.substr(i, 200).contains("REBALANCE_DESCRIPTION"),
 		"the rebalance row must show the const this file judges, not a second copy of the text")

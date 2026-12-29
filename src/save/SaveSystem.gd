@@ -1166,7 +1166,7 @@ func _read_save_file(slot: int) -> Dictionary:
 ## migrating there multiplied fixtures that were never saves (14 red tests said so).
 ## A file on disk is the only input that can predate the denomination.
 ## The values a load just APPLIED, for the log: a setting is otherwise visible only when changed. Never BYOK.
-const LOGGED_SETTINGS := ["text_size_scale", "color_blind_mode", "reduce_flashes", "screen_shake_enabled", "default_battle_speed", "encounter_rate_multiplier", "dash_always_on", "llm_enabled", "voiced_dialogue_enabled"]
+const LOGGED_SETTINGS := ["text_size_scale", "color_blind_mode", "reduce_flashes", "screen_shake_enabled", "default_battle_speed", "encounter_rate_multiplier", "dash_always_on", "sound_delay_ms", "llm_enabled", "voiced_dialogue_enabled"]
 
 
 static func applied_settings_summary() -> String:
@@ -1323,6 +1323,7 @@ func save_settings() -> void:
 			settings["color_blind_mode"] = GameState.color_blind_mode
 		if "reduce_flashes" in GameState:
 			settings["reduce_flashes"] = GameState.reduce_flashes
+		settings["sound_delay_ms"] = GameState.sound_delay_ms
 		settings["encounter_rate_multiplier"] = GameState.encounter_rate_multiplier
 		settings["screen_shake_enabled"] = GameState.screen_shake_enabled
 		settings["advance_commits_at_limit"] = GameState.advance_commits_at_limit
@@ -1349,6 +1350,7 @@ func save_settings() -> void:
 		# Item 9: dash always-on toggle (testing/accessibility).
 		if "dash_always_on" in GameState:
 			settings["dash_always_on"] = GameState.dash_always_on
+			settings["remote_walks"] = GameState.remote_walks
 		# BYOK (Bring Your Own Key) — user-provided cloud LLM config.
 		# Gated off in web builds (browser sandbox can't hold secrets
 		# safely). Same gate as llm_enabled. The API key is sensitive;
@@ -1508,6 +1510,8 @@ func load_settings() -> void:
 			GameState.color_blind_mode = bool(settings["color_blind_mode"])
 		if settings.has("reduce_flashes"):
 			GameState.reduce_flashes = bool(settings["reduce_flashes"])
+		if settings.has("sound_delay_ms"):
+			GameState.sound_delay_ms = clampi(int(settings["sound_delay_ms"]), 0, GameState.SOUND_DELAY_MAX_MS)
 		if settings.has("encounter_rate_multiplier"):
 			# UI exposes 0.0 (off) to 2.0 (double rate); clamp accordingly.
 			GameState.encounter_rate_multiplier = clampf(float(settings["encounter_rate_multiplier"]), 0.0, 2.0)
@@ -1564,6 +1568,8 @@ func load_settings() -> void:
 			GameState.llm_rebalance_enabled = bool(settings["llm_rebalance_enabled"])
 		if settings.has("dash_always_on") and "dash_always_on" in GameState:
 			GameState.dash_always_on = bool(settings["dash_always_on"])
+		# Only a real true: an older file has no key, and a damaged one must not stop the rest loading.
+		GameState.remote_walks = str(settings.get("remote_walks", false)) == "true"
 		# BYOK load. Web build skips this — the fields stay at their
 		# struct-default empty strings, so even a settings.json
 		# transplanted FROM a desktop save into a web export can't

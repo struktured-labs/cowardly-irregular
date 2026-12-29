@@ -135,16 +135,16 @@ const EYE_REVIEWED := {
 	"spiteful_crow/attack": "832b47ded07d4436de97f650811d418c26d4cf282e84237f8bbc7577625a434c",
 	"spiteful_crow/hit": "88b724b224ff1b2447b6a0c70a106ee1c7d09e89cf06a68cab3f9b8f9a2bc4a0",
 	"spiteful_crow/dead": "30a42e9e36e3a9f8aa9179eb5930dadc8fcb07cef49cb4e707e385de04f21642",
-	"specter/idle": "82a3c04cbf88948d3c29fed1347ba00d6a4ac4d8397166a8132363aa62d495a2",
+	"specter/idle": "7fc25550d9b72be84a9ab53a40a3497f860811e105508259ebf7fdbcbef41ee0",
 	"specter/attack": "15b8453d371b0a73833aa7c33576e6de7da6390177f62f4069e3ddb18cff7583",
 	"specter/hit": "8c249dc86ffa516464968b7471f20d7393f7c061d683cd4402dedcace97baef5",
 	"specter/dead": "26fba4985a9a5eec3a1497ffc071679761669325c42df621a1a3221276db1171",
-	"shadow_knight/idle": "e89889f5c9939245b6ed10f92ed3c4944665ca54cabaffc1c6e39f3dea440c95",
-	"shadow_knight/attack": "2f8bff2d1849a4aa6fc140fa10ceeb07013f701fc5df7efbd322e9641ad14548",
+	"shadow_knight/idle": "d6c820e3d35f5ae13731a70662c1efc3fb38eaa219bc08d09c95430069b94eb9",
+	"shadow_knight/attack": "8c78bae0cad2213c53a0f3322aab6d84b332f6d8fb984264c436f0f970b1db97",
 	"shadow_knight/hit": "fb5ca25d62e696c37133bdc4c1e1e1e1f92a44fc6b361bbe19695c2c360337c1",
 	"shadow_knight/dead": "68ae830b781a48a318494eaa7daf65f00ddca4d0f84cf950ba653625657e790e",
-	"castle_warden/idle": "e89889f5c9939245b6ed10f92ed3c4944665ca54cabaffc1c6e39f3dea440c95",
-	"castle_warden/attack": "2f8bff2d1849a4aa6fc140fa10ceeb07013f701fc5df7efbd322e9641ad14548",
+	"castle_warden/idle": "d6c820e3d35f5ae13731a70662c1efc3fb38eaa219bc08d09c95430069b94eb9",
+	"castle_warden/attack": "8c78bae0cad2213c53a0f3322aab6d84b332f6d8fb984264c436f0f970b1db97",
 	"castle_warden/hit": "fb5ca25d62e696c37133bdc4c1e1e1e1f92a44fc6b361bbe19695c2c360337c1",
 	"castle_warden/dead": "68ae830b781a48a318494eaa7daf65f00ddca4d0f84cf950ba653625657e790e",
 	"meta_knight/idle": "ead60c561b06141bb01d4c8af47d4c126db899b4657891501d355e3172c2ed57",
@@ -156,10 +156,10 @@ const EYE_REVIEWED := {
 	"permadeath_reaper/hit": "b6f3c6fd08fe7e442385508d4a680ba24ef9ef0332e97d370148857689fc70c8",
 	"permadeath_reaper/dead": "d25c26ca951f3358716500db196026e87dd5c04be145df880f8a9925c7bdb5c0",
 	## cowir-sprites 2026-11-20: mushroom redrawn; its body is tan with purple outlines, which is what the strips draw.
-	"mushroom/idle": "f8a05cc883e9c5c073b35124df9eb96b3aeca2ea1cfcaa6999f6e226544d51f6",
-	"mushroom/attack": "9d3bdf07d50a2f15e20cb6d4b5d35fa9f8c53183fb9683dccc99e6d1438485ae",
-	"mushroom/hit": "c9780b82b0e8f9e98d35a5e6e129fcea588d83de72c6c73078d5ab70b9ada5ab",
-	"mushroom/dead": "65d35c0871e0679c720b129ed3e9fce93456369061faa5e32bebd49b93ef296b",
+	"mushroom/idle": "99a30c2fc977ba7b2d55a05d1f81a3725c2086495b07c3449211ac1831f5beef",
+	"mushroom/attack": "d1e4442a25063d2d4579cf30ff7f9d29ceb07095c9284c474e2ea59a56a03d47",
+	"mushroom/hit": "6be815e5308be65a43fa12cf56f49335f8c6ee4b5230e40e3b53686d67662203",
+	"mushroom/dead": "691508143eb8d84a10accead3872b1c89344c2e2d23ad7b666b637f73063cf33",
 	## cowir-sprites 2026-11-20: cog_swarm redrawn; told the haze above it is smoke, so no strip grows a smokestack.
 	"cog_swarm/idle": "4b0382bc45f90d46728961a3a2ee8690d6b661f2d721180659c8978b2560677c",
 	"cog_swarm/attack": "089c8d05e7d9b76bad8752cd471857aa839eff0a223dedb321dc9308f88acf21",
@@ -275,7 +275,7 @@ const EYE_REVIEWED := {
 	"masterite_tempo_industrial/attack": "2620a06fe3fb852e5c18a2c6fee5964565d6f34f567de4904cae8fdac0457106",
 	"masterite_tempo_industrial/hit": "b10d262d1461c9b7e1c2e9dcefc9869846ae47202e7a1946401bb8a5fbf33784",
 	"masterite_tempo_industrial/dead": "348e5f49b8e63ebd7df7be146c6b8ab293477b7435e02e04aeb55f1b779b8a01",
-	"masterite_tempo_medieval/idle": "b688aaa6e15d6ecdae0d1fb289f12be3281bb6e15d24c78cb5a5ceec275fe07e",
+	"masterite_tempo_medieval/idle": "b955aa78350ae888adeeaec26506e552234ac62be1b0815f5ddc1f0d5a41ceeb",
 	"masterite_tempo_medieval/attack": "cc247a72b20d9c3676bb3d6fba80720ebdf5baf9b89675b2a4d14367aa41cd90",
 	"masterite_tempo_medieval/hit": "fa74f8a7bda0c32f0b23a974db313df1d0bc71651e2881676722527d6f42712d",
 	"masterite_tempo_medieval/dead": "f2378e7984c36df65a423326c2995865752dfe9a873bd01d211f7453431b747e",
@@ -553,3 +553,85 @@ func test_a_species_swap_into_a_redrawn_range_reds_on_both_checks() -> void:
 	for j in range(int(troll["animations"]["idle"]["start"]), int(troll["animations"]["idle"]["end"]) + 1):
 		best = maxf(best, colour_match(_colour_hist(img, 256, int(r["start"])), _colour_hist(img, 256, j)))
 	assert_lt(best, REDRAWN_COLOUR_FLOOR, "and falls under the colour floor (%.3f)" % best)
+
+
+## 2026-12-26: the Skeleton Knight shipped in 42-50 pieces for six months; his cut-out had thrown away every dark pixel with the
+## dark backdrop, so the battle showed through his breastplate. Largest joined piece over all drawn pixels, on a 64 px grid:
+## he measured 0.26. The Skeleton Soldier had lost his outline the same way (0.57) and was recut on 2026-12-27; the loosest sheet now is
+## the Prismatic Construct (0.75), crystals that float apart on purpose.
+const ONE_BODY_FLOOR := 0.65
+const BODY_GRID := 64
+
+
+static func largest_piece_share(cells: PackedByteArray, w: int) -> float:
+	var left := cells.duplicate()
+	var total := 0
+	var best := 0
+	for start in left.size():
+		if left[start] == 0:
+			continue
+		var stack := PackedInt32Array([start])
+		left[start] = 0
+		var size := 0
+		while not stack.is_empty():
+			var at: int = stack[stack.size() - 1]
+			stack.resize(stack.size() - 1)
+			size += 1
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					var x: int = at % w + dx
+					var y: int = at / w + dy
+					if x < 0 or x >= w or y < 0 or y * w + x >= left.size() or left[y * w + x] == 0:
+						continue
+					left[y * w + x] = 0
+					stack.append(y * w + x)
+		total += size
+		best = maxi(best, size)
+	return float(best) / float(total) if total > 0 else 0.0
+
+
+func _body_cells(img: Image, fw: int, fh: int, i: int) -> PackedByteArray:
+	var step: int = maxi(1, fh / BODY_GRID)
+	var out := PackedByteArray()
+	for y in range(step / 2, fh, step):
+		for x in range(step / 2, fw, step):
+			out.append(1 if img.get_pixel(i * fw + x, y).a > 0.0 else 0)
+	return out
+
+
+func test_no_monster_is_cut_to_pieces() -> void:
+	var sheets := _sheets()
+	var judged := 0
+	var loose: Array[String] = []
+	for key in sheets:
+		var entry: Dictionary = sheets[key]
+		var img := _png(entry)
+		if img == null:
+			continue
+		var fw := int(entry["frame_width"])
+		var fh := int(entry["frame_height"])
+		var step: int = maxi(1, fh / BODY_GRID)
+		var anims: Dictionary = entry["animations"]
+		for anim in anims:
+			for i in range(int(anims[anim]["start"]), int(anims[anim]["end"]) + 1):
+				judged += 1
+				var share := largest_piece_share(_body_cells(img, fw, fh, i), ceili(float(fw - step / 2) / step))
+				if share < ONE_BODY_FLOOR:
+					loose.append("%s %s frame %d: %.2f" % [key, anim, i, share])
+	assert_gt(judged, 800, "the walk must reach every sheet's frames")
+	assert_eq(loose, [] as Array[String], "these monsters are in pieces: did a cut-out throw away their dark pixels?")
+
+
+func test_the_piece_measure_sees_a_body_with_its_dark_parts_gone() -> void:
+	var entry: Dictionary = _sheets()["fighter_skeleton_knight"]
+	var img := _png(entry)
+	assert_not_null(img, "the Knight's sheet must load")
+	if img == null:
+		return
+	assert_gt(largest_piece_share(_body_cells(img, 256, 256, 0), 64), 0.95, "the Knight stands in one piece")
+	for y in 256:
+		for x in 256:
+			var c := img.get_pixel(x, y)
+			if maxf(c.r, maxf(c.g, c.b)) < 0.27:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+	assert_lt(largest_piece_share(_body_cells(img, 256, 256, 0), 64), ONE_BODY_FLOOR, "without his dark pixels he falls apart, as he shipped")

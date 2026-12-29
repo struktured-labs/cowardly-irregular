@@ -374,10 +374,12 @@ func _setup_buildings() -> void:
 	_add_lamp_post(Vector2i(26, 3))
 	_add_lamp_post(Vector2i(15, 3))
 	_add_prop(VillagePropScript.Kind.PLANTER, Vector2i(25, 3))
+	# Farmer Aldwick's fence, along the top path they stand on.
+	for x in range(10, 15):
+		_add_prop(VillagePropScript.Kind.FENCE, Vector2i(x, 2))
 	# Town (tier 1): trees at the edges, barrels behind the smithy
 	_add_prop(VillagePropScript.Kind.BARREL, Vector2i(38, 10))
 	_add_prop(VillagePropScript.Kind.CRATE, Vector2i(39, 10))
-	_add_prop(VillagePropScript.Kind.FENCE, Vector2i(12, 16))
 	# The well six shipped lines talk about and Phil sits at (main 24238): north of the road, at his kerb.
 	_add_prop(VillagePropScript.Kind.WELL, WELL_CELL)
 	# Market + gate (tier 0): stalls either side of the entrance, a cart, crates, lamps on the road

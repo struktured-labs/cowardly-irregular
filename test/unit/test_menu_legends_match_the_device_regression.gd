@@ -164,9 +164,9 @@ func test_x_does_not_claim_to_dismiss_when_it_closes() -> void:
 	x.pressed = true
 	assert_true(InputMap.event_is_action(x, "ui_cancel"),
 		"PRECONDITION: Z (Back) fires ui_cancel, which is what makes a Back-key dismiss arm dead")
-	assert_false(src.contains("k == KEY_S or k == KEY_X"),
+	assert_false(src.contains("or k == KEY_X"),
 		"the dismiss check must not accept X — ui_cancel claims it and closes the panel first")
-	assert_true(src.contains("k == KEY_S"),
+	assert_true(RebalanceReviewPanel.DISMISS_KEY == KEY_S and src.contains("k == DISMISS_KEY"),
 		"S must remain the keyboard dismiss, or the feature has no key at all")
 	assert_false(src.contains("[S/X] Dismiss"),
 		"and the legend must not advertise X for dismiss — it closes everything")

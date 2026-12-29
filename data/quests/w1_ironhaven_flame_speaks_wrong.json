@@ -11,7 +11,7 @@
     },
     "spawn_flag": ""
   },
-  "description": "Ironhaven's temple flame has burned straight up for six centuries. Three weeks ago it started to lean. East. Precisely east. It has a direction now. Sella can hear it saying something, in pieces.",
+  "description": "Ironhaven's temple flame has burned straight up for six centuries. Three weeks ago it started to lean. West-northwest. Precisely west-northwest. It has a direction now. Sella can hear it saying something, in pieces.",
   "playstyle_tags": [
     "story",
     "combat",
@@ -22,7 +22,7 @@
     "offer": [
       {
         "speaker": "Temple Keeper Sella",
-        "text": "The flame has burned straight up for six centuries. Three weeks ago it started to lean. East. Precisely east. It has not moved since. It has a direction now.",
+        "text": "The flame has burned straight up for six centuries. Three weeks ago it started to lean. West-northwest. Precisely west-northwest. It has not moved since. It has a direction now.",
         "theme": "villager"
       },
       {
@@ -108,7 +108,7 @@
       },
       {
         "speaker": "Temple Keeper Sella",
-        "text": "Take this ember. It is not lit, but it is warm. If it starts to lean, in your pocket, in your pack — put it down and look east.",
+        "text": "Take this ember. It is not lit, but it is warm. If it starts to lean, in your pocket, in your pack — put it down and look where it leans.",
         "theme": "villager"
       }
     ],
@@ -128,21 +128,21 @@
     },
     {
       "step": 2,
-      "description": "Approach the tilted flame at the temple altar. Listen.",
+      "description": "Approach the tilted flame at Ironhaven's temple altar. Listen.",
       "type": "custom",
       "required_flag": "quest_w1_ironhaven_flame_speaks_wrong_accepted",
       "flag_on_complete": "quest_w1_ironhaven_flame_heard"
     },
     {
       "step": 3,
-      "description": "Confront the woman tending the flame — the one no one appointed.",
+      "description": "Confront the woman tending Ironhaven's flame — the one no one appointed.",
       "type": "custom",
       "required_flag": "quest_w1_ironhaven_flame_heard",
       "flag_on_complete": "w1_curator_defeated"
     },
     {
       "step": 4,
-      "description": "Return to Sella at the temple entrance.",
+      "description": "Return to Sella at the Ironhaven temple.",
       "type": "talk",
       "target_npc": "temple_keeper_sella",
       "required_flag": "w1_curator_defeated"

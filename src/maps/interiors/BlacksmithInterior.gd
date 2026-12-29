@@ -666,7 +666,13 @@ func _draw_spark_frame(img: Image, frame: int) -> void:
 
 func _setup_knight() -> void:
 	var pos := Vector2(14, 3) * TILE_SIZE
-	var knight := _create_npc("Sir Dallow", "soldier", pos, [
+	var gs := get_node_or_null("/root/GameState")
+	var after_the_king := [
+		"Sir Dallow: *turning a blade over in the light* Not a nick in it. I'd forgotten they could last.",
+		"Sir Dallow: So it WAS a rat, in the end. A big one. I owe the smith a drink.",
+		"Sir Dallow: The prices haven't come down. I asked. He said quality is quality.",
+	]
+	var knight := _create_npc("Sir Dallow", "soldier", pos, after_the_king if gs != null and gs.is_story_flag_set("rat_king_defeated") else [
 		"Sir Dallow: *turning a blade over in the light* Good balance. Honest steel.",
 		"Sir Dallow: I've had three swords notch clean through on the road east this month.",
 		"Sir Dallow: Whatever's coming out of that cave, it isn't rats anymore.",

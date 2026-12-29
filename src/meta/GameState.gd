@@ -74,6 +74,9 @@ func set_text_size_scale(value: float) -> void:
 # Tick 226: color-blind friendly palette. When true, DamageNumber swaps lime green → cyan (heal) and orange → bright yellow (crit) — both safer for deuteranopia/protanopia (red-green color blindness, ~5% of males).
 var color_blind_mode: bool = false
 var reduce_flashes: bool = false  # Accessibility: suppress full-screen battle flashes (photosensitivity)
+## How late this player's speakers are, in ms (a TV or Bluetooth adds what the engine cannot measure). Only beat timing reads it.
+const SOUND_DELAY_MAX_MS := 300
+var sound_delay_ms: int = 0
 var screen_shake_enabled: bool = true  # Master gate for camera/screen shake effects
 ## Advance/Confirm split (work order 2026-09-14). OFF: Advance only queues and Confirm commits.
 ## ON: the Advance press that fills the queue also commits it — the only behaviour before that date.
@@ -96,6 +99,21 @@ var party_llm_dialogue_enabled: bool = false
 ## Item 9: dash without holding the button — testing/accessibility toggle.
 ## Hold-to-dash (the `dash` input action) works regardless of this flag.
 var dash_always_on: bool = false
+## A TV remote has no button to hold, so it runs unless its player turned that off. Kept apart: a pad plugged in later still holds to dash.
+var remote_walks: bool = false
+
+
+## True when the party runs without a dash button held.
+func runs_without_holding() -> bool:
+	return dash_always_on or (KeyLabel.remote_only() and not remote_walks)
+
+
+func set_runs_without_holding(on: bool) -> void:
+	if KeyLabel.remote_only():
+		remote_walks = not on
+		dash_always_on = dash_always_on and on
+	else:
+		dash_always_on = on
 
 ## ── BYOK (Bring Your Own Key) — user-provided cloud LLM endpoint ──
 ##

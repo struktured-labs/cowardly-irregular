@@ -67,6 +67,9 @@ var _scroll_hint_on: bool = false
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_prompt_field = get_node_or_null("Panel/VBox/PromptField") as LineEdit
+	if _prompt_field != null:
+		_prompt_field.focus_entered.connect(_refresh_captions)
+		_prompt_field.focus_exited.connect(_refresh_captions)
 	_status_label = get_node_or_null("Panel/VBox/StatusLabel") as Label
 	if _status_label != null:
 		# Unwrapped, the no-LLM notice (every web player) set the panel's minimum width and pushed it off the screen.
@@ -108,11 +111,13 @@ func _refresh_captions(device_name: String = "") -> void:
 	if _compose_button != null:
 		_compose_button.text = _caption("Compose", "" if _previewing else accept)
 	if _regen_button != null:
-		_regen_button.text = _caption("Regenerate", _hint("battle_advance", device_name))
+		_regen_button.text = _caption("Regenerate", "" if KeyLabel.remote_only() else _hint("battle_advance", device_name))
 	if _confirm_button != null:
 		_confirm_button.text = _caption("Confirm", accept if _previewing else "")
 	if _cancel_button != null:
-		_cancel_button.text = _caption("Cancel", _hint("ui_cancel", device_name))
+		## While the field is selected Back's letter types a letter; Escape is what leaves.
+		var typing: bool = device_name == "" and RealPads.none() and _prompt_field != null and _prompt_field.has_focus()
+		_cancel_button.text = _caption("Cancel", KeyLabel.escape_name() if typing else _hint("ui_cancel", device_name))
 	_refresh_scroll_hint(device_name)
 
 
@@ -169,6 +174,13 @@ func _input(event: InputEvent) -> void:
 		return
 	# Typing "r"/"x" into the prompt must not trigger Regenerate/Cancel.
 	if _prompt_field != null and _prompt_field.has_focus():
+		# Back's letter key is typing; Escape (a remote's Back) and a pad's button are not, and they did nothing here.
+		if event.is_action_pressed("ui_cancel") and not event.is_echo() and not (event is InputEventKey and event.keycode != KEY_ESCAPE):
+			cancel()
+			get_viewport().set_input_as_handled()
+		return
+	if _remote_scrolls(event):
+		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("ui_cancel") and not event.is_echo():
 		cancel()
@@ -185,6 +197,15 @@ func _input(event: InputEvent) -> void:
 		var page: int = MenuPaging.page_delta(event)
 		if page != 0 and _scroll_preview_by(float(page) * _preview_page()):
 			get_viewport().set_input_as_handled()
+
+
+## Up and Down read a long composition with only a remote; at either end they move between the buttons as before.
+func _remote_scrolls(event: InputEvent) -> bool:
+	if KeyLabel.remote_pressed(event, KEY_DOWN) and _preview_scroll < _preview_overflow():
+		return _scroll_preview_by(_preview_page())
+	if KeyLabel.remote_pressed(event, KEY_UP) and _preview_scroll > 0.0:
+		return _scroll_preview_by(-_preview_page())
+	return false
 
 
 func _process(delta: float) -> void:
@@ -226,6 +247,8 @@ func _scroll_preview_by(dy: float) -> bool:
 func _scroll_hint_text() -> String:
 	if not RealPads.none():
 		return "R-Stick"
+	if KeyLabel.remote_only():
+		return "↑/↓"
 	return "%s/%s" % [OS.get_keycode_string(KEY_PAGEUP), OS.get_keycode_string(KEY_PAGEDOWN)]
 
 
@@ -270,7 +293,7 @@ func open(domain: String, character_id: String, current_rules: Array) -> void:
 			## The whole notice comes from the composer, which derives it from has_llm()'s own
 			## branches. It used to be a local literal naming BYOK unconditionally — the wrong
 			## place to send a player whose Dynamic Dialogue toggle is simply off.
-			var notice: String = "No LLM backend reachable — Compose needs one (Settings → Configure BYOK, or local Ollama). The rule grid and presets work fine without it."
+			var notice: String = "No AI server reachable — Compose needs one (Settings → Set Up Your AI Server, or local Ollama). The rule grid and presets work fine without it."
 			if rc != null and rc.has_method("llm_unavailable_reason"):
 				notice = str(rc.llm_unavailable_reason())
 			_status_label.text = notice
@@ -421,7 +444,8 @@ func _on_cancel_pressed() -> void:
 
 func _set_thinking(active: bool) -> void:
 	if _status_label != null:
-		_status_label.text = "Thinking..." if active else ""
+		_status_label.remove_theme_color_override("font_color")  # or it keeps the last failure's red
+		_status_label.text = "Thinking... this can take up to half a minute. You can cancel." if active else ""
 	if _compose_button != null:
 		_compose_button.disabled = active
 	if _regen_button != null:

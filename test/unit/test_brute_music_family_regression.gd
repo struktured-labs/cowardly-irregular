@@ -51,7 +51,7 @@ func _route_and_get_path(track: String) -> String:
 	## play_music sets _music_player.stream SYNCHRONOUSLY; the crossfade only moves the
 	## OUTGOING stream to _music_player_b. So the routing decision is readable immediately.
 	SoundManager.play_music(track)
-	var stream: AudioStream = SoundManager._music_player.stream
+	var stream: AudioStream = SoundManager.bed_of(SoundManager._music_player.stream)
 	if stream == null:
 		return "<no stream>"
 	var path: String = str(stream.resource_path)
