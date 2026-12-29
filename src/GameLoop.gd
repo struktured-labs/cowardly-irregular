@@ -2275,6 +2275,8 @@ func _on_quit_to_title() -> void:
 	print("[GAME] Returning to title screen")
 	# Doorstep latch is session-only. Quit must drop it or the next load exits through a door from the run you left.
 	_clear_interior_doorstep()
+	# Continue from the title begins a new visit. Returning to a save immediately after a loss stays in this visit.
+	_held_cave_duel = ""
 
 	# Clean up overworld menu
 	if _overworld_menu and is_instance_valid(_overworld_menu):
