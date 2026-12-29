@@ -108,6 +108,10 @@ func _build_ui() -> void:
 	_bg_menu.mouse_filter = MOUSE_FILTER_IGNORE
 	_bg_menu.modulate.a = 1.0 if KeyLabel.remote_only() else 0.0
 	add_child(_bg_menu)
+	# Both pictures have translucent pixels. Even at full modulation the menu art
+	# lets some of the painted letters through if the original is still drawn.
+	if menu_tex and KeyLabel.remote_only():
+		_bg_texture.hide()
 
 	# Subtle vignette darken edges
 	_add_vignette(vp)
@@ -361,8 +365,10 @@ func _transition_to_menu() -> void:
 		var fade_out := create_tween()
 		fade_out.tween_property(_press_start, "modulate:a", 0.0, 0.3)
 	# The words leave with the press; the menu comes up over the picture without them
-	if _bg_menu:
-		create_tween().tween_property(_bg_menu, "modulate:a", 1.0, 0.3)
+	if _bg_menu and _bg_menu.texture and _bg_texture.visible:
+		var reveal := create_tween()
+		reveal.tween_property(_bg_menu, "modulate:a", 1.0, 0.3)
+		reveal.tween_callback(_bg_texture.hide)
 	# Fade in menu
 	var fade_in := create_tween()
 	fade_in.tween_property(_menu_container, "modulate:a", 1.0, 0.5).set_delay(0.2)
