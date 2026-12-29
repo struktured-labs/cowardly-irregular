@@ -107,9 +107,9 @@ func test_two_villages_actually_differ() -> void:
 	assert_ne(a, b, "two villages returned identical greetings — the key lookup is not discriminating")
 
 
-func test_ambient_lines_are_speaker_prefixed_and_ordered() -> void:
+func test_ambient_lines_are_speaker_prefixed_and_hold_no_goodbye() -> void:
 	var lines: Array = InnDialogueScript.ambient_lines("harmonia_village", "Mira")
-	assert_eq(lines.size(), 2, "greeting and farewell, in that order")
+	assert_eq(lines.size(), 1, "the greeting alone: her goodbye came before she offered the room (#1255)")
 	for l in lines:
 		assert_true(str(l).begins_with("Mira: "), "unprefixed line: %s" % str(l))
 	assert_true(str(lines[0]).contains(InnDialogueScript.line("harmonia_village", "greeting")), "greeting must come first")
@@ -125,7 +125,7 @@ func test_inn_interior_prefers_the_authored_lines_over_the_generic_ones() -> voi
 	add_child_autofree(inn)
 	var keeper: Dictionary = {"name": "Mira", "lines": ["Mira: generic fallback line"]}
 	var got: Array = inn._keeper_lines_for("harmonia_village", keeper)
-	assert_eq(got.size(), 2, "authored greeting + farewell should win")
+	assert_eq(got.size(), 1, "the authored greeting should win")
 	assert_false(str(got).contains("generic fallback line"), "the generic line survived where authored text exists")
 
 

@@ -1601,6 +1601,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("ui_cancel"):
 		_cancel_pending_rest()
+		_say_farewell()
 		if SoundManager:
 			SoundManager.play_ui("menu_cancel")
 		get_viewport().set_input_as_handled()
@@ -1652,6 +1653,18 @@ static func rest_readout(beyond_rest: Array[String]) -> PackedStringArray:
 	elif beyond_rest.size() > 1:
 		lines.append("%d DID NOT WAKE" % beyond_rest.size())
 	return lines
+
+
+## Her goodbye goes to a guest who turns the room down; a paid night ends on her morning line instead.
+func _say_farewell() -> void:
+	var bye: String = InnDialogue.line(_origin_map_id(), "farewell")
+	if bye == "":
+		return
+	var box: CanvasLayer = _make_inn_dialog(bye)
+	_rest_dialog = box
+	await get_tree().create_timer(1.6).timeout
+	if is_instance_valid(box):
+		box.queue_free()
 
 
 ## The innkeeper's morning box: her line, the receipt and the permanent dead; the restore itself is the sky's to say.

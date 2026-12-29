@@ -6,7 +6,7 @@ extends RefCounted
 const DIALOGUE_PATH := "res://data/inn_dialogue.json"
 
 ## Spoken standing at the desk; the rest transaction has its own kinds below.
-const AMBIENT_KINDS := ["greeting", "farewell"]
+const AMBIENT_KINDS := ["greeting"]
 
 ## rest_prompt is the ONLY kind carrying a format specifier — one %d, the cost.
 const COST_KIND := "rest_prompt"
