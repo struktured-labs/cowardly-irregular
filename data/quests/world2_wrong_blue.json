@@ -50,7 +50,7 @@
     },
     {
       "step": 2,
-      "description": "Have the surplus teenager run the color analysis.",
+      "description": "Have the surplus teenager at Birchwood Commons run the color analysis.",
       "type": "talk",
       "target_npc": "surplus_teen_w2",
       "required_flag": "quest_world2_wrong_blue_accepted",
@@ -58,7 +58,7 @@
     },
     {
       "step": 3,
-      "description": "Find the basement developer who can trace the monitor's signal.",
+      "description": "Find the basement developer in Maple Heights who can trace the monitor's signal.",
       "type": "talk",
       "target_npc": "basement_developer_w2",
       "required_flag": "quest_world2_wrong_blue_color_analyzed",
@@ -66,7 +66,7 @@
     },
     {
       "step": 4,
-      "description": "Bring all of it to Madame Orrery.",
+      "description": "Bring all of it to Madame Orrery at Birchwood Commons.",
       "type": "talk",
       "target_npc": "madame_orrery_w2",
       "required_flag": "quest_world2_wrong_blue_signal_traced"
