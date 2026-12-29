@@ -469,9 +469,10 @@ func _speaker_line(src: String, needle: String) -> String:
 ## 2026-12-29 (cowir-story): a TV remote has no F6 and no Select, so the elder also names the field menu's Auto row.
 func test_the_elder_gives_a_remote_the_menus_auto_row() -> void:
 	var elder := _speaker_line(_read("res://src/maps/villages/HarmoniaVillage.gd"), "whatever your pad calls")
-	assert_string_contains(elder, "the menu's Auto row")
+	assert_string_contains(elder, "No Select button? The menu's Auto row does it.")
 	var om := _read_code(OVERWORLD_MENU_SRC)
 	assert_true(om.contains('"id": "autobattle_toggle"'), "the field menu still has the row she names")
 	assert_true(om.contains('"Auto: ON" if any_auto_on else "Auto: OFF"'), "and it still reads Auto")
-	assert_true(om.contains('menu_action.emit("autobattle_toggle"'), "and it still switches autobattle for everyone")
-
+	assert_true(om.contains('menu_action.emit("autobattle_toggle"'), "and it still sends the toggle action")
+	var toggle := RegEx.create_from_string('"autobattle_toggle":\\s+_toggle_all_autobattle\\(\\)')
+	assert_not_null(toggle.search(_read_code(GAMELOOP_SRC)), "the menu action still toggles the whole party")
