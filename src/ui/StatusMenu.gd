@@ -213,8 +213,8 @@ func _create_stats_panel(panel_size: Vector2) -> Control:
 	if not character:
 		return panel
 
-	var y_offset = 32
-	var row_height = 28
+	var y_offset = 4 + row_pitch(28)
+	var row_height = row_pitch(28)
 
 	# Core stats with breakdown. Magic Defense is the magical-hit divisor; equipment and job screens already print it.
 	# The breakdown is (without gear +gear). base_* are placeholder defaults that recalculate_stats replaces with the job's
@@ -233,7 +233,10 @@ func _create_stats_panel(panel_size: Vector2) -> Control:
 	for stat in stats:
 		widest_name = maxf(widest_name, font.get_string_size(str(stat["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x)
 	var value_x := maxf(100.0, 16.0 + widest_name + 12.0)
-	var breakdown_x := value_x + 48.0
+	var widest_value := 0.0
+	for stat in stats:
+		widest_value = maxf(widest_value, font.get_string_size(str(stat["current"]), HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x)
+	var breakdown_x := value_x + maxf(48.0, widest_value + 12.0)
 
 	for stat in stats:
 		var stat_row = _create_stat_row(stat, y_offset, value_x, breakdown_x)
@@ -256,7 +259,7 @@ func _create_stats_panel(panel_size: Vector2) -> Control:
 	secondary_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	secondary_title.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(secondary_title)
-	y_offset += 18
+	y_offset += row_pitch(18)
 
 	# Combat reads the full chance. These lines used to print only the passive bonus, and "%.0f" rounded 1.25 and 0.6 both to 1.
 	var passive_mods = PassiveSystem.get_passive_mods(character)
@@ -269,14 +272,19 @@ func _create_stats_panel(panel_size: Vector2) -> Control:
 		{"name": "Defense Mult", "value": format_multiplier(float(passive_mods.get("defense_multiplier", 1.0)))},
 	]
 
-	for sec_stat in secondary_stats:
+	# Large text runs five rows into the footer: they share the width in pairs then.
+	var paired: bool = y_offset + row_pitch(16) * secondary_stats.size() > panel_size.y
+	for i in secondary_stats.size():
+		var sec_stat: Dictionary = secondary_stats[i]
+		var second_of_pair: bool = paired and i % 2 == 1
 		var sec_label = Label.new()
 		sec_label.text = "%s: %s" % [sec_stat["name"], sec_stat["value"]]
-		sec_label.position = Vector2(16, y_offset)
+		sec_label.position = Vector2(panel_size.x * 0.5 if second_of_pair else 16.0, y_offset)
 		sec_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		sec_label.add_theme_color_override("font_color", STAT_COLOR)
 		panel.add_child(sec_label)
-		y_offset += 16
+		if not paired or second_of_pair:
+			y_offset += row_pitch(16)
 
 	return panel
 
@@ -339,7 +347,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 	equip_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	equip_title.add_theme_color_override("font_color", TEXT_COLOR)
 	panel.add_child(equip_title)
-	y_offset += 24
+	y_offset += row_pitch(24)
 
 	# Weapon
 	var weapon_name = "(none)"
@@ -349,7 +357,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 
 	var weapon_row = _create_equip_row("Weapon", weapon_name, WEAPON_COLOR, y_offset)
 	panel.add_child(weapon_row)
-	y_offset += 20
+	y_offset += row_pitch(20)
 
 	# Armor
 	var armor_name = "(none)"
@@ -359,7 +367,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 
 	var armor_row = _create_equip_row("Armor", armor_name, ARMOR_COLOR, y_offset)
 	panel.add_child(armor_row)
-	y_offset += 20
+	y_offset += row_pitch(20)
 
 	# Accessory
 	var acc_name = "(none)"
@@ -369,7 +377,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 
 	var acc_row = _create_equip_row("Accessory", acc_name, ACCESSORY_COLOR, y_offset)
 	panel.add_child(acc_row)
-	y_offset += 32
+	y_offset += row_pitch(20) + 12
 
 	# Divider
 	var divider = ColorRect.new()
@@ -386,7 +394,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 	passive_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	passive_title.add_theme_color_override("font_color", TEXT_COLOR)
 	panel.add_child(passive_title)
-	y_offset += 18
+	y_offset += row_pitch(18)
 
 	if character.equipped_passives.is_empty():
 		var none_label = Label.new()
@@ -395,7 +403,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 		none_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		none_label.add_theme_color_override("font_color", DISABLED_COLOR)
 		panel.add_child(none_label)
-		y_offset += 16
+		y_offset += row_pitch(16)
 	else:
 		for passive_id in character.equipped_passives:
 			var passive_data = PassiveSystem.get_passive(passive_id)
@@ -409,7 +417,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 			# Tick 236: AccessibilityPalette.
 			passive_label.add_theme_color_override("font_color", AccessibilityPalette.bonus())
 			panel.add_child(passive_label)
-			y_offset += 14
+			y_offset += row_pitch(14)
 
 	y_offset += 8
 
@@ -420,7 +428,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 	status_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	status_title.add_theme_color_override("font_color", TEXT_COLOR)
 	panel.add_child(status_title)
-	y_offset += 18
+	y_offset += row_pitch(18)
 
 	# KO is is_alive, not a status id, so a corpse with an empty list used to read "(none)".
 	var showed_status := false
@@ -431,7 +439,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 		ko_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		ko_label.add_theme_color_override("font_color", STATUS_BAD_COLOR)
 		panel.add_child(ko_label)
-		y_offset += 14
+		y_offset += row_pitch(14)
 		showed_status = true
 	for status in character.status_effects:
 		var status_label = Label.new()
@@ -441,7 +449,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 		status_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		status_label.add_theme_color_override("font_color", STATUS_BAD_COLOR)
 		panel.add_child(status_label)
-		y_offset += 14
+		y_offset += row_pitch(14)
 		showed_status = true
 	if not showed_status:
 		var none_label = Label.new()
@@ -450,7 +458,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 		none_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		none_label.add_theme_color_override("font_color", DISABLED_COLOR)
 		panel.add_child(none_label)
-		y_offset += 16
+		y_offset += row_pitch(16)
 
 	y_offset += 8
 
@@ -463,7 +471,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 		# Tick 236: AccessibilityPalette injury color.
 		injury_title.add_theme_color_override("font_color", AccessibilityPalette.injury())
 		panel.add_child(injury_title)
-		y_offset += 18
+		y_offset += row_pitch(18)
 
 		for injury in character.permanent_injuries:
 			var injury_label = Label.new()
@@ -472,7 +480,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 			injury_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			injury_label.add_theme_color_override("font_color", AccessibilityPalette.injury())
 			panel.add_child(injury_label)
-			y_offset += 14
+			y_offset += row_pitch(14)
 
 	return panel
 
@@ -530,6 +538,17 @@ func _standing_evasion_chance(passive_mods: Dictionary) -> float:
 	return passive + (1.0 - passive) * equip
 
 
+## A row steps by at least the line the font draws; the authored 14 and 16 px rows sat on each other at the default size.
+static func row_pitch(authored: float) -> float:
+	return maxf(authored, ceilf(UiFont.display().get_height(TextScale.scaled(14))))
+
+
+## Item names start past the widest slot name; the authored x=80 is inside "Accessory:".
+static func equip_name_x() -> float:
+	var widest := UiFont.display().get_string_size("Accessory:", HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(14)).x
+	return maxf(80.0, 16.0 + widest + 8.0)
+
+
 func _create_equip_row(slot_name: String, item_name: String, color: Color, y_pos: int) -> Control:
 	"""Create an equipment display row"""
 	var row = Control.new()
@@ -543,7 +562,7 @@ func _create_equip_row(slot_name: String, item_name: String, color: Color, y_pos
 
 	var item_label = Label.new()
 	item_label.text = item_name
-	item_label.position = Vector2(80, y_pos)
+	item_label.position = Vector2(equip_name_x(), y_pos)
 	item_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	item_label.add_theme_color_override("font_color", color if item_name != "(none)" else DISABLED_COLOR)
 	row.add_child(item_label)
