@@ -25,7 +25,8 @@ BB="${BOX_HOLD_BUSY:-$HERE/box_busy.sh}"
 if [ "${1:-}" = "--selftest" ]; then
   mkdir -p "$HERE/../tmp"; T="$(mktemp -d "$HERE/../tmp/box_hold_selftest.XXXXXX")"; T="$(cd "$T" && pwd)"; trap 'kill $(jobs -p) 2>/dev/null; rm -rf "$T"' EXIT
   STAY=900  # a stand-in is killed by its arm; its lifetime must never decide a verdict (box_busy arm 18a, .930 chain)
-  fails=0; arms=0; EXPECT_ARMS=11; A() { arms=$((arms + 1)); }
+  fails=0; arms=0; EXPECT_ARMS=12; A() { arms=$((arms + 1)); }
+  export BOX_MAX_ENGINES=2
   export BOX_GUT_LOCK="$T/gut.lock"  # a SCRATCH GUT flock: never the real one a seat or a flock run holds
   ## every arm runs against SCRATCH markers and a fold tree that does not exist: nothing here can see or touch a real hold
   E=(BOX_SLOT_MARKER="$T/slot" BOX_MARKER="$T/none.m" DEPLOY_DIR="$T/d" DEPLOY_GLOB="$T/none" FOLD_TREE="$T/none" BOX_BUSY_ENGINE="$T/no-engine")
@@ -109,6 +110,29 @@ if [ "${1:-}" = "--selftest" ]; then
   out="$(env "${E[@]}" BOX_BUSY_ENGINE="$SI" "$0" cowir-zz -- true 2>&1)"; e=$?
   { [ "$e" = 3 ] && case "$out" in *cowir-held*) true ;; *) false ;; esac; } || { echo "FAIL arm11-held: a live hold was not what refused (ec=$e): $out"; fails=1; }
   kill "$hp2" $pids 2>/dev/null; wait "$hp2" $pids 2>/dev/null; rm -f "$T/slot"
+  A  # arm 12  a bad cap or a broken engine scan never authorises a start
+  cat > "$T/bad-scan" <<'STUB'
+#!/usr/bin/env bash
+if [ "$1" = --engines ]; then
+  echo "$SCAN_REPLY"
+  exit "$SCAN_STATUS"
+fi
+exec "$REAL_BUSY" "$@"
+STUB
+  chmod +x "$T/bad-scan"
+  for failure in limit raised malformed failed; do
+    cap=2; status=0; reply="0 "
+    case "$failure" in
+      limit) cap=oops ;;
+      raised) cap=3 ;;
+      malformed) reply="FREE" ;;
+      failed) status=2 ;;
+    esac
+    out="$(env "${E[@]}" BOX_MAX_ENGINES="$cap" BOX_HOLD_BUSY="$T/bad-scan" REAL_BUSY="$BB" SCAN_REPLY="$reply" SCAN_STATUS="$status" "$0" cowir-zz -- touch "$T/bad.ran" 2>&1)"; e=$?
+    if [ "$e" != 3 ] || [ -e "$T/bad.ran" ] || [ -e "$T/slot" ]; then
+      echo "FAIL arm12-$failure: unsafe engine check (ec=$e): $out"; fails=1
+    fi
+  done
   A  # arm 7  usage: no lane, no --, no command, a lane with a space
   for bad in "" "cowir-zz" "cowir-zz --" "cowir zz -- true"; do
     # shellcheck disable=SC2086
@@ -148,15 +172,18 @@ trap _release EXIT
 trap 'exit 130' INT; trap 'exit 143' TERM
 r="$("$BB" 2>/dev/null)"; bec=$?
 [ "$bec" = 0 ] || { echo "box_hold: REFUSED for $LANE, nothing run: ${r:-box_busy exit $bec with no reason}" >&2; exit 3; }
-## THE BOX-WIDE LIMIT. Engines that hold no slot (a playtest) are only reported by box_busy, which exits 0 beside them; so
-## this slot would start as the third godot. --others exits 0 and prints "other lanes' engines up: N (who)" when N > 0.
+## A player is not a gate, but uses one of the two seats. --others excludes players.
 MAX_ENGINES="${BOX_MAX_ENGINES:-2}"
-if o="$("$BB" --others 2>/dev/null)"; then
-  n="$(printf '%s' "$o" | sed -nE 's/^other lanes. engines up: ([0-9]+).*/\1/p')"
-  [ -n "$n" ] || { echo "box_hold: REFUSED for $LANE, nothing run: cannot read box_busy --others: $o" >&2; exit 3; }
-  if [ "$n" -ge "$MAX_ENGINES" ]; then
-    echo "box_hold: REFUSED for $LANE, nothing run: this would be godot number $((n + 1)) on the box, the limit is $MAX_ENGINES. Up, holding no slot: ${o#*: }" >&2; exit 3
-  fi
+case "$MAX_ENGINES" in
+  1|2) ;;
+  *) echo "box_hold: REFUSED for $LANE, BOX_MAX_ENGINES must be 1 or 2" >&2; exit 3 ;;
+esac
+if ! o="$("$BB" --engines)" || [[ ! "$o" =~ ^(0|[1-9][0-9]{0,8})" " ]]; then
+  echo "box_hold: REFUSED for $LANE, nothing run: cannot read box_busy --engines: $o" >&2; exit 3
+fi
+n="${o%% *}"
+if [ "$n" -ge "$MAX_ENGINES" ]; then
+  echo "box_hold: REFUSED for $LANE, nothing run: this would be godot number $((n + 1)) on the box, the limit is $MAX_ENGINES. Up: ${o#* }" >&2; exit 3
 fi
 ## THE GUT FLOCK (main 30304): the command runs under flock(1) on the lock the 12-01 auto-merge order gates GUT on, so a
 ## flock-gated run waits for this seat. flock stays up as the command's parent, so /proc/locks names an ANCESTOR of every

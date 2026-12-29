@@ -7,6 +7,7 @@
 #   tools/box_busy.sh --is-player PID  exit 0 = that pid is a player instance (bare `godot`, or
 #                                `godot --path <dir>` alone: a preview build), 1 = not
 #   tools/box_busy.sh --others   exit 0 = another lane has an engine up (count printed) · 1 = none
+#   tools/box_busy.sh --engines  print count and locations of all engines, including players, for the slot cap
 #   tools/box_busy.sh --marker   print the BOX_MARKER path every box-protocol script must use
 #   tools/box_busy.sh --slot-marker  print the path tools/box_hold.sh writes a lane's claimed slot to
 #   tools/box_busy.sh --gut-lock print the GUT flock path tools/box_hold.sh takes (BOX_GUT_LOCK overrides)
@@ -228,15 +229,21 @@ busy_reason() {
   return 1
 }
 
-others() {  # other lanes' engines: reported, not judged. With --who, one "pid N in <cwd>, up <elapsed>" per engine instead of the count
-  local n=0 p c who=""
+# Count and describe the same snapshot. Players do not block the fold, but still use engine capacity.
+engine_snapshot() {
+  local p c
+  engine_count=0
+  engine_locations=""
   for p in /proc/[0-9]*; do
     [[ "$p/exe" -ef "$ENGINE_EXE" ]] || continue
-    c="$(readlink "$p/cwd" 2>/dev/null)"; case "$c" in "$FOLD_TREE"|"$FOLD_TREE"/*) continue ;; esac
-    in_preview_tree "$c" && is_player "${p#/proc/}" && continue  # his game in a preview tree is not a lane's engine
-    n=$((n+1)); who="${who}${who:+; }pid ${p#/proc/} in ${c:-?}, up $(ps -o etime= -p "${p#/proc/}" 2>/dev/null | tr -d ' ')"
+    c="$(readlink "$p/cwd" 2>/dev/null)"
+    if [ "$1" = lanes ]; then
+      case "$c" in "$FOLD_TREE"|"$FOLD_TREE"/*) continue ;; esac
+      in_preview_tree "$c" && is_player "${p#/proc/}" && continue
+    fi
+    engine_count=$((engine_count+1))
+    engine_locations="${engine_locations}${engine_locations:+; }pid ${p#/proc/} in ${c:-?}, up $(ps -o etime= -p "${p#/proc/}" 2>/dev/null | tr -d ' ')"
   done
-  if [ "${1:-}" = --who ]; then echo "$who"; else echo "$n"; fi
 }
 
 if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is never trusted unseen
@@ -481,6 +488,13 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
   case "$e/$out" in "0/FREE (struktured's game is up: pid $pp "*"other lanes' godot up: 0)") ;; *) echo "FAIL arm20a: a player in a preview tree was not named as his (ec=$e): $out"; fails=1 ;; esac
   env "${PE[@]}" "$0" --others >/dev/null; e=$?
   [ "$e" = 1 ] || { echo "FAIL arm20b: --others counted his preview game as a lane's engine (ec=$e, want 1)"; fails=1; }
+  # A player and one lane engine already fill both seats. Neither is a fold or a held slot.
+  (cd "$TA/pv" && exec "$TA/catbin/cat" - <&9) & lp=$!; _until _runs "$lp" "$TA/catbin/cat"
+  out="$(env "${PE[@]}" BOX_HOLD_BUSY="$0" "$(dirname "$0")/box_hold.sh" cowir-zz -- touch "$TA/third.ran" 2>&1)"; e=$?
+  if [ "$e" != 3 ] || [ -e "$TA/third.ran" ] || [[ "$out" != *"pid $pp in "* || "$out" != *"pid $lp in "* ]]; then
+    echo "FAIL arm20e: player plus lane should refuse a third engine and name both (ec=$e): $out"; fails=1
+  fi
+  kill "$lp" 2>/dev/null; wait "$lp" 2>/dev/null
   kill "$pp" 2>/dev/null; wait "$pp" 2>/dev/null
   (cd "$TA/pv/cowir-preview1" && exec "$TA/catbin/cat" - <&9) & pp=$!; _until _runs "$pp" "$TA/catbin/cat"   # CONTROL: the same binary and tree, WITH an argument
   out="$(env "${PE[@]}" "$0")"
@@ -554,7 +568,7 @@ case "${1:-}" in
   "") ;;
   --wait) case "${2:-}" in ''|*[!0-9]*) echo "usage: tools/box_busy.sh [--wait SECONDS | --publish | --marker | --roots]" >&2; exit 2 ;; esac ;;
   --publish) publish_reason; exit $? ;;
-  ## ⛔ others() is "reported, not judged" for a HUMAN reading FREE, but the fold chain needs it as a
+  ## ⛔ --others is "reported, not judged" for a HUMAN reading FREE, but the fold chain needs it as a
   ## DECISION: it waits for an in-flight publish and ignored other lanes' engines, so a lane that
   ## checked FREE correctly and then ran a 250s sweep got a gate launched into it seconds later
   ## (@cowir-music, 2026-10-26). Neither instrument was wrong — there was no mutual exclusion at all,
@@ -564,7 +578,15 @@ case "${1:-}" in
   ## had already learned to tell a player from a gate. Two scans, one fact, and only one was fixed.
   --is-player) [ -n "${2:-}" ] && is_player "$2" && exit 0; exit 1 ;;
   --owner) [ -n "${2:-}" ] && owner_of "$2"; exit 0 ;;
-  --others) n="$(others)"; [ "${n:-0}" -gt 0 ] && { echo "other lanes' engines up: $n ($(others --who))"; exit 0; }; exit 1 ;;
+  --others)
+    engine_snapshot lanes
+    [ "$engine_count" -gt 0 ] || exit 1
+    echo "other lanes' engines up: $engine_count ($engine_locations)"
+    exit 0 ;;
+  --engines)
+    engine_snapshot all
+    printf '%s %s\n' "$engine_count" "$engine_locations"
+    exit 0 ;;
   --marker) printf '%s\n' "$BOX_MARKER"; exit 0 ;;
   --slot-marker) printf '%s\n' "$BOX_SLOT_MARKER"; exit 0 ;;
   --gut-lock) printf '%s\n' "$GUT_LOCK"; exit 0 ;;
@@ -589,8 +611,9 @@ if r="$(busy_reason)"; then echo "BUSY: $r"; exit 1; fi
 ## busy_reason ran in a subshell above, so re-derive PLAYER_PIDS here rather than read a variable
 ## that cannot have crossed back. Named, not silent: a FREE beside a running engine must say why.
 busy_reason >/dev/null || true
-_n="$(others)"
-## The last look, after every /proc walk on this path (busy_reason twice, others once): a marker taken since is BUSY.
+engine_snapshot lanes
+_n="$engine_count"
+## The last look, after every /proc walk on this path (busy_reason twice, engine_snapshot once): a marker taken since is BUSY.
 if r="$(marker_reason 2>/dev/null)"; then echo "BUSY: $r"; exit 1; fi
 if [ -n "${PLAYER_PIDS:-}" ]; then
   echo "FREE (struktured's game is up: pid $PLAYER_PIDS — a player instance, not a gate; other lanes' godot up: ${_n:-0})"; exit 0
