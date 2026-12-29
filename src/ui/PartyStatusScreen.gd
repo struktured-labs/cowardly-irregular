@@ -117,12 +117,14 @@ func _build_ui() -> void:
 	var card_count: int = max(1, party.size())
 	var total_gutter: float = float(card_count - 1) * 8.0
 	var card_w := (vp.x - 48.0 - total_gutter) / float(card_count)
-	var card_h := 184.0  # Bumped from 160 to fit the EXP bar between MP and stats.
+	# Name, job, three gauges and two lines of stats. Leave room for the stats line spacing.
+	var pitch := maxf(24.0, ceilf(UiFont.display().get_height(TextScale.scaled(14))))
+	var card_h := 7.0 * pitch + 16.0
 	var card_y := header_bottom + 12.0
 
 	for i in party.size():
 		var member = party[i]
-		var card := _build_card(member, card_w, card_h, i)
+		var card := _build_card(member, card_w, card_h, i, pitch)
 		card.position = Vector2(24 + i * (card_w + 8), card_y)
 		add_child(card)
 		_cards.append(card)
@@ -139,7 +141,17 @@ func _build_ui() -> void:
 	_update_focus()
 
 
-func _build_card(member, w: float, h: float, index: int) -> Control:
+# A five-member row can have just 216 px for three stats. Keep each line inside its own card.
+func _card_font_size(text: String, width: float) -> int:
+	var px := TextScale.scaled(14)
+	var font := UiFont.display()
+	for line in text.split("\n"):
+		while px > 14 and font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
+			px -= 1
+	return px
+
+
+func _build_card(member, w: float, h: float, index: int, pitch: float) -> Control:
 	var card := Control.new()
 	card.size = Vector2(w, h)
 	card.mouse_filter = MOUSE_FILTER_STOP
@@ -154,12 +166,19 @@ func _build_card(member, w: float, h: float, index: int) -> Control:
 	RetroPanel.add_border(card, card.size, BORDER_LIGHT, BORDER_SHADOW)
 
 	# Name
+	var locked := _is_member_auto_locked(member)
+	var badge_w := ceilf(UiFont.display().get_string_size("AUTO", HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(14)).x) + 8.0
+	# Leave space for a leader change without rebuilding the card.
+	var name_left := 10.0 + ceilf(UiFont.display().get_string_size("★", HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(10)).x)
+	var name_right := w - (badge_w + 8.0 if locked else name_left)
 	var name_label := Label.new()
 	name_label.text = str(member.combatant_name if "combatant_name" in member else "???")
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_label.position = Vector2(0, 6)
-	name_label.size = Vector2(w, 18)
-	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	name_label.position = Vector2(name_left, 6)
+	name_label.size = Vector2(name_right - name_left, pitch)
+	name_label.clip_text = true
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_label.add_theme_font_size_override("font_size", _card_font_size(name_label.text, name_label.size.x))
 	name_label.add_theme_color_override("font_color", TEXT)
 	card.add_child(name_label)
 
@@ -169,9 +188,11 @@ func _build_card(member, w: float, h: float, index: int) -> Control:
 	var sub := Label.new()
 	sub.text = "%s  Lv %d" % [job_name, lvl]
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.position = Vector2(0, 26)
-	sub.size = Vector2(w, 16)
-	sub.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	sub.position = Vector2(4, 6 + pitch)
+	sub.size = Vector2(w - 8, pitch)
+	sub.clip_text = true
+	sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	sub.add_theme_font_size_override("font_size", _card_font_size(sub.text, sub.size.x))
 	sub.add_theme_color_override("font_color", LABEL)
 	card.add_child(sub)
 
@@ -181,8 +202,8 @@ func _build_card(member, w: float, h: float, index: int) -> Control:
 	var mp_cur: int = int(member.current_mp) if "current_mp" in member else 0
 	var mp_max: int = int(member.max_mp) if "max_mp" in member else 0
 	var hp_caption := "— KO —" if ("is_alive" in member and not bool(member.is_alive)) else ""
-	_add_bar(card, 12, 54, w - 24, 10, hp_cur, hp_max, HP_COLOR, "HP", hp_caption)
-	_add_bar(card, 12, 78, w - 24, 10, mp_cur, mp_max, MP_COLOR, "MP")
+	_add_bar(card, 12, 6 + 2 * pitch, w - 24, pitch, hp_cur, hp_max, HP_COLOR, "HP", hp_caption)
+	_add_bar(card, 12, 6 + 3 * pitch, w - 24, pitch, mp_cur, mp_max, MP_COLOR, "MP")
 
 	# EXP bar — Combatant.gain_job_exp formula tops out at `job_level * 100`
 	# per level, so that's our denominator. Cap level at 99 (same ceiling
@@ -191,7 +212,7 @@ func _build_card(member, w: float, h: float, index: int) -> Control:
 	var exp_cur: int = int(member.job_exp) if "job_exp" in member else 0
 	var exp_lvl: int = lvl if lvl > 0 else 1
 	var exp_max: int = exp_lvl * 100
-	_add_bar(card, 12, 102, w - 24, 10, exp_cur, exp_max, EXP_COLOR, "EXP")
+	_add_bar(card, 12, 6 + 4 * pitch, w - 24, pitch, exp_cur, exp_max, EXP_COLOR, "EXP")
 
 	# Stats (compact). MDF shares the second line so a 5-member card stays inside 184px.
 	var stats := Label.new()
@@ -202,9 +223,9 @@ func _build_card(member, w: float, h: float, index: int) -> Control:
 		int(member.magic_defense) if "magic_defense" in member else 0,
 		int(member.speed) if "speed" in member else 0,
 	]
-	stats.position = Vector2(12, 124)
-	stats.size = Vector2(w - 24, 40)
-	stats.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	stats.position = Vector2(12, 6 + 5 * pitch)
+	stats.size = Vector2(w - 24, 2 * pitch)
+	stats.add_theme_font_size_override("font_size", _card_font_size(stats.text, stats.size.x))
 	stats.add_theme_color_override("font_color", TEXT)
 	card.add_child(stats)
 
@@ -221,20 +242,20 @@ func _build_card(member, w: float, h: float, index: int) -> Control:
 	# Debug override (GameState.debug_all_pcs_unlocked) is honored at the UI gate
 	# (mirroring BattleManager/BattleCommandMenu) so toggling debug at runtime
 	# updates display without round-tripping through _reconcile_spotlight_locks.
-	if _is_member_auto_locked(member):
+	if locked:
 		var badge_bg := ColorRect.new()
 		badge_bg.name = "AutoBadgeBG"
 		badge_bg.color = AUTO_BADGE_BG
-		badge_bg.position = Vector2(w - 50, 4)
-		badge_bg.size = Vector2(46, 14)
+		badge_bg.position = Vector2(w - badge_w - 4, 6)
+		badge_bg.size = Vector2(badge_w, pitch)
 		card.add_child(badge_bg)
 		var badge := Label.new()
 		badge.name = "AutoBadge"
 		badge.text = "AUTO"
 		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		badge.position = Vector2(w - 50, 4)
-		badge.size = Vector2(46, 14)
+		badge.position = Vector2(w - badge_w - 4, 6)
+		badge.size = Vector2(badge_w, pitch)
 		badge.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		badge.add_theme_color_override("font_color", AUTO_BADGE_TEXT)
 		card.add_child(badge)
@@ -255,23 +276,24 @@ func _is_member_auto_locked(member) -> bool:
 func _add_bar(parent: Control, x: float, y: float, w: float, h: float, cur: int, max_v: int, color: Color, label: String, caption: String = "") -> void:
 	var bg := ColorRect.new()
 	bg.color = Color(0.05, 0.05, 0.1)
-	bg.position = Vector2(x, y)
-	bg.size = Vector2(w, h)
+	bg.position = Vector2(x, y + (h - 10.0) / 2.0)
+	bg.size = Vector2(w, 10)
 	parent.add_child(bg)
 	var fill := ColorRect.new()
 	fill.color = color
-	fill.position = Vector2(x, y)
+	fill.position = bg.position
 	var pct: float = 0.0
 	if max_v > 0:
 		pct = clampf(float(cur) / float(max_v), 0.0, 1.0)
-	fill.size = Vector2(w * pct, h)
+	fill.size = Vector2(w * pct, bg.size.y)
 	parent.add_child(fill)
 	var txt := Label.new()
 	txt.text = caption if caption != "" else "%s %d/%d" % [label, cur, max_v]
 	txt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	txt.position = Vector2(x, y - 2)
-	txt.size = Vector2(w, h + 4)
-	txt.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	txt.position = Vector2(x, y)
+	txt.size = Vector2(w, h)
+	txt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	txt.add_theme_font_size_override("font_size", _card_font_size(txt.text, w))
 	txt.add_theme_color_override("font_color", Color(0.85, 0.35, 0.35) if caption != "" else TEXT)
 	parent.add_child(txt)
 
