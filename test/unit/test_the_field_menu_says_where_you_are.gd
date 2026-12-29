@@ -4,18 +4,19 @@ extends GutTest
 
 const OverworldMenuScript = preload("res://src/ui/OverworldMenu.gd")
 const CombatantScript = preload("res://src/battle/Combatant.gd")
-const LONG := "a_place_whose_name_runs_on_far_longer_than_any_panel_was_ever_drawn_to_hold"
 
 var _saved_map: String = ""
+var _saved_scale: float
 
 
 func before_each() -> void:
 	_saved_map = str(MapSystem.current_map_id)
+	_saved_scale = GameState.text_size_scale
 
 
 func after_each() -> void:
 	MapSystem.current_map_id = _saved_map
-	GameState.text_size_scale = 1.0
+	GameState.text_size_scale = _saved_scale
 
 
 func _location_label(map_id: String, scale: float = 1.0) -> Label:
@@ -50,6 +51,9 @@ func test_the_open_menu_says_where_you_are() -> void:
 		return
 	assert_eq(cave.text, "Location: Whispering Cave")
 	var town := await _location_label("harmonia_village")
+	assert_not_null(town)
+	if town == null:
+		return
 	assert_eq(town.text, "Location: Harmonia Village", "CONTROL: a different place reads differently, so the line is not a constant")
 
 
@@ -60,6 +64,9 @@ func test_a_long_name_stays_inside_the_panel_at_every_text_size() -> void:
 	var last_px := 0
 	for s in presets:
 		var real := await _location_label("rivet_row_tunnels", float(s))
+		assert_not_null(real)
+		if real == null:
+			continue
 		var font: Font = real.get_theme_font("font")
 		var px: int = real.get_theme_font_size("font_size")
 		assert_gt(px, last_px, "@%s the line's font grew with Text Size" % s)
@@ -68,6 +75,14 @@ func test_a_long_name_stays_inside_the_panel_at_every_text_size() -> void:
 		assert_true(real.get_global_rect().end.x <= panel.get_global_rect().end.x + 1.0, "@%s the line ends inside its panel" % s)
 		if float(s) <= 1.0:
 			assert_true(font.get_string_size(real.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= real.size.x, "@%s a real place name shows in full" % s)
-		var long := await _location_label(LONG, float(s))
+		# Make overflow certain even at 80% on a wide viewport.
+		var word_width := font.get_string_size("West", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		var repeats := ceili(panel.size.x / maxf(1.0, word_width)) + 1
+		var long := await _location_label("west_".repeat(repeats) + "end", float(s))
+		assert_not_null(long)
+		if long == null:
+			continue
+		assert_true(long.clip_text)
+		assert_eq(long.text_overrun_behavior, TextServer.OVERRUN_TRIM_ELLIPSIS)
 		assert_true(long.get_global_rect().end.x <= long.get_parent().get_global_rect().end.x + 1.0, "@%s an over-long name is cut at the panel's edge" % s)
 		assert_true(font.get_string_size(long.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > long.size.x, "CONTROL @%s: the long name really is wider than its line" % s)
