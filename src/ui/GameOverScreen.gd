@@ -12,6 +12,9 @@ signal continue_selected()
 ## The no-save exit (#406): with no save to Continue from, the second row returns to the title.
 signal title_selected()
 
+## Held while the screen is in the tree. SaveSystem refuses every save then (#1253).
+const SHOWING_GROUP := &"game_over_screen"
+
 ## World-specific titles (falls back to GAME OVER). W6 is the one world
 ## whose aesthetic benefits from replacing the title — every other world
 ## keeps the classic.
@@ -77,6 +80,7 @@ var _has_save: bool = false
 
 func _ready() -> void:
 	layer = 99  # Above everything except transitions
+	add_to_group(SHOWING_GROUP)
 	add_to_group(OverworldMinimap.HUD_GROUP)  # so a leftover tutorial card can sit clear of the title and buttons, and raise above this dimmer
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_ui()

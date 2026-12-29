@@ -1925,6 +1925,8 @@ func _on_autosave_timer_timeout() -> void:
 			return
 	var ss: Node = get_node_or_null("/root/SaveSystem")
 	if ss != null and ss.has_method("force_quick_save"):
+		if ss._game_over_is_showing():  # force_quick_save skips every other gate
+			return
 		ss.force_quick_save()
 		print("[AUTOSAVE] Periodic quicksave fired (autosave passive)")
 
