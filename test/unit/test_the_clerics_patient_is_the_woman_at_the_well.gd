@@ -28,3 +28,8 @@ func test_the_duel_is_about_her_too() -> void:
 	for l in lines:
 		assert_null(his.search(str(l)), "a different patient: %s" % l)
 	assert_true("\n".join(PackedStringArray(lines)).contains("old woman"), "the duel must name the woman the scene names")
+
+
+func test_the_bestiary_remembers_the_same_patient() -> void:
+	var entries: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/bestiary.json"))
+	assert_string_contains(entries["cleric_survive_target"]["flavor"], "old woman at the well")
