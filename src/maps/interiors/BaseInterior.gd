@@ -29,6 +29,8 @@ var decorations: Node2D
 var controller: Node
 
 var spawn_points: Dictionary = {}
+## Where the exit door stands once centred on its gap, in px; NAN until then. You arrive there, not at the authored cell beside it (#1255).
+var _arrival_x: float = NAN
 
 
 func _ready() -> void:
@@ -195,12 +197,29 @@ func _centre_exits_on_their_gaps() -> void:
 	if layout.is_empty() or transitions == null:
 		return
 	var y: int = layout.size() - 1
+	var entrance: Variant = spawn_points.get("entrance")
+	var nearest: Node2D = null
+	var was_off: float = INF
 	for door in transitions.get_children():
 		if not (door is AreaTransition) or floori(door.position.y / TILE_SIZE) != y:
 			continue
+		if entrance is Vector2 and absf(door.position.x - (entrance as Vector2).x * TILE_SIZE) < was_off:
+			was_off = absf(door.position.x - (entrance as Vector2).x * TILE_SIZE)
+			nearest = door
 		var gap := gap_nearest(str(layout[y]), door.position.x / TILE_SIZE)
 		if gap != Vector2i(-1, -1):
 			door.position.x = (gap.x + gap.y + 1) * TILE_SIZE / 2.0
+	## The examines are placed from the authored entrance, so it stays; only where the player arrives follows the door.
+	if nearest != null:
+		_arrival_x = nearest.position.x
+
+
+## Where `spawn_name` puts the player, in px. The entrance is straight above the door you came through.
+func arrival_px(spawn_name: String) -> Vector2:
+	var at: Vector2 = spawn_points.get(spawn_name, Vector2(_get_map_width() / 2, _get_map_height() - 2)) * TILE_SIZE
+	if spawn_name == "entrance" and not is_nan(_arrival_x):
+		at.x = _arrival_x
+	return at
 
 
 ## First and last cell of the opening in a wall row nearest to `x` (in tiles); (-1, -1) when the row has none.
@@ -266,8 +285,7 @@ func _setup_player() -> void:
 	if not PlayerScript:
 		return
 	player = PlayerScript.new()
-	var entrance: Vector2 = spawn_points.get("entrance", Vector2(_get_map_width() / 2, _get_map_height() - 2))
-	player.position = entrance * TILE_SIZE
+	player.position = arrival_px("entrance")
 	player._is_interior = true
 	add_child(player)
 
@@ -338,7 +356,7 @@ func _on_exit_triggered(target_map: String, target_spawn: String) -> void:
 
 func spawn_player_at(spawn_name: String) -> void:
 	if spawn_points.has(spawn_name) and player:
-		player.position = spawn_points[spawn_name] * TILE_SIZE
+		player.position = arrival_px(spawn_name)
 
 
 ## OverworldMenu (GameLoop._open_overworld_menu) calls these to
