@@ -148,3 +148,23 @@ func test_runtime_empty_element_returns_false() -> void:
 	c.equipped_armor = "bone_armor"  # may or may not exist; ignored
 	assert_false(c._has_equipment_resistance(""),
 		"empty element must short-circuit to false")
+
+
+## A detached damage target still has get_tree(), but calling it logs a null-tree
+## error before returning null. The fallback values alone cannot catch that error.
+func test_detached_combatants_skip_the_tree_until_attached() -> void:
+	var src := _read(COMBATANT_PATH)
+	for helper in ["_has_equipment_resistance", "_get_passive_meta_effect_sum"]:
+		var body := src.get_slice("func " + helper + "(", 1).get_slice("\nfunc ", 0)
+		var guard := body.find("is_inside_tree()")
+		assert_gte(guard, 0, helper + " checks membership")
+		assert_gt(body.find("get_tree()"), guard, helper + " checks before requesting the tree")
+
+	var c := Combatant.new()
+	c.equipped_armor = "dragon_mail"
+	c.equipped_passives.assign(["death_resistance"])
+	assert_false(c._has_equipment_resistance("fire"))
+	assert_eq(c._get_passive_meta_effect_sum("death_resist_chance"), 0.0)
+	add_child_autofree(c)
+	assert_true(c._has_equipment_resistance("fire"), "an attached fighter gets Dragon Mail's protection")
+	assert_gt(c._get_passive_meta_effect_sum("death_resist_chance"), 0.0, "and the equipped passive")

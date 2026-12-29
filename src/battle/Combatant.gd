@@ -1028,10 +1028,9 @@ func spend_restriction_clocks() -> void:
 ## (tests, preload context). Sums across all sources so a future
 ## stacked-passive build adds them.
 func _get_passive_meta_effect_sum(key: String) -> float:
-	if equipped_passives.is_empty():
+	if equipped_passives.is_empty() or not is_inside_tree():
 		return 0.0
-	var tree: SceneTree = get_tree() if has_method("get_tree") else null
-	var ps: Node = tree.root.get_node_or_null("PassiveSystem") if tree else null
+	var ps: Node = get_tree().root.get_node_or_null("PassiveSystem")
 	if ps == null or not ps.has_method("get_passive"):
 		return 0.0
 	var total: float = 0.0
@@ -1416,10 +1415,9 @@ func take_elemental_damage(base_damage: int, element: String) -> int:
 ## authored values come through float(true) = 1.0 so the > 0.0
 ## comparison catches both bool and numeric authoring.
 func _has_equipment_resistance(element: String) -> bool:
-	if element.is_empty():
+	if element.is_empty() or not is_inside_tree():
 		return false
-	var tree: SceneTree = get_tree() if has_method("get_tree") else null
-	var es: Node = tree.root.get_node_or_null("EquipmentSystem") if tree else null
+	var es: Node = get_tree().root.get_node_or_null("EquipmentSystem")
 	if es == null:
 		return false
 	var key: String = element + "_resistance"
