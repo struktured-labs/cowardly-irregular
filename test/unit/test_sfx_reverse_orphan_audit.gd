@@ -193,12 +193,34 @@ func _literal_keys(sfx: Dictionary, all_text: String) -> Dictionary:
 			out[key] = true
 	return out
 
+
+## Build once for this manifest and source corpus. Each probe withholds a different
+## prefix, so index every live match, including overlapping prefixes.
+func _exempting_prefixes(sfx: Dictionary, src_text: String) -> Dictionary:
+	var live: Array = []
+	for prefix in DYNAMIC_PREFIXES.keys():
+		if src_text.contains(DYNAMIC_PREFIXES[prefix]):
+			live.append(prefix)
+	var index := {}
+	for key_variant in sfx.keys():
+		var key: String = str(key_variant)
+		var hits: Array = []
+		for prefix in live:
+			if key.begins_with(prefix):
+				hits.append(prefix)
+		index[key] = hits
+	return index
+
+
 func _unreachable(sfx: Dictionary, fallback_targets: Dictionary, literal_keys: Dictionary,
-		src_text: String, active_prefixes: Array) -> Array[String]:
+		exempting: Dictionary, active_prefixes: Array) -> Array[String]:
 	## The resolver, parameterised by WHICH dynamic prefixes are in play. The backward arm
 	## re-runs it with one prefix withheld; sharing the function is the point, because a
 	## second copy would drift and then measure a resolver nobody ships.
 	var out: Array[String] = []
+	var active := {}
+	for prefix in active_prefixes:
+		active[prefix] = true
 	for key_variant in sfx.keys():
 		var key: String = str(key_variant)
 		if fallback_targets.has(key):
@@ -208,8 +230,8 @@ func _unreachable(sfx: Dictionary, fallback_targets: Dictionary, literal_keys: D
 			continue
 		# runtime-constructed via a live concatenation site
 		var dynamic := false
-		for prefix in active_prefixes:
-			if key.begins_with(prefix) and src_text.contains(DYNAMIC_PREFIXES[prefix]):
+		for prefix in exempting[key]:
+			if active.has(prefix):
 				dynamic = true
 				break
 		if dynamic:
@@ -240,7 +262,8 @@ func test_no_unreachable_sfx_keys() -> void:
 	## covers every FUTURE variant with no list to maintain.
 	var fallback_targets := _fallback_targets(sfx)
 
-	var unreachable := _unreachable(sfx, fallback_targets, literal_keys, src_text, DYNAMIC_PREFIXES.keys())
+	var exempting := _exempting_prefixes(sfx, src_text)
+	var unreachable := _unreachable(sfx, fallback_targets, literal_keys, exempting, DYNAMIC_PREFIXES.keys())
 
 	assert_eq(unreachable.size(), 0,
 		("UNREACHABLE SFX keys — %d asset(s) nothing can ever play: %s\n" +
@@ -464,7 +487,8 @@ func test_every_dynamic_prefix_exemption_is_load_bearing() -> void:
 	assert_gt(src_text.length(), 100000,
 		"control: src corpus is %d chars — too small to have read src/, so inertness below is an artifact" % src_text.length())
 	assert_gt(sfx.size(), 100, "control: manifest holds %d keys" % sfx.size())
-	var baseline := _unreachable(sfx, fallback_targets, literal_keys, src_text, all_prefixes)
+	var exempting := _exempting_prefixes(sfx, src_text)
+	var baseline := _unreachable(sfx, fallback_targets, literal_keys, exempting, all_prefixes)
 	assert_eq(baseline.size(), 0,
 		"control: the audit is already RED (%s) — this arm's deltas are not interpretable until test_no_unreachable_sfx_keys is green" % [baseline])
 
@@ -472,7 +496,7 @@ func test_every_dynamic_prefix_exemption_is_load_bearing() -> void:
 	## or the delta machinery is broken and the whole table would score green by measuring nothing.
 	var probe := all_prefixes.duplicate()
 	probe.erase("voice_")
-	var probe_delta := _unreachable(sfx, fallback_targets, literal_keys, src_text, probe).size() - baseline.size()
+	var probe_delta := _unreachable(sfx, fallback_targets, literal_keys, exempting, probe).size() - baseline.size()
 	assert_gt(probe_delta, 0,
 		"control: withholding voice_ (30 keys, none literal) exposed %d new unreachable keys — the delta instrument is broken, so every 'load-bearing' verdict below is vacuous" % probe_delta)
 
@@ -480,7 +504,7 @@ func test_every_dynamic_prefix_exemption_is_load_bearing() -> void:
 	for prefix in all_prefixes:
 		var without := all_prefixes.duplicate()
 		without.erase(prefix)
-		if _unreachable(sfx, fallback_targets, literal_keys, src_text, without).size() == baseline.size():
+		if _unreachable(sfx, fallback_targets, literal_keys, exempting, without).size() == baseline.size():
 			inert.append(str(prefix))
 
 	assert_eq(inert.size(), 0,
