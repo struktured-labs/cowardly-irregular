@@ -1222,7 +1222,7 @@ func _place_dungeon_signposts(floor_num: int) -> void:
 		var up_sign = Signpost.new()
 		if floor_num == total_floors - 1 and boss_defeated:
 			up_sign.sign_text = "▲ Floor %d · way out" % (floor_num + 1)  # the boss is gone; up there stands the gate to the front door
-		elif floor_num == total_floors - 1:
+		elif floor_num == total_floors - 1 and boss_id != "":
 			up_sign.sign_text = "▲ %s ⚠" % boss_sign_name if boss_sign_name != "" else "▲ Boss floor ahead ⚠"
 		else:
 			up_sign.sign_text = "▲ Floor %d" % (floor_num + 1)
@@ -1232,7 +1232,8 @@ func _place_dungeon_signposts(floor_num: int) -> void:
 	if spawn_points.has("stairs_down"):
 		var down_sign = Signpost.new()
 		if floor_num == 1:
-			down_sign.sign_text = "▼ Exit to Overworld"
+			var destination := SaveSystem.location_display_name(overworld_exit_map) if overworld_exit_map.ends_with("_village") else "Overworld"
+			down_sign.sign_text = "▼ Exit to %s" % destination
 		else:
 			down_sign.sign_text = "▼ Floor %d" % (floor_num - 1)
 		down_sign.position = _signpost_position(_cell_of(spawn_points["stairs_down"]) + Vector2i(-2, 0), floor_num)
