@@ -20,6 +20,7 @@ static func panel_rect() -> Rect2:
 ## Screen blocks other HUD must keep off (ObjectiveArrow): the map panel plus its legend.
 const HUD_GROUP := &"hud_reserved"
 var _legend_rect := Rect2()
+var _legend_bg: ColorRect
 const DOT_SIZE: float = 4.0
 const PLAYER_DOT_SIZE: float = 6.0
 
@@ -140,6 +141,7 @@ func setup(parent: Node, player: Node2D, map_w: int, map_h: int, tile_size: int,
 	# because a label placed in pass one cannot avoid a dot that pass one has not drawn yet — that is
 	# how "Rivet" ended up underneath W4's objective marker.
 	var pending: Array = []
+	var shown_types := {}
 	for key in transitions:
 		var pos: Vector2 = transitions[key]
 		if pos == Vector2.ZERO:
@@ -153,7 +155,8 @@ func setup(parent: Node, player: Node2D, map_w: int, map_h: int, tile_size: int,
 		# Drawing them put an anonymous dot beside every dragon cave and one under the player himself.
 		if label_text == "":
 			continue
-		var dot_type = _get_dot_type(key)
+		var dot_type := _get_dot_type(key)
+		shown_types[dot_type] = true
 		var color = DOT_COLORS.get(dot_type, Color(0.7, 0.7, 0.7))
 		pending.append({"map_pos": _add_dot(pos, color), "text": label_text, "color": color})
 	for e in pending:
@@ -170,23 +173,18 @@ func setup(parent: Node, player: Node2D, map_w: int, map_h: int, tile_size: int,
 	_player_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.add_child(_player_dot)
 
-	# Legend below minimap
-	var legend_y = _bg.position.y + _bg.size.y + 4
-	var legend_x = _bg.position.x
-	var legend_items = [
-		["You", Color(1.0, 1.0, 1.0)],
-		["Village", DOT_COLORS["village"]],
-		["Cave", DOT_COLORS["cave"]],
-		["Dragon", DOT_COLORS["dragon"]],
-		["Portal", DOT_COLORS["portal"]],
-		["Castle", DOT_COLORS["castle"]],
-	]
-	if transitions.has("castle_entrance") and not GameState.castle_harmonia_revealed():
-		legend_items.pop_back()
-	_legend_origin = Vector2(legend_x, legend_y)
+	# Only markers that survived the filters above belong in the key.
+	_legend_origin = _bg.position + Vector2(0, _bg.size.y + 4)
+	_legend_bg = ColorRect.new()
+	_legend_bg.color = Color(0.04, 0.06, 0.10, 0.88)
+	_legend_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_canvas.add_child(_legend_bg)
 	_legend_rows.clear()
-	for i in range(legend_items.size()):
-		var item = legend_items[i]
+	var legend_items := [["You", _player_dot.color]]
+	for kind in DOT_COLORS:
+		if shown_types.has(kind):
+			legend_items.append([str(kind).capitalize(), DOT_COLORS[kind]])
+	for item in legend_items:
 		var dot = ColorRect.new()
 		dot.color = item[1]
 		dot.size = Vector2(6, 6)
@@ -211,19 +209,28 @@ func setup(parent: Node, player: Node2D, map_w: int, map_h: int, tile_size: int,
 ## Legend rows at a pitch that scales with their font, never shorter than a row's own text; the reserved rect follows.
 func _layout_legend() -> void:
 	var pitch := float(TextScale.scaled(LEGEND_PITCH))
+	var width := _bg.size.x
 	for row in _legend_rows:
-		pitch = maxf(pitch, ceilf((row[1] as Label).get_combined_minimum_size().y))
+		var line := (row[1] as Label).get_combined_minimum_size().ceil()
+		pitch = maxf(pitch, line.y)
+		width = maxf(width, line.x + 20.0)
+	# Expand left at large text sizes to keep the right edge on screen.
+	var left := _legend_origin.x + _bg.size.x - width
+	_legend_rect = Rect2(left, _legend_origin.y, width, _legend_rows.size() * pitch + 8.0)
+	if _legend_bg != null:
+		_legend_bg.position = _legend_rect.position
+		_legend_bg.size = _legend_rect.size
 	for i in range(_legend_rows.size()):
-		var y_off: float = _legend_origin.y + i * pitch
-		_legend_rows[i][0].position = Vector2(_legend_origin.x + 4, y_off + (pitch - 6.0) / 2.0 - 1.0)
-		_legend_rows[i][1].position = Vector2(_legend_origin.x + 14, y_off - 2)
-	_legend_rect = Rect2(_legend_origin.x, _legend_origin.y - 2, _bg.size.x, _legend_rows.size() * pitch + 4)
+		var y_off: float = _legend_origin.y + 4.0 + i * pitch
+		_legend_rows[i][0].position = Vector2(left + 6, y_off + (pitch - 6.0) / 2.0)
+		_legend_rows[i][1].position = Vector2(left + 16, y_off)
 
 
 func _on_text_size_changed(_scale: float) -> void:
 	for row in _legend_rows:
 		TextScale.apply(row[1])
 		(row[1] as Label).update_minimum_size()  # or a shrinking row keeps the pitch of the larger one
+		(row[1] as Label).reset_size()
 	_layout_legend()
 
 func _exit_tree() -> void:
