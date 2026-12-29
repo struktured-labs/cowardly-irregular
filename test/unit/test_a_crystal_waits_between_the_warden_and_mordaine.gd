@@ -6,6 +6,17 @@ const CASTLE := "res://src/maps/dungeons/CastleHarmonia.gd"
 const ICE := "res://src/maps/dungeons/IceDragonCave.gd"
 
 var _vp: SubViewport = null
+var _constants: Dictionary
+
+
+func before_each() -> void:
+	_constants = GameState.game_constants.duplicate(true)
+	GameState.game_constants["dungeon_flags"] = {}
+	GameState.game_constants.erase("meta_dungeon_skip_pending")
+
+
+func after_each() -> void:
+	GameState.game_constants = _constants
 
 
 func _build(path: String, floor_n: int) -> Node2D:
@@ -14,10 +25,13 @@ func _build(path: String, floor_n: int) -> Node2D:
 	_vp.world_2d = World2D.new()
 	add_child_autofree(_vp)
 	var d = (load(path) as GDScript).new()
-	d.current_floor = floor_n
+	# Re-enter from the saved floor, as Continue does after a loss.
+	GameState.game_constants[d.cave_id + "_layout_version"] = d.layout_version
+	GameState.game_constants[d.cave_id + "_floor"] = floor_n
 	_vp.add_child(d)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+	assert_eq(d.current_floor, floor_n, "Continue restored the requested floor")
 	return d
 
 
@@ -44,6 +58,8 @@ func test_mordaines_floor_has_a_crystal_by_the_stair_you_arrive_on() -> void:
 		var x := str(rows[y]).find("B")
 		if x >= 0:
 			boss = Vector2i(x, y)
+	assert_ne(boss, Vector2i(-1, -1), "the layout contains Mordaine")
+	assert_not_null(d.transitions.get_node_or_null("BossTrigger"), "Mordaine still waits after Continue")
 	assert_gt(at.y, boss.y + 2, "and outside the chamber where she waits, so saving never starts the fight")
 
 
