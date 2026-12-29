@@ -1712,6 +1712,14 @@
 					94.85,
 					0
 				]
+			],
+			"solos": [
+				{
+					"start": 20.836,
+					"end": 40.848,
+					"beats": 28,
+					"instrument": "guitar"
+				}
 			]
 		},
 		"boss_mordaine": {
