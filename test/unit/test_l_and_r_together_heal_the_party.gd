@@ -233,3 +233,20 @@ func test_the_help_screen_names_both_shoulders() -> void:
 			row = line
 	assert_string_contains(row, "L + R together")
 	assert_string_contains(row, "H")
+
+
+func test_another_pads_release_does_not_open_chat_or_steal_a_chord() -> void:
+	_shoulder(L, true, 1)
+	_shoulder(L, false, 2)
+	assert_false(_chat(), "only the pad that pressed L can open chat on release")
+	_shoulder(R, true, 1)
+	assert_true(_healed(), "the first pad still holds L")
+
+
+func test_overlapping_left_presses_keep_their_own_releases() -> void:
+	_shoulder(L, true, 1)
+	_shoulder(L, true, 2)
+	_shoulder(R, true, 1)
+	assert_true(_healed(), "the second pad cannot overwrite the first pad's L")
+	_shoulder(L, false, 2)
+	assert_true(_chat(), "only the first pad spent its L on healing")
