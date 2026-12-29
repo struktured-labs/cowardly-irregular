@@ -159,11 +159,7 @@ def scene_slug(path: Path, repo: Path) -> str:
     return slug or "dialogue"
 
 
-def _existing_max(repo: Path, job: str) -> int:
-    path = repo / "data" / "sfx_manifest.json"
-    if not path.exists():
-        return 0
-    sfx = json.loads(path.read_text()).get("sfx", {})
+def _existing_max(sfx: dict, job: str) -> int:
     mx = 0
     prefix = f"hero_line_{job}_"
     for k in sfx:
@@ -246,16 +242,17 @@ def say_for_dialogue(say: dict, recast: frozenset, routed: set) -> dict:
     return {k: v for k, v in say.items() if k not in routed}
 
 
-def _already_recorded(repo: Path, speaker: str, text: str) -> str:
-    sfx = _manifest_sfx(repo)
-    want = " ".join(text.strip().split())
-    sp = speaker.strip()
+def _speaker_line(speaker: str, text: str) -> tuple[str, str]:
+    return speaker.strip().lower(), _line_key(text)
+
+
+def _recorded_lines(sfx: dict) -> dict:
+    """Index once per batch, preserving manifest order and any rewording for this run."""
+    lines = {}
     for k, e in sfx.items():
-        if not isinstance(e, dict) or "line" not in e:
-            continue
-        if " ".join(str(e["line"]).split()) == want and str(e.get("speaker", "")).strip() == sp:
-            return str(k)
-    return ""
+        if isinstance(e, dict) and "line" in e:
+            lines.setdefault(_speaker_line(str(e.get("speaker", "")), str(e["line"])), k)
+    return lines
 
 
 def unvoiced_speakers(files: list, repo: Path) -> dict:
@@ -292,6 +289,8 @@ def extract_jobs(files: list[Path], repo: Path, recast: frozenset = frozenset(),
     if set(say) - set(recast):
         raise SystemExit(f"--say names keys not being re-cast: {', '.join(sorted(set(say) - set(recast)))}")
     names = load_party_speakers(repo)
+    sfx = _manifest_sfx(repo)
+    recorded = _recorded_lines(sfx)
     seen: set[tuple[str, str]] = set()
     renderable: list[dict] = []
     skipped_fighter: list[dict] = []
@@ -305,7 +304,7 @@ def extract_jobs(files: list[Path], repo: Path, recast: frozenset = frozenset(),
             job = party_job_for(speaker, names)
             if not job:
                 continue
-            key = (job, " ".join(text.strip().split()))
+            key = _speaker_line(speaker, text)
             if key in seen:
                 continue
             seen.add(key)
@@ -325,18 +324,19 @@ def extract_jobs(files: list[Path], repo: Path, recast: frozenset = frozenset(),
             }
             counts[job] += 1
             if job == FIGHTER_JOB:
-                skipped_fighter.append(rec)
+                if key not in recorded:
+                    skipped_fighter.append(rec)
             else:
                 renderable.append(rec)
     # Continue per-job nnnn from keys already in data/sfx_manifest.json so a
     # later batch (Phase 1b, etc.) does not collide with hero_line_<job>_0001.
-    job_n = {j: _existing_max(repo, j) for j in PARTY_JOBS}
+    job_n = {j: _existing_max(sfx, j) for j in PARTY_JOBS}
     kept = []
     recasts = []
     for rec in renderable:
-        existing = _already_recorded(repo, rec["speaker"], rec["text"])
+        existing = recorded.get(_speaker_line(rec["speaker"], rec["text"]))
         if existing and existing in recast:
-            recasts.append(recast_record(rec, existing, _manifest_sfx(repo), say.get(existing, "")))
+            recasts.append(recast_record(rec, existing, sfx, say.get(existing, "")))
             continue
         if existing:
             rec["existing_key"] = existing
@@ -1120,7 +1120,7 @@ def write_report(results: list[dict], skipped: list[dict], out: Path) -> None:
             lines.append(f"{k}\t{why}\theard {heard!r}")
     if skipped:
         lines.append("")
-        lines.append("# fighter lines skipped (ElevenLabs Harry; no paid calls)")
+        lines.append("# unrecorded Fighter lines skipped (ElevenLabs Harry; no paid calls)")
         for rec in skipped:
             lines.append(
                 "\t".join([
@@ -2183,6 +2183,30 @@ def _exits(fn) -> bool:
     except SystemExit:
         return True
     return False
+
+
+def _world_speakers_keep_their_lines() -> bool:
+    """Bard and Busker share a job, but a clip for one cannot play for the other."""
+    with tempfile.TemporaryDirectory(dir=REPO / "tmp") as d:
+        repo = Path(d)
+        data = repo / "data"
+        (data / "cutscenes").mkdir(parents=True)
+        (data / "job_world_names.json").write_text(json.dumps({"jobs": {"bard": {"steampunk": "Busker"}}}))
+        scene = data / "cutscenes" / "s.json"
+        scene.write_text(json.dumps({"steps": [{"speaker": sp, "text": t} for sp, t in
+            [("Bard", "Come here."), ("Busker", "Come here."), ("busker", "'Come  here.'")]]}))
+        jobs, _ = extract_jobs([scene], repo)
+        if [(r["speaker"], r["index"]) for r in jobs] != [("Bard", 1), ("Busker", 2)]:
+            return False
+        key = "hero_line_bard_0007"
+        (data / "sfx_manifest.json").write_text(json.dumps({"sfx": {key: {"speaker": "BUSKER", "line": "'Come here.'"}}}))
+        jobs, _ = extract_jobs([scene], repo, frozenset({key}))
+        if [(r["speaker"], r["existing_key"]) for r in jobs] != [("Busker", key)]:
+            return False
+        scene.write_text(json.dumps({"steps": [{"speaker": "Fighter", "text": t} for t in ("Done.", "Waiting.")]}))
+        (data / "sfx_manifest.json").write_text(json.dumps({"sfx": {"hero_line_fighter_0003": {"speaker": "Fighter", "line": "Done."}}}))
+        jobs, skipped = extract_jobs([scene], repo)
+        return not jobs and [(r["text"], r["index"]) for r in skipped] == [("Waiting.", 4)]
 
 
 def _a_reworded_line_keeps_its_key() -> bool:
@@ -3362,6 +3386,7 @@ def selftest() -> int:
              tts_preflight(jobs[:1], lambda u: (200, ok) if u.endswith("/v1/audio/voices") else (404, None)) == ""])(
              [{"job": "x", "meta": {"voice": "a.wav"}}, {"job": "y", "meta": {"voice": "b.wav", "delivery": {"exaggeration": 0.5, "cfg_weight": 0.5}}}],
              {"voices": ["a.wav", "b.wav"]}) == [True] * 8),
+        ("two names for one job keep distinct recordings of the same words", _world_speakers_keep_their_lines()),
         ("a reworded line is re-taken under its own key, saying its new words", _a_reworded_line_keeps_its_key()),
         ("--apply of a reworded take records its new line and spoken; a plain re-cast keeps the line",
          recast_entry({"line": "L", "spoken": "S", "seed": 42}, {"line": "X", "spoken": "Y", "seed": 10}, False, True) == {"line": "X", "spoken": "Y", "seed": 10}
@@ -3617,7 +3642,7 @@ def main() -> int:
     renderable, skipped = extract_jobs(files, repo, recast, say) if files or recast else ([], [])
     renderable += barks
     print(
-        f"extract: {len(renderable)} chatterbox clips, {len(skipped)} fighter lines skipped, "
+        f"extract: {len(renderable)} chatterbox clips, {len(skipped)} unrecorded Fighter lines skipped, "
         f"from {len(files)} file(s)",
         flush=True,
     )
@@ -3627,7 +3652,7 @@ def main() -> int:
         for rec in renderable:
             print(f"  {rec['job']:7} {rec['scene']:28} [{rec['index']}] {rec['text']}")
         if skipped:
-            print("  -- fighter (skipped) --")
+            print("  -- Fighter (unrecorded, skipped) --")
             for rec in skipped:
                 print(f"  fighter {rec['scene']:28} [{rec['index']}] {rec['text']}")
         return 0
