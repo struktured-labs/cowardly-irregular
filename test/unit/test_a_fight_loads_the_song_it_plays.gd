@@ -28,9 +28,14 @@ func test_a_masterite_reads_its_role_in_its_world() -> void:
 
 
 func test_a_boss_outnumbered_by_its_guards_still_brings_its_song() -> void:
-	## Castle Harmonia floor 3: two shadow knights and the Meta Knight.
-	assert_eq(_bed(["shadow_knight", "shadow_knight", "meta_knight"]), "boss_meta_knight.ogg")
-	assert_eq(_bed(["shadow_knight", "shadow_knight"]), "battle_dark_knight.ogg", "CONTROL: without the boss, the commonest monster")
+	assert_eq(_bed(["slime", "slime", "meta_knight"]), "boss_meta_knight.ogg")
+	assert_eq(_bed(["slime", "slime"]), "battle_slime.ogg", "CONTROL: without the boss, the commonest monster")
+
+
+func test_the_first_boss_or_miniboss_picks_the_song() -> void:
+	## Castle Harmonia floor 3: a shadow knight is itself a miniboss. BattleScene._get_boss_type takes the first.
+	assert_eq(_bed(["shadow_knight", "shadow_knight", "meta_knight"]), "battle_dark_knight.ogg")
+	assert_eq(_bed(["meta_knight", "shadow_knight", "shadow_knight"]), "boss_meta_knight.ogg")
 
 
 func test_a_muse_song_reads_its_lifted_copy_too() -> void:
@@ -42,13 +47,15 @@ func test_a_muse_song_reads_its_lifted_copy_too() -> void:
 		"CONTROL: a song without solos has no copy to read")
 
 
-## Every lifted copy a World 1 song plays is one the loader names, through the same helper SoloLift.wrap uses.
-func test_every_lifted_copy_on_disk_is_named_by_its_song() -> void:
+## Derive the expected files from the rows so a missing copy cannot silently skip its own check.
+func test_every_song_with_solos_names_its_lifted_copy() -> void:
 	var named := 0
-	for stem: String in MusicRhythm.tracks():
-		var path := SoloLift.lifted_file(stem)
-		if path == "":
+	var rows := MusicRhythm.tracks()
+	for stem: String in rows:
+		var row: Dictionary = rows[stem]
+		if row.get("solos", []).is_empty():
 			continue
 		named += 1
-		assert_true(ResourceLoader.exists(path), path)
+		var expected := SoloLift.DIR + str(row.get("solo_file", stem)) + ".ogg"
+		assert_eq(SoloLift.lifted_file(stem), expected, stem)
 	assert_gt(named, 9, "CONTROL: the songs with Muses have copies")
