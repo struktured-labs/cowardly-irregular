@@ -29,9 +29,8 @@ FOLD_TREE="${FOLD_TREE:-/home/struktured/projects/cowir-main}"
 ## What an engine LOOKS like, injectable so the engine arms have a positive control that does not
 ## need a real godot: a negative from --others is not evidence until the answer has been watched
 ## flipping to YES, and starting an engine to prove it is exactly what the tool exists to prevent.
-## Resolved to an ABSOLUTE path: /proc/<pid>/exe is always absolute, so a relative
-## BOX_BUSY_ENGINE never matches and the control reads FREE while its stand-in is running —
-## measured. A no-op for production: /usr/bin/godot is a real file, not a symlink.
+## Compare device and inode with Bash -ef. This follows symlinks and also sees hard links,
+## without forking a readlink process for every PID on every scan.
 ENGINE_EXE="$(readlink -f "${BOX_BUSY_ENGINE:-/usr/bin/godot}" 2>/dev/null || echo "${BOX_BUSY_ENGINE:-/usr/bin/godot}")"
 BOX_MARKER="${BOX_MARKER:-$FOLD_TREE/tmp/BOX_BUSY}"
 ## A LANE'S CLAIMED SLOT (tools/box_hold.sh writes it). 2026-11-11: this said "FREE (other lanes' godot up: 2)" while
@@ -210,7 +209,7 @@ busy_reason() {
   local p c pid
   PLAYER_PIDS=""
   for p in /proc/[0-9]*; do
-    [ "$(readlink "$p/exe" 2>/dev/null)" = "$ENGINE_EXE" ] || continue
+    [[ "$p/exe" -ef "$ENGINE_EXE" ]] || continue
     c="$(readlink "$p/cwd" 2>/dev/null)"
     pid="${p#/proc/}"
     case "$c" in "$FOLD_TREE"|"$FOLD_TREE"/*) ;; *)
@@ -232,7 +231,7 @@ busy_reason() {
 others() {  # other lanes' engines: reported, not judged. With --who, one "pid N in <cwd>, up <elapsed>" per engine instead of the count
   local n=0 p c who=""
   for p in /proc/[0-9]*; do
-    [ "$(readlink "$p/exe" 2>/dev/null)" = "$ENGINE_EXE" ] || continue
+    [[ "$p/exe" -ef "$ENGINE_EXE" ]] || continue
     c="$(readlink "$p/cwd" 2>/dev/null)"; case "$c" in "$FOLD_TREE"|"$FOLD_TREE"/*) continue ;; esac
     in_preview_tree "$c" && is_player "${p#/proc/}" && continue  # his game in a preview tree is not a lane's engine
     n=$((n+1)); who="${who}${who:+; }pid ${p#/proc/} in ${c:-?}, up $(ps -o etime= -p "${p#/proc/}" 2>/dev/null | tr -d ' ')"
