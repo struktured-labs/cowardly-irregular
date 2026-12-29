@@ -23,6 +23,7 @@ func _hint_body() -> String:
 func test_hint_no_longer_teaches_the_phantom_chord() -> void:
 	assert_eq(_hint_body().find("L+R"), -1, "no L+R chord opens the editor; the hint must not name one")
 	assert_true(_hint_body().contains("{menu_pad}"), "the battle route (Start) must be named via the PAD-only {menu_pad} token")
+	assert_string_contains(_hint_body(), "if Auto is off, or to stop Auto")
 	assert_true(_hint_body().contains("hold Auto"), "the route that works on every device (hold Auto, since .557) must be named")
 	assert_true(_hint_body().contains("Auto Rules"), "the field route (Menu → Auto Rules) must be named")
 	assert_true(_hint_body().contains("F5"), "the keyboard route must survive")
@@ -43,7 +44,11 @@ func test_the_battle_route_the_hint_names_exists() -> void:
 	assert_false(src.is_empty())
 	var menu_at := src.find("if event.is_action_pressed(\"ui_menu\"):")
 	assert_true(menu_at >= 0, "GameLoop must still branch on ui_menu")
+	var decision := src.find("if any_auto_on:", menu_at)
+	var stop_at := src.find("_toggle_all_autobattle()", decision)
 	var editor_at := src.find("_toggle_autobattle_editor()", menu_at)
+	assert_true(decision > menu_at and stop_at > decision and stop_at < editor_at,
+		"Start stops an active Auto before it can open the editor")
 	assert_true(editor_at >= 0 and editor_at - menu_at < 2500,
 		"the ui_menu branch must reach _toggle_autobattle_editor within its battle arm")
 
