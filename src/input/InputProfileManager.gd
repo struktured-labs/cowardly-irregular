@@ -82,6 +82,7 @@ const FACE_FAMILY_HINTS := [
 	["dualsense", "playstation"], ["dualshock", "playstation"], ["ps5", "playstation"],
 	["ps4", "playstation"], ["playstation", "playstation"], ["sony", "playstation"],
 	["switch", "nintendo"], ["nintendo", "nintendo"], ["pro controller", "nintendo"],
+	["joy-con", "nintendo"], ["joycon", "nintendo"],
 	["snes", "nintendo"], ["sn30", "nintendo"], ["8bitdo", "nintendo"],
 	## A browser names a pad by gamepad.id (Chrome "Wireless Controller (... Vendor: 054c ...)", Firefox "054c-09cc-..."), so match the USB vendor too.
 	["vendor: 054c", "playstation"], ["054c-", "playstation"], ["vendor: 057e", "nintendo"], ["057e-", "nintendo"],
