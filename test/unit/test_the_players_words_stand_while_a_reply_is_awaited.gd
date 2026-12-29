@@ -47,3 +47,16 @@ func test_a_choice_in_a_conversation_reaches_the_box() -> void:
 func test_markup_in_a_choice_is_shown_not_obeyed() -> void:
 	var d := _held("[color=red]Hi[/color] [there")
 	assert_eq(d._text_label.get_parsed_text(), "[color=red]Hi[/color] [there", "every bracket is drawn")
+
+
+## The box can be down when the player's words arrive, after a menu closed it; holding them must still keep the field still.
+func test_words_held_after_the_box_went_down_still_hold_the_field() -> void:
+	var npc := NPCDialogue.new()
+	add_child_autofree(npc)
+	npc.say_lines([{"speaker": "Old Wen", "text": "The mill burned.", "theme": "villager", "portrait": "villager"}], true)
+	npc._dialogue._finish_typing()
+	npc._dialogue._advance_dialogue()
+	npc._dialogue.dismiss_held_line()
+	assert_false(npc._dialogue._conversation_blocks_field(), "CONTROL: a dismissed box holds nothing")
+	npc.hold_said_line(DynamicConversation._said_by_the_leader(ASKED))
+	assert_true(npc._dialogue._conversation_blocks_field(), "the player's words hold the field while the reply is awaited")
