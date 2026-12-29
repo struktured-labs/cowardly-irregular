@@ -36,7 +36,7 @@ func _bottom_exit(room: Node) -> Node2D:
 
 
 func test_you_arrive_straight_above_the_exit() -> void:
-	var judged := 0
+	var judged := []
 	var moved := 0
 	for f in _rooms():
 		var room: Node = _build(f)
@@ -45,7 +45,7 @@ func test_you_arrive_straight_above_the_exit() -> void:
 		var door := _bottom_exit(room)
 		if door == null:
 			continue
-		judged += 1
+		judged.append(f)
 		if absf(room.spawn_points["entrance"].x * 32.0 - door.position.x) > 1.0:
 			moved += 1
 		assert_almost_eq(room.player.position.x, door.position.x, 0.5, "%s: you arrive straight above the exit" % f)
@@ -55,8 +55,12 @@ func test_you_arrive_straight_above_the_exit() -> void:
 		var cell := Vector2i((room.player.position / 32.0).floor())
 		var rows: Array = room._get_layout()
 		assert_ne(str(rows[cell.y])[cell.x], "W", "%s: on open floor, not in the wall" % f)
-	assert_gt(judged, 25, "control: the rooms were judged")
-	assert_gt(moved, 0, "control: some room's exit really was moved off its authored spot, so the arrival had something to follow")
+	assert_gt(moved, 0, "at least one arrival must follow a recentered door")
+	assert_gt(judged.size(), 25, "control: the rooms were judged")
+	# Each room reported in #1255 must actually reach both arrival checks.
+	for room_name in ["HarmoniaLibrary", "HarmoniaChapel", "EldertreeHollowTree", "ScripturaGuild",
+			"FrostholdWardenHut", "IronhavenWatchtower", "Blacksmith"]:
+		assert_has(judged, room_name + "Interior.gd")
 
 
 ## The examines are placed from the authored entrance; only the arrival follows the door.
