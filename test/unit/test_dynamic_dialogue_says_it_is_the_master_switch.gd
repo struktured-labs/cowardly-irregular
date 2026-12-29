@@ -28,10 +28,10 @@ func _rows() -> Array:
 	return out
 
 
-func test_the_description_says_it_gates_every_llm_feature() -> void:
+func test_the_description_says_it_gates_every_ai_feature() -> void:
 	var desc: String = str(_consts().get("DYNAMIC_DIALOGUE_DESCRIPTION", ""))
 	assert_ne(desc, "", "SettingsMenu.DYNAMIC_DIALOGUE_DESCRIPTION is gone, so the row's text is no longer the one judged")
-	assert_string_contains(desc.to_lower(), "every llm feature", "the row must say it is the master switch: '%s'" % desc)
+	assert_string_contains(desc.to_lower(), "every ai feature", "the row must say it is the master switch: '%s'" % desc)
 	assert_string_contains(desc, "below", "the row must point at the options that need it: '%s'" % desc)
 
 

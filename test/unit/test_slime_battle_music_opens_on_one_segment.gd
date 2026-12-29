@@ -233,7 +233,7 @@ func test_a_battle_change_does_not_inherit_the_other_beds_position() -> void:
 		"battle_medieval opened at %.2f s, inside its fold" % medieval)
 	assert_lt(medieval, BLEND + 1.0,
 		"battle_medieval opened at %.2f s — it inherited the slime bed's position" % medieval)
-	var path: String = str(SoundManager._music_player.stream.resource_path) if SoundManager._music_player.stream else ""
+	var path: String = str(SoundManager.bed_of(SoundManager._music_player.stream).resource_path) if SoundManager._music_player.stream else ""
 	assert_true(path.ends_with("battle_medieval.ogg"), "the live stream is %s" % path)
 
 	## play_music returns immediately when that bed is already playing, so a seek has to be a fresh start.
@@ -279,7 +279,7 @@ func test_an_overworld_crossfade_into_the_generic_battle_is_one_stream() -> void
 	assert_gte(pos, BLEND - 0.05, "the generic battle opened at %.2f s, inside its fold" % pos)
 	assert_lt(pos, BLEND + 1.0, "the generic battle opened at %.2f s" % pos)
 	if SoundManager._music_player_b.playing and SoundManager._music_player_b.stream:
-		var other: String = str(SoundManager._music_player_b.stream.resource_path)
+		var other: String = str(SoundManager.bed_of(SoundManager._music_player_b.stream).resource_path)
 		assert_false(other.ends_with("battle_medieval.ogg"),
 			"a second player is also on the generic battle (%s)" % other)
 	await get_tree().create_timer(HANDOFF_S).timeout
