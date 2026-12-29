@@ -12,8 +12,20 @@ command grep -aE '^[[:space:]]*(Scripts|Tests|Passing|Failing|Risky/Pending|Time
 ## No Totals and no BLOCKED line: the run was stopped (earlyoom prefers godot), so it is KILLED, never red or green.
 if [ "$W" -ne 0 ] && ! command grep -aqE 'BLOCKED|Failing[[:space:]]+[1-9]' tmp/web@NNN@.log; then echo "GATE@NNN@ KILLED: no verdict, run it again"; exit 3; fi
 [ "$W" -eq 0 ] || { tail -30 tmp/web@NNN@.log; echo "GATE@NNN@ RED"; exit 1; }
+## The suite's own Totals, kept now: deploy_suite.log is one shared name and the next run overwrites it.
+command grep -aE '^[[:space:]]*(Scripts|Tests|Passing|Failing|Risky/Pending|Time)[[:space:]]+[0-9.]+s?$' tmp/deploy_suite.log | tail -6 > tmp/suite@NNN@.totals
 CHAIN_PRE_ONLY=1 bash tmp/chain@NNN@.sh > tmp/pre@NNN@.out 2>&1; P=$?
 tail -40 tmp/pre@NNN@.out
 [ "$P" -eq 0 ] || { echo "GATE@NNN@ RED (pre-gate)"; exit 1; }
 [ "$(git rev-parse HEAD)" = "$S0" ] && [ -z "$(git status --porcelain)" ] || { echo "GATE@NNN@ VOID: tree moved or dirty"; exit 1; }
+## The block tools/gate_line.py reads, so a tag's numbers are derived, never copied by hand (.944's were typed).
+echo "chain@NNN@ tree=$S0"
+command grep -aE '^\[SMOKE\] VERDICT: PASS$|^\[sidecars\] |^pre_ready_guards: ' tmp/pre@NNN@.out
+command grep -aE '^[[:space:]]+Passing[[:space:]]+[0-9]+$' tmp/pre@NNN@.out | tail -1
+echo "authored: @AUTHORED@"
+echo "GATE@NNN@ EC=0 sha=$S0"
+echo "TREE: unmoved $S0, clean"
+cat tmp/suite@NNN@.totals
+echo "PRE-GATE: CLEAN for $S0"
+echo "GATE VERDICT EC=0"
 echo "GATE@NNN@ GREEN $S0"

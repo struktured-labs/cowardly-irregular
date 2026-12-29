@@ -57,6 +57,7 @@ check_templates() {
   grep -q 'systemd-run --user --unit' "$HERE/launch.sh.tmpl" || { echo "make.sh: launch.sh.tmpl no longer runs the gate as its own unit; a session exit would kill it" >&2; bad=1; }
   grep -q 'SCRIPTS MISMATCH' "$HERE/chain.sh.tmpl" || { echo "make.sh: chain.sh.tmpl no longer refuses a gate whose Scripts differ from authored" >&2; bad=1; }
   # A typed budget goes stale as the suite grows: 1200 wedged .692 when green runs reached 1119s.
+  grep -q 'GATE VERDICT EC=0' "$HERE/webgate.sh.tmpl" || { echo "make.sh: webgate.sh.tmpl no longer prints the block tools/gate_line.py reads" >&2; bad=1; }
   if grep -q 'RUN_TESTS_TIMEOUT=' "$HERE/gate.sh.tmpl"; then echo "make.sh: gate.sh.tmpl types its own RUN_TESTS_TIMEOUT; leave the budget to run_tests.sh" >&2; bad=1; fi
   return "$bad"
 }
