@@ -281,6 +281,15 @@ def beat_prism_holy(rng):
     return _prism(rng, mix(.6 * bell(659, .6, dec=4, parts=((1, 1), (2, .3))), .5 * bell(988, .6, dec=4, parts=((1, 1), (2, .2)))))
 
 
+def beat_steps_in(rng):
+    """Somebody steps in front of a friend: one quick boot, then plate and shield set. It ends before the blow it catches."""
+    boot = lp(rng.standard_normal(N(.07)), 700) * env(N(.07), .002, 9)
+    plate = bell(410, .2, dec=11, parts=((1, 1), (2.31, .8), (3.87, .5), (5.9, .3)))
+    rattle = hp(lp(rng.standard_normal(N(.09)), 5200), 1400) * env(N(.09), .002, 8)
+    knock = sweep(210, 140, .12) * env(N(.12), .002, 8)
+    return mix(1.1 * boot, at(.55 * plate, .09), at(.6 * rattle, .085), at(.7 * knock, .09))
+
+
 BEATS = {
     "beat_fira_impact": (beat_fira_impact, 11, REF_DB + 1.0),
     "beat_firaga_impact": (beat_firaga_impact, 13, REF_DB + 2.0),
@@ -298,6 +307,7 @@ BEATS = {
     "beat_pyrroth_inferno_impact": (beat_pyrroth_inferno_impact, 71, REF_DB + 2.3),
     "pyrroth_roar": (pyrroth_roar, 73, REF_DB),
     "beat_boss_ward_rise": (beat_boss_ward_rise, 83, -19.0),
+    "beat_steps_in": (beat_steps_in, 107, -19.0),
     "beat_prism_fire": (beat_prism_fire, 89, -19.0),
     "beat_prism_ice": (beat_prism_ice, 97, -22.0),
     "beat_prism_lightning": (beat_prism_lightning, 101, -19.0),

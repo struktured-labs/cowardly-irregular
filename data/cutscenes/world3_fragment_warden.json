@@ -116,7 +116,7 @@
       "type": "grant_item",
       "item": "world3_fragment_warden_steampunk",
       "name": "Threshold Gauge",
-      "description": "A pressure gauge stopped at the exact line between pass and fail. The Warden's final instrument. Tooltip: \"Neither failing nor passing. Holding.\""
+      "description": "A pressure gauge stopped at the exact line between pass and fail. The Warden's final instrument. \"Neither failing nor passing. Holding.\""
     },
     {
       "type": "set_flag",

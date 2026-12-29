@@ -158,7 +158,7 @@ func test_a_bed_does_not_play_against_itself() -> void:
 	var amb_path: String = SoundManager._ambient_player.stream.resource_path
 	SoundManager.play_music(COMPOSED, true)
 	await get_tree().create_timer(0.2).timeout
-	assert_true(SoundManager._music_player.stream != null and SoundManager._music_player.stream.resource_path == amb_path,
+	assert_true(SoundManager._music_player.stream != null and SoundManager.bed_of(SoundManager._music_player.stream).resource_path == amb_path,
 		"CONTROL: the music player took the same file — without that there is no collision to defend against")
 	assert_false(SoundManager._ambient_player.playing,
 		"%s is running on BOTH players at once — one file, two offsets, 16 dB apart" % amb_path)
@@ -178,7 +178,7 @@ func test_the_collision_is_blocked_in_the_other_order_too() -> void:
 	SoundManager.play_music(COMPOSED, true)
 	await get_tree().create_timer(0.2).timeout
 	assert_true(SoundManager._music_player.playing, "CONTROL: the music player holds the bed first in this order")
-	var mus_path: String = SoundManager._music_player.stream.resource_path
+	var mus_path: String = SoundManager.bed_of(SoundManager._music_player.stream).resource_path
 	SoundManager.play_ambient(COMPOSED)
 	assert_false(SoundManager._ambient_player.playing,
 		"the ambient layer started %s while the music player was already playing it — same file, two players, the collision the other arm blocks in the opposite order" % mus_path)

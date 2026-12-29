@@ -806,7 +806,7 @@
   },
   "glacius": {
     "automation_lines": {
-      "_comment": "Glacius is BORED after centuries serialized. Automation is relief and insult at once — finally something duller than he is.",
+      "_comment": "Glacius is BORED after centuries serialized. Automation is relief and insult at once — finally something duller than she is.",
       "autobattle": [
         "Glacius: 'A script. Wonderful. Now neither of us is paying attention.'",
         "Glacius: 'You automated this. I have been automated for four centuries. Welcome, briefly, to my condition.'"
@@ -1063,10 +1063,10 @@
       "*The frost closes over the party like a save file sealing shut.*",
       "Glacius: 'See you next save file. Maybe you'll be more fun then.'"
     ],
-    "charge_line": "*Glacius draws the cavern's cold into one long breath. The frost on the floor creeps toward him. Absolute Zero is coming.* Glacius: 'Let's see if you've learned anything since last time.'",
+    "charge_line": "*Glacius draws the cavern's cold into one long breath. The frost on the floor creeps toward her. Absolute Zero is coming.* Glacius: 'Let's see if you've learned anything since last time.'",
     "interrupted_line": {
       "bark": "...Oh. That was new.",
-      "log": "*The gathered frost scatters across the floor. Glacius's breath is broken, and for once he looks interested.*"
+      "log": "*The gathered frost scatters across the floor. Glacius's breath is broken, and for once she looks interested.*"
     }
   },
   "voltharion": {
@@ -1894,8 +1894,8 @@
           "weight": 1.0
         },
         "taunt_lines": [
-          "The Prismatic Construct absorbs the spell untouched. 'Wrong element. I felt nothing. Look at the color BEFORE you cast — RED FIRE, BLUE FROST, GOLD STORM.'",
-          "The Prismatic Construct: 'Habit is not strategy. The element you memorized is the one I am immune to this turn. Check the color.'"
+          "The spell lands, but the Prismatic Construct barely flinches. 'Wrong element. You only scratched me. Look at the color BEFORE you cast: RED FIRE, BLUE FROST, GOLD STORM.'",
+          "The Prismatic Construct: 'Habit is not strategy. The element you memorized only scratches me this turn. Check the color.'"
         ]
       },
       {
@@ -1918,7 +1918,7 @@
       "The Prismatic Construct stills. 'Fire, frost, storm — you matched each in turn. That is mastery, not memory.'"
     ],
     "defeat_lines": [
-      "The Prismatic Construct hums, untouched. 'You cast by habit into the wrong aspect. Watch my color; match it live. Again.'",
+      "The Prismatic Construct hums, barely scratched. 'You cast by habit into the wrong aspect. Watch my color; match it live. Again.'",
       "The Prismatic Construct: 'One spell, cast blindly, every turn. Read me. The element must match the face. Once more.'"
     ]
   },

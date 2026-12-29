@@ -5,7 +5,7 @@ extends GutTest
 
 const CUTSCENES := "res://data/cutscenes"
 const ITEMS := "res://data/items.json"
-const PROMISE := "(?i)\\bGrants?\\b|\\bRestores\\b|\\+\\d|\\bpassive\\b|\\b(?:half|double|twice) (?:their|its|the)\\b|\\b(?:less|more|extra|bonus) (?:damage|HP|MP|defen[cs]e|speed)\\b|\\bonce per (?:battle|dungeon|turn|round)\\b|\\b(?:each|every|per) (?:battle|turn|round)\\b"
+const PROMISE := "(?i)\\bGrants?\\b|\\bRestores\\b|\\+\\d|\\bpassive\\b|\\b(?:half|double|twice) (?:their|its|the)\\b|\\b(?:less|more|extra|bonus) (?:damage|HP|MP|defen[cs]e|speed)\\b|\\bonce per (?:battle|dungeon|turn|round)\\b|\\b(?:each|every|per) (?:battle|turn|round)\\b|\\bcasts\\b|\\b(?:on|in) (?:round|turn) (?:one|two|three|\\d)"
 
 
 func _promises(text: String) -> bool:
@@ -45,6 +45,7 @@ func test_the_promise_reader_knows_a_promise_from_flavour() -> void:
 	assert_true(_promises("status effects expire in half their normal time"), "CONTROL: a prose duration change is a promise (adhoc 35159)")
 	assert_true(_promises("The bearer takes less damage from the first hit in each battle."), "CONTROL: prose damage and per-battle promises are caught")
 	assert_true(_promises("Once per dungeon, bypass one locked door."), "CONTROL: a once-per allowance is a promise, case aside")
+	assert_true(_promises("Casts a minor AoE fire spell on round one of battle."), "CONTROL: a spell it casts is a promise (the Carried Flame, 2026-12-28)")
 	assert_false(_promises("Tooltip: \"Simulation 4001. Sample size: 1. Confidence: 100%.\""), "CONTROL: a number in a tooltip is flavour")
 	assert_false(_promises("A calling card, worn at the edges. The Tempo's mark."), "CONTROL: plain flavour is not a promise")
 
@@ -63,6 +64,12 @@ func test_no_reveal_promises_what_its_item_cannot_do() -> void:
 			bad.append("%s grants %s: %s" % [r[0], r[1], (r[2] as String).substr(0, 100)])
 	assert_gte(judged, 18, "FLOOR: the effect-less reveals are judged (%d), every fragment among them" % judged)
 	assert_eq(bad, [], "a reveal promises a bonus its item has no effects to give")
+
+
+## Eighteen reveals read `Tooltip: "Good run."` to the player: an authoring word (2026-12-28).
+func test_no_reveal_shows_our_own_notes() -> void:
+	var noted: Array = _reveals().filter(func(r): return str(r[2]).contains("Tooltip")).map(func(r): return r[0])
+	assert_eq(noted, [], "the popup shows its description word for word")
 
 
 ## The bag shows an item's description too; flavour is exempt, as it hedges ("May grant access...") rather than promises.

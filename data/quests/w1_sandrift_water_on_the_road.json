@@ -103,7 +103,7 @@
   "objectives": [
     {
       "step": 1,
-      "description": "Hear Caravan Master Kes out about the blocked road.",
+      "description": "Hear Caravan Master Kes out about the blocked road at Sandrift.",
       "type": "talk",
       "target_npc": "caravan_master_kes",
       "flag_on_complete": "quest_w1_sandrift_water_on_the_road_accepted"

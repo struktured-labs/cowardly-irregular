@@ -38,6 +38,8 @@ static func set_clock_for_tests(clock: Callable) -> void:
 static func reset_for_tests() -> void:
 	_tracks = {}
 	_clock = Callable()
+	_offsets.clear()
+	suggested_delay_ms = 0
 
 
 static func is_enabled(autobattle: bool = false) -> bool:
@@ -166,6 +168,53 @@ static func judge_now(autobattle: bool = false) -> Dictionary:
 	if c.is_empty():
 		return {"kind": "", "bonus": 0.0, "miss_ms": INF}
 	return judge(str(c.get("stem", "")), float(c.get("position_s", -1.0)), float(c.get("pitch_scale", 1.0)), float(c.get("length_s", 0.0)), float(c.get("correction_s", 0.0)) - GameState.sound_delay_ms / 1000.0)
+
+
+## A TV or wireless speakers play late by the SAME amount every time, and a player who answers what they hear lands late by that amount.
+## A press at random is late by anything: twelve in a row this close together, this far behind, is not chance.
+const LATE_PRESSES := 12
+const LATE_SPREAD_MS := 45.0
+const LATE_FROM_MS := 70.0
+const LATE_STEP_MS := 50
+static var _offsets: Array[float] = []
+## What Settings > Sound Delay should be set to, 0 when there is nothing to say. The tip reads it.
+static var suggested_delay_ms: int = 0
+
+
+## Real ms from the nearest beat to a press now, late is positive; INF with no beat to miss.
+static func press_offset_ms() -> float:
+	if not is_enabled(false):
+		return INF
+	var c := clock()
+	var row: Variant = tracks().get(str(c.get("stem", "")), null)
+	if not (row is Dictionary) or float((row as Dictionary).get("bpm", 0.0)) <= 0.0 or float(c.get("position_s", -1.0)) < 0.0:
+		return INF
+	var pitch := maxf(float(c.get("pitch_scale", 1.0)), 0.01)
+	var heard := float(c["position_s"]) + (float(c.get("correction_s", 0.0)) - GameState.sound_delay_ms / 1000.0) * pitch
+	var b := _beats_at(row, heard * 1000.0)
+	return (b.x - roundf(b.x)) * 60000.0 / (b.y * pitch) if b.y > 0.0 else INF
+
+
+## Counts one press by hand. True when the last twelve say the speakers are late; suggested_delay_ms then holds the setting to try.
+static func speakers_seem_late(offset_ms: float) -> bool:
+	if not is_finite(offset_ms):
+		return false
+	_offsets.append(offset_ms)
+	if _offsets.size() > LATE_PRESSES:
+		_offsets.pop_front()
+	if _offsets.size() < LATE_PRESSES:
+		return false
+	var mean := 0.0
+	for o in _offsets:
+		mean += o / LATE_PRESSES
+	var spread := 0.0
+	for o in _offsets:
+		spread += (o - mean) * (o - mean) / LATE_PRESSES
+	if mean < LATE_FROM_MS or sqrt(spread) > LATE_SPREAD_MS:
+		return false
+	suggested_delay_ms = GameState.sound_delay_ms + int(roundf(mean / LATE_STEP_MS)) * LATE_STEP_MS
+	_offsets.clear()
+	return suggested_delay_ms <= 250
 
 
 ## The audible bed as the player hears it now, {stem, position_s, pitch_scale} with the latency taken off, or {} when there is nothing to hear.
