@@ -26,11 +26,8 @@ var _ticks: int = 0
 ## `bed` with its lifted copy beside it, silent, or `bed` itself when the song has no solos or no copy.
 ## `kept` holds each song's pair for the session: one freed while its playback still fades out could be freed under the mix thread (.542).
 static func wrap(bed: AudioStream, stem: String, kept: Dictionary) -> AudioStream:
-	var row: Variant = MusicRhythm.tracks().get(stem, {})
-	if not (row is Dictionary) or (row as Dictionary).get("solos", []).is_empty() or not (bed is AudioStreamOggVorbis):
-		return bed
-	var path := DIR + str((row as Dictionary).get("solo_file", stem)) + ".ogg"
-	if not ResourceLoader.exists(path):
+	var path := lifted_file(stem)
+	if path == "" or not (bed is AudioStreamOggVorbis):
 		return bed
 	var ready: AudioStreamSynchronized = kept.get(path, null)
 	if ready != null and ready.get_sync_stream(BED) == bed:
@@ -42,6 +39,15 @@ static func wrap(bed: AudioStream, stem: String, kept: Dictionary) -> AudioStrea
 	if out is AudioStreamSynchronized:
 		kept[path] = out
 	return out
+
+
+## The lifted copy the song `stem` plays beside, or "" when it has no solos or no copy.
+static func lifted_file(stem: String) -> String:
+	var row: Variant = MusicRhythm.tracks().get(stem, {})
+	if not (row is Dictionary) or (row as Dictionary).get("solos", []).is_empty():
+		return ""
+	var path := DIR + str((row as Dictionary).get("solo_file", stem)) + ".ogg"
+	return path if ResourceLoader.exists(path) else ""
 
 
 ## Unequal lengths would part at the first loop, so they are never paired.
