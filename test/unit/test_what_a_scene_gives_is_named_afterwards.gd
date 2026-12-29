@@ -71,6 +71,20 @@ func test_a_skipped_reveal_is_named_too() -> void:
 	assert_string_contains(_toasted(), "Received: The Untested Shield")
 
 
+func test_skipping_a_reveal_names_the_item_as_it_appears_in_the_bag() -> void:
+	var step := {"item": "arbiter_grade_fragment", "name": "Arbiter's Final Paper", "quantity": 2}
+	_d._commit_skipped_grant(step)
+	_d._say_what_was_given()
+	assert_string_contains(_toasted(), "Received: Grade Fragment x2")
+
+
+func test_a_grant_reached_during_skip_uses_the_bag_name_too() -> void:
+	_d._skipping = true
+	await _d._step_grant_item({"item": "arbiter_grade_fragment", "name": "Arbiter's Final Paper"})
+	_d._say_what_was_given()
+	assert_string_contains(_toasted(), "Received: Grade Fragment")
+
+
 func test_a_scene_never_played_at_all_says_it_as_well() -> void:
 	_d.commit_unplayed_side_effects("world1_bram_shield")
 	assert_string_contains(_toasted(), "Received: The Untested Shield")
