@@ -555,6 +555,8 @@ func _ready() -> void:
 		damage_dealt.connect(_douse_ember_brands)
 	if not damage_dealt.is_connected(_speak_to_the_hit):
 		damage_dealt.connect(_speak_to_the_hit)
+	if not healing_done.is_connected(_rearm_the_dip):
+		healing_done.connect(_rearm_the_dip)
 
 
 func set_terrain(terrain: String) -> void:
@@ -3358,6 +3360,7 @@ func _poll_guard_cues() -> void:
 
 ## A foe with a changing weakness answers the cast that just hit it, when the answer differs from its last; the Lockward grants a hit through the opening once per opening.
 func _speak_to_the_hit(target: Combatant, amount: int, _is_crit: bool, element: String, _elemental_mod: float) -> void:
+	_speak_to_the_dip(target, amount)
 	if amount <= 0 or target == null or not is_instance_valid(target) or not (target in enemy_party) or not target.has_meta("monster_type") or not EncounterSystem:
 		return
 	var row: Dictionary = EncounterSystem.monster_database.get(str(target.get_meta("monster_type", "")), {})
@@ -3369,6 +3372,27 @@ func _speak_to_the_hit(target: Combatant, amount: int, _is_crit: bool, element: 
 	elif str(target.get_meta("_cue_guard", "")) == "down" and not bool(target.get_meta("_cue_flank", false)):
 		target.set_meta("_cue_flank", true)
 		_speak_cue(target, "flank_struck")
+
+
+## A hero falls under DIP_AT of max HP: a foe that keeps a "health_dips" line says it, once until that hero is healed past DIP_REARM.
+const DIP_AT := 0.6
+const DIP_REARM := 0.8
+func _speak_to_the_dip(target: Combatant, amount: int) -> void:
+	if amount <= 0 or target == null or not is_instance_valid(target) or not (target in player_party) or not target.is_alive or target.max_hp <= 0:
+		return
+	var share := float(target.current_hp) / target.max_hp
+	if share >= DIP_AT or bool(target.get_meta("_cue_dipped", false)):
+		return
+	for foe in enemy_party:
+		if _speak_cue(foe, "health_dips"):
+			target.set_meta("_cue_dipped", true)
+			return
+
+
+## A healed hero can dip again.
+func _rearm_the_dip(target: Combatant, _amount: int = 0) -> void:
+	if target != null and is_instance_valid(target) and target.max_hp > 0 and float(target.current_hp) / target.max_hp >= DIP_REARM:
+		target.set_meta("_cue_dipped", false)
 
 
 ## A foe that wants no steel says so when a hero's blow lands on it, at most once a round.

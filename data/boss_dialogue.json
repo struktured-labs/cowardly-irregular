@@ -1705,6 +1705,18 @@
         ]
       },
       {
+        "id": "health_dips",
+        "cue": "health_dips",
+        "name": "Health Dips",
+        "conditions": {
+          "min_phase": 1,
+          "weight": 1.0
+        },
+        "taunt_lines": [
+          "The Grinding Wound: 'Your health dips. A good Cleric sees that coming and prays FIRST.'"
+        ]
+      },
+      {
         "id": "erode",
         "name": "Erode",
         "conditions": {
@@ -1712,7 +1724,6 @@
           "weight": 1.0
         },
         "taunt_lines": [
-          "The Grinding Wound: 'Your health dips. A good Cleric sees that coming and prays FIRST.'",
           "The Grinding Wound: 'Strike me all you like. The clock does not care. Survive it.'"
         ]
       }
