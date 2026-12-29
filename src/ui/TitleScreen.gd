@@ -39,6 +39,7 @@ const MENU_BG_PATH := "res://assets/sprites/ui/title_screen_menu.png"
 ## with exactly this band taken from title_key_art.png.
 const PAINTED_PRESS_START := Rect2(377, 465, 209, 23)
 const PRESS_COLOR := Color(0.96, 0.96, 0.72)
+const PRESS_CAP_SHARE := 0.75
 const MENU_SELECTED := Color(1.0, 0.95, 0.5)
 const MENU_DISABLED := Color(0.4, 0.4, 0.5)
 const CURSOR_COLOR := Color(1.0, 0.9, 0.3)
@@ -130,7 +131,10 @@ func _build_ui() -> void:
 		_press_start.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_press_start.mouse_filter = MOUSE_FILTER_IGNORE
 		var r := painted_press_start_on_screen()
-		_press_start.add_theme_font_size_override("font_size", maxi(12, int(round(r.size.y))))
+		## As tall as the painted words, read from across a room: the pixel face's capitals fill about three quarters of its
+		## size, so the size is the band's height over that share (2026-12-29, cowir-controller: at the band's own height it
+		## drew a third of the painted words' size).
+		_press_start.add_theme_font_size_override("font_size", maxi(12, int(round(r.size.y / PRESS_CAP_SHARE))))
 		add_child(_press_start)
 		## Centred on the band by the label's own height: a font this size is a little taller than the painted words.
 		var h: float = _press_start.get_combined_minimum_size().y

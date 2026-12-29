@@ -89,6 +89,8 @@ func test_a_tv_remote_is_told_to_press_ok_where_start_was_painted() -> void:
 	var spot: Rect2 = t.painted_press_start_on_screen()
 	assert_almost_eq(t._press_start.get_rect().get_center().x, spot.get_center().x, 1.0, "where the painted words stood")
 	assert_almost_eq(t._press_start.get_rect().get_center().y, spot.get_center().y, 1.0, "where the painted words stood")
+	## As big as the painted words, for a TV across a room: at the band's own height it drew a third of their size.
+	assert_gte(t._press_start.get_theme_font_size("font_size"), int(spot.size.y / 0.8), "PRESS OK is drawn about as tall as the painted words")
 
 
 func test_the_painted_words_are_found_on_any_screen_shape() -> void:
