@@ -155,11 +155,11 @@ func test_no_grid_text_spills_sideways_at_any_preset() -> void:
 	assert_eq(bad, [], "grid text must stay inside its box: %s" % [bad])
 
 
-## The cell's inner width, read off the script (CELL_WIDTH - 12, the cell labels' authored inset), not off any label.
+## The cell's inner width, read off the script (CELL_WIDTH - CELL_INSET, the cell labels' authored inset), not off any label.
 func _cell_inner() -> float:
 	var w: int = int((load(GE) as GDScript).get_script_constant_map().get("CELL_WIDTH", -1))
 	assert_gt(w, 0, "FLOOR: CELL_WIDTH must resolve")
-	return float(w - 12)
+	return float(w) - float((load(GE) as GDScript).get_script_constant_map()["CELL_INSET"])
 
 
 ## The BUILT label keeps the cell's width. A Label sized while not yet wrapping clamps to its whole line (201 px in a 108 px

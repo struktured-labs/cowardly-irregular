@@ -132,8 +132,9 @@ func _setup_label() -> void:
 	_label = Label.new()
 	_label.text = display_name
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_label.position = FLAT_OFFSET
-	_label.add_theme_font_size_override("font_size", FLAT_FONT)
+	_label.position = FLAT_OFFSET - Vector2(0, Mode7Prompt.grow_flat(_label, FLAT_FONT))
+	if not GameState.text_size_scale_changed.is_connected(_on_name_text_size_changed):
+		GameState.text_size_scale_changed.connect(_on_name_text_size_changed)
 	_label.add_theme_color_override("font_color", Color(0.95, 0.9, 0.7))
 	_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.8))
 	_label.add_theme_constant_override("shadow_offset_x", 1)
@@ -165,7 +166,7 @@ func _process(_delta: float) -> void:
 			Mode7Prompt.place(_label, get_viewport_rect().size, Mode7Prompt.ROW_ACTION)
 		Mode7Prompt.share_action_row(self, _label, true)
 	elif _prompt_layer != null:
-		Mode7Prompt.drop(self, _prompt_layer, _label, FLAT_OFFSET, FLAT_FONT)
+		Mode7Prompt.drop(self, _prompt_layer, _label, FLAT_OFFSET, TextScale.scaled(FLAT_FONT))
 		Mode7Prompt.share_action_row(self, _label, false)
 		## `drop` restores the raw offset and zeroes the width, so the centring has to be redone or
 		## it only ever holds until the player's first trip through a Mode 7 map.
@@ -373,7 +374,13 @@ func _layout_name_label() -> void:
 	if w <= 0.0:
 		return
 	_label.size = Vector2(w, 0.0)
-	_label.position = Vector2(-w * 0.5, FLAT_OFFSET.y)
+	_label.position = Vector2(-w * 0.5, FLAT_OFFSET.y - Mode7Prompt.grown_by(_label, FLAT_FONT))
+
+
+func _on_name_text_size_changed(_scale: float) -> void:
+	if _label != null and _prompt_layer == null:
+		Mode7Prompt.grow_flat(_label, FLAT_FONT)
+		_layout_name_label()
 
 
 ## What it says now: the last "after" whose story flag is set, else the text it opened the game with. Read when pressed.

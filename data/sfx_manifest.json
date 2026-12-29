@@ -43875,6 +43875,21 @@
       "whisper_score": 1.0,
       "gain_db": 0.2
     },
+    "boss_line_voltharion_52": {
+      "description": "Voltharion voiced dialogue (world1_voltharion_intro)",
+      "file": "assets/audio/sfx/boss_line_voltharion_52.ogg",
+      "speaker": "Voltharion",
+      "line": "When I pull the storm in, DUCK! NEXT HIT'S THE BIG ONE! That was your warning! It was VERY FAST!",
+      "spoken": "When I pull the storm in, DUCK! NEXT HIT'S THE BIG ONE! That was your warning! It was VERY FAST!",
+      "source_sha": "2261096a299fe689",
+      "voice": "Chatterbox clone of VCTK p243 (London), reference +2 st formants shifted, voice_refs/voltharion.wav (CC BY 4.0)",
+      "voice_gender": "male",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.95 cfg 0.3",
+      "seed": 21,
+      "whisper_heard": "When I pull the storm in duck next hits the big one. That was your warning. It was very fast",
+      "gain_db": 1.5,
+      "whisper_score": 0.994
+    },
     "boss_line_umbraxis_53": {
       "description": "Umbraxis voiced line (boss_dialogue.umbraxis.automation_lines)",
       "file": "assets/audio/sfx/boss_line_umbraxis_53.ogg",
@@ -43979,6 +43994,21 @@
       "whisper_heard": "If none of this is real, why does losing it frighten me so?",
       "whisper_score": 1.0,
       "gain_db": 0.7
+    },
+    "boss_line_umbraxis_60": {
+      "description": "Umbraxis voiced dialogue (world1_umbraxis_intro)",
+      "file": "assets/audio/sfx/boss_line_umbraxis_60.ogg",
+      "speaker": "Umbraxis",
+      "line": "When the light bends, guard yourselves. It takes me one turn. Someone wrote me that way. I like to think it was kindness.",
+      "spoken": "When the light bends, guard yourselves. It takes me one turn. Someone wrote me that way. I like to think it was kindness.",
+      "source_sha": "dec48965f56a3a20",
+      "voice": "Chatterbox clone of VCTK p232 (Southern England), reference -4 st formants shifted, voice_refs/umbraxis.wav (CC BY 4.0)",
+      "voice_gender": "male",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.4 cfg 0.5",
+      "seed": 42,
+      "whisper_heard": "When the light bends guard yourselves it takes me one turn someone wrote me that way I like to think it was kindness",
+      "gain_db": 3.2,
+      "whisper_score": 1.0
     },
     "boss_line_skeleton_knight_18": {
       "description": "Skeleton Knight voiced line (boss_dialogue.fighter_skeleton_knight.phase_transition_lines)",

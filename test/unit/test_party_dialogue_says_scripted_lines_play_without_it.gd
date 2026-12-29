@@ -32,7 +32,7 @@ func test_off_still_plays_the_scripted_line() -> void:
 
 func test_the_row_shows_the_const() -> void:
 	var src: String = FileAccess.get_file_as_string(SETTINGS)
-	var row_at: int = src.find("\"LLM Party Dialogue (experimental)\"")
+	var row_at: int = src.find("\"AI Party Dialogue (experimental)\"")
 	assert_gt(row_at, -1, "CONTROL: the Party Dialogue row must be found")
 	assert_true(src.substr(row_at, 200).contains("PARTY_DIALOGUE_DESCRIPTION"),
 		"the row must show the const this file judges, not a second copy of the text")

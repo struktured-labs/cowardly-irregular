@@ -30,7 +30,7 @@ func test_the_composers_no_llm_notice_keeps_the_panel_on_screen() -> void:
 	o.open("autobattle", "fighter", [])
 	await _settle()
 	var label: Label = o.get_node("Panel/VBox/StatusLabel")
-	assert_string_contains(label.text, "No LLM backend reachable", "CONTROL: with no LLM the composer must show its notice, or this measures nothing")
+	assert_string_contains(label.text, "No AI server reachable", "CONTROL: with no LLM the composer must show its notice, or this measures nothing")
 	var screen_w: float = get_viewport().get_visible_rect().size.x
 	assert_gt(screen_w, 600.0, "CONTROL: the test viewport has a real width (%.0f)" % screen_w)
 	var panel_right: float = (o.get_node("Panel") as Control).get_global_rect().end.x

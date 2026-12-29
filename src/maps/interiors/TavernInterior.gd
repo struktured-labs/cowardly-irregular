@@ -2097,6 +2097,47 @@ func _create_light_texture(size: int = 256) -> ImageTexture:
 # NPCs
 # ---------------------------------------------------------------------------
 
+## What the regulars say once the Rat King has fallen; Osric and Henryk change again when the Chancellor does.
+const _SINCE_THE_KING := {
+	"Osric": [
+		"Osric: On the house. Don't argue, I've already poured it.",
+		"Osric: The cave's gone quiet. You can hear the sign creak out front. I'd forgotten it creaks.",
+		"Osric: *polishes glass* Some say the monsters learned something from you. I'd like to know what.",
+		"Osric: It pushed back, and you pushed harder. I'll have to get a new speech.",
+	],
+	"Old Mack": [
+		"Old Mack: *sober, or near it* You're the ones. You did the King.",
+		"Old Mack: Took you an afternoon, I suppose.",
+		"Old Mack: ...No? Longer? *brightens* How MUCH longer?",
+		"Old Mack: Sit down. Tell me every floor. Slowly. Start with the rats.",
+	],
+	"Aria": [
+		"Aria: *stops mid-turn* You came back. People don't, always.",
+		"Aria: Did you see anyone down there? A man correcting the walls?",
+		"Aria: No. No, I know. It's a habit, asking.",
+		"Aria: *graceful curtsy* I promised you a dance. Stand there. This one is for coming back.",
+	],
+	"Sir Reginald": [
+		"Sir Reginald: You BEAT him? The King? The one with the... *hiccup* ...the speech?",
+		"Sir Reginald: Did he get to the end of it? I never let him finish mine. I was running.",
+		"Sir Reginald: Three months I gave that cave. I'd have given it four.",
+		"Sir Reginald: *raises mug* To the next fellow who reaches floor 3. He'll find it tidy.",
+	],
+	"Melody": [
+		"Melody: *strumming lute* I have the new one half written. You're in it.",
+		"Melody: 'They Went Down and Did Not Automate It.' ...Did you automate it?",
+		"Melody: Don't tell me. It scans either way.",
+		"Melody: I only need a rhyme for 'Rat King'. *strums* 'That thing.' ...No. Forget you heard that.",
+	],
+	"Guard Henryk": [
+		"Guard Henryk: Off duty. Also: well done. That's from me, not the captain.",
+		"Guard Henryk: Six years I guarded this village from that cave. It never once attacked. Now it can't.",
+		"Guard Henryk: People keep asking me if it's safe. Today I said yes. I've never said yes before.",
+		"Guard Henryk: *drinks* It felt strange. I may do it again.",
+	],
+}
+
+
 func _setup_npcs() -> void:
 	npcs = Node2D.new()
 	npcs.name = "NPCs"
@@ -2118,17 +2159,20 @@ func _setup_npcs() -> void:
 		"Guard Henryk: So who signs my orders now? *drinks* Nobody. Which means I'm finally doing exactly what I was told."
 	]
 
+	var _king_fell: bool = _gs != null and _gs.is_story_flag_set("rat_king_defeated")
+	var now := func(who: String, before: Array) -> Array: return (_SINCE_THE_KING[who] as Array).duplicate() if _king_fell else before
+
 	# --- Bar zone ---
-	_create_npc("Osric", "bartender", Vector2(1.5, 3.5), _osric_after_chancellor if _chancellor_gone else [
+	_create_npc("Osric", "bartender", Vector2(1.5, 3.5), _osric_after_chancellor if _chancellor_gone else now.call("Osric", [
 		"Osric: Welcome to The Dancing Lantern!",
 		"Osric: What'll it be? Mead? Ale? Liquid courage?",
 		"Osric: *polishes glass* The cave's been... hungry lately.",
 		"Osric: Some say the monsters are learning. Adapting.",
 		"Osric: If you're smart, you'll automate. The cave respects efficiency.",
 		"Osric: But push too hard... and it pushes back. *chuckles darkly*"
-	])
+	]))
 
-	_create_npc("Old Mack", "villager", Vector2(5.5, 4.5), [
+	_create_npc("Old Mack", "villager", Vector2(5.5, 4.5), now.call("Old Mack", [
 		"Old Mack: *slurring* Hic... another one bites the cave...",
 		"Old Mack: You know what's funny? I was an adventurer once.",
 		"Old Mack: Spent WEEKS grinding those rats. Weeks!",
@@ -2136,11 +2180,11 @@ func _setup_npcs() -> void:
 		"Old Mack: ...clears the place in an afternoon. AN AFTERNOON!",
 		"Old Mack: *finishes drink* Progress, they call it. I call it cheating.",
 		"Old Mack: But what do I know? I'm just a 'tutorial NPC' now."
-	])
+	]))
 
 	# --- Stage ---
 	## The one dancer (struktured 2026-11-20): Aria performs on the stage's front row, where the floor in front can still talk to her.
-	_create_npc("Aria", "dancer", ARIA_STAGE_CELL, [
+	_create_npc("Aria", "dancer", ARIA_STAGE_CELL, now.call("Aria", [
 		"Aria: *graceful curtsy* Welcome, hero~",
 		"Aria: I dance to lift spirits... and to forget.",
 		"Aria: My brother went into the cave. He was a 'Scriptweaver.'",
@@ -2148,19 +2192,19 @@ func _setup_npcs() -> void:
 		"Aria: *twirls* But rules have a way of rewriting you.",
 		"Aria: Be careful what you automate. Some things fight back.",
 		"Aria: *wink* Come back alive, okay? I'll save you a dance~"
-	])
+	]))
 
 	# --- Main dining hall ---
-	_create_npc("Sir Reginald", "knight", Vector2(6.5, 6.5), [
+	_create_npc("Sir Reginald", "knight", Vector2(6.5, 6.5), now.call("Sir Reginald", [
 		"Sir Reginald: *hiccup* Brave Sir Reginald, they called me!",
 		"Sir Reginald: I once MANUALLY fought every battle. Every. One.",
 		"Sir Reginald: No scripts! No automation! Pure skill!",
 		"Sir Reginald: Took me three months to reach floor 3.",
-		"Sir Reginald: Then the Rat King... *shudders*",
+		"Sir Reginald: Then I ran out of floors, and met the Rat King... *shudders*",
 		"Sir Reginald: He said something before attacking...",
 		"Sir Reginald: 'Your persistence is admirable. But I've EVOLVED.'",
 		"Sir Reginald: *stares into mug* The cave learns, friend. It learns."
-	])
+	]))
 
 	_create_npc("Martha", "villager", Vector2(16.5, 6.5), [
 		"Martha: Did you hear about the Time Mage?",
@@ -2174,7 +2218,7 @@ func _setup_npcs() -> void:
 	], "young_woman")
 
 	# Traveling minstrel with lute at table
-	_create_npc("Melody", "bard", Vector2(10.5, 13.5), [
+	_create_npc("Melody", "bard", Vector2(10.5, 13.5), now.call("Melody", [
 		"Melody: *strumming lute* Care for a song, traveler?",
 		"Melody: I compose ballads of brave autobattlers~",
 		"Melody: 'The Hero Who Slept Through Victory'...",
@@ -2183,7 +2227,7 @@ func _setup_npcs() -> void:
 		"Melody: That last one goes forever. Literally.",
 		"Melody: *laughs* He summoned himself summoning himself!",
 		"Melody: They say he's still casting somewhere in memory."
-	])
+	]))
 
 	# Drunk patron slumped at table
 	_create_npc("Barfton", "villager", Vector2(16.5, 12.5), [
@@ -2210,7 +2254,7 @@ func _setup_npcs() -> void:
 	], "young_man")
 
 	# Off-duty guard nursing a drink
-	_create_npc("Guard Henryk", "knight", Vector2(12.5, 6.5), _henryk_after_chancellor if _chancellor_gone else [
+	_create_npc("Guard Henryk", "knight", Vector2(12.5, 6.5), _henryk_after_chancellor if _chancellor_gone else now.call("Guard Henryk", [
 		"Guard Henryk: Off duty. Don't look at me.",
 		"Guard Henryk: ...fine. You want to know why I drink?",
 		"Guard Henryk: I've guarded this village for six YEARS.",
@@ -2218,7 +2262,7 @@ func _setup_npcs() -> void:
 		"Guard Henryk: The monsters in the cave? Never actually attack the village.",
 		"Guard Henryk: It's all very... scripted.",
 		"Guard Henryk: *sighs* Don't tell the captain I said that."
-	])
+	]))
 
 	# Mysterious patron
 	_create_npc("???", "mysterious", Vector2(24.5, 12.5), [

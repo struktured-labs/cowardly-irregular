@@ -3154,8 +3154,7 @@ func _process_ai_selection(combatant: Combatant) -> void:
 	## Enemies only. A player character routed here (trusted / spotlight-locked) used to take
 	## this branch too, and it hardcodes basic attacks — a Cleric spent 3 AP on ~41-damage
 	## swings instead of casting. PCs fall through to the ability-aware decision below.
-	var should_advance = not is_player_controlled and randf() < 0.15 and combatant.current_ap >= 0 \
-			and not BossCadence.is_charging(combatant.get_meta("_cadence", {}))
+	var should_advance = not is_player_controlled and _takes_random_advance(combatant, randf())
 
 	if should_advance and combatant.current_ap >= 1:
 		# Queue multiple attacks as advance (each action costs 1 AP)
@@ -3197,6 +3196,11 @@ func _process_ai_selection(combatant: Combatant) -> void:
 	var action = _make_ai_decision(combatant, alive_allies, alive_enemies)
 	_queue_action(action)
 	_end_selection_turn()
+
+
+## A foe's 15% Advance. A boss on a clock keeps its clock: the Advance and its AP debt broke the Knight's two turns, wind-up, blow.
+func _takes_random_advance(combatant: Combatant, roll: float) -> bool:
+	return roll < 0.15 and combatant.current_ap >= 0 and _cadence_config(combatant).is_empty()
 
 
 ## The `cadence` row of this combatant's monster, normalised; {} for anyone without one.
@@ -3314,8 +3318,8 @@ func _say_oath(foe: Combatant, kind: String) -> void:
 ## The announced blow has landed: the boss points at the opening it leaves, unless its guard is already up.
 func _speak_the_opening(boss: Combatant, action: Dictionary) -> void:
 	var cfg := _cadence_config(boss)
-	if cfg.is_empty() or str(action.get("ability_id", "")) != str(cfg["signature"]) or not is_battle_active():
-		return
+	if cfg.is_empty() or str(action.get("type", "")) != "ability" or str(action.get("ability_id", "")) != str(cfg["signature"]) or not is_battle_active():
+		return  # the charge turn names the same ability: the opening comes after the blow, not during the wind-up
 	if not boss.is_alive or boss.active_buffs.any(func(b): return str(b.get("stat", "")) == "defense" and float(b.get("modifier", 1.0)) > 1.0):
 		return
 	_speak_cue(boss, "after_release")
@@ -8335,6 +8339,7 @@ func _apply_music_aggression_damage(attacker: Combatant, damage: int) -> int:
 ## ---- Beat-timed crits (MusicRhythm.gd): sampled when the player CONFIRMS, spent by that round's physical hits ----
 
 signal beat_hit(combatant: Combatant, kind: String)
+signal speakers_seem_late()
 var _beat_bonus: Dictionary = {}  # instance_id -> {round, bonus}
 
 
@@ -8351,6 +8356,9 @@ func _stamp_beat(combatant: Combatant, eligible: bool) -> void:
 	_beat_bonus.erase(combatant.get_instance_id())
 	if not eligible or not (combatant in player_party):
 		return
+	if MusicRhythm.speakers_seem_late(MusicRhythm.press_offset_ms()):
+		print("[MUSIC-RHYTHM] presses land late by the same amount: Sound Delay %d ms would fit" % MusicRhythm.suggested_delay_ms)
+		speakers_seem_late.emit()
 	var j: Dictionary = MusicRhythm.judge_now(false)
 	if str(j.get("kind", "")) == "":
 		return
@@ -8381,13 +8389,12 @@ func _party_has_bard() -> bool:
 func _music_mechanics_round_start() -> void:
 	if not MusicMechanics.is_enabled(is_autobattle_enabled):
 		return
-	var before: float = MusicMechanics.intensity(is_autobattle_enabled)
+	var before: String = MusicMechanics.sway_line(is_autobattle_enabled)
 	if MusicMechanics.latch_round():
 		var i: float = MusicMechanics.intensity(is_autobattle_enabled)
-		var crit_pts: int = int(round(MusicMechanics.crit_shift(is_autobattle_enabled) * 100.0))
-		var what: String = "foes press the attack" if i > 0.0 else ("foes hang back" if i < 0.0 else "no sway")
-		if i != 0.0 or before != 0.0:  # "neutral - no sway, crit +0%" took one of the log strip's two lines to say nothing
-			battle_log_message.emit("[color=#d7b8ff]Music: %s - %s, crit %+d%%.[/color]" % [MusicMechanics.mood_label(i), what, crit_pts])
+		var sway: String = MusicMechanics.sway_line(is_autobattle_enabled)
+		if sway != "" or before != "":  # a song that never swayed the fight took one of the log strip's two lines to say nothing
+			battle_log_message.emit("[color=#d7b8ff]Music: %s.[/color]" % (sway if sway != "" else "neutral - no sway, crit +0%"))
 		print("[MUSIC-MECH] round %d mood stem=%s intensity=%.2f instrument=%s crit_shift=%.3f" % [current_round, MusicMechanics.latched_stem(), i, MusicMechanics.latched_instrument(), MusicMechanics.crit_shift(is_autobattle_enabled)])
 	var muse: Dictionary = MusicMechanics.roll_cameo(current_round, _party_has_bard(), randf(), is_autobattle_enabled)
 	if not muse.is_empty():

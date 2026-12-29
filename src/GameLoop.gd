@@ -2297,9 +2297,25 @@ func _on_quit_to_title() -> void:
 
 
 ## After the END OF THE ALPHA card: go to the title instead of resuming the cave.
-## Does not reset_game_state and does not write or delete saves — the last save stays as the player left it.
+## Does not reset_game_state or touch a slot the player saved in. It writes the auto-save, on the World 2 sidewalk: the arrival's own auto-save is refused while its scene plays, so Continue used to lead back before the portal and through the ending again.
 func _return_to_title_after_demo_end() -> void:
-	print("[GAME] Demo end card finished — returning to title (save intact)")
+	print("[GAME] Demo end card finished — returning to title (auto-saved where the party stands)")
+	current_state = LoopState.EXPLORATION  # the scene is over; mid-cutscene the save is refused
+	InputLockManager.push_lock("demo_end")  # a browser takes a moment to store it; _show_the_title_after_the_demo's pop_all releases it
+	var left := [false]
+	var leave := func(_said = null) -> void:
+		if not left[0]:
+			left[0] = true
+			_show_the_title_after_the_demo()
+	_sync_party_to_game_state()  # its gate reads GameState.player_party, which a new game that never opened the menu has not filled yet
+	if SaveSystem == null or not SaveSystem.auto_save():
+		leave.call()
+		return
+	SaveSystem.save_failed.connect(leave, CONNECT_ONE_SHOT)  # refused or no answer: the title still comes
+	SaveSystem.after_saved(SaveSystem.AUTO_SAVE_SLOT, leave)
+
+
+func _show_the_title_after_the_demo() -> void:
 	_story_chain_depth = 0
 	_cutscene_cooldown = false
 	# Do not flush the deferred Spotlight Unlocked tip into the cave we are leaving.
@@ -2573,6 +2589,12 @@ func _demo_mode() -> bool:
 	if GameState and "game_constants" in GameState:
 		return bool(GameState.game_constants.get("demo_mode", false))
 	return false
+
+
+## A demo player back on the World 2 street may return to World 1; any other way on is the end card again.
+func _demo_stops_before(target_map: String) -> bool:
+	return _demo_mode() and _get_world_for_map(_current_map_id) == 2 and _get_world_for_map(target_map) != 1 \
+			and bool(GameState.game_constants.get("cutscene_flag_demo_end_world2_complete", false))
 
 
 ## In World 1, with a beaten Masterite whose fragment has not been found: that player went back to finish, and the demo lets them.
@@ -3874,6 +3896,7 @@ func _create_party_from_customizations(customizations: Array) -> void:
 	# feedback. _create_party() (the default-party path) already calls
 	# this; the character-creation path was the only one missing it.
 	_wire_party_level_up_listeners()
+	_sync_party_to_game_state()  # same as _create_party: the saves' gate and the shops read the copy, not the live party
 
 
 ## The path lived as five separate string literals across GameLoop and TitleScreen; a staged write
@@ -4277,6 +4300,7 @@ func _create_party() -> void:
 	# tick 55: wire the level-up listener so the rebalance daemon sees
 	# the passive progression signal in addition to wipes / boss defeats.
 	_wire_party_level_up_listeners()
+	_sync_party_to_game_state()  # every save's gate reads GameState.player_party; a new game that never opened the menu was refused as having no party
 
 
 ## tick 55: connect each Combatant's leveled_up signal to the daemon
@@ -6793,6 +6817,9 @@ func _on_area_transition(target_map: String, spawn_point: String) -> void:
 		push_warning("[GAMELOOP] Area transition to '%s' suppressed — battle transition already in flight" % target_map)
 		return
 	if _transition_in_progress:
+		return
+	if _demo_stops_before(target_map):
+		_play_story_cutscene("demo_end")
 		return
 	_transition_in_progress = true
 	_arm_transition_watchdog()
