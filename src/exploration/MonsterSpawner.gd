@@ -24,6 +24,8 @@ const GROUP_EXTRA_MAX: int = 2
 const CHAIN_CAPACITY: int = 3
 ## A chain never runs longer than this many back-to-back battles; groups past it stay on the field. 4 wiped autobattle 0/20 even in W1 (cowir-autogrind BAL_CHAIN, 2026-11-01).
 const CHAIN_MAX_BATTLES: int = 2
+## A new party's first wins are against one roamer at a time (#1252): on autobattle it beats one wolf 26 times in 27, three about 2 in 3.
+const FIRST_FIGHTS_ALONE: int = 3
 
 
 ## Per-instance map dimensions (in tiles). Default to the W1 OverworldScene
@@ -62,8 +64,9 @@ func set_map_size(w: int, h: int) -> void:
 ## covered by coincidence with a W1 rect that no longer contains Brasston.
 ## A single global list means one world's rect is also "safe" in the others.
 const SAFE_ZONE_RECTS: Array = [
-	# W1 Harmonia — PNG landmark V at (8, 50); two tiles wider to the east, where a New Game starts
-	[4, 46, 12, 8],
+	# W1 Harmonia — PNG landmark V at (8, 50); two tiles wider to the east, where a New Game starts, and two taller
+	# to the south, where the first chest stands
+	[4, 46, 12, 10],
 	# W2 Maple Heights — (43, 9) * MAP_SCALE 3
 	[125, 23, 10, 8],
 	# W3 Brasston — (11, 26) * MAP_SCALE 3
@@ -404,7 +407,8 @@ var _chain_frame: int = -1
 
 
 func _on_monster_touched(monster_id: String, monster_types: Array, is_elite: bool = false, toucher: Node = null) -> void:
-	_chain_joiners = chain_joiners_for(toucher, _monsters) if not (is_elite or is_field_elite(monster_id)) else []
+	var alone: bool = is_elite or is_field_elite(monster_id) or first_fight(GameState)
+	_chain_joiners = chain_joiners_for(toucher, _monsters) if not alone else []
 	_chain_frame = Engine.get_physics_frames()
 	monster_touched.emit(monster_id, monster_types, is_elite)
 
@@ -470,6 +474,11 @@ static func group_for_touch(monster_id: String, is_elite: bool) -> Array:
 	for _i in range(randi_range(0, GROUP_EXTRA_MAX)):
 		enemies.append(monster_id)
 	return enemies
+
+
+## True until the party has won FIRST_FIGHTS_ALONE battles. A duel counts as one, as it does everywhere else.
+static func first_fight(gs: Object) -> bool:
+	return gs != null and "battles_won" in gs and int(gs.battles_won) < FIRST_FIGHTS_ALONE
 
 
 ## BestiarySystem is a class_name with STATIC functions, not an autoload: a node lookup here returned null every time,
