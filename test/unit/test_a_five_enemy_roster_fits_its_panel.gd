@@ -53,20 +53,27 @@ func _open() -> void:
 		await get_tree().process_frame
 
 
+## The worst ids, ranked ONCE: each call used to parse monsters.json and keep a Combatant per monster (~300 per Text Size).
+var _worst_ids: Array[String] = []
+
+
 ## The five monsters whose revealed intel is longest, as the panel itself writes it.
 func _worst_roster() -> Array[Combatant]:
-	var ui = _scene._ui_manager
-	var raw = JSON.parse_string(FileAccess.get_file_as_string("res://data/monsters.json"))
-	var table: Dictionary = raw.get("monsters", raw) if raw is Dictionary else {}
-	var scored: Array = []
-	for id in table:
-		if table[id] is Dictionary:
-			var c := _enemy(str(id))
-			scored.append([ui._enemy_intel_hint(c).length() + c.combatant_name.length(), c])
-	scored.sort_custom(func(a, b): return a[0] > b[0])
+	if _worst_ids.is_empty():
+		var ui = _scene._ui_manager
+		var raw = JSON.parse_string(FileAccess.get_file_as_string("res://data/monsters.json"))
+		var table: Dictionary = raw.get("monsters", raw) if raw is Dictionary else {}
+		var scored: Array = []
+		for id in table:
+			if table[id] is Dictionary:
+				var c := _enemy(str(id))
+				scored.append([ui._enemy_intel_hint(c).length() + c.combatant_name.length(), str(id)])
+		scored.sort_custom(func(a, b): return a[0] > b[0])
+		for i in mini(FIELD_CEILING, scored.size()):
+			_worst_ids.append(scored[i][1])
 	var out: Array[Combatant] = []
-	for i in mini(FIELD_CEILING, scored.size()):
-		out.append(scored[i][1])
+	for id in _worst_ids:
+		out.append(_enemy(id))
 	return out
 
 
