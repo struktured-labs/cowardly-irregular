@@ -24,8 +24,8 @@ const OBJECTIVES: Array = [
 	# W1 Medieval progression
 	{"flag": "", "text": "Explore Harmonia Village to the west"},
 	{"flag": "prologue_complete", "text": "Speak with Elder Theron in Harmonia"},
+	# Chapter 2 has no goal of its own: its flag is set the moment chapter 1 ends, before the party has seen the cave.
 	{"flag": "chapter1_complete", "text": "Investigate the Whispering Cave (northwest)"},
-	{"flag": "chapter2_complete", "text": "Descend deeper into the Whispering Cave"},
 	{"flag": "chapter3_complete", "text": "Defeat the Cave Rat King"},
 	# 2026-09-06: the portal line here predated the spine gate — post-Rat-King the real goal
 	# is the four dragon seals, and the portal only exists after Mordaine anyway.
