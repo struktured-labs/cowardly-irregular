@@ -6582,17 +6582,20 @@ func _item_effects_heal(effects: Dictionary) -> bool:
 ## first KO'd ally in party order instead of wasting the action. Null if nobody is down. Shared
 ## by manual and in-battle autobattle execution (both resolve through this same path).
 func _smart_retarget_revive(caster: Combatant, original_target: Variant) -> Combatant:
-	return smart_revive_target(original_target, player_party if caster in player_party else enemy_party)
+	return smart_revive_target(original_target, player_party if caster in player_party else enemy_party,
+			caster if caster in player_party else null)
 
 
 ## The revive-premise rule itself, shared with the grind's HeadlessBattleResolver so the two cannot drift.
-func smart_revive_target(original_target: Variant, ally_party: Array) -> Combatant:
+func smart_revive_target(original_target: Variant, ally_party: Array, hero: Combatant = null) -> Combatant:
 	## can_be_revived, not just !is_alive: a permakilled ally used to satisfy both branches, so a
 	## Phoenix Down was CONSUMED on a corpse it could never raise. Fall through to one it can.
 	if original_target != null and is_instance_valid(original_target) and original_target is Combatant \
 			and original_target in ally_party and not original_target.is_alive \
 			and original_target.can_be_revived():
 		return original_target
+	if hero and not AutobattleSystem.fallback_enabled(AutobattleSystem.resolution_script(hero), "revive"):
+		return null
 	for member in ally_party:
 		if is_instance_valid(member) and not member.is_alive and member.can_be_revived():
 			return member
@@ -6612,7 +6615,8 @@ const LOW_HP_KIT_REDIRECT_FLOOR_PCT: float = 10.0
 ## needs-it filter — struktured 2026-10-03 follow-up: "if nobody needs it, it holds, with no
 ## cost" applies the same whether the premise broke via death or via a full-HP party.
 func _smart_retarget_heal(caster: Combatant, original_target: Variant, item_id: String = "") -> Combatant:
-	return smart_heal_target(original_target, player_party if caster in player_party else enemy_party, item_id)
+	return smart_heal_target(original_target, player_party if caster in player_party else enemy_party, item_id,
+			caster if caster in player_party else null)
 
 
 ## The MP-restore premise rule: the aimed ally if still below max MP, else the living ally lowest on MP, else null.
@@ -6660,18 +6664,22 @@ func _has_cleansable_ailment(m: Combatant) -> bool:
 
 ## The heal-premise rule itself, shared with the grind's HeadlessBattleResolver so the two cannot drift.
 ## An item's premise is whatever it mends (HP, MP or a status), read from ItemSystem, so an Ether is not judged on HP.
-func smart_heal_target(original_target: Variant, ally_party: Array, item_id: String = "") -> Combatant:
+func smart_heal_target(original_target: Variant, ally_party: Array, item_id: String = "", hero: Combatant = null) -> Combatant:
 	var original_valid: bool = original_target != null and is_instance_valid(original_target) \
 			and original_target is Combatant and original_target in ally_party
 	if original_valid and _heal_would_help(original_target, item_id):
 		return original_target
+	var mends_hp: bool = item_id == "" or _item_effect_set(item_id, ["heal_hp", "heal_hp_percent"])
+	if hero and mends_hp and not AutobattleSystem.fallback_enabled(AutobattleSystem.resolution_script(hero), "heal"):
+		return null
 	var needing: Array = ally_party.filter(func(m): return is_instance_valid(m) and _heal_would_help(m, item_id))
+	if hero and mends_hp:
+		needing = needing.filter(func(m): return not AutobattleSystem.resolution_script(m).get("skip_redirected_heals", false))
 	## #397: a redirect skips an ally whose kit wants low HP (Last Stand) unless they are near death; aiming still heals.
 	needing = needing.filter(func(m): return not (PassiveSystem.rewards_low_hp(m) \
 			and m.get_hp_percentage() > LOW_HP_KIT_REDIRECT_FLOOR_PCT and not _item_helps_besides_hp(m, item_id)))
 	if needing.is_empty():
 		return null
-	var mends_hp: bool = item_id == "" or _item_effect_set(item_id, ["heal_hp", "heal_hp_percent"])
 	var mends_mp: bool = item_id != "" and _item_effect_set(item_id, ["heal_mp", "heal_mp_percent"])
 	if mends_hp:
 		needing.sort_custom(func(a, b): return a.get_hp_percentage() < b.get_hp_percentage())
@@ -7150,12 +7158,12 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 		## Named distinctly from the generic fizzle below — these are a correct guess
 		## resolving to "no one needed it", not a target dying mid-queue.
 		if is_revival:
-			print("%s holds %s - everyone is standing" % [caster.combatant_name, ability["name"]])
-			battle_log_message.emit("[color=gray]%s holds %s — everyone is standing.[/color]" % [caster.combatant_name, ability["name"]])
+			print("%s holds %s - no eligible ally to revive" % [caster.combatant_name, ability["name"]])
+			battle_log_message.emit("[color=gray]%s holds %s — no eligible ally to revive.[/color]" % [caster.combatant_name, ability["name"]])
 			return
 		if is_smart_heal:
-			print("%s holds %s - no one needs it" % [caster.combatant_name, ability["name"]])
-			battle_log_message.emit("[color=gray]%s holds %s — no one needs it.[/color]" % [caster.combatant_name, ability["name"]])
+			print("%s holds %s - no eligible target" % [caster.combatant_name, ability["name"]])
+			battle_log_message.emit("[color=gray]%s holds %s — no eligible target.[/color]" % [caster.combatant_name, ability["name"]])
 			return
 		if is_smart_cleanse:
 			print("%s holds %s - no one is ailing" % [caster.combatant_name, ability["name"]])
@@ -10258,24 +10266,24 @@ func _execute_item(user: Combatant, item_id: String, targets: Array) -> void:
 		## generic fizzle (which still means the item was wasted and consumed below).
 		var item_display: String = _item_display_name(item_id)
 		if is_revival_item:
-			## "everyone is standing" is false when a corpse IS present and merely unraisable, which
-			## is now how a permakilled-only party reaches here. Name the real reason; keep the item.
+			## Only report permanent death if no fallen ally can be raised.
 			var ally_party: Array = player_party if user in player_party else enemy_party
 			var unraisable: bool = false
 			for m in ally_party:
-				if is_instance_valid(m) and not m.is_alive and not m.can_be_revived():
-					unraisable = true
-					break
+				if is_instance_valid(m) and not m.is_alive:
+					unraisable = not m.can_be_revived()
+					if not unraisable:
+						break
 			if unraisable:
 				print("%s holds %s - the fallen are beyond reviving" % [user.combatant_name, item_display])
 				battle_log_message.emit("[color=gray]%s holds %s — the fallen are beyond reviving.[/color]" % [user.combatant_name, item_display])
 				return
-			print("%s holds %s - everyone is standing" % [user.combatant_name, item_display])
-			battle_log_message.emit("[color=gray]%s holds %s — everyone is standing.[/color]" % [user.combatant_name, item_display])
+			print("%s holds %s - no eligible ally to revive" % [user.combatant_name, item_display])
+			battle_log_message.emit("[color=gray]%s holds %s — no eligible ally to revive.[/color]" % [user.combatant_name, item_display])
 			return
 		if is_heal_item or is_group_heal_item:
-			print("%s holds %s - no one needs it" % [user.combatant_name, item_display])
-			battle_log_message.emit("[color=gray]%s holds %s — no one needs it.[/color]" % [user.combatant_name, item_display])
+			print("%s holds %s - no eligible target" % [user.combatant_name, item_display])
+			battle_log_message.emit("[color=gray]%s holds %s — no eligible target.[/color]" % [user.combatant_name, item_display])
 			return
 		print("%s's item fizzles - no valid targets!" % user.combatant_name)
 		battle_log_message.emit("[color=gray]%s's %s fizzles — no valid targets.[/color]" % [user.combatant_name, item_display])
