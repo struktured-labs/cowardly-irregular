@@ -26,7 +26,7 @@ func _init() -> void:
 	cave_name = "Rivet Row Maintenance Tunnels"
 	cave_id = "rivet_row_tunnels"
 	boss_id = ""
-	boss_flag_key = "rivet_row_tunnels_walked"
+	boss_flag_key = "rivet_row_tunnels_cleared"
 	total_floors = 2
 	overworld_exit_spawn = "from_tunnels"
 	overworld_exit_map = "rivet_row_village"

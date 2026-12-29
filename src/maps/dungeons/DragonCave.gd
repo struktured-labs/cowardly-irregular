@@ -48,6 +48,8 @@ const SPEEDRUN_CLEAR_MS: int = 300000
 var cave_id: String = "dragon_cave"
 var boss_id: String = "dragon"
 var boss_flag_key: String = "dragon_defeated"
+## Who the stair up to the boss floor names ("▲ Pyrroth ⚠"); empty keeps "Boss floor ahead", so a later world's surprise stays one.
+var boss_sign_name: String = ""
 var boss_cutscene_id: String = ""  # Cutscene JSON ID to play before boss fight (empty = console fallback)
 # LLM dialogue persona handle — empty for plain monster bosses, set by
 # subclasses (e.g. CastleHarmonia sets "chancellor_mordaine") so BattleManager's
@@ -1216,8 +1218,10 @@ func _place_dungeon_signposts(floor_num: int) -> void:
 
 	if spawn_points.has("stairs_up"):
 		var up_sign = Signpost.new()
-		if floor_num == total_floors - 1:
-			up_sign.sign_text = "▲ Boss floor ahead ⚠"
+		if floor_num == total_floors - 1 and boss_defeated:
+			up_sign.sign_text = "▲ Floor %d · way out" % (floor_num + 1)  # the boss is gone; up there stands the gate to the front door
+		elif floor_num == total_floors - 1:
+			up_sign.sign_text = "▲ %s ⚠" % boss_sign_name if boss_sign_name != "" else "▲ Boss floor ahead ⚠"
 		else:
 			up_sign.sign_text = "▲ Floor %d" % (floor_num + 1)
 		up_sign.position = _sign_position(_cell_of(spawn_points["stairs_up"]) + Vector2i(-2, 0), floor_num)

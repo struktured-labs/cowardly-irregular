@@ -34,6 +34,7 @@ func _init() -> void:
 	cave_name = "Castle Harmonia"
 	cave_id = "castle_harmonia"
 	boss_id = "chancellor_mordaine"
+	boss_sign_name = "Chancellor Mordaine"
 	# BossDialogue persona (matches data/boss_dialogue.json entry key so
 	# BattleManager._update_boss_dialogue_phase finds Mordaine's intents).
 	boss_llm_persona_id = "chancellor_mordaine"

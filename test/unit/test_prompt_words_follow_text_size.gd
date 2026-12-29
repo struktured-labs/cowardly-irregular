@@ -145,3 +145,35 @@ func test_a_mode7_chest_word_stands_over_its_own_chest() -> void:
 		assert_true(l.text.begins_with("Treasure"), "CONTROL: with no drawn chest it falls back to the head row")
 		assert_gt(l.size.x, 1000.0, "CONTROL: the head row spans the screen")
 		c.free()
+
+
+## The rule is not doors-only: a chest beside a door at 200% kept both words in one spot. The nearer thing keeps its words.
+func test_a_chest_and_a_door_side_by_side_never_mix_their_words() -> void:
+	Mode7Overlay.is_active = false
+	GameState.set_text_size_scale(2.0)
+	var player := Node2D.new()
+	player.add_to_group("player")
+	add_child_autofree(player)
+	var d := _door()
+	var c := _chest()
+	d.position = Vector2(400, 300)
+	c.position = Vector2(420, 252)  # a chest's words hang 48 px lower than a door's, so a chest just north of a door is where they meet
+	d._indicator_label.text = "Enter Attic"
+	d._centre_indicator()
+	c.name_label.visible = true
+	for near in [c, d]:
+		player.position = near.position + (Vector2(0, -30) if near == c else Vector2(0, 30))
+		for i in 3:
+			await get_tree().process_frame
+		var meet: bool = d._indicator_label.get_global_rect().intersects(c.name_label.get_global_rect())
+		assert_true(meet, "CONTROL: their grown words meet")
+		var far: Node2D = d if near == c else c
+		var near_l: Control = c.name_label if near == c else d._indicator_label
+		var far_l: Control = d._indicator_label if near == c else c.name_label
+		assert_gt(near_l.self_modulate.a, 0.5, "%s is nearer and keeps its words" % near.get_class())
+		assert_lt(far_l.self_modulate.a, 0.5, "%s yields" % far.get_class())
+	GameState.set_text_size_scale(1.0)
+	for i in 3:
+		await get_tree().process_frame
+	assert_gt(d._indicator_label.self_modulate.a, 0.5, "back at 100%, the door's words come back")
+	assert_gt(c.name_label.self_modulate.a, 0.5, "and the chest's")

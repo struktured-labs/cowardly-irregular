@@ -476,6 +476,8 @@ func _process(_delta: float) -> void:
 				Mode7Prompt.share_action_row(self, name_label, true)
 		if dialogue_box != null and dialogue_box.visible:
 			Mode7Prompt.place_control(dialogue_box, vp, Mode7Prompt.ROW_POPUP)
+	elif _prompt_layer == null and _popup_layer == null and name_label != null and name_label.visible:
+		name_label.self_modulate.a = 0.0 if TextScale.scaled(FLAT_NAME_FONT) != FLAT_NAME_FONT and Mode7Prompt.flat_words_yield(self, name_label) else 1.0
 	elif _prompt_layer != null or _popup_layer != null:
 		if _prompt_layer != null:
 			name_label.text = _said()

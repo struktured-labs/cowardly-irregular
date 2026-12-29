@@ -115,7 +115,7 @@
     },
     {
       "step": 4,
-      "description": "Bring Orrery the fine print.",
+      "description": "Bring Orrery the fine print at her Birchwood Commons booth.",
       "type": "talk",
       "target_npc": "madame_orrery_w2",
       "required_flag": "quest_world2_fine_print_form_obtained"

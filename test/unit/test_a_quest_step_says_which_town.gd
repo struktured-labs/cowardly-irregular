@@ -20,6 +20,17 @@ const LIVES := {
 	"madame_orrery_w1": ["", "Harmonia"],  # her wagon stands on the overworld
 }
 
+## World 2 has two places a step can send you: the houses, and the strip mall up the road.
+const LIVES_W2 := {
+	"mrs_pemberton_w2": ["villages/MapleHeightsVillage", "Maple Heights"],
+	"gerald_w2": ["villages/MapleHeightsVillage", "Maple Heights"],
+	"retired_surveyor_w2": ["villages/MapleHeightsVillage", "Maple Heights"],
+	"mail_carrier_w2": ["villages/MapleHeightsVillage", "Maple Heights"],
+	"basement_developer_w2": ["villages/MapleHeightsVillage", "Maple Heights"],
+	"surplus_teen_w2": ["villages/MapleStripMall", "Birchwood Commons"],
+	"madame_orrery_w2": ["villages/MapleStripMall", "Birchwood Commons"],
+}
+
 
 func test_every_step_that_sends_you_to_somebody_names_their_town() -> void:
 	var judged := 0
@@ -39,12 +50,37 @@ func test_every_step_that_sends_you_to_somebody_names_their_town() -> void:
 	assert_gt(judged, 12, "CONTROL: steps were read (%d)" % judged)
 
 
-func test_they_do_live_there() -> void:
-	for who in LIVES:
-		if LIVES[who][0] == "":
+func test_a_world2_step_says_houses_or_strip_mall() -> void:
+	var judged := 0
+	for f in DirAccess.get_files_at("res://data/quests"):
+		if not f.begins_with("world2_"):
 			continue
-		var src := FileAccess.get_file_as_string("res://src/maps/%s.gd" % LIVES[who][0])
+		var quest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/quests/" + f))
+		for i in quest["objectives"].size():
+			var step: Dictionary = quest["objectives"][i]
+			if i == 0 or str(step.get("type", "")) != "talk":
+				continue
+			var who := str(step["target_npc"])
+			assert_true(LIVES_W2.has(who), "%s step %s: say here where %s lives" % [f, step["step"], who])
+			if LIVES_W2.has(who):
+				judged += 1
+				assert_string_contains(str(step["description"]), LIVES_W2[who][1], "%s step %s" % [f, step["step"]])
+	assert_gt(judged, 8, "CONTROL: steps were read (%d)" % judged)
+
+
+func test_the_strip_mall_is_called_what_the_step_calls_it() -> void:
+	var src := FileAccess.get_file_as_string("res://src/maps/villages/MapleStripMall.gd")
+	assert_string_contains(src, 'return "Birchwood Commons"', "the banner a player sees on arrival")
+
+
+func test_they_do_live_there() -> void:
+	var all := LIVES.duplicate()
+	all.merge(LIVES_W2)
+	for who in all:
+		if all[who][0] == "":
+			continue
+		var src := FileAccess.get_file_as_string("res://src/maps/%s.gd" % all[who][0])
 		var by_name := false  # an NPC without an id answers to its name ("Phil the Lost" -> phil_the_lost)
 		for m in RegEx.create_from_string("_create_npc\\(\"([^\"]+)\"").search_all(src):
 			by_name = by_name or m.get_string(1).to_snake_case() == who
-		assert_true(by_name or src.contains('"%s"' % who), "%s is placed by %s" % [who, LIVES[who][0]])
+		assert_true(by_name or src.contains('"%s"' % who), "%s is placed by %s" % [who, all[who][0]])

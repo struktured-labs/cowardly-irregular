@@ -98,8 +98,7 @@ func _process(delta: float) -> void:
 			_return_prompt_to_the_world()
 		else:
 			_keep_indicator_clear_of_the_player()
-			if TextScale.scaled(FLAT_FONT) != FLAT_FONT:
-				_indicator_label.self_modulate.a = 0.0 if _flat_words_yield() else 1.0
+			_indicator_label.self_modulate.a = 0.0 if TextScale.scaled(FLAT_FONT) != FLAT_FONT and _flat_words_yield() else 1.0
 
 	if show_gate_visual:
 		_arrow_blink += delta * 2.0
@@ -316,20 +315,8 @@ func _drive_screen_prompt() -> void:
 
 
 ## Grown with Text Size, two doors side by side ran their words together ("Enter Attic" over "The Forge (rear entrance)" at 200%).
-## Where two doors' words meet on a flat map, the door nearer the player keeps them; at 100% they never meet, so nothing is asked.
 func _flat_words_yield() -> bool:
-	var mine := _indicator_label.get_global_rect()
-	var player := get_tree().get_first_node_in_group("player") as Node2D
-	for other in get_tree().get_nodes_in_group(Mode7Prompt.ACTION_GROUP):
-		if other == self or not (other is AreaTransition) or other._indicator_label == null or not other._indicator_label.is_visible_in_tree():
-			continue
-		if not mine.intersects(other._indicator_label.get_global_rect()):
-			continue
-		var d_me: float = global_position.distance_to(player.global_position) if player else 0.0
-		var d_it: float = other.global_position.distance_to(player.global_position) if player else 0.0
-		if d_it < d_me - 0.5 or (absf(d_it - d_me) <= 0.5 and other.get_instance_id() < get_instance_id()):
-			return true
-	return false
+	return Mode7Prompt.flat_words_yield(self, _indicator_label)
 
 
 func _action_row_label() -> CanvasItem:

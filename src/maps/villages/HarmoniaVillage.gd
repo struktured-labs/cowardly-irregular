@@ -19,6 +19,24 @@ const MAP_HEIGHT: int = 34
 
 ## ---- BaseVillage hooks ----
 
+
+## The town never heard a dragon fall; its sleeper counts them instead of sheep (one line per count, one to four).
+const SLEEPER_COUNTS := [
+	"Zzz... one dragon... counting dragons... to fall asleep...",
+	"Zzz... two dragons... jumping over a fence...",
+	"Zzz... three dragons... the fence is on fire...",
+	"Zzz... four dragons... none left to count... can't... sleep...",
+]
+const DRAGON_FLAGS := ["fire_dragon_defeated", "ice_dragon_defeated", "lightning_dragon_defeated", "shadow_dragon_defeated"]
+
+
+static func dragons_beaten(gs: Node) -> int:
+	var n := 0
+	for f in DRAGON_FLAGS:
+		if gs != null and gs.is_story_flag_set(f):
+			n += 1
+	return n
+
 func _get_area_id() -> String:
 	return "harmonia_village"
 
@@ -582,14 +600,15 @@ func _setup_npcs() -> void:
 	npcs.add_child(notebook)
 
 	# Chicken Chaser wannabe
-	var chicken = _create_npc("Cluck Norris", "villager", Vector2(14 * TILE_SIZE, 25 * TILE_SIZE), [
-		"HAVE YOU SEEN MY CHICKENS?!",
+	var chicken = _create_npc("Excitable Ned", "villager", Vector2(14 * TILE_SIZE, 25 * TILE_SIZE), [
+		"HAVE YOU SEEN ALDWICK'S CHICKENS?!",
 		"They escaped during the last monster attack!",
-		"I had SEVENTEEN of them!",
-		"...What do you mean 'wrong game'?",
-		"Every game needs a chicken guy!",
+		"Aldwick says seven. I counted SEVENTEEN.",
+		"...They move around a lot. Some of them twice.",
+		"Every village needs a chicken guy!",
 		"*bawk bawk*"
 	])
+	chicken.sprite_archetype = "young_man"  # the look he had as "Cluck Norris"; a villager's look otherwise follows a hash of the name
 	npcs.add_child(chicken)
 
 	# Fourth Wall Breaker
@@ -604,14 +623,18 @@ func _setup_npcs() -> void:
 	npcs.add_child(meta)
 
 	# Sleeping NPC
-	var sleepy = _create_npc("Zzz...", "villager", Vector2(5 * TILE_SIZE, 8 * TILE_SIZE), [
+	var _dreams := [
 		"Zzz...",
 		"Zzz... five more minutes...",
 		"Zzz... no... I don't want to fight slimes...",
 		"Zzz... automate... the farming...",
 		"Zzz... *snore* ...",
 		"ZZZ!!!"
-	])
+	]
+	var _counted: int = dragons_beaten(_chancellor_gs)
+	if _counted > 0:
+		_dreams.insert(1, SLEEPER_COUNTS[_counted - 1])
+	var sleepy = _create_npc("Zzz...", "villager", Vector2(5 * TILE_SIZE, 8 * TILE_SIZE), _dreams)
 	npcs.add_child(sleepy)
 
 	# === HELPFUL NPCs ===
