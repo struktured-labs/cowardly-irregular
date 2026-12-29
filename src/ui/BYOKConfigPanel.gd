@@ -52,7 +52,9 @@ var _testing: bool = false
 ## Anthropic's native endpoint cannot work here and is deliberately absent.
 ## The longest line _status_label shows, so the panel reserves room for it. One copy, measured by
 ## _content_h and drawn by _build_ui.
-const LONGEST_STATUS := "Status: FAILED — model 'x' not found at http://127.0.0.1:11434/v1 (HTTP 404). Check the model name and the base URL."
+## One line at every Text Size, so a 720p screen still holds a whole failure at 200%.
+const PRIVACY_NOTE := "Your key stays on this device and goes only to the server you name here."
+const LONGEST_STATUS := "Status: FAILED — model 'qwen2.5-coder-32b-instruct-q4_k_m' not found at http://192.168.100.240:11434/v1 (HTTP 404). Check the model name and the base URL."
 
 ## Ladder spacing. The old layout put the header in a 28px box at +16 with the privacy note at
 ## +46, six rows on a flat 38px pitch, the status box at 66 and three buttons at a flat 160x36 —
@@ -125,10 +127,10 @@ func _build_ui() -> void:
 	var vp: Vector2 = get_viewport_rect().size
 	if vp.x <= 0 or vp.y <= 0:
 		vp = Vector2(1280, 720)
-	var panel_w: float = min(720.0, vp.x - 80)
+	var panel_w: float = _panel_w()
 	## Measured, not estimated: on LiveVoicePanel my arithmetic guess came to 382 where the ladder
 	## needed 441, which pushed the status label under the buttons.
-	var panel_h: float = clampf(maxf(520.0, _content_h(min(720.0, vp.x - 80))), 0.0, vp.y - 80)
+	var panel_h: float = clampf(maxf(520.0, _content_h(panel_w)), 0.0, _panel_h_cap())
 	var panel_x: float = (vp.x - panel_w) / 2.0
 	var panel_y: float = (vp.y - panel_h) / 2.0
 
@@ -159,7 +161,7 @@ func _build_ui() -> void:
 	add_child(header)
 
 	var note := Label.new()
-	note.text = "Key is stored on this device only. Never sent to my server. Never logged."
+	note.text = PRIVACY_NOTE
 	var note_px: int = TextScale.scaled(NOTE_FONT)
 	note.add_theme_font_size_override("font_size", note_px)
 	note.add_theme_color_override("font_color", DIM_COLOR)
@@ -225,18 +227,6 @@ func _build_ui() -> void:
 	_api_key_field.secret_character = "•"
 	add_child(_api_key_field)
 	row_y += maxf(row_h, lbl_h + ROW_GAP)
-
-	# Privacy reminder under the key field
-	var reminder := Label.new()
-	reminder.text = "Logs use the masked form abcd…WXYZ, never the raw value."
-	var rem_px: int = TextScale.scaled(NOTE_FONT)
-	reminder.add_theme_font_size_override("font_size", rem_px)
-	reminder.add_theme_color_override("font_color", DIM_COLOR)
-	reminder.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	reminder.position = Vector2(form_x, row_y + 4)
-	reminder.size = Vector2(form_w, _text_h(reminder.text, form_w, rem_px))
-	add_child(reminder)
-	row_y += reminder.size.y + ROW_GAP
 
 	# tick 52: status label for the Test Connection result. Persists
 	# between Test clicks so the user can see what last happened.
@@ -339,11 +329,10 @@ func _content_h(panel_w: float) -> float:
 	var row_h: float = maxf(float(TextScale.scaled(LABEL_FONT)) + LINE_PAD + 6.0, CONTROL_MIN_H) + ROW_GAP
 	row_h = maxf(row_h, _text_h("Custom model", _label_col_w(), TextScale.scaled(LABEL_FONT)) + ROW_GAP)
 	return 16.0 + _text_h("YOUR AI SERVER", inner, TextScale.scaled(HEADER_FONT)) \
-			+ ROW_GAP + _text_h("Key is stored on this device only. Never sent to my server. Never logged.", inner, TextScale.scaled(NOTE_FONT)) \
+			+ ROW_GAP + _text_h(PRIVACY_NOTE, inner, TextScale.scaled(NOTE_FONT)) \
 			+ SECTION_GAP + 6.0 * row_h \
-			+ _text_h("Logs use the masked form abcd…WXYZ, never the raw value.", form_w, TextScale.scaled(NOTE_FONT)) \
 			+ 12.0 + _text_h(LONGEST_STATUS, form_w, TextScale.scaled(STATUS_FONT)) \
-			+ ROW_GAP + _buttons_h() + 20.0 + 16.0
+			+ ROW_GAP + _buttons_h() + 20.0
 
 
 func _text_h(text: String, w: float, px: int) -> float:
@@ -363,7 +352,16 @@ func _panel_w() -> float:
 	var vp: Vector2 = get_viewport_rect().size
 	if vp.x <= 0:
 		vp = Vector2(1280, 720)
-	return min(720.0, vp.x - 80)
+	## Wider as the text grows: at 200% a 720 px panel put the buttons on the note and cut the status to "S...".
+	return minf(720.0 * maxf(1.0, float(TextScale.scaled(100)) / 100.0), vp.x - 80.0)
+
+
+## The tallest the panel may be: 20 px clear of the screen top and bottom.
+func _panel_h_cap() -> float:
+	var vp: Vector2 = get_viewport_rect().size
+	if vp.y <= 0:
+		vp = Vector2(1280, 720)
+	return vp.y - 40.0
 
 
 func _label_col_w() -> float:
@@ -753,10 +751,12 @@ func _fit_status(msg: String) -> String:
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
-	# Esc closes — only when no LineEdit has focus (otherwise Esc
-	# inside the text field would close mid-edit and lose the work).
+	# Back closes, but from inside a text field it only steps out to Cancel: closing mid-edit would lose the work, and doing nothing left a pad or a remote stuck there.
 	if event.is_action_pressed("ui_cancel") and not event.is_echo():
 		var focused: Node = get_viewport().gui_get_focus_owner()
 		if not (focused is LineEdit):
 			_on_cancel_pressed()
+			get_viewport().set_input_as_handled()
+		elif not (event is InputEventKey and (event as InputEventKey).keycode != KEY_ESCAPE):
+			_cancel_btn.grab_focus()
 			get_viewport().set_input_as_handled()

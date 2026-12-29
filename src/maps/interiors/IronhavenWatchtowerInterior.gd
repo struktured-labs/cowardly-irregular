@@ -148,7 +148,7 @@ func _draw_signal_scope() -> void:
 
 func _draw_lightning_etchings() -> void:
 	# Etched lightning marks across the upper walls — Drogal has been
-	# tallying her appearances. Visual cue that he's been watching for
+	# tallying his appearances. Visual cue that he's been watching for
 	# a long time.
 	var etch = Color(0.88, 0.78, 0.30)
 	var etch_dark = Color(0.55, 0.48, 0.20)
@@ -175,12 +175,12 @@ func _setup_npcs() -> void:
 	drogal.npc_type = "guard"
 	drogal.position = Vector2(7 * TILE_SIZE, 5 * TILE_SIZE)
 	drogal.dialogue_lines = [
-		"Keep your voice down. She listens by the drums when she's quiet.",
+		"Keep your voice down. He listens by the drums when he's quiet.",
 		"Storm comes from the west. Always the west. Always Voltharion.",
-		"She doesn't speak in words. She speaks in current — through bones, through iron.",
+		"He doesn't speak in words. He speaks in current — through bones, through iron.",
 		"When you feel your fillings buzz, run. That's the warning.",
-		"The old stories say she was a queen before. Now she's just weather.",
-		"If you mean to find her cave, leave the metal armor here. She loves metal more than you do.",
+		"The old stories say he was a king before. Now he's just weather.",
+		"If you mean to find his cave, leave the metal armor here. He loves metal more than you do.",
 	]
 	## Once Voltharion is beaten, the people who watched for that dragon stop watching.
 	var _gs := get_node_or_null("/root/GameState")
@@ -189,7 +189,7 @@ func _setup_npcs() -> void:
 			"You can speak up. Nobody's listening by the drums any more. I keep checking.",
 			"Storm came from the east yesterday. The EAST. I didn't know which way to stand.",
 			"My fillings haven't buzzed since you came back. I miss knowing when to run.",
-			"The old stories say she was a queen before. I tell that part first now.",
+			"The old stories say he was a king before. I tell that part first now.",
 			"You wore the metal armor in there, didn't you. I said to leave it here. Of course you wore it.",
 		]
 	npcs.add_child(drogal)

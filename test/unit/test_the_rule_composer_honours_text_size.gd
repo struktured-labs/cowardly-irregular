@@ -126,7 +126,7 @@ func test_the_fixture_really_fills_the_overlay() -> void:
 
 	var notice_o = await _open_with_notice(1.0)
 	var notice: Label = notice_o.get_node("Panel/VBox/StatusLabel")
-	assert_string_contains(notice.text, "No LLM backend reachable", "CONTROL: the no-backend notice is the status line's worst case and it is absent")
+	assert_string_contains(notice.text, "No AI server reachable", "CONTROL: the no-backend notice is the status line's worst case and it is absent")
 
 
 # ---------------------------------------------------------------- the font grew

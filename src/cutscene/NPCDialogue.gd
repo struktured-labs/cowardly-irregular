@@ -74,6 +74,12 @@ func step_aside() -> void:
 		_dialogue.step_aside()
 
 
+## Hold the words the player chose until the reply comes.
+func hold_said_line(entry: Dictionary) -> void:
+	if _dialogue and is_instance_valid(_dialogue) and _dialogue.has_method("hold_said_line"):
+		_dialogue.hold_said_line(entry)
+
+
 ## Put a lifted held line back at the bottom after its menu closes.
 func seat_held_box() -> void:
 	if _dialogue and is_instance_valid(_dialogue) and _dialogue.has_method("seat_held_box"):

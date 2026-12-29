@@ -166,6 +166,8 @@ static var _pending_dissolve_in: bool = false
 static var is_active: bool = false
 ## The running overworld's cell in world px (MAP_SCALE * TILE_SIZE: 64 in W1/W6, 96 in W2-W5).
 static var cell_px: float = 64.0
+## Screen spot just over each upright prop's drawn head, by instance id, so a prompt can hang over the thing it names.
+static var drawn_tops: Dictionary = {}
 
 
 ## Apply a per-world visual preset. Call BEFORE setup().
@@ -594,9 +596,11 @@ func _update_billboards() -> void:
 		## Far first; a prop nearer the camera than the drawn player's feet draws over him.
 		bb.z_index = i if g.y < feet_uv_y else 101 + i
 		bb.visible = true
+		drawn_tops[obj_id] = bb.position + Vector2(0.0, -tex_h * absf(bb.scale.y))
 	for obj_id in _billboard_sprites.keys():
 		if active_ids.has(obj_id):
 			continue
+		drawn_tops.erase(obj_id)
 		## Roamers despawn all day: a copy whose owner is gone is freed, or the overlay would collect one per monster.
 		var gone: bool = not is_instance_id_valid(obj_id)
 		for held in [_billboard_sprites, _billboard_marks]:

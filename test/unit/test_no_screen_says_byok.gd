@@ -11,6 +11,7 @@ const OverlayScene := preload("res://src/ui/autobattle/RuleComposerOverlay.tscn"
 
 ## The string literals of a file that hold `word`, without comments, log prints, file names and constants no one reads on screen.
 func _shown(path: String, word: String) -> Array:
+	var whole := RegEx.create_from_string("\\b%s\\b" % word)
 	var literal := RegEx.create_from_string("\"([^\"]*)\"")
 	var out: Array = []
 	for line in FileAccess.get_file_as_string(path).split("\n"):
@@ -18,7 +19,7 @@ func _shown(path: String, word: String) -> Array:
 		if code.begins_with("#") or code.begins_with("print(") or code.contains(".gd\"") or code.contains("PROBE_FALLBACK"):
 			continue
 		for m in literal.search_all(line):
-			if m.get_string(1).contains(word):
+			if whole.search(m.get_string(1)) != null:
 				out.append(m.get_string(1))
 	return out
 
@@ -26,6 +27,12 @@ func _shown(path: String, word: String) -> Array:
 func test_no_line_a_player_reads_says_byok() -> void:
 	for path in SCREENS:
 		assert_eq(_shown(path, "BYOK"), [], path)
+
+
+## The same thing was "LLM" on one row and "AI" on the next.
+func test_no_line_a_player_reads_says_llm() -> void:
+	for path in SCREENS:
+		assert_eq(_shown(path, "LLM"), [], path)
 
 
 func test_the_scan_sees_what_it_looks_for() -> void:

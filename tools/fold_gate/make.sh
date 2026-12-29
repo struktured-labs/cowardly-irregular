@@ -13,6 +13,8 @@
 #                                    also writes tmp/wait681.sh: tools/after_release.sh waits for a post BEGINNING
 #                                    "cowir-sfx RELEASE" and a free box, then runs the chain (never hand-roll the waiter:
 #                                    2026-12-02 a hand-rolled one looped `while box_busy` and another deadlocked)
+#   tmp/launch681.sh                 the release gate as run since .941: suite, staged web build and smoke, then the
+#                                    pre-gate checks, as a systemd unit in devjobs.slice (writes tmp/webgate681.out)
 #   tools/fold_gate/make.sh --check  proves the templates still carry both placeholders
 #
 # The authored count is DERIVED (test/unit/test_*.gd on disk), never typed: a gate whose
@@ -27,7 +29,7 @@ if [ "${2:-}" = "--after" ]; then AFTER="${3:-}"; [ -n "$AFTER" ] || { echo "mak
 
 check_templates() {
   local bad=0 f
-  for f in chain gate rungate wedgewatch; do
+  for f in chain gate rungate wedgewatch webgate launch; do
     grep -q '@NNN@' "$HERE/$f.sh.tmpl" || { echo "make.sh: $f.sh.tmpl has no @NNN@ placeholder" >&2; bad=1; }
     grep -q '^cd @REPO@$' "$HERE/$f.sh.tmpl" || { echo "make.sh: $f.sh.tmpl does not cd to @REPO@" >&2; bad=1; }
   done
@@ -50,6 +52,9 @@ check_templates() {
     grep -q 'box_busy.sh --marker' "$HERE/$f.sh.tmpl" || { echo "make.sh: $f.sh.tmpl no longer takes its marker path from tools/box_busy.sh --marker" >&2; bad=1; }
     if grep -q '_detached/v3' "$HERE/$f.sh.tmpl"; then echo "make.sh: $f.sh.tmpl scans a _detached directory itself; ask tools/box_busy.sh --publish" >&2; bad=1; fi
   done
+  grep -q 'CHAIN_PRE_ONLY' "$HERE/chain.sh.tmpl" || { echo "make.sh: chain.sh.tmpl lost its pre-only mode, which webgate.sh.tmpl runs" >&2; bad=1; }
+  grep -q 'devjob' "$HERE/launch.sh.tmpl" || { echo "make.sh: launch.sh.tmpl no longer runs the gate inside devjob (struktured, 2026-12-28)" >&2; bad=1; }
+  grep -q 'systemd-run --user --unit' "$HERE/launch.sh.tmpl" || { echo "make.sh: launch.sh.tmpl no longer runs the gate as its own unit; a session exit would kill it" >&2; bad=1; }
   grep -q 'SCRIPTS MISMATCH' "$HERE/chain.sh.tmpl" || { echo "make.sh: chain.sh.tmpl no longer refuses a gate whose Scripts differ from authored" >&2; bad=1; }
   # A typed budget goes stale as the suite grows: 1200 wedged .692 when green runs reached 1119s.
   if grep -q 'RUN_TESTS_TIMEOUT=' "$HERE/gate.sh.tmpl"; then echo "make.sh: gate.sh.tmpl types its own RUN_TESTS_TIMEOUT; leave the budget to run_tests.sh" >&2; bad=1; fi
@@ -75,7 +80,7 @@ if [ "$AUTHORED_FILES" -lt 1000 ]; then
   exit 1
 fi
 mkdir -p tmp
-for f in chain gate rungate wedgewatch; do
+for f in chain gate rungate wedgewatch webgate launch; do
   sed -e "s/@NNN@/$ARG/g" -e "s/@AUTHORED@/$AUTHORED/g" -e "s|@REPO@|$REPO|g" "$HERE/$f.sh.tmpl" > "tmp/$f$ARG.sh"
   chmod +x "tmp/$f$ARG.sh"
   bash -n "tmp/$f$ARG.sh"
@@ -87,4 +92,4 @@ if [ -n "$AFTER" ]; then
   chmod +x "tmp/wait$ARG.sh"; bash -n "tmp/wait$ARG.sh"
   echo "make.sh: wrote tmp/wait$ARG.sh (starts the chain after a post beginning '$AFTER RELEASE' and a free box)"
 fi
-echo "make.sh: wrote tmp/chain$ARG.sh tmp/gate$ARG.sh tmp/rungate$ARG.sh tmp/wedgewatch$ARG.sh (authored: $AUTHORED_EXPLAIN)"
+echo "make.sh: wrote tmp/chain$ARG.sh tmp/gate$ARG.sh tmp/rungate$ARG.sh tmp/wedgewatch$ARG.sh tmp/webgate$ARG.sh tmp/launch$ARG.sh (authored: $AUTHORED_EXPLAIN)"
