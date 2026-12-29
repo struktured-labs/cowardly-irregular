@@ -33,6 +33,11 @@ static var _defer_axis_held: bool = false
 static var _advance_axis_held: bool = false
 
 
+## A TV remote's Left/Right as a page (-1/+1), else 0; never both with page_delta. Only where Left/Right do nothing else.
+static func remote_page(event: InputEvent) -> int:
+	return KeyLabel.remote_step(event)
+
+
 ## -1 = page up, +1 = page down, 0 = not a paging input. PageUp/PageDown, Home/End's neighbours on
 ## keyboard; L1/R1 or the triggers on gamepad — one page per pull, not one per ramp step.
 static func page_delta(event: InputEvent) -> int:

@@ -152,7 +152,7 @@ func _build_ui() -> void:
 		InputProfileManager.hint_for_action("battle_advance")]
 	footer.text = ("↑↓: Select  %s: Page  %s/Click: Use  %s/RClick: Back" % [_pg, _ok, _no]) if mode == 0 \
 		else ("↑↓: Select Target  %s/Click: Confirm  %s/RClick: Cancel" % [_ok, _no])
-	footer.text = KeyLabel.on_tv(footer.text)
+	footer.text = KeyLabel.on_tv(footer.text, true)
 	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
 	add_child(footer)
@@ -773,7 +773,7 @@ func _handle_item_list_input(event: InputEvent) -> void:
 	# an axis carries no echo flag — so one stick push used to step the cursor five rows.
 	var nav := MenuNav.step(event)
 	# page_delta CONSUMES the trigger axis, so a second read in the branch paged nothing on L2/R2.
-	var page := MenuPaging.page_delta(event)
+	var page := MenuPaging.page_delta(event) + MenuPaging.remote_page(event)
 	if nav == "ui_up" or nav == "ui_down":
 		_nav_step_item(-1 if nav == "ui_up" else 1)
 		get_viewport().set_input_as_handled()

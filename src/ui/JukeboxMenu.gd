@@ -425,9 +425,7 @@ func _input(event: InputEvent) -> void:
 
 	var nav: String = MenuNav.step(event)
 	# page_delta CONSUMES the trigger axis, so a second read in the branch paged nothing on L2/R2.
-	var page := MenuPaging.page_delta(event)
-	if page == 0:
-		page = KeyLabel.remote_step(event)
+	var page := MenuPaging.page_delta(event) + MenuPaging.remote_page(event)
 	if nav == "ui_up" or nav == "ui_down":
 		_nav_step(-1 if nav == "ui_up" else 1)
 		get_viewport().set_input_as_handled()
