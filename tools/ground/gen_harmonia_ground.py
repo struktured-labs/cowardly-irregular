@@ -27,7 +27,7 @@ C=ST_C
 def stamp(out,art,y,x):
     for dy,row in enumerate(art):
         for dx,ch in enumerate(row):
-            if ch!='.' and 0<=y+dy<PH and 0<=x+dx<PW: out[y+dy,x+dx]=C[ch]
+            if ch!='.' and 0<=y+dy<out.shape[0] and 0<=x+dx<out.shape[1]: out[y+dy,x+dx]=C[ch]
 TUFT=[['.l..l.l.','dl.dldld','mdldmdlm','.mdmmdm.'],['l...l.','dl.dl.','mdldlm','.mddm.'],['.l.','ldl','mdm'],['..l..l','l.dl.d','dldmdl','.mdddm'],["...l....","l..ll.l.","dl.ld.ld","mdlddldm",".mddddm."],["..L.","l.l.","dldl","mddm"],["..l...","l.l.l.","dldld.",".ddd.."],["l..l","dl.d",".dd."],[".l..l.","dl.ld.",".d.d.."],["l.l","d.d"]]
 CLUMP=[["..hh.hh..",".hmhhmhh.","hhhmhhhmh",".hhhhhhh.","..hh.hh.."],[".hh.h.","hmhhhh","hhhmhh",".hhhh."],["..kk...k.",".kkkk.kkk","kklkkkklk",".kkkkkkk.","...kk.k.."],[".kk.k","kklkk",".kkkk"],["hh.h","hhhh",".hh."]]
 CLOVER=[[".l.l.","lkdlk",".dkd.","..d.."],["l.l","kdk",".d."],[".o..",".l.l","ldkl",".d.d"]]
@@ -117,7 +117,19 @@ def structures(out,rng):
         y=32*T; course(out,y,12,xc*T,(xc+1)*T,400+xc,14,22,cap=True); course(out,y+12,10,xc*T,(xc+1)*T,410+xc,tone=8); course(out,y+22,10,xc*T,(xc+1)*T,420+xc,tone=20); out[y:y+32,xc*T]=out[y:y+32,(xc+1)*T-1]=WS['jt']
     s2=np.zeros((PH,PW),bool); s2[:,T:T+4]=True; out[s2]=SH(out[s2],.7)
     return out
+HARMONIA_WALKS = ((9,7.9,12.4,8.5),(9,13.9,12.4,14.5),(9,20.9,13.4,21.5),(10.5,25.9,14.4,26.5),(33,7.9,31,8.5),(32,13.9,28.4,14.5),(34.5,20.9,31.4,21.5))
+HARMONIA_TREES = ((4,5),(39,5),(4,14),(39,14),(3,19),(5,24))
+
+
 def build(kindname,seed=5):
+    ground, rng = paint_ground(rows, kindname, seed, HARMONIA_WALKS, HARMONIA_TREES)
+    return structures(ground,rng).astype('uint8')
+
+
+def paint_ground(rows, kindname, seed, walks, trees):
+    """Paint terrain only. Each village supplies its own door paths and tree positions."""
+    H,W=len(rows),len(rows[0])
+    PH,PW=H*T,W*T
     rng=np.random.default_rng(seed); G1=kindname=="G1"
     kind=np.array([[{'d':1,'p':2,'X':2,'F':2,'^':2}.get(c,0) for c in r] for r in rows]); big=np.kron(kind,np.ones((T,T),int))
     if G1:
@@ -128,7 +140,7 @@ def build(kindname,seed=5):
         def walk(x0,y0,x1,y1,w):
             for cx in range(int(min(x0,x1)*2),int(max(x0,x1)*2)+1):
                 a=big[int(y1*2)*16:int(y1*2)*16+16,cx*16:cx*16+16]; a[a==0]=1
-    for dx,dy,rx,ry in((9,7.9,12.4,8.5),(9,13.9,12.4,14.5),(9,20.9,13.4,21.5),(10.5,25.9,14.4,26.5),(33,7.9,31,8.5),(32,13.9,28.4,14.5),(34.5,20.9,31.4,21.5)):
+    for dx,dy,rx,ry in walks:
         if G1: walk(dx,dy,dx,dy+.6,10)
         walk(dx,dy+.6,rx,ry,10)
     n=nd.gaussian_filter(rng.standard_normal((PH,PW)),13); n=n/n.std()*(0.10 if G1 else 0)
@@ -150,7 +162,11 @@ def build(kindname,seed=5):
                 v=0 if (tx*7+ty*3)%3 else 1; pts+= [(ty*T+a+jit[0][i][0],tx*T+b+jit[0][i][1]) for i,(a,b) in enumerate(base)]
     P=np.array(pts); d,ix=cKDTree(P*(1.18,1)).query(np.c_[yy.ravel()*1.18,xx.ravel()],k=3); id_=ix[:,0].reshape(PH,PW)
     joint=((d[:,1]-d[:,0])<1.5)|((d[:,2]-d[:,0])<3.6); joint=joint.reshape(PH,PW)
-    keep=nd.mean(share,id_,np.arange(len(P)))>0.5; cob=path&keep[id_]
+    # Points outside the canvas can have no pixels; only measure visible stones.
+    visible = np.unique(id_)
+    keep = np.zeros(len(P), dtype=bool)
+    keep[visible] = nd.mean(share, id_, visible) > 0.5
+    cob = path & keep[id_]
     # every stone whole: one cut by the grass is fine, one cut by dirt is not
     out=np.zeros((PH,PW,3),int); out[:]=C['g']
     out[path]=C['e']
@@ -193,7 +209,7 @@ def build(kindname,seed=5):
         m=fmask&(np.kron((np.add.outer(np.arange(H)*3,np.arange(W)*5)%4==i),np.ones((T,T),bool))); scatter(m,11,.62,FLOW(c),2); FLP and scatter(lawn&(np.kron((np.add.outer(np.arange(H)*5,np.arange(W)*3)%4==i),np.ones((T,T),bool))),13,FLP,FLOW(c),5)
     # Lush gathers where nobody walks: along hedge, wall and houses, under the trees
     solid=np.kron(np.array([[ch in 'HIAPGBeW' for ch in r] for r in rows]),np.ones((T,T),bool)); away=nd.distance_transform_edt(~solid)
-    for tx,ty in((4,5),(39,5),(4,14),(39,14),(3,19),(5,24)): away=np.minimum(away,np.sqrt((xx-(tx+.5)*T)**2+(1.5*(yy-(ty+.85)*T))**2)*.8)
+    for tx,ty in trees: away=np.minimum(away,np.sqrt((xx-(tx+.5)*T)**2+(1.5*(yy-(ty+.85)*T))**2)*.8)
     n2=nd.gaussian_filter(rng.standard_normal((PH,PW)),9); n2/=n2.std(); deep_=lawn&(nd.distance_transform_edt(lawn)>3)
     drift=deep_&(away<17+11*n2); edge_=np.array([0,2,1,3,1,0,2,1])[((xx//2)+(yy//2)*3)%8]
     drift&=nd.distance_transform_edt(drift)>edge_; out[drift]=C['m']; out[drift&(((xx//3)*5+(yy//3)*7)%9<3)]=C['h']; rimd=drift&(nd.distance_transform_edt(drift)<=1.5); out[rimd]=C['h']
@@ -206,7 +222,7 @@ def build(kindname,seed=5):
     dl=nd.distance_transform_edt(lawn); out[lawn&(dl<=1)]=C['D']; lip=lawn&(dl>1)&(dl<=2.3); out[lip]=C['q']; out[lip&(((xx*3+yy)%7)<4)]=C['d']; out[lawn&(dl>2.3)&(dl<=3.3)&(((xx+2*yy)%5)<3)]=C['l']
     sh=path&(np.roll(lawn,1,0)|np.roll(lawn,2,0)|np.roll(lawn,1,1)); out[sh&free]=C['f']; out[sh&cob]=C['t']; out[sh&cob&joint]=C['J']
     rim=free&nd.binary_dilation(cob); out[rim]=C['F']; rim2=free&~rim&nd.binary_dilation(cob,iterations=2)&(np.roll(rim,1,0)); out[rim2]=C['a']
-    return structures(out,rng).astype('uint8')
+    return out, rng
 
 if __name__ == "__main__":
     p = build("G1")

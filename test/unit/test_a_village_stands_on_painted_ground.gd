@@ -195,3 +195,27 @@ func _is_dirt(picture: Image, cell: Vector2i) -> bool:
 			var c := picture.get_pixel(cell.x * 32 + dx, cell.y * 32 + dy)
 			hits += int(c.r > c.g + 0.1)
 	return hits >= 12
+
+
+func test_eldertree_keeps_its_trees_and_both_climbs_over_the_meadow() -> void:
+	var v := _build(EldertreeVillageScene.new())
+	var over := v.get_node_or_null("TilesOverGround") as TileMapLayer
+	assert_not_null(over)
+	if over == null:
+		return
+	assert_false(v.tile_map.visible)
+	assert_true(v.tile_map.collision_enabled)
+	assert_false(over.collision_enabled)
+	assert_true(v.cliff_map.visible)
+	assert_true(v.overlay_map.visible)
+	var climbs := 0
+	var wrong := []
+	for c in v.tile_map.get_used_cells():
+		var letter := str(v._map_rows[c.y])[c.x]
+		if (over.get_cell_source_id(c) != -1) != (letter in "WT"):
+			wrong.append(c)
+		if letter == "/":
+			climbs += 1
+			assert_ne(v.overlay_map.get_cell_source_id(c), -1, "visible trunk climb at %s" % str(c))
+	assert_eq(climbs, 2)
+	assert_eq(wrong, [], "only trees and boundary walls cover the picture")
