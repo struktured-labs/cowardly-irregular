@@ -151,6 +151,25 @@ func _refresh_captions_for_pad() -> void:
 func refresh_footer() -> void:
 	if _footer_label != null and is_instance_valid(_footer_label):
 		_footer_label.text = _footer_text()
+		if KeyLabel.tv_remote and is_instance_valid(_rows_content):
+			_refresh_tv_columns()
+			_relayout_rows()
+			_scroll_to_selection()
+
+
+## Keep the pad profile visible for editing. Only the read-only columns
+## change when the player picks up the remote or switches back to a pad.
+func _refresh_tv_columns() -> void:
+	var remote := KeyLabel.remote_only()
+	_rows_content.get_node("ColHeaderMouse").hide()
+	_rows_content.get_node("ColHeaderKeyboard").text = "Remote" if remote else "Keyboard"
+	for action in _action_labels:
+		var row: Node = _action_labels[action].get_parent()
+		row.get_node("MouseBinding").hide()
+		var keys: String = InputProfileManager.get_action_key_label(action)
+		if remote and action not in ["ui_accept", "ui_cancel", "ui_field_menu"]:
+			keys = "—"
+		row.get_node("KeyBinding").text = keys
 
 
 ## A column label must end inside its column: "R / RB / R1 (Right Shoulder)" ran into the Keyboard column. Sized after add_child
@@ -556,6 +575,8 @@ func _build_ui() -> void:
 	y += _row_h()
 
 	_add_row(_row_map_pad, y, "Map This Pad", _map_pad_hint(), false, true)
+	if KeyLabel.tv_remote:
+		_refresh_tv_columns()
 	_relayout_rows()
 
 	# Conflict display
@@ -674,6 +695,7 @@ func _add_row(index: int, y: float, label_text: String, value_text: String, is_p
 			var action_id: String = InputProfileManager.REMAPPABLE_ACTIONS[action_idx]
 			var kb_label_text := InputProfileManager.get_action_key_label(action_id)
 			var kb_label = Label.new()
+			kb_label.name = "KeyBinding"
 			kb_label.text = kb_label_text
 			kb_label.position = Vector2(_col_x()[2], 4)
 			kb_label.size = Vector2(_col_w()[1], _row_h() - 8)
@@ -685,6 +707,7 @@ func _add_row(index: int, y: float, label_text: String, value_text: String, is_p
 
 			var mouse_label_text := InputProfileManager.get_action_mouse_label(action_id)
 			var mouse_label = Label.new()
+			mouse_label.name = "MouseBinding"
 			mouse_label.text = mouse_label_text
 			mouse_label.position = Vector2(_col_x()[3], 4)
 			mouse_label.size = Vector2(_col_w()[2], _row_h() - 8)
