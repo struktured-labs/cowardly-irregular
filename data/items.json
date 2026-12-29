@@ -1833,10 +1833,10 @@
     "name": "Grimhollow Pick",
     "category": 4,
     "target_type": 4,
-    "description": "A working pickaxe. Handle polished by three shifts a day for eleven years.",
+    "description": "A working pickaxe. Handle polished by three shifts a day for eleven years. Not made for fighting, and not for a wall either.",
     "effects": {},
     "cost": 0,
-    "flavor": "'He'd want it swung, not stored. So swing it.' — Trude."
+    "flavor": "'Carry it until you find out where they sent him.' — Trude."
   },
   "leaning_ember": {
     "id": "leaning_ember",
