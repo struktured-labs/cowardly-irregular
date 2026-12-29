@@ -184,7 +184,7 @@ func test_no_cell_text_spills_sideways_at_any_preset() -> void:
 			## it, so measuring against its own width can never find the spill (cowir-autogrind 22869).
 			## The smaller of the label's width and the cell's inner width: a clamped label (wider than its cell) is judged at
 			## the cell, and an ability label narrowed beside its icon is judged at the width it really has.
-			var inner: float = minf(l.size.x, float(_cell_width(ed)) - 12.0)
+			var inner: float = minf(l.size.x, float(_cell_width(ed)) - float(ed.CELL_INSET))
 			var wrapped: float = fnt.get_multiline_string_size(l.text,
 				HORIZONTAL_ALIGNMENT_CENTER, inner, px, -1, _break_flags_of(l)).x
 			if wrapped > inner + 1.0:
@@ -206,7 +206,7 @@ func test_every_built_cell_label_keeps_the_cells_width() -> void:
 	var checked := 0
 	for scale in _presets():
 		var ed: Control = await _editor_at(float(scale))
-		var inner: float = float(_cell_width(ed)) - 12.0
+		var inner: float = float(_cell_width(ed)) - float(ed.CELL_INSET)
 		for pair in _cell_labels(ed):
 			var l: Label = pair["label"] as Label
 			if l.autowrap_mode == TextServer.AUTOWRAP_OFF:
