@@ -25,7 +25,8 @@ BB="${BOX_HOLD_BUSY:-$HERE/box_busy.sh}"
 if [ "${1:-}" = "--selftest" ]; then
   mkdir -p "$HERE/../tmp"; T="$(mktemp -d "$HERE/../tmp/box_hold_selftest.XXXXXX")"; T="$(cd "$T" && pwd)"; trap 'kill $(jobs -p) 2>/dev/null; rm -rf "$T"' EXIT
   STAY=900  # a stand-in is killed by its arm; its lifetime must never decide a verdict (box_busy arm 18a, .930 chain)
-  fails=0; arms=0; EXPECT_ARMS=11; A() { arms=$((arms + 1)); }
+  fails=0; arms=0; EXPECT_ARMS=13; A() { arms=$((arms + 1)); }
+  export BOX_MAX_ENGINES=2
   export BOX_GUT_LOCK="$T/gut.lock"  # a SCRATCH GUT flock: never the real one a seat or a flock run holds
   ## every arm runs against SCRATCH markers and a fold tree that does not exist: nothing here can see or touch a real hold
   E=(BOX_SLOT_MARKER="$T/slot" BOX_MARKER="$T/none.m" DEPLOY_DIR="$T/d" DEPLOY_GLOB="$T/none" FOLD_TREE="$T/none" BOX_BUSY_ENGINE="$T/no-engine")
@@ -59,6 +60,13 @@ if [ "${1:-}" = "--selftest" ]; then
   printf 'pid=999999\nlane=cowir-dead\n' > "$T/slot"
   out="$(env "${E[@]}" "$0" cowir-zz -- sh -c 'exit 0' 2>&1)"; e=$?
   case "$e/$out" in 0/*"stale"*"cowir-dead"*) ;; *) echo "FAIL arm5: a stale marker was not replaced and named (ec=$e): $out"; fails=1 ;; esac
+  A  # arm 13  a second claimant must not reap a stale marker while the first is replacing it
+  printf 'pid=99999999\nlane=cowir-old\n' > "$T/slot"
+  env "${E[@]}" flock -n "$T" "$0" cowir-zz -- touch "$T/reaper.ran" > "$T/reaper.out" 2>&1; e=$?
+  if [ "$e" != 3 ] || [ -e "$T/reaper.ran" ] || ! command grep -a -q '^lane=cowir-old$' "$T/slot"; then
+    echo "FAIL arm13: contender disturbed a claim in progress (ec=$e): $(cat "$T/reaper.out")"; fails=1
+  fi
+  rm -f "$T/slot"
   A  # arm 6  a live GATE marker refuses the hold too (the fold's marker, a different file)
   sleep "$STAY" & gp=$!; printf 'pid=%s\nwhat=chain\n' "$gp" > "$T/gate.m"
   out="$(env "${E[@]}" BOX_MARKER="$T/gate.m" "$0" cowir-zz -- sh -c "touch \"$T/gate.ran\"" 2>&1)"; e=$?
@@ -109,6 +117,29 @@ if [ "${1:-}" = "--selftest" ]; then
   out="$(env "${E[@]}" BOX_BUSY_ENGINE="$SI" "$0" cowir-zz -- true 2>&1)"; e=$?
   { [ "$e" = 3 ] && case "$out" in *cowir-held*) true ;; *) false ;; esac; } || { echo "FAIL arm11-held: a live hold was not what refused (ec=$e): $out"; fails=1; }
   kill "$hp2" $pids 2>/dev/null; wait "$hp2" $pids 2>/dev/null; rm -f "$T/slot"
+  A  # arm 12  a bad cap or a broken engine scan never authorises a start
+  cat > "$T/bad-scan" <<'STUB'
+#!/usr/bin/env bash
+if [ "$1" = --engines ]; then
+  echo "$SCAN_REPLY"
+  exit "$SCAN_STATUS"
+fi
+exec "$REAL_BUSY" "$@"
+STUB
+  chmod +x "$T/bad-scan"
+  for failure in limit raised malformed failed; do
+    cap=2; status=0; reply="0 "
+    case "$failure" in
+      limit) cap=oops ;;
+      raised) cap=3 ;;
+      malformed) reply="FREE" ;;
+      failed) status=2 ;;
+    esac
+    out="$(env "${E[@]}" BOX_MAX_ENGINES="$cap" BOX_HOLD_BUSY="$T/bad-scan" REAL_BUSY="$BB" SCAN_REPLY="$reply" SCAN_STATUS="$status" "$0" cowir-zz -- touch "$T/bad.ran" 2>&1)"; e=$?
+    if [ "$e" != 3 ] || [ -e "$T/bad.ran" ] || [ -e "$T/slot" ]; then
+      echo "FAIL arm12-$failure: unsafe engine check (ec=$e): $out"; fails=1
+    fi
+  done
   A  # arm 7  usage: no lane, no --, no command, a lane with a space
   for bad in "" "cowir-zz" "cowir-zz --" "cowir zz -- true"; do
     # shellcheck disable=SC2086
@@ -126,7 +157,14 @@ case "$LANE" in ''|*[!A-Za-z0-9_-]*) echo "usage: tools/box_hold.sh <lane> -- <c
 shift 2
 
 MARK="$("$BB" --slot-marker)" || { echo "box_hold: REFUSED: $BB --slot-marker failed, cannot name the marker" >&2; exit 3; }
-mkdir -p "$(dirname "$MARK")" 2>/dev/null
+# Two contenders can both read a dead PID. Without serialization, the slower one
+# can unlink the faster one's live marker. Lock the parent only through creation:
+# the marker itself is replaced, and no descriptor should reach the held command.
+mark_dir="$(dirname "$MARK")"
+claim_fd=""  # Bash assigns the descriptor on successful redirection
+if ! mkdir -p "$mark_dir" || ! exec {claim_fd}<"$mark_dir" || ! flock -n "$claim_fd"; then
+  echo "box_hold: REFUSED for $LANE, cannot lock slot directory for claim: $mark_dir" >&2; exit 3
+fi
 if [ -f "$MARK" ]; then
   opid="$(sed -n 's/^pid=//p' "$MARK" | head -1)"
   if [ -z "$opid" ] || ! kill -0 "$opid" 2>/dev/null; then
@@ -146,17 +184,21 @@ fi
 _release() { [ "$(sed -n 's/^pid=//p' "$MARK" 2>/dev/null | head -1)" = "$$" ] && rm -f "$MARK"; return 0; }
 trap _release EXIT
 trap 'exit 130' INT; trap 'exit 143' TERM
+exec {claim_fd}<&-
 r="$("$BB" 2>/dev/null)"; bec=$?
 [ "$bec" = 0 ] || { echo "box_hold: REFUSED for $LANE, nothing run: ${r:-box_busy exit $bec with no reason}" >&2; exit 3; }
-## THE BOX-WIDE LIMIT. Engines that hold no slot (a playtest) are only reported by box_busy, which exits 0 beside them; so
-## this slot would start as the third godot. --others exits 0 and prints "other lanes' engines up: N (who)" when N > 0.
+## A player is not a gate, but uses one of the two seats. --others excludes players.
 MAX_ENGINES="${BOX_MAX_ENGINES:-2}"
-if o="$("$BB" --others 2>/dev/null)"; then
-  n="$(printf '%s' "$o" | sed -nE 's/^other lanes. engines up: ([0-9]+).*/\1/p')"
-  [ -n "$n" ] || { echo "box_hold: REFUSED for $LANE, nothing run: cannot read box_busy --others: $o" >&2; exit 3; }
-  if [ "$n" -ge "$MAX_ENGINES" ]; then
-    echo "box_hold: REFUSED for $LANE, nothing run: this would be godot number $((n + 1)) on the box, the limit is $MAX_ENGINES. Up, holding no slot: ${o#*: }" >&2; exit 3
-  fi
+case "$MAX_ENGINES" in
+  1|2) ;;
+  *) echo "box_hold: REFUSED for $LANE, BOX_MAX_ENGINES must be 1 or 2" >&2; exit 3 ;;
+esac
+if ! o="$("$BB" --engines)" || [[ ! "$o" =~ ^(0|[1-9][0-9]{0,8})" " ]]; then
+  echo "box_hold: REFUSED for $LANE, nothing run: cannot read box_busy --engines: $o" >&2; exit 3
+fi
+n="${o%% *}"
+if [ "$n" -ge "$MAX_ENGINES" ]; then
+  echo "box_hold: REFUSED for $LANE, nothing run: this would be godot number $((n + 1)) on the box, the limit is $MAX_ENGINES. Up: ${o#* }" >&2; exit 3
 fi
 ## THE GUT FLOCK (main 30304): the command runs under flock(1) on the lock the 12-01 auto-merge order gates GUT on, so a
 ## flock-gated run waits for this seat. flock stays up as the command's parent, so /proc/locks names an ANCESTOR of every
