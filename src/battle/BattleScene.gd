@@ -6071,7 +6071,7 @@ func _on_selection_turn_started(combatant: Combatant) -> void:
 	"""Handle selection turn start - show menu for player"""
 	_command_menu.invalidate_alive_cache()
 	log_aside("[color=aqua]%s selecting...[/color]" % combatant.combatant_name)
-	if BattleManager.opening_auto_turn or not (combatant in BattleManager.player_party):
+	if BattleManager.opening_auto_turn or not (combatant in BattleManager.player_party) or _command_menu.plays_itself(combatant):
 		_repaint_soon()
 	else:
 		_repaint_asked = false
