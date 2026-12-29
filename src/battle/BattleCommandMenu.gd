@@ -110,6 +110,15 @@ func _stray_menus() -> Array:
 	return out
 
 
+## A locked hero whose turn autobattle plays: no menu, so nothing on screen needs building for it.
+func plays_itself(combatant: Combatant) -> bool:
+	if not ("autobattle_locked" in combatant and combatant.autobattle_locked):
+		return false
+	var debug_override: bool = GameState and "debug_all_pcs_unlocked" in GameState and GameState.debug_all_pcs_unlocked
+	var own_solo_duel: bool = BattleManager.player_party.size() == 1 and combatant in BattleManager.player_party
+	return not debug_override and not own_solo_duel
+
+
 func show_win98_command_menu(combatant: Combatant) -> void:
 	"""Show retro command menu for the combatant"""
 	# Close any existing menu, then reap any stray chain a leak path left behind

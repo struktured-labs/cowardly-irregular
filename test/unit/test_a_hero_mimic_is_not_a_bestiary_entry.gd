@@ -39,6 +39,8 @@ class SpawnHost:
 
 	func _update_ui() -> void:
 		pass
+	func _panels_soon() -> void:
+		pass
 
 
 class QuipScene:
