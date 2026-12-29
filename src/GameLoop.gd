@@ -2301,7 +2301,7 @@ func _on_quit_to_title() -> void:
 func _return_to_title_after_demo_end() -> void:
 	print("[GAME] Demo end card finished — returning to title (auto-saved where the party stands)")
 	current_state = LoopState.EXPLORATION  # the scene is over; mid-cutscene the save is refused
-	InputLockManager.push_lock("demo_end")  # a browser takes a moment to store it; the teardown pops every lock
+	InputLockManager.push_lock("demo_end")  # a browser takes a moment to store it; _show_the_title_after_the_demo's pop_all releases it
 	var left := [false]
 	var leave := func(_said = null) -> void:
 		if not left[0]:

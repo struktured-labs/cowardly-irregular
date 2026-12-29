@@ -29,3 +29,5 @@ func test_the_formation_numbers_are_the_formations_own() -> void:
 	assert_string_contains(said, "1 in %d blows" % roundi(1.0 / BattleFormation.TANK_STEPS_IN), "Diamond")
 	assert_string_contains(said, "%d%% less" % roundi((1.0 - BattleFormation.SPREAD_WIDE) * 100.0), "Spread, party-wide")
 	assert_string_contains(said, "%d%% more" % roundi((BattleFormation.SPREAD_SINGLE - 1.0) * 100.0), "Spread, single")
+	assert_eq(BattleFormation.TANK_JOBS, ["guardian", "fighter"], "the tip names a Guardian or Fighter as Diamond's tank; a new tank job must reach its words")
+	assert_string_contains(said, "a Guardian or Fighter", "Diamond")
