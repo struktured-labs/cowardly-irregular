@@ -48,7 +48,7 @@ static func stance_line(party: Array) -> String:
 	var tank = tank_of(party)
 	if tank == null:
 		return "Your party stands in Diamond, but nobody here can step in: Diamond needs a Guardian or a Fighter."
-	return "Your party stands in Diamond: %s takes 1 in 3 blows meant for the others." % tank.combatant_name
+	return "%s Your tank is %s." % [line, tank.combatant_name]
 
 
 ## The hero who takes a single blow meant for `target`, or `target`. `roll` is 0..1. A hero alone has nobody to step in.
