@@ -99,6 +99,21 @@ var party_llm_dialogue_enabled: bool = false
 ## Item 9: dash without holding the button — testing/accessibility toggle.
 ## Hold-to-dash (the `dash` input action) works regardless of this flag.
 var dash_always_on: bool = false
+## A TV remote has no button to hold, so it runs unless its player turned that off. Kept apart: a pad plugged in later still holds to dash.
+var remote_walks: bool = false
+
+
+## True when the party runs without a dash button held.
+func runs_without_holding() -> bool:
+	return dash_always_on or (KeyLabel.remote_only() and not remote_walks)
+
+
+func set_runs_without_holding(on: bool) -> void:
+	if KeyLabel.remote_only():
+		remote_walks = not on
+		dash_always_on = dash_always_on and on
+	else:
+		dash_always_on = on
 
 ## ── BYOK (Bring Your Own Key) — user-provided cloud LLM endpoint ──
 ##
