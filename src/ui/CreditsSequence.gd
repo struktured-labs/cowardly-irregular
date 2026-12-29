@@ -98,8 +98,9 @@ func _build_ui() -> void:
 	_skip_hint = Label.new()
 	_skip_hint.text = skip_hint_text()  # resolved per roll: a pad plugged in after boot changes the cap
 	var us: float = _ui_scale()
-	_skip_hint.position = Vector2(vp.x - 160.0 * us, vp.y - 32.0 * us)
+	## Inside the same 5% margins as the roll: at 200% it ended 42 px from the edge, where a TV that crops its picture cuts.
 	_skip_hint.size = Vector2(140.0 * us, 20.0 * us)
+	_skip_hint.position = Vector2(vp.x * (1.0 - SIDE_MARGIN) - _skip_hint.size.x, vp.y * (1.0 - SIDE_MARGIN) - _skip_hint.size.y)
 	_skip_hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_skip_hint.add_theme_color_override("font_color", DIM_COLOR)
 	_skip_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
