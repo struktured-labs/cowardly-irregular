@@ -85,3 +85,29 @@ func test_every_castle_camera_focus_mark_keeps_the_floor_on_screen() -> void:
 			assert_true(v.position.x >= -0.5 and v.end.x <= FLOOR.size.x + 0.5 and v.position.y >= -0.5 and v.end.y <= FLOOR.size.y + 0.5,
 				"%s camera_focus %s keeps the floor filling the screen: %s" % [id, step["target"], v])
 			_director._stage_cam_base_offset = Vector2.INF
+
+
+func test_the_after_cave_pan_reaches_the_castle_above_harmonia() -> void:
+	_cam.limit_right = 44 * 32
+	_cam.limit_bottom = 34 * 32
+	_cam.position = Vector2(640, 480)
+	await get_tree().process_frame
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/cutscenes/world1_harmonia_after_cave.json"))
+	for step in data["steps"]:
+		var target = step.get("target")
+		if step.get("type") != "camera_focus" or not (target is Array) or target[1] >= 0:
+			continue
+		step["duration"] = 0.01
+		await _director._step_camera_focus(step)
+		await _settle()
+		var centre := _cam.get_screen_center_position()
+		assert_almost_eq(centre.y, float(target[1]), 1.0, "Theron's reveal reaches the painted sky above the village")
+		assert_almost_eq(centre.x, float(target[0]), 1.0, "the pan centres the castle")
+		assert_lte(float(step.get("scenery_above_map", 0)), CastleVista.SKY_HEIGHT, "the extra framing stays inside the painted sky")
+		# The same target without the authored exception must still stop at the map edge.
+		step.erase("scenery_above_map")
+		await _director._step_camera_focus(step)
+		await _settle()
+		assert_almost_eq(_view_rect().position.y, 0.0, 1.0, "ordinary pans show no void above the map")
+		return
+	fail_test("No camera pan to the castle above Harmonia")
