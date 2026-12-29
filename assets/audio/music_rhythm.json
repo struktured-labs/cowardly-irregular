@@ -326,6 +326,14 @@
 			"prompt_bpm": 160,
 			"length_s": 138.02,
 			"loop_beats": 368.05,
+			"solos": [
+				{
+					"start": 108.021,
+					"end": 117.021,
+					"beats": 24,
+					"instrument": "guitar"
+				}
+			],
 			"downbeat_witnesses_agree": false
 		},
 		"battle_industrial": {
@@ -812,6 +820,14 @@
 			"prompt_bpm": 160,
 			"length_s": 164.8,
 			"loop_beats": 447.69,
+			"solos": [
+				{
+					"start": 105.695,
+					"end": 116.37,
+					"beats": 29,
+					"instrument": "guitar"
+				}
+			],
 			"downbeat_witnesses_agree": true
 		},
 		"boss_arbiter_steampunk": {
@@ -1301,6 +1317,15 @@
 					131.3
 				]
 			],
+			"solos": [
+				{
+					"start": 127.059,
+					"end": 133.012,
+					"beats": 13,
+					"instrument": "choir",
+					"pickup": 126.65
+				}
+			],
 			"downbeat_witnesses_agree": true,
 			"check": "tempo drifts 2.1%"
 		},
@@ -1483,6 +1508,14 @@
 			"prompt_bpm": 138,
 			"length_s": 145.24,
 			"loop_beats": 331.64,
+			"solos": [
+				{
+					"start": 12.249,
+					"end": 15.314,
+					"beats": 7,
+					"instrument": "brass"
+				}
+			],
 			"downbeat_witnesses_agree": true
 		},
 		"boss_mushroom": {
@@ -1497,6 +1530,14 @@
 			"prompt_bpm": 122,
 			"length_s": 178.327,
 			"loop_beats": 365.97,
+			"solos": [
+				{
+					"start": 78.395,
+					"end": 86.191,
+					"beats": 16,
+					"instrument": "guitar"
+				}
+			],
 			"downbeat_witnesses_agree": true
 		},
 		"boss_operator": {
@@ -2035,6 +2076,15 @@
 			"prompt_bpm": 145,
 			"length_s": 181.44,
 			"loop_beats": 441.5,
+			"solos": [
+				{
+					"start": 113.62,
+					"end": 120.606,
+					"beats": 17,
+					"instrument": "guitar",
+					"pickup": 113.209
+				}
+			],
 			"downbeat_witnesses_agree": true
 		},
 		"boss_warden_steampunk": {

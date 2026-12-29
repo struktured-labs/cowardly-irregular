@@ -10,6 +10,8 @@ const PROMPT := {"speaker": "", "theme": "narrator", "portrait": "narrator", "te
 const OPTIONS := ["I don't know. But I don't think they went away.", "Wherever they went, they knew you were looking.",
 	"Maybe they went to be where they could finally stop too.", "...I'm sorry."]
 const THERON := {"speaker": "Elder Theron", "theme": "elder", "portrait": "theron", "text": "Changed your mind? The trials are where I left them. Pick one. I will pretend this was the plan."}
+## As long as an AI villager's answer: since the box fits its talk (2026-12-27) the authored prompts above no longer reach a menu, and this one still does.
+const LONG := {"speaker": "Old Wen", "theme": "villager", "portrait": "villager", "text": "You want the long version? The mill burned, the miller blamed the river, the river blamed nobody, and the elder wrote all of it down in a book that burned with the mill. Now, which part do you want?"}
 const THERON_OPTIONS := ["The Cleric's trial", "The Rogue's trial", "The Mage's trial", "The Fighter's trial", "The Bard's trial", "Not today."]
 
 var _saved_scale: float = 1.0
@@ -79,15 +81,20 @@ func _place_at_every_preset(prompt: Dictionary, options: Array) -> Dictionary:
 func test_the_menu_does_not_cover_the_prompt_at_any_text_size() -> void:
 	var r: Dictionary = await _place_at_every_preset(PROMPT, OPTIONS)
 	assert_gt(r["presets"], 1, "CONTROL: the Text Size presets were read")
-	assert_gt(r["default_overlapped"], 0, "CONTROL: at some Text Size the default placement covered the prompt")
 	assert_eq(r["covered"], [], "the choice menu covered the line it answers: %s" % [r["covered"]])
+
+
+func test_a_menu_that_would_cover_a_long_line_is_moved_off_it() -> void:
+	var r: Dictionary = await _place_at_every_preset(LONG, THERON_OPTIONS)
+	assert_gt(r["default_overlapped"], 0, "CONTROL: at some Text Size the default placement covered the prompt")
+	assert_gt(r["lifted"], 0, "CONTROL: at some Text Size the menu could not fit under the prompt, so the prompt was lifted")
+	assert_eq(r["covered"], [], "the choice menu covered the long line it answers: %s" % [r["covered"]])
 
 
 ## cowir-adhoc 31573: Theron's six answers under his two-line prompt did not fit below the text at 200%, so the clamp covered line two.
 func test_six_answers_under_a_two_line_prompt_do_not_cover_it() -> void:
 	var r: Dictionary = await _place_at_every_preset(THERON, THERON_OPTIONS)
 	assert_gt(r["presets"], 1, "CONTROL: the Text Size presets were read")
-	assert_gt(r["lifted"], 0, "CONTROL: at some Text Size the menu could not fit under the prompt, so the prompt was lifted")
 	assert_eq(r["covered"], [], "Theron's trial menu covered the line it answers: %s" % [r["covered"]])
 
 

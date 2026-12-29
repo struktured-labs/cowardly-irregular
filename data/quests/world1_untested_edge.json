@@ -94,7 +94,7 @@
   "objectives": [
     {
       "step": 1,
-      "description": "Take the Returned Sword from Bram.",
+      "description": "Take the Returned Sword from Bram in Harmonia.",
       "type": "talk",
       "target_npc": "bram_smith",
       "flag_on_complete": "quest_world1_untested_edge_accepted"
@@ -108,7 +108,7 @@
     },
     {
       "step": 3,
-      "description": "Tell Bram what the sword says.",
+      "description": "Tell Bram in Harmonia what the sword says.",
       "type": "talk",
       "target_npc": "bram_smith",
       "required_flag": "quest_world1_untested_edge_inscription_read"

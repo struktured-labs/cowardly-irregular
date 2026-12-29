@@ -2657,7 +2657,8 @@ func play_status(status_name: String) -> void:
 func status_cue_just_played(window_ms: int = 120) -> bool:
 	var now: int = Time.get_ticks_msec()
 	for key in _sfx_cooldowns:
-		if str(key).begins_with("status_") and now - int(_sfx_cooldowns[key]) <= window_ms:
+		## A resist is an outcome too: the generic debuff sting over its tink said the ailment had landed.
+		if (str(key).begins_with("status_") or key == "resist_deflect") and now - int(_sfx_cooldowns[key]) <= window_ms:
 			return true
 	return false
 

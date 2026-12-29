@@ -61,8 +61,8 @@ func test_the_rebuilt_field_bed_continues_instead_of_restarting() -> void:
 	await _frames(8)
 	var after: float = SoundManager._music_player.get_playback_position()
 	assert_eq(SoundManager._current_area, AREA, "CONTROL: the field area came back")
-	assert_true(str(SoundManager._music_player.stream.resource_path).ends_with("overworld_medieval.ogg"),
-		"the field came back on %s — a resume must be the same track" % SoundManager._music_player.stream.resource_path)
+	assert_true(str(SoundManager.bed_of(SoundManager._music_player.stream).resource_path).ends_with("overworld_medieval.ogg"),
+		"the field came back on %s — a resume must be the same track" % SoundManager.bed_of(SoundManager._music_player.stream).resource_path)
 	assert_gt(after, before - 1.0,
 		"the field theme restarted at %.2f s after a fight that interrupted it at %.2f s" % [after, before])
 

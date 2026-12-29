@@ -73,6 +73,7 @@ const _RuleComposerOverlayScene := preload("res://src/ui/autobattle/RuleComposer
 
 ## Grid layout constants
 const CELL_WIDTH = 120
+const CELL_INSET := 8.0  # both sides together. At 12, "Attack" was one pixel too wide at 200% and stood small beside a large "Ignis"
 const GRID_BASE_POS := Vector2(130, 50)
 const CELL_HEIGHT = 44
 const CELL_PADDING = 16
@@ -531,6 +532,7 @@ func _draw_rule_row(row_idx: int, rule: Dictionary, y_offset: float) -> void:
 		if not is_enabled:
 			cell.modulate.a = 0.4
 		_grid_container.add_child(cell)
+		_settle_cell_label(cell)
 		x_offset += CELL_WIDTH
 
 		if i < conditions.size() - 1:
@@ -567,6 +569,7 @@ func _draw_rule_row(row_idx: int, rule: Dictionary, y_offset: float) -> void:
 		if not is_enabled:
 			cell.modulate.a = 0.4
 		_grid_container.add_child(cell)
+		_settle_cell_label(cell)
 		x_offset += CELL_WIDTH
 
 		if i < actions.size() - 1:
@@ -610,12 +613,12 @@ func _create_condition_cell(row_idx: int, cond_idx: int, condition: Dictionary) 
 	## Wrap FIRST: a Label that is not yet wrapping has its whole line as a minimum width, so a grown font clamps the box wider than the cell.
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.text = _format_condition(condition)
-	label.position = Vector2(6, 4)
-	label.add_theme_font_size_override("font_size", _cell_px(label.text, CELL_WIDTH - 12))
+	label.position = Vector2(CELL_INSET * 0.5, 4)
+	label.add_theme_font_size_override("font_size", _cell_px(label.text, CELL_WIDTH - CELL_INSET))
 	label.add_theme_color_override("font_color", style.text)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.size = Vector2(CELL_WIDTH - 12, _cell_h() - 8)
+	label.size = Vector2(CELL_WIDTH - CELL_INSET, _cell_h() - 8)
 	cell.add_child(label)
 
 	# Mouse: click to edit, hover to highlight
@@ -650,15 +653,16 @@ func _create_action_cell(row_idx: int, act_idx: int, action: Dictionary) -> Cont
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.text = _format_action(action)
 	var box := _action_text_box(action)
-	label.position = Vector2(box.x, 2)
+	var head := _icon_head(action)
+	label.position = Vector2(box.x, 2.0 + head)
 	label.add_theme_font_size_override("font_size", _cell_px(label.text, box.y))
 	label.add_theme_color_override("font_color", style.text)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.size = Vector2(box.y, _cell_h() - 4)
+	label.size = Vector2(box.y, _cell_h() - 4.0 - head)
 	cell.add_child(label)
 	if action.get("type", "") == "member_ability" and str(action.get("ability", "")) != "":
-		AbilityIcons.attach_to_cell(cell, str(action.get("ability", "")))
+		_seat_icon(AbilityIcons.attach_to_cell(cell, str(action.get("ability", ""))), action)
 
 	# Mouse: click to edit, hover to highlight
 	MenuMouseHelper.make_clickable(cell, act_idx, CELL_WIDTH, _cell_h(),
@@ -924,20 +928,20 @@ func _cell_h() -> int:
 	if _cell_h_cache > 0:
 		return _cell_h_cache
 	var fnt: Font = get_theme_font("font", "Label")
-	var inner: float = float(CELL_WIDTH - 12)
+	var inner: float = float(CELL_WIDTH - CELL_INSET)
 	var tallest: float = 0.0
 	if fnt:
 		var texts: Array = []
 		for rule in rules:
 			var r: Dictionary = rule as Dictionary
 			for cond in r.get("conditions", []):
-				texts.append([_format_condition(cond), inner])
+				texts.append([_format_condition(cond), inner, 0.0])
 			for act in r.get("actions", []):
-				texts.append([_format_action(act), _action_text_box(act as Dictionary).y])
+				texts.append([_format_action(act), _action_text_box(act as Dictionary).y, _icon_head(act as Dictionary)])
 		for t in texts:
 			var px: int = _cell_px(str(t[0]), float(t[1]))
 			for flags in [CELL_TEXT_BREAK, CELL_TEXT_BREAK_LONG_WORD]:
-				tallest = maxf(tallest, fnt.get_multiline_string_size(str(t[0]), HORIZONTAL_ALIGNMENT_CENTER, float(t[1]), px, -1, flags).y)
+				tallest = maxf(tallest, fnt.get_multiline_string_size(str(t[0]), HORIZONTAL_ALIGNMENT_CENTER, float(t[1]), px, -1, flags).y + float(t[2]))
 	_cell_h_cache = int(ceil(maxf(float(CELL_HEIGHT), tallest + 8.0)))
 	return _cell_h_cache
 
@@ -950,9 +954,39 @@ func _cell_px(text: String, width: float) -> int:
 ## Where an action's text sits: a cast carries its ability icon at x 4..20, so its text starts right of it and wraps narrower.
 const ICON_TEXT_X := 22.0
 func _action_text_box(action: Dictionary) -> Vector2:
-	if str(action.get("type", "")) == "member_ability" and str(action.get("ability", "")) != "":
+	if _icon_head(action) > 0.0:
+		return Vector2(2.0, CELL_WIDTH - 4.0)
+	if _has_icon(action):
 		return Vector2(ICON_TEXT_X, CELL_WIDTH - ICON_TEXT_X - 6.0)
-	return Vector2(6.0, CELL_WIDTH - 12.0)
+	return Vector2(CELL_INSET * 0.5, CELL_WIDTH - CELL_INSET)
+
+
+## A label sized before it joins the tree keeps the taller box it needed then: at 80% it stood 9 px past the cell and its words sat low.
+func _settle_cell_label(cell: Control) -> void:
+	for ch in cell.get_children():
+		if ch is Label and (ch as Label).autowrap_mode != TextServer.AUTOWRAP_OFF:
+			(ch as Label).size = Vector2((ch as Label).size.x, _cell_h() - 4.0 - (ch as Label).position.y)
+
+
+## A name with a word too wide to stand beside its icon ("Praesidium", 102 px in 82) but not too wide for the cell: the icon goes above it.
+const ICON_HEAD := 20.0
+func _icon_head(action: Dictionary) -> float:
+	var fnt: Font = get_theme_font("font", "Label")
+	if fnt == null or not _has_icon(action):
+		return 0.0
+	var widest := 0.0
+	for word in _format_action(action).replace("\n", " ").split(" ", false):
+		widest = maxf(widest, fnt.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, mini(CELL_FONT, TextScale.scaled(CELL_FONT))).x)
+	return ICON_HEAD if widest > CELL_WIDTH - ICON_TEXT_X - 6.0 and widest <= CELL_WIDTH - 4.0 else 0.0
+
+
+func _has_icon(action: Dictionary) -> bool:
+	return str(action.get("type", "")) == "member_ability" and str(action.get("ability", "")) != ""
+
+
+func _seat_icon(icon: TextureRect, action: Dictionary) -> void:
+	if icon != null and _icon_head(action) > 0.0:
+		icon.position = Vector2((CELL_WIDTH - icon.size.x) * 0.5, 4.0)
 
 
 func _row_stride() -> int:

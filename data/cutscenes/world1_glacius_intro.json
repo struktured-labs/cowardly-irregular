@@ -31,7 +31,10 @@
       "type": "narration",
       "text": "The air turns to frost. Ice crystals hang motionless in the dark."
     },
-    {"type": "play_sfx", "sfx": "glacius_rise"},
+    {
+      "type": "play_sfx",
+      "sfx": "glacius_rise"
+    },
     {
       "type": "show_figure",
       "monster": "ice_dragon",
@@ -90,6 +93,23 @@
         {
           "speaker": "Glacius",
           "text": "Let's see how your autobattle handles THIS.",
+          "theme": "enemy",
+          "portrait": "ice_dragon"
+        }
+      ]
+    },
+    {
+      "type": "narration",
+      "lines": [
+        "The frost on the cavern floor begins to creep. Toward the dragon, not toward you..."
+      ]
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "Glacius",
+          "text": "When I breathe in, brace. You get one turn. In all my years, almost nobody has used it.",
           "theme": "enemy",
           "portrait": "ice_dragon"
         }

@@ -38,6 +38,9 @@ func _init() -> void:
 	await process_frame
 	gl._create_party()
 	var bus := AudioServer.get_bus_index("MusicDuck")
+	## Every duck slot first: a boss's first charge adds one, Godot rebuilds the whole bus for it, and a tape already on it comes back empty.
+	while AudioServer.get_bus_effect_count(bus) <= sm.CHARGE_DUCK_EFFECT_SLOT:
+		AudioServer.add_bus_effect(bus, AudioEffectAmplify.new())
 	var tape := AudioEffectRecord.new()
 	AudioServer.add_bus_effect(bus, tape)
 	tape.set_recording_active(true)
@@ -45,6 +48,7 @@ func _init() -> void:
 	AudioServer.add_bus_effect(AudioServer.get_bus_index("Master"), all)
 	all.set_recording_active(true)
 	await gl._start_battle_async(foes, true)
+	await _through_the_opening(stem)
 	var scene := _find(root)
 	if scene == null or bus < 0:
 		print("[LISTEN] FAIL: no battle or no music bus")
@@ -85,6 +89,20 @@ func _init() -> void:
 	wav.save_to_wav(ProjectSettings.globalize_path(OUT + "/fight.wav"))
 	print("[LISTEN] SAVED %.1f s, round %d, still fighting=%s" % [wav.get_length(), bm.current_round, str(is_instance_valid(scene) and scene.is_inside_tree())])
 	quit(0)
+
+
+## A boss speaks before the first round and its song starts after that: press on until it plays, never into the command menu.
+func _through_the_opening(stem: String) -> void:
+	var until := Time.get_ticks_msec() + 40000
+	while root.get_node("SoundManager").playing_track_stem() != stem and Time.get_ticks_msec() < until:
+		for down in [true, false]:
+			var press := InputEventAction.new()
+			press.action = "ui_accept"
+			press.pressed = down
+			Input.parse_input_event(press)
+			await process_frame
+		for i in 12:
+			await process_frame
 
 
 ## A script error in _init leaves the engine running; this ends the run instead of holding the box.

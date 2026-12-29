@@ -180,7 +180,10 @@ def beat_pyrroth_magma_tell(rng):
     groan = .5 * sweep(38, 52, 1.2) * grow
     bubbles = mix(*[at(.25 * hp(rng.standard_normal(N(.06)), 900) * env(N(.06), .002, 30), t0)
                     for t0 in rng.uniform(.3, 1.1, 7)])
-    return mix(rumble, groan, bubbles)
+    ## Rock splitting, thicker toward the end. The rumble alone sat under 400 Hz, in Pyrroth's own drums, and a TV hardly plays it.
+    cracks = mix(np.zeros(n), *[at(k * hp(lp(rng.standard_normal(N(.05)), 2600), 700) * env(N(.05), .001, 12), t0)
+                                for t0, k in zip(1.12 * np.sort(rng.uniform(0, 1, 26)) ** .6, np.linspace(.5, 1.5, 26))])
+    return mix(rumble, groan, bubbles, cracks)
 
 
 def beat_pyrroth_magma_impact(rng):
@@ -224,7 +227,8 @@ def status_ember_brand(rng):
     n = N(.4)
     tt = t(.4)
     pulse = (.6 + .4 * np.sin(2 * np.pi * 5 * tt - np.pi / 2)) * sweep(150, 118, .4) * env(n, .03, 3.5)
-    over = .35 * sweep(300, 236, .4) * env(n, .03, 5.0)
+    ## Two overtones and a coal's glow above them: the 118-150 Hz pulse alone vanished on a TV and under Pyrroth's drums.
+    over = (.6 * sweep(300, 236, .4) + .45 * sweep(600, 472, .4) + .25 * sweep(900, 708, .4)) * (.6 + .4 * np.sin(2 * np.pi * 5 * tt - np.pi / 2)) * env(n, .02, 4.0)
     crackle = mix(*[at(.2 * hp(rng.standard_normal(N(.015)), 2500) * env(N(.015), .0005, 60), t0) for t0 in rng.uniform(.04, .3, 4)])
     return mix(pulse, over, crackle)
 
@@ -232,6 +236,49 @@ def status_ember_brand(rng):
 def pyrroth_roar(rng):
     """Pyrroth's own voice cue (the Rat King has his squeak): a 1.4 s roar for the intro and his phase change."""
     return mix(1.4 * _roar(rng, 1.4, 85, 50, .2), .4 * lp(rng.standard_normal(N(1.4)), 300) * env(N(1.4), .05, 2.5))
+
+
+def beat_boss_ward_rise(rng):
+    """A boss warding against an element: three glass plates lock shut, low to high, over a hum that arrives and stays level."""
+    n = N(.8)
+    hum = (sweep(98, 110, .8) + .5 * sweep(196, 220, .8)) * np.minimum(1, np.arange(n) / N(.22)) * np.exp(-1.6 * np.arange(n) / n)
+    parts = [.55 * hum]
+    for k, f in enumerate((392.0, 523.3, 784.0)):
+        parts.append(at(.6 * bell(f, .5, dec=7, parts=((1, 1), (2.41, .35), (4.2, .12))), .02 + .1 * k))
+        parts.append(at(.25 * hp(rng.standard_normal(N(.03)), 3000) * env(N(.03), .001, 9), .02 + .1 * k))
+    return mix(*parts)
+
+
+def _prism(rng, face):
+    """A glass core clicking round one notch, then the color it stops on."""
+    notch = [at(.5 * hp(rng.standard_normal(N(.02)), 3500) * env(N(.02), .0008, 9)
+                + .35 * bell(1180 - 90 * k, .08, dec=9)[:N(.02)], .045 * k) for k in range(3)]
+    return mix(*notch, at(face, .16))
+
+
+def beat_prism_fire(rng):
+    """Red: a low warm flare, no glass in it."""
+    n = N(.55)
+    flare = lp(rng.standard_normal(n), np.linspace(500, 1500, n)) * np.minimum(1, np.arange(n) / N(.09)) * np.exp(-3.5 * np.arange(n) / n)
+    return _prism(rng, 1.6 * flare + .5 * sweep(110, 165, .55) * env(n, .04, 4))
+
+
+def beat_prism_ice(rng):
+    """Blue: high thin glass, two notes apart."""
+    return _prism(rng, mix(.7 * bell(1568, .55, dec=6), at(.6 * bell(2093, .45, dec=6), .09)))
+
+
+def beat_prism_lightning(rng):
+    """Gold: a dry crackle that stutters and snaps shut."""
+    n = N(.5)
+    gate = (rng.random(n // 441 + 1) > .45).repeat(441)[:n]
+    buzz = np.sign(sweep(120, 128, .5)) * .35 + .8 * hp(rng.standard_normal(n), 2500)
+    return _prism(rng, buzz * gate * env(n, .002, 5))
+
+
+def beat_prism_holy(rng):
+    """White: one clear open fifth that rings."""
+    return _prism(rng, mix(.6 * bell(659, .6, dec=4, parts=((1, 1), (2, .3))), .5 * bell(988, .6, dec=4, parts=((1, 1), (2, .2)))))
 
 
 BEATS = {
@@ -245,12 +292,17 @@ BEATS = {
     "beat_smoke_bomb_puff": (beat_smoke_bomb_puff, 37, -19.0),
     "beat_scan_lock": (beat_scan_lock, 41, -19.0),
     "beat_raise_halo": (beat_raise_halo, 43, REF_DB),
-    "beat_pyrroth_magma_tell": (beat_pyrroth_magma_tell, 47, REF_DB - 1.5),
+    "beat_pyrroth_magma_tell": (beat_pyrroth_magma_tell, 47, REF_DB + .5),
     "beat_pyrroth_magma_impact": (beat_pyrroth_magma_impact, 53, REF_DB + 2.0),
     "beat_pyrroth_brand_tell": (beat_pyrroth_brand_tell, 59, -18.0),
     "beat_pyrroth_inferno_impact": (beat_pyrroth_inferno_impact, 71, REF_DB + 2.3),
     "pyrroth_roar": (pyrroth_roar, 73, REF_DB),
-    "status_ember_brand": (status_ember_brand, 79, -21.0),
+    "beat_boss_ward_rise": (beat_boss_ward_rise, 83, -19.0),
+    "beat_prism_fire": (beat_prism_fire, 89, -19.0),
+    "beat_prism_ice": (beat_prism_ice, 97, -22.0),
+    "beat_prism_lightning": (beat_prism_lightning, 101, -19.0),
+    "beat_prism_holy": (beat_prism_holy, 103, -19.0),
+    "status_ember_brand": (status_ember_brand, 79, -18.0),
 }
 
 

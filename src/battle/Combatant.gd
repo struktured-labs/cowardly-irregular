@@ -192,6 +192,8 @@ const AP_FLOOR: int = -4
 const AP_CEILING: int = 4
 var current_ap: int = 0  # Action Points: AP_FLOOR to AP_CEILING
 var is_defending: bool = false
+## What the party's formation leaves of the blow landing now; whoever strikes sets it and puts it back to 1 (BattleFormation.blow_share).
+var blow_share: float = 1.0
 var is_alive: bool = true
 
 ## Warden Lens lethal floor: once per battle, not once per run. Reset in BattleManager.start_battle alongside the other battle-scoped flags — NOT save-persisted, since a floor that stayed spent across a reload would silently weaken the Lens on every continue.
@@ -473,6 +475,8 @@ func damage_preview(amount: int, is_magical: bool = false, defence_scale: float 
 			float(gs_node.game_constants.get("damage_multiplier", 1.0)),
 			0.1, 10.0)
 		actual_damage = int(actual_damage * dmg_mult)
+	if blow_share != 1.0:
+		actual_damage = maxi(1, roundi(actual_damage * blow_share))
 	return actual_damage
 
 
@@ -880,7 +884,7 @@ const STATUS_ALIASES := {
 const DISPELLABLE_POSITIVE_STATUSES := [
 	"barrier", "invisible", "evasion", "reflect",
 	"physical_reflect", "prismatic_reflect", "magic_block",
-	"regen",
+	"regen", "fire_ward", "ice_ward", "lightning_ward",
 ]
 
 
@@ -1324,11 +1328,24 @@ func calculate_elemental_modifier(element: String) -> float:
 	if element in elemental_immunities:
 		return 0.0
 	elif element in elemental_weaknesses:
-		return 1.5 * brand
-	elif element in elemental_resistances:
+		return (1.0 if is_warded_against(element) else 1.5) * brand
+	elif element in elemental_resistances or is_warded_against(element):
 		return 0.5 * brand
 
 	return 1.0 * brand
+
+
+## A boss's "<element>_resist" posture stands behind a ward for a while: the element drops one step, weak to normal or normal to resisted.
+const ELEMENT_WARD_SUFFIX := "_ward"
+
+
+func is_warded_against(element: String) -> bool:
+	return element != "" and has_status(element + ELEMENT_WARD_SUFFIX)
+
+
+## Weak to it right now: what a rule or a counter should ask, for a ward closes a weakness while it lasts.
+func is_weak_to(element: String) -> bool:
+	return element in elemental_weaknesses and not is_warded_against(element)
 
 
 ## A fire hit that landed spends the brand. Called after the hit, never from a preview.

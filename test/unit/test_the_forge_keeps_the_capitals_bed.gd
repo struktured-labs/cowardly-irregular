@@ -58,7 +58,7 @@ func test_the_forge_keeps_the_capitals_bed() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	assert_not_null(SoundManager._music_player.stream, "CONTROL: the capital's bed must be loaded")
-	var capital_bed: String = SoundManager._music_player.stream.resource_path
+	var capital_bed: String = SoundManager.bed_of(SoundManager._music_player.stream).resource_path
 	## ⛔ WITHOUT THIS CONTROL THE ARM PASSES ON THE BUG whenever Harmonia has no signature bed of its
 	## own — both sides would be village_medieval and the comparison would be vacuously true.
 	assert_true(capital_bed.ends_with("village_harmonia.ogg"),
@@ -72,7 +72,7 @@ func test_the_forge_keeps_the_capitals_bed() -> void:
 	SoundManager.play_area_music(_forge_id)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	var forge_bed: String = SoundManager._music_player.stream.resource_path if SoundManager._music_player.stream else ""
+	var forge_bed: String = SoundManager.bed_of(SoundManager._music_player.stream).resource_path if SoundManager._music_player.stream else ""
 	if authored == "":
 		assert_eq(forge_bed, capital_bed,
 			"the forge asked for '%s' and got %s over the capital's %s — one door in Harmonia restarts the music while chapel, library and cartographer all keep it" % [_forge_id, forge_bed.get_file(), capital_bed.get_file()])

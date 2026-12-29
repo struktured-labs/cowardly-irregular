@@ -43,7 +43,7 @@ func test_byok_toggle_hidden_on_web() -> void:
 	# even appear in web builds. Pin literally: the toggle creation is
 	# inside `if can_reach_servers:` (false on web and Android).
 	var src := _read(SETTINGS_MENU)
-	var idx := src.find("Custom LLM Backend / BYOK")
+	var idx := src.find("Use Your Own AI Server")
 	assert_gt(idx, -1, "BYOK toggle title must appear in the menu builder")
 	# Look BACKWARDS for the web-feature gate within ~500 chars.
 	# maxi not max: max() returns Variant, and `:=` on a Variant is warning-as-error here.

@@ -32,6 +32,11 @@ const OBJECTIVES: Array = [
 	# Theron shows the party the castle on their first return, so no goal names it before that.
 	{"flag": "rat_king_defeated", "text": "Take the news back to Harmonia"},
 	{"castle_revealed": true, "text": "Break the four dragon seals to open Castle Harmonia"},
+	# The first seal still whole, in the order the gold dot walks them: weakest dragon first, each beside a village.
+	{"next_seal": "fire_dragon_defeated", "text": "Break the dragon seals. Next: Pyrroth, by Ironhaven"},
+	{"next_seal": "ice_dragon_defeated", "text": "Break the dragon seals. Next: Glacius, by Frosthold"},
+	{"next_seal": "lightning_dragon_defeated", "text": "Break the dragon seals. Next: Voltharion, by Sandrift"},
+	{"next_seal": "shadow_dragon_defeated", "text": "Break the dragon seals. Next: Umbraxis, by Grimhollow"},
 	# Last-match wins, so this sits after the seals line and before Mordaine. Rat King alone
 	# still says "break the seals"; all four dragons (the castle's real gate) replace it.
 	# Same strings the quest log already uses, so the banner and the log name one goal.
@@ -338,6 +343,8 @@ func update() -> void:
 func _entry_reached(entry: Dictionary) -> bool:
 	if entry.get("castle_revealed", false):
 		return GameState.castle_harmonia_revealed()
+	if entry.has("next_seal"):
+		return GameState.castle_harmonia_revealed() and _is_the_next_seal(str(entry["next_seal"]))
 	var all_flags: Variant = entry.get("all_flags", null)
 	if all_flags is Array:
 		if (all_flags as Array).is_empty():
@@ -350,6 +357,13 @@ func _entry_reached(entry: Dictionary) -> bool:
 	if flag == "":
 		return true
 	return _is_flag_set(flag)
+
+
+func _is_the_next_seal(flag: String) -> bool:
+	for entry in OBJECTIVES:
+		if entry.has("next_seal") and not _is_flag_set(str(entry["next_seal"])):
+			return str(entry["next_seal"]) == flag
+	return false
 
 
 ## Tick 336: delegate to GameState.is_story_flag_set (canonical

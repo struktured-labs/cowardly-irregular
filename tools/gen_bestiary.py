@@ -179,7 +179,7 @@ ENTRIES: dict[str, dict[str, str]] = {
     },
     "ice_dragon": {
         "epithet": "Glacius, the Frozen Sovereign",
-        "flavor": "Entombed in permafrost so long that the glacier has become part of him. His breath does not burn; it skips cause and effect and arrives at aftermath.",
+        "flavor": "Entombed in permafrost so long that the glacier has become part of her. Her breath does not burn; it skips cause and effect and arrives at aftermath.",
     },
     "lightning_dragon": {
         "epithet": "Voltharion, the Storm's Edge",
@@ -419,7 +419,7 @@ ENTRIES: dict[str, dict[str, str]] = {
     },
     "fighter_skeleton_knight": {
         "epithet": "The Honorable Bone",
-        "flavor": "A skeleton who insists, politely, on the old forms. He will not strike you while you defend. He will bow before the duel. He will nod when you find his tempo. There is no malice in him — only the memory of a code that outlived the body that upheld it. The Fighter meets him blade to blade because that is what the Skeleton Knight is for: to teach a young resolve that resolve is a rhythm, not a shout.",
+        "flavor": "A skeleton who insists, politely, on the old forms. He will not strike you while you defend, though he will not wait forever. He will bow before the duel. He will nod when you find his tempo. There is no malice in him — only the memory of a code that outlived the body that upheld it. The Fighter meets him blade to blade because that is what the Skeleton Knight is for: to teach a young resolve that resolve is a rhythm, not a shout.",
     },
     "cleric_survive_target": {
         "epithet": "The Grinding Wound",
@@ -427,7 +427,7 @@ ENTRIES: dict[str, dict[str, str]] = {
     },
     "rogue_lockward": {
         "epithet": "Bronze Protocol",
-        "flavor": "A treasure-guardian construct built to defend the vault by executing exactly one program: DEFEND, COUNTER, REPEAT. Every cycle, for one heartbeat, its rotation exposes a flank. The Rogue watches. She has always watched. When she moves, she moves for the paper no one else notices — not for the vault's obvious loot. The Lockward, in defeat, does not seem to mind.",
+        "flavor": "A treasure-guardian construct built to defend the vault by executing exactly one program: DEFEND, COUNTER, REPEAT. It has one flaw, and wears it on its plate: the key. Lift that and the bronze cracks, and every blade in the back widens it. The Rogue watches. She has always watched. When she moves, she moves for the paper no one else notices — not for the vault's obvious loot. The Lockward, in defeat, does not seem to mind.",
     },
     "mage_prismatic_construct": {
         "epithet": "Crystalline Metronome",

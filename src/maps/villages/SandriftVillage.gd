@@ -359,14 +359,26 @@ func _setup_npcs() -> void:
 		"Wait. Wait. Did the RNG actually have EYES? I need to go talk to Rex.",
 		"Sign my journal? I don't have a journal. Sign my arm. My mom won't mind."
 	]
-	var kit = _create_npc("Young Adventurer Kit", "villager", Vector2(23 * TILE_SIZE,14 * TILE_SIZE), _kit_post if _after_cave_done else _kit_pre)
+	var _kit_post_dragon := [
+		"You beat the LIGHTNING dragon? It's faster than anything! Were you faster?",
+		"Or did you just decide first? Mirage says that's a thing.",
+		"I wrote a rule about it. IF dragon, THEN you.",
+		"I've tested it one time and it works."
+	]
+	var kit = _create_npc("Young Adventurer Kit", "villager", Vector2(23 * TILE_SIZE,14 * TILE_SIZE), _kit_post_dragon if _voltharion_down else (_kit_post if _after_cave_done else _kit_pre))
 	kit.sprite_archetype = "young_woman"
 	npcs.add_child(kit)
 
 	# Caravan Master Kes — water_on_the_road giver, east edge of the bazaar.
-	var kes = _create_npc("Caravan Master Kes", "traveler", Vector2(22 * TILE_SIZE,5 * TILE_SIZE), [
+	# Before the cave there is no trouble yet: whoever it is about has not come, and the quest is not offered.
+	var _kes_before := [
+		"Forty barrels of water and a route. That's the whole trade.",
+		"We rest here a night, then out by the south gate at dawn. Same as every month.",
+		"The desert will argue with you. The road never has.",
+	]
+	var kes = _create_npc("Caravan Master Kes", "traveler", Vector2(22 * TILE_SIZE,5 * TILE_SIZE), _kes_before if not _after_cave_done else [
 		"Nine days camped at the edge of a town I was supposed to pass through.",
-		"There's a man on the road east in gold armor. He won't move.",
+		"There's a man in gold armor by the south gate. He won't move.",
 		"He doesn't want a toll. He wants PROOF. Of legitimate business.",
 		"I have forty barrels of water and a route. What proof is that?",
 	])

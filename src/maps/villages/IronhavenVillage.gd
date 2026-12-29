@@ -350,7 +350,13 @@ func _setup_npcs() -> void:
 		"It still has gears, though. Nothing you did had gears.",
 		"That is what I have. Gears. It is not nothing."
 	]
-	var bolt = _create_npc("Apprentice Bolt", "villager", Vector2(10 * TILE_SIZE,16 * TILE_SIZE), _bolt_post if _after_cave_done else _bolt_pre)
+	var _bolt_post_dragon := [
+		"The fire dragon is down? Pete came home with EYEBROWS today.",
+		"That is data. I put it in the thesis. Chapter four: Eyebrows.",
+		"I asked him how you did it. He said you just kept going. That is not a mechanism.",
+		"...I am building one that just keeps going."
+	]
+	var bolt = _create_npc("Apprentice Bolt", "villager", Vector2(10 * TILE_SIZE,16 * TILE_SIZE), _bolt_post_dragon if _pyrroth_down else (_bolt_post if _after_cave_done else _bolt_pre))
 	npcs.add_child(bolt)
 
 	# Barkeep Ember (warm)
@@ -386,9 +392,15 @@ func _setup_npcs() -> void:
 	npcs.add_child(stranger)
 
 	# Temple Keeper Sella — flame_speaks_wrong giver, west of the forge temple block.
-	var sella = _create_npc("Temple Keeper Sella", "elder", Vector2(12 * TILE_SIZE,6 * TILE_SIZE), [
+	# Before the cave there is no trouble yet: whoever it is about has not come, and the quest is not offered.
+	var _sella_before := [
+		"Six hundred years this flame has burned straight up.",
+		"I trim it, I sweep, I listen. It has never said a word. That is how you know it is well.",
+		"If it ever leans, I suppose I will be the one to notice.",
+	]
+	var sella = _create_npc("Temple Keeper Sella", "elder", Vector2(12 * TILE_SIZE,6 * TILE_SIZE), _sella_before if not _after_cave_done else [
 		"Six hundred years it burned straight up. Three weeks ago it started to lean.",
-		"East. Precisely east. Not a draft — a draft wanders. This does not wander.",
+		"West-northwest. Precisely. Not a draft — a draft wanders. This does not wander.",
 		"A flame with a direction has an opinion. I don't know who gave it one.",
 		"And there's a woman tending it now. Nobody appointed her. She was simply there.",
 	])
@@ -398,8 +410,8 @@ func _setup_npcs() -> void:
 
 	_add_quest_examine_point("w1_ironhaven_flame_speaks_wrong",
 		"quest_w1_ironhaven_flame_speaks_wrong_accepted", "Listen to the flame",
-		"It leans east, and it SPEAKS — fragments, in a measured beat. Not a flame's cadence. A court's.",
-		"Six hundred years it burned straight up. Now it leans, and the lean has a direction.",
+		"It leans west, and it SPEAKS — fragments, in a measured beat. Not a flame's cadence. A court's.",
+		"Six hundred years it burned straight up. Now it leans, and the lean has a direction." if _after_cave_done else "The temple flame. Six hundred years old, and it burns straight up.",
 		Vector2(16.5 * TILE_SIZE,4.5 * TILE_SIZE))
 
 

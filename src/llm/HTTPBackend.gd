@@ -221,7 +221,8 @@ static func parse_model_list(api_format: String, raw: String) -> PackedStringArr
 func model_is_on_server() -> bool:
 	if _server_models.is_empty() or model == "":
 		return true
-	return model in _server_models
+	## Ollama lists a model named without a tag as "name:latest", so the default "llama3" read as missing on every server that had it.
+	return model in _server_models or (not model.contains(":") and model + ":latest" in _server_models)
 
 
 ## Ask the server what it has. Answers exactly once through models_listed.
@@ -331,15 +332,15 @@ func unavailable_reason() -> String:
 	var every: int = int(PROBE_INTERVAL_SEC)
 	match unavailable_kind():
 		"key_rejected":
-			return "%s rejected the API key (HTTP %d) - the server IS reachable, so re-check the key in Configure BYOK. Retrying cannot fix this one." % [_probe_url(), _last_probe_code]
+			return "%s rejected the API key (HTTP %d) - the server IS reachable, so re-check the key in Set Up Your AI Server. Retrying cannot fix this one." % [_probe_url(), _last_probe_code]
 		"not_found":
 			return "%s answered HTTP 404 - the host is reachable but lists no models at that path, so check the Base URL against your provider's docs." % _probe_url()
 		"rate_limited":
 			return "%s answered HTTP 429 (rate limited) - re-probing every %ds; this one does clear on its own." % [_probe_url(), every]
 		"http_error":
-			return "LLM server at %s answered HTTP %d. Re-probing every %ds." % [_probe_url(), _last_probe_code, every]
+			return "AI server at %s answered HTTP %d. Re-probing every %ds." % [_probe_url(), _last_probe_code, every]
 		_:
-			return "LLM server unreachable at %s. Re-probing every %ds; no restart needed once it's up." % [_probe_url(), every]
+			return "AI server unreachable at %s. Re-probing every %ds; no restart needed once it's up." % [_probe_url(), every]
 
 
 ## The player-facing consequence of a reachability change; the toggle is LLMService's, not ours.

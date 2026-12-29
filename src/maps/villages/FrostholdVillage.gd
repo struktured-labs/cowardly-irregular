@@ -332,7 +332,17 @@ func _setup_npcs() -> void:
 
 	# Scholar Fynn (lore)
 	# (6,13) was the Warden Hut door's own tile: he stood in the doorway. Two cells west, same row.
-	var fynn = _create_npc("Scholar Fynn", "scholar", Vector2(4 * TILE_SIZE,13 * TILE_SIZE), [
+	# He is the one person who said what beating all four would do, so he is the one who hears that it did.
+	var _all_four := true
+	for flag in ["fire_dragon_defeated", "ice_dragon_defeated", "lightning_dragon_defeated", "shadow_dragon_defeated"]:
+		_all_four = _all_four and _glacius_gs != null and _glacius_gs.is_story_flag_set(flag)
+	var _fynn_after_all_four := [
+		"All four. You collected ALL FOUR. Do you know what happens next?",
+		"A castle opens! It was in the text the whole time. Somebody had folded the page over.",
+		"Well. It says 'castle'. After that it says 'TODO' again.",
+		"I have written your names in the margin. In ink. That is a kind of patch."
+	]
+	var fynn = _create_npc("Scholar Fynn", "scholar", Vector2(4 * TILE_SIZE,13 * TILE_SIZE), _fynn_after_all_four if _all_four else [
 		"Legend says four dragons guard four elemental scales.",
 		"Collect them all and... actually, nobody remembers what happens next.",
 		"The ancient texts just say 'TODO: implement endgame.'",
@@ -357,8 +367,14 @@ func _setup_npcs() -> void:
 		"It's the best one I ever made. Mom says that's not how you judge snowmen.",
 		"Mom is wrong. Not crashing is the whole thing."
 	]
+	var _lumi_post_dragon := [
+		"The ice dragon's gone! My snowman found out first. He was facing that way.",
+		"I made a little Glacius so the mountain won't be lonely. She has her own hat.",
+		"She doesn't guard anything. She's off duty now. I think that's nice.",
+		"Mom says she's blocking the door. So she guards ONE thing."
+	]
 	# In bed by night.
-	_on_shift(false, func(): return _create_npc("Child Lumi", "child", Vector2(13 * TILE_SIZE,6 * TILE_SIZE), _lumi_post if _after_cave_done else _lumi_pre))
+	_on_shift(false, func(): return _create_npc("Child Lumi", "child", Vector2(13 * TILE_SIZE,6 * TILE_SIZE), _lumi_post_dragon if _glacius_down else (_lumi_post if _after_cave_done else _lumi_pre)))
 
 	# Clockkeeper Yara — meltwater_clock giver, on the approach to the Meltwater Clock door at
 	# (15,6.5). Stood at (17,6) until measured: from there she won all three of the ICE CHAPEL's

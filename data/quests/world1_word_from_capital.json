@@ -12,7 +12,7 @@
     },
     "spawn_flag": ""
   },
-  "description": "Rowan's brother Aldrin went to Scriptura six months ago and stopped writing. She wants word of him but can't leave the village. No marker. No reward indicator. This quest exists for the player who talks to everyone.",
+  "description": "Rowan's brother Aldrin went to Scriptura years ago, and stopped writing six months back. She wants word of him but can't leave the village. No marker. No reward indicator. This quest exists for the player who talks to everyone.",
   "playstyle_tags": [
     "story",
     "no_marker",
@@ -92,7 +92,7 @@
   "objectives": [
     {
       "step": 1,
-      "description": "Take Rowan's ring and her half-finished worry to the capital.",
+      "description": "Take Rowan's ring and her half-finished worry to Scriptura, the capital.",
       "type": "talk",
       "target_npc": "rowan_harmonia",
       "flag_on_complete": "quest_world1_word_from_capital_accepted"
@@ -107,7 +107,7 @@
     },
     {
       "step": 3,
-      "description": "Bring the letter and the ribbon back to Rowan.",
+      "description": "Bring the letter and the ribbon back to Rowan in Harmonia.",
       "type": "talk",
       "target_npc": "rowan_harmonia",
       "required_flag": "quest_world1_word_from_capital_letter_obtained"

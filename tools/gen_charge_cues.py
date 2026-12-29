@@ -59,7 +59,7 @@ def boss_charge_broken(rng):
 ## a reward and lands at a hit's level.
 CUES = {
     "boss_charge_gather": (boss_charge_gather, 7501, -19.0, 0.0),
-    "boss_charge_broken": (boss_charge_broken, 7502, -17.5, 1.6),
+    "boss_charge_broken": (boss_charge_broken, 7502, -15.0, 1.6),
 }
 
 

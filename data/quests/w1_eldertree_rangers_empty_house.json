@@ -96,21 +96,21 @@
     },
     {
       "step": 2,
-      "description": "Search the rangers' empty house at the top of the village path.",
+      "description": "Search the rangers' empty house at the top of Eldertree's path.",
       "type": "custom",
       "required_flag": "quest_w1_eldertree_rangers_empty_house_accepted",
       "flag_on_complete": "quest_w1_eldertree_rangers_house_searched"
     },
     {
       "step": 3,
-      "description": "Enter the forest. Find what is hunting there.",
+      "description": "Search the trees just south of Elder Vesper in Eldertree. Find what is hunting there.",
       "type": "custom",
       "required_flag": "quest_w1_eldertree_rangers_house_searched",
       "flag_on_complete": "w1_tempo_defeated"
     },
     {
       "step": 4,
-      "description": "Return to Elder Vesper.",
+      "description": "Return to Elder Vesper in Eldertree.",
       "type": "talk",
       "target_npc": "elder_vesper",
       "required_flag": "w1_tempo_defeated"

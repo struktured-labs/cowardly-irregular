@@ -310,6 +310,8 @@ func _ensure_party_status_boxes() -> void:
 var _aimed_at: Array = []
 const AIM_FILL := Color(1.0, 1.0, 1.0, 0.16)
 const AIM_LINE := Color(1.0, 0.95, 0.55)
+## The party panel's own padding is 5 px, so this clears its edge.
+const AIM_GAP := 7.0
 
 
 func mark_targets(who: Array) -> void:
@@ -324,6 +326,16 @@ func mark_targets(who: Array) -> void:
 			return
 
 
+## Low on the right edge, at the ends of the bars: in the top corner it stood on the AP number at 200%.
+## A hero's stands just outside the panel and points in: the HP and MP bars are drawn over their own box and hid it.
+static func _aim_arrow(box: Vector2, h: float, hero: bool = false) -> PackedVector2Array:
+	if hero:
+		var y := box.y / 2.0
+		return PackedVector2Array([Vector2(-AIM_GAP - h, y - h), Vector2(-AIM_GAP - h, y + h), Vector2(-AIM_GAP, y)])
+	var mid := box.y * 0.6
+	return PackedVector2Array([Vector2(box.x, mid - h), Vector2(box.x, mid + h), Vector2(box.x - h, mid)])
+
+
 ## True when it drew.
 func _draw_aim(box: Control, who: Combatant) -> bool:
 	if not (who in _aimed_at):
@@ -332,7 +344,7 @@ func _draw_aim(box: Control, who: Combatant) -> bool:
 	box.draw_rect(Rect2(0, 0, box.size.x, 2), AIM_LINE)
 	box.draw_rect(Rect2(0, box.size.y - 2, box.size.x, 2), AIM_LINE)
 	var h: float = minf(TextScale.scaled(8), box.size.y / 3.0)
-	box.draw_colored_polygon(PackedVector2Array([Vector2(box.size.x, 3), Vector2(box.size.x, 3 + h * 2.0), Vector2(box.size.x - h, 3 + h)]), AIM_LINE)
+	box.draw_colored_polygon(_aim_arrow(box.size, h, box in _party_status_boxes), AIM_LINE)
 	return true
 
 
@@ -807,18 +819,9 @@ func _update_member_status(idx: int, member: Combatant) -> void:
 			return
 
 		var suffix_text := _party_ap_suffix_bbcode(member, ap_value, queued_count, queued_billable, committed_count, committed_billable, is_deferring)
-		if suffix_label is RichTextLabel and party_compact_tier >= 1:
-			var forms := party_buff_forms(member)
-			var line: String = ""
-			for form in forms:
-				if line == "" and suffix_text_width(suffix_label, suffix_text + form) <= suffix_label.size.x:
-					line = suffix_text + form
-			if line == "" and not forms.is_empty():
-				## No room after the statuses: the counts go ahead of them, so the clipped end is never the buffs.
-				line = forms[-1] + suffix_text if party_compact_tier >= 2 else _party_ap_suffix_bbcode(member, ap_value, queued_count, queued_billable, committed_count, committed_billable, is_deferring, forms[-1])
-			if line != "":
-				suffix_text = line
-			suffix_label.custom_minimum_size.x = suffix_text_width(suffix_label, forms[-1]) if party_compact_tier >= 2 and not forms.is_empty() else 0.0
+		if suffix_label is RichTextLabel:
+			var cost_text := _party_ap_suffix_bbcode(member, ap_value, queued_count, queued_billable, committed_count, committed_billable, is_deferring, false)
+			suffix_text = _party_marks_line(suffix_label, member, cost_text)
 
 		if ap_label is RichTextLabel:
 			# Ensure BBCode is enabled
@@ -851,6 +854,73 @@ func _update_member_status(idx: int, member: Combatant) -> void:
 	var stat_label = box.get_node_or_null("StatMods")
 	if stat_label:
 		_update_stat_mods_label(stat_label, member)
+
+
+## What the AP suffix says, ailments before buffs (cowir-main 2026-12-27: "a poisoned Mage needs an action"): the richest line that fits, and never a cut ailment.
+## With no room for that, bare marks lead and the AP cost takes the clipped end: "!4" is all that ails the hero, lowered stats too, "▲3" what helps.
+func _party_marks_line(label: RichTextLabel, member: Combatant, cost: String) -> String:
+	var ills: Array = member.status_effects.filter(func(st): return status_ails(str(st)))
+	var boons: Array = member.status_effects.filter(func(st): return not status_ails(str(st)))
+	var buffs: Array[String] = []
+	if party_compact_tier >= 1:
+		buffs = party_buff_forms(member)
+	var room: float = label.size.x
+	var marks: String = "" if buffs.is_empty() else buffs[-1]
+	if not ills.is_empty():
+		var ups: int = 0
+		var downs: int = 0
+		for mod in (member.active_buffs + member.active_debuffs) if party_compact_tier >= 1 else []:
+			ups += 1 if float(mod.get("modifier", 1.0)) > 1.0 else 0
+			downs += 1 if float(mod.get("modifier", 1.0)) < 1.0 else 0
+		var helps: String = " [color=aqua]▲%d[/color]" % ups if ups > 0 else ""
+		marks = " [color=yellow]!%d[/color]%s" % [ills.size() + downs, helps]
+		## One thing wrong is named ("PSN") wherever that is no wider than the two marks a row already gives its buffs.
+		var named: String = _status_code(member, str(ills[0]), false) + helps
+		if ills.size() + downs == 1 and suffix_text_width(label, named) <= suffix_text_width(label, " ▲0 ▼0"):
+			marks = named
+	label.custom_minimum_size.x = suffix_text_width(label, marks) if party_compact_tier >= 2 and marks != "" else 0.0
+	var line: String = ""
+	var found := false
+	for ill in _status_forms(member, ills):
+		for buff in (buffs if not buffs.is_empty() else [""] as Array[String]):
+			if not found and suffix_text_width(label, cost + ill + buff) <= room:
+				line = cost + ill + buff
+				found = true
+	if not found:
+		return marks + cost
+	## What helps: all by name, else all by code, else as many names as there is room for.
+	var extras: Array = [] if boons.is_empty() else _status_forms(member, boons).slice(0, 2)
+	for n in range(boons.size() - 1, 0, -1):
+		extras.append(_status_forms(member, boons.slice(0, n))[0])
+	for extra in extras:
+		if suffix_text_width(label, line + extra) <= room:
+			return line + extra
+	return line
+
+
+## Statuses, widest first: by name with turns, by badge code with turns, then a bare count.
+func _status_forms(member: Combatant, ills: Array) -> Array[String]:
+	var out: Array[String] = []
+	if ills.is_empty():
+		out.append("")
+		return out
+	out.append(" [" + ", ".join(PackedStringArray(ills.map(func(st): return _status_label(member, str(st))))) + "]")
+	out.append("".join(PackedStringArray(ills.map(func(st): return _status_code(member, str(st))))))
+	out.append(" [color=yellow]!%d[/color]" % ills.size())
+	return out
+
+
+## A status as its badge over the hero reads: " PSN3", in the badge's colour.
+func _status_code(member: Combatant, status: String, with_turns: bool = true) -> String:
+	var badges: Dictionary = (load("res://src/battle/BattleScene.gd") as GDScript).get_script_constant_map().get("STATUS_ICON_CONFIG", {})
+	var badge: Dictionary = badges.get(status, {"label": status.substr(0, 3).to_upper(), "color": Color(0.8, 0.8, 0.8)})
+	var turns: int = int(member.status_durations.get(status, -1))
+	return " [color=#%s]%s%s[/color]" % [(badge["color"] as Color).to_html(false), badge["label"], str(turns) if turns > 0 and with_turns else ""]
+
+
+## False for the statuses that help their bearer.
+static func status_ails(status: String) -> bool:
+	return not (status in Combatant.DISPELLABLE_POSITIVE_STATUSES or status.ends_with("_up") or status in ["haste", "protect", "shell", "shadow_step", "damage_absorb", "armor_thorns", "storm_charging"])
 
 
 ## A member's buffs for the AP row once StatMods is dropped, widest first: each with its size and turns, each by name, then a bare count.
@@ -1076,6 +1146,24 @@ func enemy_list_cap() -> float:
 	return maxf(first_name, card_top - _scene.LOG_PANEL_GAP - log_need - panel.offset_top - chrome)
 
 
+## The list ends under the last whole line that fits: at 200% it stopped halfway through the second foe's "Healthy".
+func _whole_lines_within(room: float) -> float:
+	var best := 0.0
+	for box in _enemy_status_boxes:
+		if not is_instance_valid(box):
+			continue
+		for part in ["Name", "AP"]:
+			var label := box.get_node_or_null(part) as RichTextLabel
+			if label == null or label.get_line_count() < 1:
+				continue
+			var line: float = label.size.y / label.get_line_count()
+			for i in label.get_line_count():
+				var end: float = box.position.y + label.position.y + line * (i + 1)
+				if end <= room + 0.5:
+					best = maxf(best, end)
+	return best if best > 0.0 else room
+
+
 func _fit_enemy_scroll() -> void:
 	var scroll := _enemy_scroll()
 	if scroll == null:
@@ -1083,7 +1171,10 @@ func _fit_enemy_scroll() -> void:
 	var list := scroll.get_node_or_null("EnemyList") as Control
 	if list == null:
 		return
-	var want: float = minf(list.get_combined_minimum_size().y, enemy_list_cap())
+	var tall: float = list.get_combined_minimum_size().y
+	var want: float = minf(tall, enemy_list_cap())
+	if want < tall:
+		want = _whole_lines_within(want)
 	if not is_equal_approx(scroll.custom_minimum_size.y, want):
 		scroll.custom_minimum_size.y = want
 
@@ -1230,7 +1321,25 @@ func _update_enemy_member_status(idx: int, enemy: Combatant) -> void:
 		# One line per enemy, not two: a five-enemy roster ran the panel into the TURN ORDER card. The HP node keeps its text.
 		hp_label.visible = false
 		if ap_label and ap_label is RichTextLabel:
-			ap_label.text = hp_label.text if is_dead else ap_label.text + ("\n" if goal != "" else " · ") + hp_label.text  # a goal gets its own line: "Hold out" and "0/7" were split
+			var sep := "\n" if goal != "" else " · "
+			if not is_dead and goal == "" and _enemy_line_is_tight(ap_label, enemy.current_ap, hp_label.get_parsed_text().get_slice(" · ", 0)):
+				ap_label.text = ap_label.text.replace("]AP: ", "]")
+				sep = " "
+			ap_label.text = hp_label.text if is_dead else ap_label.text + sep + hp_label.text  # a goal gets its own line: "Hold out" and "0/7" were split
+
+
+## At 150% "AP: +0 · Healthy" took two lines, so a second foe's "Healthy" was cut in half under the panel's edge. True when
+## that line does not fit but "+0 Healthy" does; the number keeps its AP colour.
+func _enemy_line_is_tight(label: RichTextLabel, ap: int, state: String) -> bool:
+	var font := label.get_theme_font("normal_font")
+	var px := label.get_theme_font_size("normal_font_size")
+	## Before its first layout the label has no width; the panel does, less its padding.
+	var panel := _scene.get_node_or_null("UI/EnemyStatusPanel") as Control
+	var room: float = label.size.x if label.size.x >= 40.0 else (panel.size.x - 20.0 if panel != null else 0.0)
+	if font == null or room <= 0.0:
+		return false
+	var wide := func(t: String) -> float: return font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	return wide.call("AP: %+d · %s" % [ap, state]) > room and wide.call("%+d %s" % [ap, state]) <= room
 
 
 ## Bestiary intel for a monster you've DEFEATED before: " · Weak: Fire ·
@@ -1723,7 +1832,7 @@ func _ctb_hp_bar(combatant: Combatant, is_player: bool) -> Control:
 	return bg
 
 
-func _party_ap_suffix_bbcode(member: Combatant, ap_value: int, queued_count: int, queued_billable: int, committed_count: int, committed_billable: int, is_deferring: bool, before_statuses: String = "") -> String:
+func _party_ap_suffix_bbcode(member: Combatant, ap_value: int, queued_count: int, queued_billable: int, committed_count: int, committed_billable: int, is_deferring: bool, with_statuses: bool = true) -> String:
 	var suffix_text := ""
 	if queued_count > 0:
 		# Currently selecting with queue: "AP: +1→-2 [3]" — the arrow sits in the suffix so it does not pulse.
@@ -1741,8 +1850,7 @@ func _party_ap_suffix_bbcode(member: Combatant, ap_value: int, queued_count: int
 	elif committed_count > 0:
 		# Already committed actions: "AP: +1 (-4)"
 		suffix_text = " [color=gray](-%d)[/color]" % BattleManager.billed_ap(ap_value, committed_count, committed_billable)
-	suffix_text += before_statuses
-	if member.status_effects.size() > 0:
+	if with_statuses and member.status_effects.size() > 0:
 		suffix_text += " ["
 		for si in range(member.status_effects.size()):
 			if si > 0:

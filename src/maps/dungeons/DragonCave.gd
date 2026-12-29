@@ -223,7 +223,26 @@ func _ready() -> void:
 
 
 const SKIPPED_SUFFIX := "_skipped"
-const PUZZLE_STATE_SUFFIXES := ["_floor", "_switches", "_mechanics", "_mechanics2", "_fire", SKIPPED_SUFFIX]
+## Floors already walked out of on this visit (GameLoop forgets them on the way in; a fight on floor 1 rebuilds the cave like a new visit), and what is left of their encounter rate: the way back for a key costs about half the fights.
+const WALKED_SUFFIX := "_walked"
+const WALKED_RATE := 0.5
+const PUZZLE_STATE_SUFFIXES := ["_floor", "_switches", "_mechanics", "_mechanics2", "_fire", SKIPPED_SUFFIX, WALKED_SUFFIX]
+
+
+static func has_walked(cave: String, floor_num: int) -> bool:
+	if GameState == null:
+		return false
+	for f in GameState.game_constants.get(cave + WALKED_SUFFIX, []):
+		if int(f) == floor_num:  # a save hands the numbers back as floats
+			return true
+	return false
+
+
+static func remember_walked(cave: String, floor_num: int) -> void:
+	if GameState and cave != "" and not has_walked(cave, floor_num):
+		var walked: Array = GameState.game_constants.get(cave + WALKED_SUFFIX, []).duplicate()
+		walked.append(floor_num)
+		GameState.game_constants[cave + WALKED_SUFFIX] = walked
 
 
 ## True on the boss floor of a party the Skiptrotter's warp put there: every gate below is still shut, so walking back would strand them.
@@ -708,6 +727,27 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 			_setup_transition_collision(boss_area, Vector2(TILE_SIZE * 2, TILE_SIZE * 2))
 			transitions.add_child(boss_area)
 			DebugLogOverlay.log("[%s] Boss trigger at %s" % [cave_name, boss_area.position])
+		elif boss_defeated and total_floors > 1:
+			var way_out := way_out_beside_the_stair(floor_layouts[floor_num], spawn_points, _sign_taken, TILE_SIZE, overworld_exit_map, overworld_exit_spawn)
+			_setup_transition_collision(way_out, InteractGeometry.STAIRS_BOX)
+			way_out.transition_triggered.connect(_on_transition_triggered)
+			transitions.add_child(way_out)
+
+
+## With the boss gone nothing below is left to do, so a gate to the front door stands near the boss floor's stair. It is pressed, never
+## walked into, and it keeps off the boss's own cell, where the victory scenes play.
+static func way_out_beside_the_stair(rows: Array, spawns: Dictionary, taken: Dictionary, tile: int, map: String, spawn: String) -> AreaTransition:
+	var kept := taken.duplicate()
+	kept.merge(Signpost.trigger_halo(spawns, tile, Signpost.TOUCH_SPAWNS))
+	var near: Vector2 = spawns.get("stairs_down", spawns["default"])
+	var gate: AreaTransition = AreaTransitionScript.new()
+	gate.name = "WayOut"
+	gate.require_interaction = true
+	gate.indicator_text = "Way out"
+	gate.position = Signpost.floor_spot(rows, Vector2i(near / tile) + Vector2i(3, 0), tile, kept)
+	gate.target_map = map
+	gate.target_spawn = spawn
+	return gate
 
 
 func _add_stair_visuals() -> void:
@@ -855,6 +895,7 @@ func _transition_to_floor(target_floor: int, direction: String = "") -> void:
 	if Engine.is_in_physics_frame():
 		await get_tree().process_frame
 
+	remember_walked(cave_id, current_floor)
 	current_floor = target_floor
 	# Persist floor across save/load. Scoped by cave_id so each dungeon
 	# tracks independently.
@@ -923,6 +964,7 @@ func puzzle_warp_to(target_floor: int, landing_px: Vector2) -> void:
 	if Engine.is_in_physics_frame():
 		await get_tree().process_frame
 	if target_floor != current_floor:
+		remember_walked(cave_id, current_floor)
 		current_floor = target_floor
 		if GameState and cave_id != "":
 			GameState.game_constants[cave_id + "_floor"] = current_floor
@@ -948,6 +990,8 @@ func _update_floor_encounters(floor_num: int) -> void:
 	# A bigger floor is more steps, so its per-step rate drops with its area and the walk across costs about the same fights.
 	var sz := floor_size(floor_num)
 	encounter_rate *= minf(1.0, float(MAP_WIDTH * MAP_HEIGHT) / float(maxi(sz.x * sz.y, 1)))
+	if has_walked(cave_id, floor_num):
+		encounter_rate *= WALKED_RATE
 	var pool = floor_encounter_pools.get(floor_num, [])
 
 	## A bossless dungeon (the Rivet Row tunnels) keeps its last floor's authored encounters.

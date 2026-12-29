@@ -22,6 +22,7 @@ var _last_fasttrav_ms: int = 0  # Debounce battle_advance (RB button + RT axis 5
 
 
 func _ready() -> void:
+	add_to_group(Mode7Prompt.ACTION_GROUP)
 	_setup_sprite()
 	_setup_collision()
 	_setup_indicator()
@@ -46,6 +47,10 @@ const FLAT_INDICATOR_FONT: int = Mode7Prompt.INTERACT_FONT
 var _prompt_layer: CanvasLayer
 
 
+func _action_row_label() -> CanvasItem:
+	return _indicator
+
+
 func _drive_save_prompt() -> void:
 	if _indicator == null:
 		return
@@ -54,8 +59,10 @@ func _drive_save_prompt() -> void:
 			_prompt_layer = Mode7Prompt.lift(self, _indicator)
 		if _indicator.visible:
 			Mode7Prompt.place(_indicator, get_viewport_rect().size, Mode7Prompt.ROW_ACTION)
+		Mode7Prompt.share_action_row(self, _indicator, true)
 	elif _prompt_layer != null:
 		Mode7Prompt.drop(self, _prompt_layer, _indicator, FLAT_INDICATOR_OFFSET, FLAT_INDICATOR_FONT)
+		Mode7Prompt.share_action_row(self, _indicator, false)
 		## drop left-anchors the box at the offset and strips the outline; restyle re-centres and re-outlines it.
 		Mode7Prompt.style_interact_prompt(_indicator)
 		_prompt_layer = null

@@ -7,6 +7,7 @@
 #
 # Exit 0 every solo is staged and matches its bed · 4 a pair does not match, or a solo has no bed · 2 cannot check.
 #   tools/make_web_solo.sh --masters     every committed pair, nothing encoded; the fold gate runs this before a tag
+#   tools/make_web_solo.sh --encoded     the same, then each pair encoded once at the web rate deploy_web.sh names, into a folder it removes
 #   tools/make_web_solo.sh --selftest
 set -euo pipefail
 die() { local c="$1"; shift; echo "[solo] BLOCKED: $*" >&2; exit "$c"; }
@@ -64,13 +65,32 @@ if [ "${1:-}" = "--selftest" ]; then
     ok "an unreadable solo is refused" "$(go "$T/junk")" 4
     mk "$T/empty"; rm "$T/empty/assets/audio/music_solo/"*
     ok "a solo folder with nothing in it is refused" "$(go "$T/empty")" 2
+    if [ "$(stat -c%s assets/audio/music_solo/battle_imp.ogg 2>/dev/null || echo 0)" -gt 10000 ]; then  # absent or an LFS pointer: nothing to encode
+        mk "$T/jit"; for d in music music_solo; do cp "assets/audio/$d/battle_imp.ogg" "$T/jit/assets/audio/$d/a.ogg"; done
+        ffmpeg -v error -y -i "$T/jit/assets/audio/music/a.ogg" -map 0:a:0 -vn -c:a libvorbis -b:a 32k -ac 1 -map_metadata -1 "$T/jit/stage/assets/audio/music/a.ogg"
+        ok "a master with jittery page times still matches its song" "$(go "$T/jit" 32)" 0
+    fi
+    enc() { ( cd "$1" && bash tools/make_web_solo.sh --encoded > out 2>&1 ) && echo 0 || echo $?; }
+    mk "$T/enc"; echo 'WEB_AUDIO_KBPS="${WEB_AUDIO_KBPS:-24}"' > "$T/enc/tools/deploy_web.sh"
+    ok "--encoded passes a good pair at the rate deploy_web.sh names" "$(enc "$T/enc") $(says "$T/enc" 'encoded at 24 kbps')" "0 yes"
+    ok "...and leaves nothing behind" "$(ls "$T/enc/tmp" | wc -l)" 0
+    mk "$T/enl"; echo 'WEB_AUDIO_KBPS="${WEB_AUDIO_KBPS:-24}"' > "$T/enl/tools/deploy_web.sh"; tone "$T/enl/assets/audio/music_solo/a.ogg" 660 3.301
+    ok "--encoded refuses a pair of two lengths" "$(enc "$T/enl")" 4
+    mk "$T/enr"; ok "--encoded refuses to guess the rate" "$(enc "$T/enr")" 2
     mk "$T/hi"; ok "at 96k the master is copied" "$(go "$T/hi" 96) $(cmp -s "$T/hi/assets/audio/music_solo/a.ogg" "$T/hi/stage/assets/audio/music_solo/a.ogg" && echo same)" "0 same"
     [ "$fails" -eq 0 ] || { echo "SELFTEST FAILED: $fails"; exit 1; }
     echo "selftest: all arms as expected"; exit 0
 fi
 
 MASTERS=0; [ "${1:-}" != "--masters" ] || { MASTERS=1; set -- 96 -; }
-[ $# -eq 2 ] || die 2 "usage: tools/make_web_solo.sh KBPS STAGE | --masters"
+TRIAL=0
+if [ "${1:-}" = "--encoded" ]; then
+    # The imp's masters matched and their 32k encodes did not (24k, the web rate, was fine). --masters cannot see that; the staged build says it an hour in.
+    RATE="${2:-$(sed -nE 's/^WEB_AUDIO_KBPS="\$\{WEB_AUDIO_KBPS:-([0-9]+)\}".*/\1/p' tools/deploy_web.sh 2>/dev/null | head -1)}"
+    [ -n "$RATE" ] || die 2 "tools/deploy_web.sh names no WEB_AUDIO_KBPS"
+    mkdir -p tmp; TRIAL=1; T="$(mktemp -d "$PWD/tmp/solo_encoded.XXXXXX")"; trap 'rm -rf "$T"' EXIT; set -- "$RATE" "$T"
+fi
+[ $# -eq 2 ] || die 2 "usage: tools/make_web_solo.sh KBPS STAGE | --masters | --encoded [KBPS]"
 KBPS="$1"; STAGE="$2"; SRC=assets/audio/music_solo; BEDS=assets/audio/music
 case "$KBPS" in ''|*[!0-9]*) die 2 "kbps must be an integer, got '$KBPS'" ;; esac
 for t in ffmpeg ffprobe; do command -v "$t" >/dev/null || die 2 "$t not found"; done
@@ -86,11 +106,18 @@ for f in "${SOLOS[@]}"; do
     [ -f "$f.import" ] && [ -f "$bed.import" ] || die 4 "$n: no .import beside the solo or its song"
     [ "$(loop_of "$f.import")" = "$(loop_of "$bed.import")" ] || die 4 "$n: solo and song loop differently (.import)"
     [ "$MASTERS" -eq 0 ] || continue
+    if [ "$TRIAL" -eq 1 ]; then  # the song as make_web_audio.sh encodes it
+        mkdir -p "$STAGE/$BEDS"
+        if [ "$KBPS" -ge 96 ]; then cp -f -- "$bed" "$STAGE/$bed"
+        else ffmpeg -v error -y -i "$bed" -map 0:a:0 -vn -c:a libvorbis -b:a "${KBPS}k" -ac 1 "${AR[@]}" -map_metadata -1 "$STAGE/$bed" </dev/null; fi
+    fi
+    # asetpts=N counts the samples afresh: an ogg's own page times jitter, and the imp's solo came out 192 samples longer than its song.
     if [ "$KBPS" -ge 96 ]; then cp -f -- "$f" "$out"
-    else ffmpeg -v error -y -i "$f" -map 0:a:0 -vn -c:a libvorbis -b:a "${KBPS}k" -ac 1 "${AR[@]}" -map_metadata -1 "$out" </dev/null; fi
+    else ffmpeg -v error -y -i "$f" -map 0:a:0 -vn -af "asettb=1/sr,asetpts=N" -c:a libvorbis -b:a "${KBPS}k" -ac 1 "${AR[@]}" -map_metadata -1 "$out" </dev/null; fi
     a="$(shape "$out")"; b="$(shape "$STAGE/$bed")"
     [ -n "$a" ] && [ "$a" = "$b" ] || die 4 "$n: solo and song do not match after encoding ('$a' against '$b')"
     echo "[solo]     $n @ ${KBPS} kbps, $(stat -c%s "$out") B, same shape as its song ($a)"
 done
 [ "$MASTERS" -eq 0 ] || { echo "[solo] ${#SOLOS[@]} solo master(s) match their songs"; exit 0; }
+[ "$TRIAL" -eq 0 ] || { echo "[solo] ${#SOLOS[@]} pair(s) still match when encoded at ${KBPS} kbps"; exit 0; }
 echo "[solo] ${#SOLOS[@]} solo file(s) staged"

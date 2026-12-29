@@ -35,6 +35,7 @@ const TILE_SIZE: int = 32
 
 
 func _ready() -> void:
+	add_to_group(Mode7Prompt.ACTION_GROUP)
 	# Save-tracking footgun guard: a chest that never overrode chest_id shares
 	# its opened-flag ("chest_" + id) with every other forgetter — open one and
 	# all of them vanish. Nothing legitimately uses the "chest_001" default, so
@@ -317,9 +318,10 @@ func _setup_name_label() -> void:
 	name_label = Label.new()
 	name_label.text = "Treasure" if not _is_opened else "(Empty)"
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_label.position = FLAT_NAME_OFFSET
 	name_label.size = Vector2(60, 20)
-	name_label.add_theme_font_size_override("font_size", 10)
+	name_label.position = FLAT_NAME_OFFSET - Vector2(0, Mode7Prompt.grow_flat(name_label, FLAT_NAME_FONT))
+	if not GameState.text_size_scale_changed.is_connected(_on_name_text_size_changed):
+		GameState.text_size_scale_changed.connect(_on_name_text_size_changed)
 	name_label.add_theme_color_override("font_color", Color.GOLD if not _is_opened else Color.GRAY)
 	name_label.add_theme_color_override("font_shadow_color", Color.BLACK)
 	name_label.add_theme_constant_override("shadow_offset_x", 1)
@@ -427,6 +429,31 @@ const _POPUP_MARGIN := 16.0
 const _POPUP_LOCAL_OFFSET := Vector2(-120.0, -110.0)
 const _POPUP_SIZE := Vector2(240.0, 60.0)
 
+func _on_name_text_size_changed(_scale: float) -> void:
+	if name_label != null and _prompt_layer == null:
+		name_label.position.y = FLAT_NAME_OFFSET.y - Mode7Prompt.grow_flat(name_label, FLAT_NAME_FONT)
+		Mode7Prompt.centre_on_owner(name_label)
+
+
+func _said() -> String:
+	return "Treasure" if not _is_opened else "(Empty)"
+
+
+## On a Mode 7 map the word hangs over the player's head, where "Treasure" was read as the name of a gate standing there; the arrow says
+## which way the chest is.
+static func way_to(from: Vector2, to: Vector2) -> String:
+	var d := to - from
+	if d.length() < 16.0:
+		return ""
+	if absf(d.x) > absf(d.y):
+		return " \u2192" if d.x > 0.0 else " \u2190"
+	return " \u2193" if d.y > 0.0 else " \u2191"
+
+
+func _action_row_label() -> CanvasItem:
+	return name_label
+
+
 ## Screen-space prompts follow the player's drawn position, not the chest's world offset.
 func _process(_delta: float) -> void:
 	if InteractGeometry.is_mode7():
@@ -436,12 +463,25 @@ func _process(_delta: float) -> void:
 			_popup_layer = Mode7Prompt.lift_control(self, dialogue_box)
 		var vp := get_viewport_rect().size
 		if name_label != null and name_label.visible:
-			Mode7Prompt.place(name_label, vp, Mode7Prompt.ROW_ACTION)
+			var top: Variant = Mode7Overlay.drawn_tops.get(get_instance_id())
+			if top is Vector2:
+				name_label.text = _said()
+				Mode7Prompt.place_over(name_label, vp, top)
+				name_label.self_modulate.a = 1.0
+			else:
+				var player := get_tree().get_first_node_in_group("player") as Node2D
+				name_label.text = _said() + (way_to(player.global_position, global_position) if player != null else "")
+				name_label.remove_meta(Mode7Prompt.OVER_ITS_THING)
+				Mode7Prompt.place(name_label, vp, Mode7Prompt.ROW_ACTION)
+				Mode7Prompt.share_action_row(self, name_label, true)
 		if dialogue_box != null and dialogue_box.visible:
 			Mode7Prompt.place_control(dialogue_box, vp, Mode7Prompt.ROW_POPUP)
 	elif _prompt_layer != null or _popup_layer != null:
 		if _prompt_layer != null:
-			Mode7Prompt.drop(self, _prompt_layer, name_label, FLAT_NAME_OFFSET, FLAT_NAME_FONT)
+			name_label.text = _said()
+			name_label.remove_meta(Mode7Prompt.OVER_ITS_THING)
+			Mode7Prompt.drop(self, _prompt_layer, name_label, FLAT_NAME_OFFSET - Vector2(0, Mode7Prompt.grown_by(name_label, FLAT_NAME_FONT)), TextScale.scaled(FLAT_NAME_FONT))
+			Mode7Prompt.share_action_row(self, name_label, false)
 			_prompt_layer = null
 		if _popup_layer != null:
 			Mode7Prompt.drop_control(self, _popup_layer, dialogue_box, Vector2.ZERO)
