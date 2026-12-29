@@ -536,6 +536,8 @@ func stair_sign_texts(floor_num: int) -> Dictionary:
 			out["stairs_up"] = "▲ Floor %d" % (floor_num + 1)
 	if spawn_points.has("stairs_down"):
 		out["stairs_down"] = "▼ Exit" if floor_num == 1 else "▼ Floor %d" % (floor_num - 1)
+	if spawn_points.has("stairs_side"):
+		out["stairs_side"] = "◀ Floor 3" if floor_num == SIDE_FLOOR else "▶ The annex"  # the annex's only way out, and floor 3's way in
 	return out
 
 

@@ -41,10 +41,10 @@ func _signs(cave: Node2D) -> Array:
 func test_each_floor_says_where_it_is_and_where_its_stairs_go() -> void:
 	var want := {
 		1: ["Whispering Cave · Floor 1 / 6", "▲ Floor 2", "▼ Exit"],
-		3: ["Whispering Cave · Floor 3 / 6", "▲ Floor 4", "▼ Floor 2"],
+		3: ["Whispering Cave · Floor 3 / 6", "▲ Floor 4", "▼ Floor 2", "▶ The annex"],
 		5: ["Whispering Cave · Floor 5 / 6", "▲ The Rat King ⚠", "▼ Floor 4"],
 		6: ["Whispering Cave · Floor 6 / 6", "▼ Floor 5"],
-		7: ["Whispering Cave · the annex"],
+		7: ["Whispering Cave · the annex", "◀ Floor 3"],  # its only stair; nothing pointed back
 	}
 	for n in want:
 		var said := _signs(_floor(n))
