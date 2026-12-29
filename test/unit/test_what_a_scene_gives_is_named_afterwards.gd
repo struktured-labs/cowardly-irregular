@@ -37,6 +37,8 @@ func _toasted() -> String:
 	var out := ""
 	for layer in Toast._active_layers:
 		if is_instance_valid(layer):
+			if layer.is_queued_for_deletion():
+				continue
 			for l in layer.find_children("*", "Label", true, false):
 				out += l.text + "\n"
 	return out

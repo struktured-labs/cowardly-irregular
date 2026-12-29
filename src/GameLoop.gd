@@ -2307,6 +2307,7 @@ func _return_to_title_after_demo_end() -> void:
 		if not left[0]:
 			left[0] = true
 			_show_the_title_after_the_demo()
+	_sync_party_to_game_state()  # its gate reads GameState.player_party, which a new game that never opened the menu has not filled yet
 	if SaveSystem == null or not SaveSystem.auto_save():
 		leave.call()
 		return

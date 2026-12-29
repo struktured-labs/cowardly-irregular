@@ -21,12 +21,14 @@ func test_the_box_holds_what_was_asked_not_the_old_answer() -> void:
 	assert_eq(d._text_label.text, ASKED, "with the player's words, whole at once")
 	assert_ne(d._speaker_label.text, "Old Wen", "and not in the villager's name")
 	assert_false(d._advance_hint.visible, "nothing to press yet")
+	assert_true(d._conversation_blocks_field(), "and the field stays still under it")
 
 
 func test_the_dots_say_somebody_is_thinking() -> void:
 	var d := _held()
 	d.set_thinking(true)
 	assert_true(d._advance_hint.visible, "the dots pulse beside the words")
+	assert_false(d._thinking_label.visible, "and do not cover them")
 	assert_eq(d._advance_hint.text, CutsceneDialogue.THINKING_FRAMES[0])
 	assert_eq(d._text_label.text, ASKED, "which stay")
 	d.set_thinking(false)
