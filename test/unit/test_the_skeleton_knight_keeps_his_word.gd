@@ -171,3 +171,13 @@ func test_a_boss_on_a_clock_never_takes_a_random_advance() -> void:
 	assert_false(BattleManager._takes_random_advance(goblin, 0.5), "CONTROL: and not on a high one")
 	var src: String = FileAccess.get_file_as_string("res://src/battle/BattleManager.gd")
 	assert_true("should_advance = not is_player_controlled and _takes_random_advance(combatant, randf())" in src, "the selection asks this, and nothing else")
+
+
+## Played duel: "Strike the opening I leave you" came on the wind-up turn, before the blow.
+func test_the_opening_is_pointed_at_after_the_blow_not_during_the_wind_up() -> void:
+	BattleManager.current_state = BattleManager.BattleState.PROCESSING_ACTION
+	var opening: Array = BossDialogue.get_cue_lines(KNIGHT, "after_release")
+	BattleManager._speak_the_opening(_knight, {"type": "charge", "combatant": _knight, "ability_id": "power_strike"})
+	assert_false(_said.any(func(l): return l in opening), "nothing about an opening while he winds up: %s" % [_said])
+	BattleManager._speak_the_opening(_knight, _heavy())
+	assert_true(_said.any(func(l): return l in opening), "CONTROL: after the blow he points at it: %s" % [_said])

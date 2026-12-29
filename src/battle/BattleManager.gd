@@ -3318,8 +3318,8 @@ func _say_oath(foe: Combatant, kind: String) -> void:
 ## The announced blow has landed: the boss points at the opening it leaves, unless its guard is already up.
 func _speak_the_opening(boss: Combatant, action: Dictionary) -> void:
 	var cfg := _cadence_config(boss)
-	if cfg.is_empty() or str(action.get("ability_id", "")) != str(cfg["signature"]) or not is_battle_active():
-		return
+	if cfg.is_empty() or str(action.get("type", "")) != "ability" or str(action.get("ability_id", "")) != str(cfg["signature"]) or not is_battle_active():
+		return  # the charge turn names the same ability: the opening comes after the blow, not during the wind-up
 	if not boss.is_alive or boss.active_buffs.any(func(b): return str(b.get("stat", "")) == "defense" and float(b.get("modifier", 1.0)) > 1.0):
 		return
 	_speak_cue(boss, "after_release")
