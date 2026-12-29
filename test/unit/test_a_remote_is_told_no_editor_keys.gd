@@ -59,3 +59,5 @@ func test_the_chosen_row_and_the_spec_are_not_changed() -> void:
 	var out: Dictionary = ed._with_remote_rows(spec)
 	assert_eq(out["selected"], 2)
 	assert_eq(out["options"][2]["id"], "copy_code")
+	assert_eq(spec, SPEC, "building remote rows must leave the caller's keyboard labels and row count intact")
+	assert_eq(ed._with_remote_rows(spec)["options"], out["options"], "reopening must not append duplicate remote actions")

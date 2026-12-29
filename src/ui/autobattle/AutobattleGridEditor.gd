@@ -3076,6 +3076,7 @@ const REMOTE_LEGEND := "↑↓←→:Navigate  OK:Edit, add or delete  Back:Back
 ## Appended last, so `selected` still points at the current choice.
 func _with_remote_rows(spec: Dictionary) -> Dictionary:
 	if KeyLabel.remote_only():
+		spec = spec.duplicate()
 		var key := RegEx.create_from_string("\\s+\\([^)]*\\)$")
 		var options: Array = []
 		# More Actions named a key a remote lacks ("Copy share code (Shift+E)"); other lists keep brackets, an MP cost is no key.
