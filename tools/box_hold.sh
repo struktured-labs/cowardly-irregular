@@ -25,7 +25,7 @@ BB="${BOX_HOLD_BUSY:-$HERE/box_busy.sh}"
 if [ "${1:-}" = "--selftest" ]; then
   mkdir -p "$HERE/../tmp"; T="$(mktemp -d "$HERE/../tmp/box_hold_selftest.XXXXXX")"; T="$(cd "$T" && pwd)"; trap 'kill $(jobs -p) 2>/dev/null; rm -rf "$T"' EXIT
   STAY=900  # a stand-in is killed by its arm; its lifetime must never decide a verdict (box_busy arm 18a, .930 chain)
-  fails=0; arms=0; EXPECT_ARMS=12; A() { arms=$((arms + 1)); }
+  fails=0; arms=0; EXPECT_ARMS=13; A() { arms=$((arms + 1)); }
   export BOX_MAX_ENGINES=2
   export BOX_GUT_LOCK="$T/gut.lock"  # a SCRATCH GUT flock: never the real one a seat or a flock run holds
   ## every arm runs against SCRATCH markers and a fold tree that does not exist: nothing here can see or touch a real hold
@@ -60,6 +60,13 @@ if [ "${1:-}" = "--selftest" ]; then
   printf 'pid=999999\nlane=cowir-dead\n' > "$T/slot"
   out="$(env "${E[@]}" "$0" cowir-zz -- sh -c 'exit 0' 2>&1)"; e=$?
   case "$e/$out" in 0/*"stale"*"cowir-dead"*) ;; *) echo "FAIL arm5: a stale marker was not replaced and named (ec=$e): $out"; fails=1 ;; esac
+  A  # arm 13  a second claimant must not reap a stale marker while the first is replacing it
+  printf 'pid=99999999\nlane=cowir-old\n' > "$T/slot"
+  env "${E[@]}" flock -n "$T" "$0" cowir-zz -- touch "$T/reaper.ran" > "$T/reaper.out" 2>&1; e=$?
+  if [ "$e" != 3 ] || [ -e "$T/reaper.ran" ] || ! command grep -a -q '^lane=cowir-old$' "$T/slot"; then
+    echo "FAIL arm13: contender disturbed a claim in progress (ec=$e): $(cat "$T/reaper.out")"; fails=1
+  fi
+  rm -f "$T/slot"
   A  # arm 6  a live GATE marker refuses the hold too (the fold's marker, a different file)
   sleep "$STAY" & gp=$!; printf 'pid=%s\nwhat=chain\n' "$gp" > "$T/gate.m"
   out="$(env "${E[@]}" BOX_MARKER="$T/gate.m" "$0" cowir-zz -- sh -c "touch \"$T/gate.ran\"" 2>&1)"; e=$?
@@ -150,7 +157,14 @@ case "$LANE" in ''|*[!A-Za-z0-9_-]*) echo "usage: tools/box_hold.sh <lane> -- <c
 shift 2
 
 MARK="$("$BB" --slot-marker)" || { echo "box_hold: REFUSED: $BB --slot-marker failed, cannot name the marker" >&2; exit 3; }
-mkdir -p "$(dirname "$MARK")" 2>/dev/null
+# Two contenders can both read a dead PID. Without serialization, the slower one
+# can unlink the faster one's live marker. Lock the parent only through creation:
+# the marker itself is replaced, and no descriptor should reach the held command.
+mark_dir="$(dirname "$MARK")"
+claim_fd=""  # Bash assigns the descriptor on successful redirection
+if ! mkdir -p "$mark_dir" || ! exec {claim_fd}<"$mark_dir" || ! flock -n "$claim_fd"; then
+  echo "box_hold: REFUSED for $LANE, cannot lock slot directory for claim: $mark_dir" >&2; exit 3
+fi
 if [ -f "$MARK" ]; then
   opid="$(sed -n 's/^pid=//p' "$MARK" | head -1)"
   if [ -z "$opid" ] || ! kill -0 "$opid" 2>/dev/null; then
@@ -170,6 +184,7 @@ fi
 _release() { [ "$(sed -n 's/^pid=//p' "$MARK" 2>/dev/null | head -1)" = "$$" ] && rm -f "$MARK"; return 0; }
 trap _release EXIT
 trap 'exit 130' INT; trap 'exit 143' TERM
+exec {claim_fd}<&-
 r="$("$BB" 2>/dev/null)"; bec=$?
 [ "$bec" = 0 ] || { echo "box_hold: REFUSED for $LANE, nothing run: ${r:-box_busy exit $bec with no reason}" >&2; exit 3; }
 ## A player is not a gate, but uses one of the two seats. --others excludes players.
