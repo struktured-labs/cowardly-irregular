@@ -65,8 +65,8 @@ const HINTS = {
 	},
 	"first_formation": {
 		"title": "Party Formations",
-		"remote_body": "Cycle formations from the Formation row in the command menu. Front Line boosts ATK, Back Row boosts DEF, Diamond protects with a tank, Spread resists AoE. Formation Specials are something else: they come from who is in the party, wherever they stand.",
-		"body": "Cycle formations from the Formation row in the command menu, or press F. Front Line boosts ATK, Back Row boosts DEF, Diamond protects with a tank, Spread resists AoE. Formation Specials are something else: they come from who is in the party, wherever they stand.",
+		"remote_body": "Cycle formations from the Formation row in the command menu. Front Line boosts ATK, Back Row boosts DEF, In Diamond the tank takes 1 in 3 blows meant for the others; in Spread party-wide blows hurt 15% less and single blows 10% more. Formation Specials are something else: they come from who is in the party, wherever they stand.",
+		"body": "Cycle formations from the Formation row in the command menu, or press F. Front Line boosts ATK, Back Row boosts DEF, In Diamond the tank takes 1 in 3 blows meant for the others; in Spread party-wide blows hurt 15% less and single blows 10% more. Formation Specials are something else: they come from who is in the party, wherever they stand.",
 	},
 	"ludicrous_speed": {
 		"title": "Ludicrous Speed",
