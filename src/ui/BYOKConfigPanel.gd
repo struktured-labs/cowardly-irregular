@@ -621,7 +621,10 @@ func _on_test_pressed() -> void:
 	elif not bool(res[0]):
 		_set_status("Status: FAILED — %s: %s" % [where, str(res[2])], STATUS_FAIL_COLOR)
 	else:
-		var preview: String = str(res[1]).strip_edges().substr(0, 32)
+		# An OK response can echo the submitted key too. Inspect beyond the cut so even
+		# a token starting at character 32 is recognized before trimming the preview.
+		var reply := str(res[1]).strip_edges().left(64)
+		var preview := HTTPBackend.strike_credentials(reply, cfg["api_key"], cfg["model"]).left(32)
 		var extra: String = ""
 		if listed.size() >= 2 and bool(listed[0]):
 			extra = " " + _merge_live_models(listed[1])
