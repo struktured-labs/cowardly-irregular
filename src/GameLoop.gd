@@ -1411,7 +1411,7 @@ func _on_pad_came_or_went(_device: int, _connected: bool) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and _field_shoulders != null:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED] and _field_shoulders != null:
 		_field_shoulders.forget()
 
 

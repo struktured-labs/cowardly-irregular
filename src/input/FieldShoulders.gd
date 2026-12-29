@@ -10,8 +10,12 @@ const BOTH := "both"
 ## Let go after both were down: nothing more happens.
 const SPENT := "spent"
 
-var _down: Dictionary = {}  # side -> device
-var _spent := false
+class PadState:
+	var down: Dictionary = {}
+	var spent := false
+
+
+var _pads: Dictionary = {}  # device -> PadState
 
 
 ## Feed it every pad button, whatever the game is doing. `field_open`: the field would take a press right now.
@@ -19,31 +23,31 @@ func read(event: InputEventJoypadButton, field_open: bool) -> String:
 	var side := side_of(event)
 	if side == "":
 		return ""
+	var pad: PadState = _pads.get(event.device)
 	if event.pressed:
 		if not field_open:
 			forget()
 			return ""
-		_down[side] = event.device
-		if _spent or _down.size() < 2 or _down[LEFT] != _down[RIGHT]:
+		if pad == null:
+			pad = PadState.new()
+			_pads[event.device] = pad
+		pad.down[side] = true
+		if pad.spent or pad.down.size() < 2:
 			return ""
-		_spent = true
+		pad.spent = true
 		return BOTH
-	var began_here := _down.has(side)
-	var was_spent := _spent
-	_down.erase(side)
-	if _down.is_empty():
-		_spent = false
-	if not began_here:
+	if pad == null or not pad.down.erase(side):
 		return ""
-	if was_spent:
+	if pad.down.is_empty():
+		_pads.erase(event.device)
+	if pad.spent:
 		return SPENT
 	return side if field_open else ""
 
 
 ## A pad unplugged or a window left mid-press never sends its release.
 func forget() -> void:
-	_down.clear()
-	_spent = false
+	_pads.clear()
 
 
 static func side_of(event: InputEvent) -> String:

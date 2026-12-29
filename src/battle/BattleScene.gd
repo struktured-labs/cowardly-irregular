@@ -1147,7 +1147,7 @@ func _tick_speed_hold() -> void:
 
 ## Focus out clears key state but sends NO release, so an armed hold would slow the battle and eat the next tap: drop it.
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
 		_speed_hold_start_ms = -1
 		_speed_hold_fired = false
 
