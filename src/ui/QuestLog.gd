@@ -352,6 +352,7 @@ func _build_ui() -> void:
 func _build_quest_lines() -> Array:
 	var lines: Array = []
 	var found_active: bool = false
+	var later_hinted := false
 
 	for ch_idx in range(CHAPTERS.size()):
 		var chapter = CHAPTERS[ch_idx]
@@ -376,7 +377,6 @@ func _build_quest_lines() -> Array:
 			})
 
 			# Objectives
-			var later_hinted := false
 			for obj in chapter["objectives"]:
 				if _objective_hidden(obj):
 					continue
@@ -432,7 +432,7 @@ func _build_quest_lines() -> Array:
 		else:
 			# Locked chapter
 			lines.append({
-				"text": "? " + locked_chapter_title(str(chapter["title"])),
+				"text": "? Chapter %d — ???" % (ch_idx + 1),
 				"indent": 24.0,
 				"size": 15,
 				"color": LOCKED_COLOR,
@@ -447,15 +447,9 @@ func _build_quest_lines() -> Array:
 ## only the HUD tracker line — this section makes the log page the
 ## canonical review spot. Undiscovered quests stay hidden (spoiler-
 ## safe: only "active" and "complete" states render).
-## A world not yet entered keeps its name: "Chapter 2 — The Mundane Sprawl" reads "Chapter 2 — ???".
-static func locked_chapter_title(title: String) -> String:
-	var dash := title.find(" — ")
-	return (title.substr(0, dash) if dash >= 0 else title) + " — ???"
-
-
 func _build_side_quest_lines() -> Array:
 	var lines: Array = []
-	var qs = get_node_or_null("/root/QuestSystem")
+	var qs = get_node_or_null("/root/QuestSystem") if is_inside_tree() else null
 	if qs == null:
 		return lines
 	var active: Array = qs.get_by_state("active")
