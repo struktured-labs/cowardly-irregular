@@ -434,6 +434,7 @@ const PER_BATTLE_METAS: Array[String] = [
 	"_learned_adaptation", "_learns_element_counts", "_last_ability_against", "_bark_n",
 	"_in_shared_damage_redirect", "_shadow_step_unswung", "_armor_thorns_element", "_robbed",
 	"counter_round", "counters_this_round", "counter_miss_bonus", "_drain_base", "_ult", "_face_signature", "_oath_held", "_oath_due", "_cue_guard", "_cue_cast", "_cue_flank",
+	"_cue_blade_round", "_cue_dipped", "_cue_rhythm",
 	## ⚠️ TRAILING UNDERSCORE = PREFIX, and these two are why the clear cannot be exact-match only:
 	## the boss-bark trackers are COMPOSED (`"_bark_adv_" + face_key`), so removing the literal string
 	## would remove nothing. My own ratchet caught them on its first run, one minute after I wrote it —
@@ -6962,9 +6963,9 @@ func _land_attack_strike(attacker: Combatant, actual_target: Combatant, roll: Di
 	var actual_damage = actual_target.take_damage(damage, false, defence_share)
 	actual_target.blow_share = 1.0
 	damage_dealt.emit(actual_target, actual_damage, is_crit, "", 1.0)
-	_speak_to_the_blade(attacker, actual_target, actual_damage)
 	## Retaliation, not negation: the hit lands in full and then the armour bites back.
 	_retaliate_armor_thorns(attacker, actual_target, actual_damage)
+	_speak_to_the_blade(attacker, actual_target, actual_damage)
 
 	# Track first damage for one-shot detection
 	if actual_target in enemy_party:
