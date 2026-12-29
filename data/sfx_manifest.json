@@ -17333,7 +17333,7 @@
       "description": "Prismatic Construct voiced line (boss_dialogue mage_prismatic_construct.defeat_lines)",
       "file": "assets/audio/sfx/boss_line_prismatic_construct_09.ogg",
       "speaker": "Prismatic Construct",
-      "line": "The Prismatic Construct hums, untouched. 'You cast by habit into the wrong aspect. Watch my color; match it live. Again.'",
+      "line": "The Prismatic Construct hums, barely scratched. 'You cast by habit into the wrong aspect. Watch my color; match it live. Again.'",
       "spoken": "You cast by habit into the wrong aspect. Watch my color; match it live. Again.",
       "source_sha": "8cf1be3bb1dc1cf8",
       "voice": "Chatterbox clone of VCTK p257 (Southern England), reference 0 st, voice_refs/prismatic_construct.wav (CC BY 4.0)",
