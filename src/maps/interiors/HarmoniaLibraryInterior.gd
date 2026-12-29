@@ -107,46 +107,39 @@ func _init_spawn_points() -> void:
 
 
 func _draw_floor_tile(image: Image) -> void:
-	# Dark aged oak — deeper and glossier than the tavern's warm planks,
-	# reads as 'old and scholarly' rather than 'tavern floor'.
-	var wood = Color(0.36, 0.24, 0.14)
-	var wood_dark = Color(0.27, 0.18, 0.10)
-	var grain = Color(0.31, 0.21, 0.12)
-	var polish = Color(0.42, 0.29, 0.17)
-	for y in range(TILE_SIZE):
-		for x in range(TILE_SIZE):
-			var plank = (x / 8) % 2
-			var seam = y % 8 == 0
-			var grain_line = (y + x / 4) % 5 == 0
-			if seam:
-				image.set_pixel(x, y, wood_dark.darkened(0.15))
-			elif grain_line:
-				image.set_pixel(x, y, grain)
-			else:
-				var base = polish if plank == 0 else wood
-				image.set_pixel(x, y, base if (x + y) % 10 != 0 else wood_dark)
+	# Long honey-oak boards with staggered joins. Keep the walking surface
+	# lighter than the stone even under the library's warm evening light.
+	for y in TILE_SIZE:
+		var course := y / 8
+		var joint := (course * 13 + 4) % TILE_SIZE
+		for x in TILE_SIZE:
+			var oak := Color("a56c42") if course % 2 == 0 else Color("95603e")
+			if y % 8 == 0 or x == joint:
+				oak = Color("68412f")
+			elif y % 8 == 1:
+				oak = Color("be8653")
+			elif (x + course * 5) % 16 < 9 and y % 8 == 5:
+				oak = oak.darkened(0.09)
+			image.set_pixel(x, y, oak)
 
 
 func _draw_wall_tile(image: Image) -> void:
-	# Dark wood panelling with a raised-panel frame — the walls read as
-	# 'built-in shelving country' even where there's no shelf.
-	var panel = Color(0.28, 0.19, 0.11)
-	var panel_light = Color(0.40, 0.27, 0.15)
-	var seam = Color(0.17, 0.11, 0.07)
-	var frame_hi = Color(0.46, 0.32, 0.18)
-	for y in range(TILE_SIZE):
-		for x in range(TILE_SIZE):
-			var vert_seam = x % 8 == 0
-			var horiz_grain = y % 4 == 0
-			var frame_edge = (x % 8 == 2 or x % 8 == 6) and (y % 16 == 2 or y % 16 == 13)
-			if vert_seam:
-				image.set_pixel(x, y, seam)
-			elif frame_edge:
-				image.set_pixel(x, y, frame_hi)
-			elif horiz_grain:
-				image.set_pixel(x, y, panel_light)
-			else:
-				image.set_pixel(x, y, panel)
+	# Cool, bevelled masonry like the pilasters between the stacks.
+	image.fill(Color("232337"))
+	for y in TILE_SIZE:
+		var row := y % 16
+		for x in TILE_SIZE:
+			var col := (x + (y / 16) * 16) % TILE_SIZE
+			if row == 0 or col == 0:
+				continue
+			var stone := Color("48485c")
+			if row == 15 or col >= 30:
+				stone = Color("333345")
+			elif row <= 2 or col == 1:
+				stone = Color("68677b")
+			elif (col * 17 + row * 7) % 43 == 0:
+				stone = Color("535367")
+			image.set_pixel(x, y, stone)
 
 
 func _process(delta: float) -> void:
@@ -1153,32 +1146,25 @@ func _create_sconce(anchor: Vector2, light_tex: ImageTexture) -> void:
 
 
 func _create_silence_sign() -> void:
-	# Small hand-lettered placard by the checkout desk — the game's
-	# meta-comedic register showing up even in the quiet room.
-	var img = Image.create(30, 14, false, Image.FORMAT_RGBA8)
-	var board = Color(0.72, 0.62, 0.42)
-	var board_dark = Color(0.55, 0.46, 0.30)
-	for y in range(14):
-		for x in range(30):
-			var frame_edge = x == 0 or y == 0 or x == 29 or y == 13
-			img.set_pixel(x, y, board_dark if frame_edge else board)
-	for line in range(2):
-		var ly = 4 + line * 5
-		for x in range(3, 27):
-			if (x + line * 2) % 4 != 0:
-				img.set_pixel(x, ly, Color(0.25, 0.20, 0.14))
-	var sprite = Sprite2D.new()
-	sprite.centered = false
-	sprite.texture = ImageTexture.create_from_image(img)
-	sprite.position = Vector2(8 * TILE_SIZE, 9.2 * TILE_SIZE)
-	decorations.add_child(sprite)
-
-	var label = Label.new()
+	# Hang it on the back shelves below the section names. At the checkout
+	# desk Vell himself stood in front of the warning.
+	var label := Label.new()
+	label.name = "SilenceSign"
 	label.text = "SILENCE (Cantor Vell is watching)"
-	label.position = Vector2(6.9 * TILE_SIZE, 9.6 * TILE_SIZE)
-	label.add_theme_font_size_override("font_size", 7)
-	label.add_theme_color_override("font_color", Color(0.30, 0.24, 0.16))
+	label.add_theme_font_size_override("font_size", 13)
+	label.add_theme_color_override("font_color", Color("ffedbd"))
+	var plaque := StyleBoxFlat.new()
+	plaque.bg_color = Color("322339")
+	plaque.border_color = Color("d6a558")
+	plaque.set_border_width_all(2)
+	plaque.content_margin_left = 8
+	plaque.content_margin_right = 8
+	plaque.content_margin_top = 3
+	plaque.content_margin_bottom = 3
+	label.add_theme_stylebox_override("normal", plaque)
 	decorations.add_child(label)
+	label.reset_size()
+	label.position = Vector2(floorf((_get_map_width() * TILE_SIZE - label.size.x) / 2.0), TILE_SIZE)
 
 
 func _create_welcome_mat() -> void:

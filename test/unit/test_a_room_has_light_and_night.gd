@@ -50,7 +50,7 @@ func test_a_room_is_dimmer_and_cooler_at_night_and_never_black() -> void:
 	var night := _rig(MIDNIGHT).tint_now()
 	assert_lt(day.get_luminance(), 1.0, "a lit room by day sits under white, or a lamp's pool cannot show")
 	assert_gt(day.get_luminance(), night.get_luminance() + 0.25, "night is plainly darker than day")
-	assert_gt(night.get_luminance(), 0.25, "and never black: the player still sees the room")
+	assert_gt(night.get_luminance(), 0.47, "keep the unlit aisles readable between lamps")
 	assert_gt(night.b, night.r, "night leans cool")
 	assert_gt(day.r, day.b, "day leans warm")
 
