@@ -98,6 +98,8 @@ func _process(delta: float) -> void:
 			_return_prompt_to_the_world()
 		else:
 			_keep_indicator_clear_of_the_player()
+			if TextScale.scaled(FLAT_FONT) != FLAT_FONT:
+				_indicator_label.self_modulate.a = 0.0 if _flat_words_yield() else 1.0
 
 	if show_gate_visual:
 		_arrow_blink += delta * 2.0
@@ -257,9 +259,11 @@ func _setup_indicator() -> void:
 	_indicator_label.name = "Indicator"
 	_indicator_label.text = indicator_text if indicator_text != "" else _get_default_indicator_text()
 	_indicator_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_indicator_label.position = FLAT_OFFSET
+	_indicator_label.position = _flat_offset()
 	_indicator_label.visible = show_gate_visual or label_without_gate  # Always visible when gate is drawn
-	_indicator_label.add_theme_font_size_override("font_size", 12)
+	Mode7Prompt.grow_flat(_indicator_label, FLAT_FONT)
+	if not GameState.text_size_scale_changed.is_connected(_on_text_size_changed):
+		GameState.text_size_scale_changed.connect(_on_text_size_changed)
 	_indicator_label.add_theme_color_override("font_color", Color.WHITE)
 	_indicator_label.add_theme_color_override("font_shadow_color", Color.BLACK)
 	_indicator_label.add_theme_constant_override("shadow_offset_x", 1)
@@ -289,6 +293,17 @@ const FLAT_OFFSET := Vector2(-40, -72)
 const FLAT_FONT: int = 12
 
 
+## The words hang at FLAT_OFFSET at 100% and grow upward from there.
+func _flat_offset() -> Vector2:
+	return FLAT_OFFSET - Vector2(0, Mode7Prompt.grown_by(_indicator_label, FLAT_FONT))
+
+
+func _on_text_size_changed(_scale: float) -> void:
+	if _indicator_label != null and _prompt_layer == null:
+		Mode7Prompt.grow_flat(_indicator_label, FLAT_FONT)
+		_centre_indicator()
+
+
 ## In Mode 7 the label only speaks for the zone the player is standing in — a warped signpost read from across the map was noise.
 func _drive_screen_prompt() -> void:
 	if _prompt_layer == null:
@@ -298,6 +313,23 @@ func _drive_screen_prompt() -> void:
 	if showing:
 		Mode7Prompt.place(_indicator_label, get_viewport_rect().size, Mode7Prompt.ROW_ACTION)
 	Mode7Prompt.share_action_row(self, _indicator_label, true)
+
+
+## Grown with Text Size, two doors side by side ran their words together ("Enter Attic" over "The Forge (rear entrance)" at 200%).
+## Where two doors' words meet on a flat map, the door nearer the player keeps them; at 100% they never meet, so nothing is asked.
+func _flat_words_yield() -> bool:
+	var mine := _indicator_label.get_global_rect()
+	var player := get_tree().get_first_node_in_group("player") as Node2D
+	for other in get_tree().get_nodes_in_group(Mode7Prompt.ACTION_GROUP):
+		if other == self or not (other is AreaTransition) or other._indicator_label == null or not other._indicator_label.is_visible_in_tree():
+			continue
+		if not mine.intersects(other._indicator_label.get_global_rect()):
+			continue
+		var d_me: float = global_position.distance_to(player.global_position) if player else 0.0
+		var d_it: float = other.global_position.distance_to(player.global_position) if player else 0.0
+		if d_it < d_me - 0.5 or (absf(d_it - d_me) <= 0.5 and other.get_instance_id() < get_instance_id()):
+			return true
+	return false
 
 
 func _action_row_label() -> CanvasItem:
@@ -311,10 +343,10 @@ const PLAYER_CLEARANCE_PX := 2.0
 func _keep_indicator_clear_of_the_player() -> void:
 	if _indicator_label == null or not _indicator_label.visible or not is_inside_tree():
 		return
-	var y := FLAT_OFFSET.y
+	var y := _flat_offset().y
 	var head := _player_sprite_rect_local()
 	if head.size != Vector2.ZERO:
-		var lbl := Rect2(_indicator_label.position.x, FLAT_OFFSET.y, _indicator_label.size.x, _indicator_label.size.y)
+		var lbl := Rect2(_indicator_label.position.x, y, _indicator_label.size.x, _indicator_label.size.y)
 		if lbl.intersects(head):
 			y = head.position.y - _indicator_label.size.y - PLAYER_CLEARANCE_PX
 	if _indicator_label.position.y != y:
@@ -335,7 +367,7 @@ func _player_sprite_rect_local() -> Rect2:
 ## A scene can drop out of Mode 7 under a live transition; put the label back where flat maps expect it.
 func _return_prompt_to_the_world() -> void:
 	Mode7Prompt.share_action_row(self, _indicator_label, false)
-	Mode7Prompt.drop(self, _prompt_layer, _indicator_label, FLAT_OFFSET, FLAT_FONT)
+	Mode7Prompt.drop(self, _prompt_layer, _indicator_label, _flat_offset(), TextScale.scaled(FLAT_FONT))
 	## `drop` restores the raw offset and zeroes the width, so the centring is redone or it holds
 	## only until the player's first trip through a Mode 7 map.
 	_centre_indicator.call_deferred()
@@ -497,4 +529,4 @@ func _centre_indicator() -> void:
 	if w <= 0.0:
 		return
 	_indicator_label.size = Vector2(w, 0.0)
-	_indicator_label.position = Vector2(-w * 0.5, FLAT_OFFSET.y)
+	_indicator_label.position = Vector2(-w * 0.5, _flat_offset().y)

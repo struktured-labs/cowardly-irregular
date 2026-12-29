@@ -128,21 +128,21 @@
     },
     {
       "step": 2,
-      "description": "Approach the tilted flame at the temple altar. Listen.",
+      "description": "Approach the tilted flame at Ironhaven's temple altar. Listen.",
       "type": "custom",
       "required_flag": "quest_w1_ironhaven_flame_speaks_wrong_accepted",
       "flag_on_complete": "quest_w1_ironhaven_flame_heard"
     },
     {
       "step": 3,
-      "description": "Confront the woman tending the flame — the one no one appointed.",
+      "description": "Confront the woman tending Ironhaven's flame — the one no one appointed.",
       "type": "custom",
       "required_flag": "quest_w1_ironhaven_flame_heard",
       "flag_on_complete": "w1_curator_defeated"
     },
     {
       "step": 4,
-      "description": "Return to Sella at the temple entrance.",
+      "description": "Return to Sella at the Ironhaven temple.",
       "type": "talk",
       "target_npc": "temple_keeper_sella",
       "required_flag": "w1_curator_defeated"

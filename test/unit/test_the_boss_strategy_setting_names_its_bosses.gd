@@ -63,7 +63,7 @@ func test_the_description_promises_no_boss_the_gate_refuses() -> void:
 
 func test_the_row_shows_that_description() -> void:
 	var src: String = FileAccess.get_file_as_string(SETTINGS)
-	var i: int = src.find("\"LLM Boss Strategy (experimental)\"")
+	var i: int = src.find("\"AI Boss Strategy (experimental)\"")
 	assert_gt(i, -1, "CONTROL: the boss strategy row's title must be found")
 	assert_true(src.substr(i, 200).contains("BOSS_STRATEGY_DESCRIPTION"),
 		"the row must show the const this file judges, not a second copy of the text")

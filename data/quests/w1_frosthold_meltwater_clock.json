@@ -102,7 +102,7 @@
     },
     {
       "step": 3,
-      "description": "Return to Yara at the clock tower.",
+      "description": "Return to Yara at the Frosthold clock tower.",
       "type": "talk",
       "target_npc": "clockkeeper_yara",
       "required_flag": "quest_w1_frosthold_source_seen"

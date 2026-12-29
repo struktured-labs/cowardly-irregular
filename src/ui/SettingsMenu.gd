@@ -89,18 +89,18 @@ const BATTLE_FX_FLAGS := [
 var dash_always_on: bool = false  # Item 9: dash without holding the button
 var llm_enabled: bool = LLMContext.dynamic_dialogue_default()  # off by default on web and Android
 ## The master switch: LLMService.is_available() is false without it; test_dynamic_dialogue_says_it_is_the_master_switch.
-const DYNAMIC_DIALOGUE_DESCRIPTION := "Master switch for every LLM feature: NPC talk, boss lines, and each LLM option below need it ON"
+const DYNAMIC_DIALOGUE_DESCRIPTION := "Master switch for every AI feature: NPC talk, boss lines, and each AI option below need it ON"
 var boss_llm_strategy_enabled: bool = false  # Phase 1 boss-AI strategic-intent toggle (opt-in)
 ## Names exactly BattleManager's strategy allowlist; test_the_boss_strategy_setting_names_its_bosses derives it.
-const BOSS_STRATEGY_DESCRIPTION := "Mordaine and the four W1 dragons pick phase posture via LLM (needs Dynamic Dialogue ON)"
+const BOSS_STRATEGY_DESCRIPTION := "Mordaine and the four W1 dragons choose their plans with AI (needs Dynamic Dialogue ON)"
 var party_llm_dialogue_enabled: bool = false  # Party LLM combat-line toggle (opt-in)
 var llm_custom_backend_enabled: bool = false  # tick 40: BYOK master switch (opt-in; web build hides entirely)
 ## Names every rebalance trigger GameLoop fires; test_a_rebalance_says_when_it_runs derives that set.
 ## Off still plays scripted lines (BattleManager's fallback); test_party_dialogue_says_scripted_lines_play_without_it.
-const PARTY_DIALOGUE_DESCRIPTION := "Party battle lines are written live by the LLM instead of scripted (needs Dynamic Dialogue ON)"
+const PARTY_DIALOGUE_DESCRIPTION := "Party battle lines are written live by the AI instead of scripted (needs Dynamic Dialogue ON)"
 const REBALANCE_DESCRIPTION := "Retunes difficulty itself: after wipes and boss wins, small confident nudges apply at once; bigger ones, and any from level-ups or new areas, wait for your review (needs Dynamic Dialogue ON)"
 ## Every provider it names is a BYOKConfigPanel preset; test_the_byok_setting_says_what_it_is.
-const BYOK_DESCRIPTION := "Use your own LLM server or API key: OpenAI, OpenRouter, Groq, local Ollama and more. Set it up in 'Set Up Your AI Server' below."
+const BYOK_DESCRIPTION := "Use your own AI server or API key: OpenAI, OpenRouter, Groq, local Ollama and more. Set it up in 'Set Up Your AI Server' below."
 var llm_rebalance_enabled: bool = false  # tick 42: LLM-guided rebalance daemon (opt-in)
 var debug_all_pcs_unlocked: bool = false  # Bypass spotlight gates; only visible when debug_log_enabled
 var dev_full_kits: bool = false  # Item 18: grant all level-gated abilities to the party (testing)
@@ -202,7 +202,7 @@ func _ready() -> void:
 		if "companion_menu_tips" in GameState:
 			companion_menu_tips = bool(GameState.companion_menu_tips)
 		if "dash_always_on" in GameState:
-			dash_always_on = GameState.dash_always_on
+			dash_always_on = GameState.runs_without_holding()
 		if "llm_enabled" in GameState:
 			llm_enabled = GameState.llm_enabled
 		if "boss_llm_strategy_enabled" in GameState:
@@ -515,7 +515,7 @@ func _build_ui() -> void:
 	var dash_idx: int = _settings_items.size()
 	var dash_item = _create_toggle_setting(
 		"Dash: Always On",
-		"Move at dash speed without holding the dash button (Shift or A; the left face button on a pad)",
+		"Run all the time: a remote has no button to hold. Off: walk." if KeyLabel.remote_only() else "Move at dash speed without holding the dash button (Shift or A; the left face button on a pad)",
 		dash_always_on,
 		dash_idx
 	)
@@ -604,7 +604,7 @@ func _build_ui() -> void:
 		# still come from the existing weighted ladders).
 		var boss_llm_idx: int = _settings_items.size()
 		var boss_llm_item = _create_toggle_setting(
-			"LLM Boss Strategy (experimental)",
+			"AI Boss Strategy (experimental)",
 			BOSS_STRATEGY_DESCRIPTION,
 			boss_llm_strategy_enabled,
 			boss_llm_idx
@@ -616,7 +616,7 @@ func _build_ui() -> void:
 
 		var party_llm_idx: int = _settings_items.size()
 		var party_llm_item = _create_toggle_setting(
-			"LLM Party Dialogue (experimental)",
+			"AI Party Dialogue (experimental)",
 			PARTY_DIALOGUE_DESCRIPTION,
 			party_llm_dialogue_enabled,
 			party_llm_idx
@@ -646,7 +646,7 @@ func _build_ui() -> void:
 	if show_llm_rows:
 		var reb_idx: int = _settings_items.size()
 		var reb_item = _create_toggle_setting(
-			"LLM Auto-Rebalance (experimental)",
+			"AI Auto-Rebalance (experimental)",
 			REBALANCE_DESCRIPTION,
 			llm_rebalance_enabled,
 			reb_idx
@@ -765,7 +765,7 @@ func _build_ui() -> void:
 	# which has no reachable HTTP backend to report on.
 	if can_reach_servers:
 		add_action.call(
-			"LLM Connection",
+			"AI Connection",
 			_get_llm_status_subtitle(),
 			"llm_connection")
 	# tick 50: Set Up Your AI Server — always available on desktop, hidden
@@ -773,7 +773,7 @@ func _build_ui() -> void:
 	if can_reach_servers:
 		add_action.call(
 			"Set Up Your AI Server",
-			"URL + model + API key for a custom LLM backend",
+			"Address, model and API key of your own AI server",
 			"byok_config")
 	if can_reach_servers:
 		add_action.call(
@@ -1834,7 +1834,7 @@ func _save_left_right_confirm_setting() -> void:
 ## Item 9: flip the always-dash flag; OverworldPlayer reads it per-frame.
 func _save_dash_always_on_setting() -> void:
 	if GameState:
-		GameState.dash_always_on = dash_always_on
+		GameState.set_runs_without_holding(dash_always_on)
 	settings_changed.emit("dash_always_on", dash_always_on)
 	print("[SETTINGS] Dash always-on %s" % ("enabled" if dash_always_on else "disabled"))
 	_persist_settings()
@@ -2027,16 +2027,16 @@ func _get_controls_subtitle() -> String:
 	return "Confirm:%s  Cancel:%s  Menu:%s" % [a, b, m]
 
 
-## Live LLM reachability, as the "LLM Connection" row's subtitle. Answers
+## Live LLM reachability, as the "AI Connection" row's subtitle. Answers
 ## "is dynamic dialogue actually working right now" at a glance — the question
 ## that was unanswerable in-game when struktured hit a cached-dead backend.
 func _get_llm_status_subtitle() -> String:
 	var svc: Node = get_node_or_null("/root/LLMService")
 	if svc == null or not svc.has_method("get_backend_status"):
-		return "LLM service unavailable"
+		return "AI service unavailable"
 	var info: Dictionary = svc.get_backend_status()
 	if info.is_empty():
-		return "No LLM backend configured"
+		return "No AI server configured"
 	if not bool(info.get("llm_enabled", false)):
 		return "Dynamic Dialogue is OFF — turn it on above"
 	if not bool(info.get("probed", false)):

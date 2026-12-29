@@ -31,7 +31,10 @@
       "type": "narration",
       "text": "Static fills the air. Your hair stands on end."
     },
-    {"type": "play_sfx", "sfx": "voltharion_rise"},
+    {
+      "type": "play_sfx",
+      "sfx": "voltharion_rise"
+    },
     {
       "type": "show_figure",
       "monster": "lightning_dragon",
@@ -90,6 +93,23 @@
         {
           "speaker": "Voltharion",
           "text": "Your turn timer starts NOW! Actually it started 3 lines ago! YOU'RE ALREADY BEHIND!",
+          "theme": "enemy",
+          "portrait": "lightning_dragon"
+        }
+      ]
+    },
+    {
+      "type": "narration",
+      "lines": [
+        "For one second the crackling stops. All of it. The storm leans in toward him..."
+      ]
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "Voltharion",
+          "text": "When I pull the storm in, DUCK! NEXT HIT'S THE BIG ONE! That was your warning! It was VERY FAST!",
           "theme": "enemy",
           "portrait": "lightning_dragon"
         }

@@ -892,7 +892,6 @@ func _build_footer(vp_size: Vector2) -> void:
 	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
 	var tog_px: int = _toggle_px()
-	var ls_key: String = _pad_or_key(InputProfileManager.button_name_for_index(JOY_BUTTON_X), "H")
 	var plan := _footer_plan(vp_size)
 	var tog_w: float = plan["tog_w"]
 	var tog_pad := _grew(6)
@@ -918,7 +917,7 @@ func _build_footer(vp_size: Vector2) -> void:
 	_add_pixel_border(ls_btn, ls_btn.size)
 
 	_ludicrous_toggle_label = Label.new()
-	_ludicrous_toggle_label.text = "%s LUDICROUS: %s" % [ls_key, "ON" if _ludicrous_speed_enabled else "OFF"]
+	_ludicrous_toggle_label.text = _ludicrous_caption(_ludicrous_speed_enabled)
 	_ludicrous_toggle_label.position = Vector2(_grew(8), tog_pad)
 	_ludicrous_toggle_label.add_theme_font_size_override("font_size", tog_px)
 	_ludicrous_toggle_label.add_theme_color_override(
@@ -1044,8 +1043,7 @@ func _toggle_px() -> int:
 
 ## Each toggle is as wide as its own widest caption ("OFF") in the face: 200 held 304 px of PERMADEATH at 1.25x.
 func _toggle_w() -> float:
-	var ls_key: String = _pad_or_key(InputProfileManager.button_name_for_index(JOY_BUTTON_X), "H")
-	return maxf(_grew(200), maxf(_text_width_in_tree("%s LUDICROUS: OFF" % ls_key, _toggle_px()),
+	return maxf(_grew(200), maxf(_text_width_in_tree(_ludicrous_caption(false), _toggle_px()),
 		_text_width_in_tree(_permadeath_caption(false), _toggle_px())) + 2.0 * _grew(8))
 
 
@@ -2337,6 +2335,12 @@ func _permadeath_caption(on: bool, device_name: String = "") -> String:
 
 
 ## Pad name AND keyboard key when a pad is present; the key alone when it is not.
+## A TV remote reaches it through the options ring, as it does permadeath; it was told "[H]".
+func _ludicrous_caption(on: bool) -> String:
+	var way: String = "OPTIONS /" if KeyLabel.remote_only() else _pad_or_key(InputProfileManager.button_name_for_index(JOY_BUTTON_X), "H")
+	return "%s LUDICROUS: %s" % [way, "ON" if on else "OFF"]
+
+
 func _pad_or_key(pad_name: String, key_name: String) -> String:
 	return "%s / [%s]" % [pad_name, key_name] if pad_name != "" else "[%s]" % key_name
 
