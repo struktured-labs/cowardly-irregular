@@ -9,6 +9,7 @@ const INN := "res://src/maps/interiors/InnInterior.gd"
 var _inn: Node2D
 var _gold: int
 var _menu_asks: int = 0
+var _field_toggles := 0
 
 
 func before_each() -> void:
@@ -16,6 +17,7 @@ func before_each() -> void:
 	GameState.party_gold = 500
 	InputLockManager.pop_all()
 	_menu_asks = 0
+	_field_toggles = 0
 	_inn = load(INN).new()
 	add_child_autofree(_inn)
 	await get_tree().process_frame
@@ -57,6 +59,31 @@ func test_back_leaves_the_offer_and_charges_nothing() -> void:
 	assert_false(InputLockManager.has_lock(_inn.REST_LOCK), "and the lock goes with it")
 	await _press("ui_accept")
 	assert_eq(GameState.party_gold, 500, "an OK after Back must charge nothing")
+
+
+# Stand in for the parent GameLoop's locked field-menu branch. An
+# InputEventAction("ui_cancel") alone never reaches that branch.
+func _input(event: InputEvent) -> void:
+	if FieldMenuKey.is_toggle_event(event) and InputLockManager.is_locked():
+		_field_toggles += 1
+		get_viewport().set_input_as_handled()
+
+
+func test_remote_escape_reaches_the_offer_before_the_field_toggle() -> void:
+	var back := InputEventKey.new()
+	back.keycode = KEY_ESCAPE
+	back.pressed = true
+	assert_true(back.is_action_pressed("ui_cancel"))
+	InputLockManager.push_lock("test_field_transition")
+	get_viewport().push_input(back)
+	InputLockManager.pop_lock("test_field_transition")
+	assert_eq(_field_toggles, 1, "CONTROL: the field takes Escape during a lock")
+	_inn._on_rest_request()
+	get_viewport().push_input(back)
+	assert_false(_inn._rest_pending, "the remote's Back closes the offer")
+	assert_eq(_field_toggles, 1, "the offer consumed Escape before the field")
+	assert_eq(GameState.party_gold, 500)
+	assert_false(InputLockManager.has_lock(_inn.REST_LOCK))
 
 
 func test_ok_rests_without_replaying_the_innkeeper() -> void:
