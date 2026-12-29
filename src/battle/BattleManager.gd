@@ -636,6 +636,13 @@ func _current_weather() -> String:
 
 
 ## True for a player-side guest (the field companion): present in player_party, not a party member.
+## A hero whose duel has not unlocked them takes auto turns by their own autobattle rules, as the tips say; they fell through to the monster AI (#1251).
+static func waits_for_spotlight(c: Variant) -> bool:
+	if not (is_instance_valid(c) and c is Combatant and "autobattle_locked" in c and c.autobattle_locked):
+		return false
+	return not (GameState and "debug_all_pcs_unlocked" in GameState and GameState.debug_all_pcs_unlocked)
+
+
 static func is_guest(c: Variant) -> bool:
 	return is_instance_valid(c) and c is Combatant and (c as Combatant).is_guest
 
@@ -3129,7 +3136,7 @@ func _process_ai_selection(combatant: Combatant) -> void:
 
 	# Check for per-character autobattle script (players only)
 	var char_id = _get_character_id(combatant)
-	if is_player_controlled and (AutobattleSystem.is_autobattle_enabled(char_id) or is_guest(combatant)):
+	if is_player_controlled and (AutobattleSystem.is_autobattle_enabled(char_id) or is_guest(combatant) or waits_for_spotlight(combatant)):
 		_process_grid_autobattle(combatant)
 		return
 
