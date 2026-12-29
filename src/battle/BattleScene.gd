@@ -9588,7 +9588,7 @@ func _spawn_quip_bubble(sprite: Node2D, speaker_name: String, line: String, bord
 	var prefer_right: bool = anchor.x < vp_w * 0.5
 	# The top party slot's head is above the old 48px clamp, and clamped bubbles covered the SELECT banner (store capture v3.33.345) — ceiling is the banner's real bottom.
 	var ceiling: float = bubble_ceiling_y()
-	var bubble := BattleSpeechBubble.spawn(self, anchor, speaker_name, line, border_color, hold_time, audio_key, prefer_right, half_w, ceiling, _bubble_keep_out_rects, voice_stream)
+	var bubble := BattleSpeechBubble.spawn(self, anchor, speaker_name, line, border_color, hold_time, audio_key, prefer_right, half_w, ceiling, _bubble_keep_out_with_tips, voice_stream)
 	if bubble != null:
 		bubble.watch_ceiling(bubble_ceiling_y)
 
@@ -9678,6 +9678,13 @@ func _fade_round_banner_under(menus: Array) -> void:
 			covered = true
 			break
 	banner.modulate.a = 0.0 if covered else 1.0
+
+
+## A bubble also steps clear of an open tutorial tip, or waits for it: the Boss Fight tip hid the Rat King's round-1 bark (playtest 2026-12-29).
+func _bubble_keep_out_with_tips() -> Array:
+	var out: Array = _bubble_keep_out_rects()
+	out.append_array(_open_hint_rects())
+	return out
 
 
 func _bubble_keep_out_rects() -> Array:
