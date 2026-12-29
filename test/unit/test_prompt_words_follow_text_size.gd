@@ -157,12 +157,12 @@ func test_a_chest_and_a_door_side_by_side_never_mix_their_words() -> void:
 	var d := _door()
 	var c := _chest()
 	d.position = Vector2(400, 300)
-	c.position = Vector2(420, 300)
+	c.position = Vector2(420, 252)  # a chest's words hang 48 px lower than a door's, so a chest just north of a door is where they meet
 	d._indicator_label.text = "Enter Attic"
 	d._centre_indicator()
 	c.name_label.visible = true
 	for near in [c, d]:
-		player.position = near.position + Vector2(0, 30)
+		player.position = near.position + (Vector2(0, -30) if near == c else Vector2(0, 30))
 		for i in 3:
 			await get_tree().process_frame
 		var meet: bool = d._indicator_label.get_global_rect().intersects(c.name_label.get_global_rect())
