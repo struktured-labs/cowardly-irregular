@@ -97,6 +97,6 @@ func test_the_painted_words_are_found_on_any_screen_shape() -> void:
 	var vp: Vector2 = t._vp_size()
 	var r: Rect2 = t.painted_press_start_on_screen()
 	var s := maxf(vp.x / 960.0, vp.y / 540.0)
-	assert_almost_eq(r.size.x, 207.0 * s, 0.5, "the band scales with the art")
-	assert_almost_eq(r.get_center().x, vp.x / 2.0 + (480.5 - 480.0) * s, 1.5, "centred like the art: the words sit mid-screen")
+	assert_almost_eq(r.size.x, 209.0 * s, 0.5, "the band scales with the art")
+	assert_almost_eq(r.get_center().x, vp.x / 2.0 + (481.5 - 480.0) * s, 1.5, "centred like the art: the words sit mid-screen")
 	assert_gt(r.position.y, vp.y * 0.8, "near the bottom, where the art paints them")

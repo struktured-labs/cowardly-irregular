@@ -37,7 +37,7 @@ const MENU_COLOR := Color(0.95, 0.95, 1.0)
 const MENU_BG_PATH := "res://assets/sprites/ui/title_screen_menu.png"
 ## Where "PRESS START" is painted in the 960x540 title art (measured 2026-12-29); title_screen_menu.png is the art
 ## with exactly this band taken from title_key_art.png.
-const PAINTED_PRESS_START := Rect2(377, 465, 207, 23)
+const PAINTED_PRESS_START := Rect2(377, 465, 209, 23)
 const PRESS_COLOR := Color(0.96, 0.96, 0.72)
 const MENU_SELECTED := Color(1.0, 0.95, 0.5)
 const MENU_DISABLED := Color(0.4, 0.4, 0.5)
@@ -130,10 +130,12 @@ func _build_ui() -> void:
 		_press_start.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_press_start.mouse_filter = MOUSE_FILTER_IGNORE
 		var r := painted_press_start_on_screen()
-		_press_start.position = r.position
-		_press_start.size = r.size
 		_press_start.add_theme_font_size_override("font_size", maxi(12, int(round(r.size.y))))
 		add_child(_press_start)
+		## Centred on the band by the label's own height: a font this size is a little taller than the painted words.
+		var h: float = _press_start.get_combined_minimum_size().y
+		_press_start.size = Vector2(r.size.x, h)
+		_press_start.position = Vector2(r.position.x, r.get_center().y - h / 2.0)
 		_start_press_pulse()
 
 	# Menu (built hidden, revealed after PRESS START)
