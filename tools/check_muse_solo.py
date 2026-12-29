@@ -64,12 +64,16 @@ def judge(rec, bed, lifted, solos):
     out, bad, gains = [], 0, []
     for s in solos:
         p, q = min(s["start"], s.get("pickup", s["start"])), s["end"]
+        # A surviving quarter-second can fit perfectly even when the rest of the act was cut off.
+        if int(p * RATE) + start < 0 or int(np.ceil(q * RATE)) + start > len(rec):
+            out.append(f"FAIL {s['instrument']} {p:.2f}-{q:.2f}: recording does not cover the full solo")
+            bad += 1
+            continue
         rows = []
         t = p
         while t + 0.25 <= q:
             i = int(t * RATE); j = i + int(0.25 * RATE)
-            if 0 <= i + start and j + start <= len(rec):
-                rows.append(aligned(rec, bed, lifted, i, j - i, start))
+            rows.append(aligned(rec, bed, lifted, i, j - i, start))
             t += 0.25
         if not rows:
             out.append(f"FAIL {s['instrument']} {p:.2f}-{q:.2f}: not in the recording"); bad += 1; continue
@@ -82,6 +86,9 @@ def judge(rec, bed, lifted, solos):
         i = int(t * RATE); j = i + int(0.25 * RATE)
         if j + start <= len(rec):
             gains.append(aligned(rec, bed, lifted, i, j - i, start)[1])
+    if not gains or np.median(gains) <= 0:
+        out.append("FAIL no measurable song level")
+        return max(1, bad), out
     g = 20 * np.log10(np.clip(np.array(gains) / np.median(gains), 1e-6, None))
     out.append(f"level of the song through it all: {g.min():+.1f} to {g.max():+.1f} dB around its median (a duck shows here)")
     return bad, out
@@ -100,9 +107,12 @@ def selftest():
     late = w.copy(); late[int(29.0 * RATE):int(30.5 * RATE)] = 0
     lately = np.concatenate([np.zeros(12345), 0.3 * (bed * (1 - late) + lifted * late)])
     t = np.arange(len(good)); drift = np.interp(t * (1 + 28e-6), t, good)  # twice the clock drift measured
-    got = [judge(x, bed, lifted, S)[0] for x in (good, never, lately, drift)]
-    print("selftest", got, "want [0, 2, 1, 0]")
-    return 0 if got == [0, 2, 1, 0] else 1
+    # Leave exactly one good window of the guitar pickup. Also cut the first solo and the level check entirely.
+    short = good[:12345 + int(29.75 * RATE)]
+    empty = good[:12345 + 12 * RATE]
+    got = [judge(x, bed, lifted, S)[0] for x in (good, never, lately, drift, short, empty)]
+    print("selftest", got, "want [0, 2, 1, 0, 1, 2]")
+    return 0 if got == [0, 2, 1, 0, 1, 2] else 1
 
 
 if __name__ == "__main__":
