@@ -156,3 +156,24 @@ func test_a_keyboard_keeps_the_console_it_had() -> void:
 	assert_not_null(_ring(), "O does")
 	assert_eq(_ring()._options, _ui._options_ring_spec()["options"], "with no More slot")
 	assert_string_contains(str(_ui._options_ring_spec()["options"][0]["label"]), "(H)")
+
+
+## Seen in the first remote run's pictures (2026-12-28): the bar said "[H] LUDICROUS" and the ring "1 / 4 [Q/W]", keys a remote lacks.
+func test_the_console_and_its_ring_name_no_key_a_remote_lacks() -> void:
+	var lacks := RegEx.create_from_string("\\[[A-Z]\\]|\\[[A-Z]/[A-Z]\\]|\\bL\\+R\\b|\\bLB\\b|\\bRB\\b|\\bTab\\b|\\bF\\d\\b")
+	await _console(false)
+	var seen: Array = _said(_ui).filter(func(t): return lacks.search(t) != null)
+	assert_gt(seen.size(), 0, "CONTROL: on a keyboard the same scan finds such keys")
+	await _console(true)
+	assert_eq(_said(_ui).filter(func(t): return lacks.search(t) != null), [])
+	assert_has(_said(_ui), "OPTIONS / LUDICROUS: OFF", "and it says where the switch is")
+	await _press(KEY_LEFT)
+	var ring := _ring()
+	assert_not_null(ring, "PRECONDITION: the ring is open")
+	assert_gt(ring._page_count(), 1, "PRECONDITION: it has pages")
+	assert_eq(str(ring._centre_blocks().back()["text"]), "1 / %d" % ring._page_count())
+	assert_eq(RadialPicker.hint_line(), "↑↓←→ Aim   OK Confirm   Back: Close")
+
+
+func _said(root: Node) -> Array:
+	return root.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree()).map(func(l): return l.text)
