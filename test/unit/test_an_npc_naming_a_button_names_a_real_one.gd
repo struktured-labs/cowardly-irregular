@@ -182,7 +182,7 @@ func test_select_really_toggles_autobattle_for_everyone() -> void:
 ## updates CLAUDE.md and Mike's line together instead of leaving a fifth stale citation.
 ## Harmonia's elder is the one NPC in the game that names a non-face button, and she solves the
 ## family problem the way prose can and a caption cannot: she lists every spelling.
-##   "Press F6 — or whatever your pad calls Select. Back. Share. Minus. Only a remote? The menu's Auto row does it. In MY day it was ONE button!"
+##   "Press F6 — or whatever your pad calls Select. Back. Share. Minus. No Select button? The menu's Auto row does it. In MY day it was ONE button!"
 ## ⛔ @cowir-controller measured 2026-09-11 that non-face names (Start/Plus/Options, Select/Back/
 ## Share/Minus, L/LB/L1) were unguarded on EVERY side — the frozen-caption lists hold FACE letters,
 ## so "Start" is neither a face letter nor derived and survived a batch that fixed "Select" three
