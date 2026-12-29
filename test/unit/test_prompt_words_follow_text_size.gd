@@ -90,3 +90,36 @@ func test_the_chest_says_which_way_it_lies() -> void:
 	var here := Vector2(500, 500)
 	for row in [[Vector2(500, 580), " ↓"], [Vector2(500, 420), " ↑"], [Vector2(580, 510), " →"], [Vector2(420, 510), " ←"], [Vector2(505, 503), ""]]:
 		assert_eq(TreasureChest.way_to(here, row[0]), row[1], "from %s to %s" % [here, row[0]])
+
+
+## The forge's two doors at 200%: their grown words met. Where they meet, only the nearer door's show; at 100% both show.
+func test_two_doors_side_by_side_never_mix_their_words() -> void:
+	Mode7Overlay.is_active = false
+	for size in [1.0, 2.0]:
+		GameState.set_text_size_scale(size)
+		var player := Node2D.new()
+		player.add_to_group("player")
+		add_child_autofree(player)
+		var a := _door()
+		var b := _door()
+		a.indicator_text = "Enter Attic"
+		b.indicator_text = "The Forge (rear entrance)"
+		a.position = Vector2(400, 300)
+		b.position = Vector2(520, 300)
+		player.position = Vector2(530, 340)
+		a._indicator_label.text = "Enter Attic"
+		b._indicator_label.text = "The Forge (rear entrance)"
+		a._centre_indicator()
+		b._centre_indicator()
+		for i in 3:
+			await get_tree().process_frame
+		var meet: bool = a._indicator_label.get_global_rect().intersects(b._indicator_label.get_global_rect())
+		var shown := [a._indicator_label.self_modulate.a > 0.5, b._indicator_label.self_modulate.a > 0.5]
+		if size == 1.0:
+			assert_false(meet, "CONTROL: at 100% the two never meet")
+			assert_eq(shown, [true, true], "and both show")
+		else:
+			assert_true(meet, "CONTROL: at 200% they meet")
+			assert_eq(shown, [false, true], "only the nearer door's words show")
+		for n in [a, b, player]:
+			n.free()
