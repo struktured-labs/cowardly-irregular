@@ -127,6 +127,28 @@ func test_every_shipped_picture_matches_todays_map() -> void:
 	pass_test("%d ground pictures checked" % rows.size())
 
 
+func test_roads_keep_the_village_obstacles_and_elevation_visible() -> void:
+	var towns := {"Sandrift": "WOT", "Frosthold": "WTI", "Ironhaven": "WV", "Grimhollow": "WS"}
+	for town in towns:
+		var v := _build((load("res://src/maps/villages/%sVillage.gd" % town) as GDScript).new())
+		var over: TileMapLayer = v.get_node_or_null("TilesOverGround")
+		assert_not_null(over, "%s draws a road" % town)
+		if over == null:
+			continue
+		assert_true(v.cliff_map.visible and v.overlay_map.visible, "%s keeps its ledges and stairs" % town)
+		assert_true(v.tile_map.collision_enabled and not over.collision_enabled, "%s keeps one collision layer" % town)
+		var seen := {}
+		for y in v._map_rows.size():
+			for x in str(v._map_rows[y]).length():
+				var letter: String = str(v._map_rows[y])[x]
+				seen[letter] = true
+				var drawn := over.get_cell_source_id(Vector2i(x, y)) != -1
+				if drawn != str(towns[town]).contains(letter):
+					fail_test("%s tile %s at %d,%d drawn over road = %s" % [town, letter, x, y, drawn])
+		for letter in str(towns[town]):
+			assert_true(seen.has(letter), "%s includes %s" % [town, letter])
+
+
 ## The 8x6 pond became a paved square: people cross it, and only the fountain's basin and the kneeling knight stop them.
 func test_the_fountain_square_can_be_crossed() -> void:
 	var v := _build(TiledHarmonia.new())

@@ -148,6 +148,10 @@ func _char_to_tile_type(char: String) -> int:
 		_: return TileGeneratorScript.TileType.FLOOR
 
 
+func _get_ground_art_tile_letters() -> String:
+	return "WS"
+
+
 func _get_atlas_coords(tile_type: int) -> Vector2i:
 	var tile_id = TileGeneratorScript.get_tile_id(tile_type)
 	return Vector2i(tile_id % 5, tile_id / 5)
