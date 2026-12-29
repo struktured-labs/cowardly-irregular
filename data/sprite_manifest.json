@@ -10600,6 +10600,34 @@
       "walls_in_picture": true,
       "tier": "T1",
       "source": "Drawn by script from the village's own map rows (cowir-sprites, 2026-12-24), no image model. Look picked by struktured: between Storybook and Lush. The artist may replace it at any time."
+    },
+    "sandrift_village": {
+      "path": "res://assets/sprites/tiles/grounds/sandrift_village.png",
+      "map_sha256": "6c339b01b4a49a1327ef23102f9d34915dd935cd2d30d8002cb8fad0cdbfa0d6",
+      "walls_in_picture": false,
+      "tier": "T1",
+      "source": "Drawn from the map rows and footpaths by tools/ground/gen_frontier_roads.py without an image model."
+    },
+    "frosthold_village": {
+      "path": "res://assets/sprites/tiles/grounds/frosthold_village.png",
+      "map_sha256": "0d868c14838368be054b03bd0cda40c0849313bb568bbf09a2dbfab47179adbc",
+      "walls_in_picture": false,
+      "tier": "T1",
+      "source": "Drawn from the map rows and footpaths by tools/ground/gen_frontier_roads.py without an image model."
+    },
+    "grimhollow_village": {
+      "path": "res://assets/sprites/tiles/grounds/grimhollow_village.png",
+      "map_sha256": "3cd7342b43c9b9d5f35ddeecb014b0f4a5378a608c24be67afe34ccb03138c5b",
+      "walls_in_picture": false,
+      "tier": "T1",
+      "source": "Drawn from the map rows and footpaths by tools/ground/gen_frontier_roads.py without an image model."
+    },
+    "ironhaven_village": {
+      "path": "res://assets/sprites/tiles/grounds/ironhaven_village.png",
+      "map_sha256": "7dade48bc1d2676dd8e882d02ffe2366acba5df16b5335f07b20c27461af86e7",
+      "walls_in_picture": false,
+      "tier": "T1",
+      "source": "Drawn from the map rows and footpaths by tools/ground/gen_frontier_roads.py without an image model."
     }
   }
 }
