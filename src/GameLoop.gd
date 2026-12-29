@@ -387,6 +387,8 @@ var _field_settings_menu: Control = null
 var _party_chat_menu_layer: CanvasLayer = null
 var _party_chat_indicator: Control = null
 var _party_chat_indicator_layer: CanvasLayer = null
+## The field battle-speed shortcut's left trigger is an axis: latch so a squeeze is one step.
+var _field_speed_axis_held: bool = false
 
 ## Autogrind
 var _autogrind_controller: Node = null
@@ -1407,15 +1409,20 @@ func _field_takes_a_shoulder() -> bool:
 
 
 func _on_pad_came_or_went(_device: int, _connected: bool) -> void:
+	_field_speed_axis_held = false
 	_field_shoulders.forget()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and _field_shoulders != null:
+		_field_speed_axis_held = false
 		_field_shoulders.forget()
 
 
 func _input(event: InputEvent) -> void:
+	# Observe even a squeeze owned by a menu. Holding it while the menu closes
+	# must not change the battle speed on the next motion sample.
+	var speed_press := _field_speed_pressed(event)
 	var shoulder: String = _field_shoulders.read(event, _field_takes_a_shoulder()) if event is InputEventJoypadButton else ""
 
 	# F12 screenshot — always available, any state
@@ -1729,6 +1736,13 @@ func _input(event: InputEvent) -> void:
 				_open_companion_ask()
 				get_viewport().set_input_as_handled()
 
+	# Field battle-speed shortcut: the same ` key as in battle, plus the left trigger (LT / ZL / L2).
+	# Walking only — the field menu's Battle Speed row is the in-menu control, and LT on an open
+	# field menu already steps the highlighted party member.
+	if speed_press and _field_takes_a_shoulder():
+		_cycle_field_speed()
+		get_viewport().set_input_as_handled()
+
 
 ## struktured 2026-08-25: "what about 'panicky mouse' buttons auto popping it up too".
 ## _unhandled_input receives ONLY events nothing consumed — so a click arriving here IS, by
@@ -2006,6 +2020,22 @@ func _sync_party_to_game_state() -> void:
 	# GameLoop store, which was never serialized — every earned drop was
 	# lost on reload. One-way push; the load path is the only reader.
 	GameState.equipment_pool = equipment_pool.duplicate(true)
+
+
+func _field_speed_pressed(event: InputEvent) -> bool:
+	if event is InputEventJoypadMotion and event.is_action(BattleSpeed.FIELD_SPEED_ACTION):
+		var down := event.is_action_pressed(BattleSpeed.FIELD_SPEED_ACTION)
+		var first := down and not _field_speed_axis_held
+		_field_speed_axis_held = down
+		return first
+	return BattleSpeed.is_field_speed_key_event(event)
+
+
+func _cycle_field_speed() -> void:
+	BattleSpeed.cycle_battle_speed(1, true, true)
+	if SoundManager:
+		SoundManager.play_ui("speed_change")
+	Toast.show(self, BattleSpeed.field_speed_toast_text(), Toast.DEFAULT_COLOR, 2.0, UiFont.display())
 
 
 func _open_overworld_menu() -> void:

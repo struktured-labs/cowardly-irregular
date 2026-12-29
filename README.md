@@ -34,12 +34,14 @@ Shipped systems include:
 | Advance (queue an action, costs 1 AP) | W | R shoulder |
 | Defer (skip, +1 AP, reduced damage) | Q | L shoulder |
 | Battle speed (tap faster / hold slower) | ` (backtick) | top face button |
+| Cycle battle speed in the field | ` (backtick) | left trigger (LT / ZL / L2) |
 
 Full table and the in-battle hint bar rules: `CLAUDE.md` (Controls section).
 
 ### Battle speed
 Ladder: **1x / 1.5x / 2x / 2.5x / 4x / 8x / 16x / 32x / 64x**, default **1.5x**
 (`BattleScene.BATTLE_SPEED_LABELS`, `DEFAULT_BATTLE_SPEED_INDEX`).
+The field menu has a **Battle Speed** row (left/right or Confirm) and a field shortcut — the same ` key, or the left trigger — that write this same persisted setting.
 
 ## Jobs
 

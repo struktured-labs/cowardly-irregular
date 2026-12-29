@@ -86,10 +86,13 @@ var _held_flags: Dictionary = {}
 var _held_constants: Dictionary = {}
 var _was_remote: bool
 var _held_crystals: Dictionary = {}
+const SpeedSnapshot := preload("res://test/unit/helpers/field_speed_snapshot.gd")
+var _speed: SpeedSnapshot
 
 
 ## Some rows are conditional: the companion's Ask, and on a TV remote Party Chat, the hero row and Warp. The sweep runs with all offered.
 func before_each() -> void:
+	_speed = SpeedSnapshot.new()
 	_held_flags = GameState.story_flags.duplicate(true)
 	_held_constants = GameState.game_constants.duplicate(true)
 	_was_remote = KeyLabel.tv_remote
@@ -107,6 +110,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	_speed.restore()
 	Input.action_release("ui_cancel")
 	GameState.story_flags = _held_flags
 	GameState.game_constants = _held_constants

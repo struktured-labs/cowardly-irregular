@@ -195,7 +195,7 @@ static func _reseat(live: Node, vp: Viewport, extra: Array) -> bool:
 	return true
 
 
-static func show(parent: Node, text: String, color: Color = DEFAULT_COLOR, hold_s: float = 2.0) -> void:
+static func show(parent: Node, text: String, color: Color = DEFAULT_COLOR, hold_s: float = 2.0, custom_font: Font = null) -> void:
 	if parent == null or not is_instance_valid(parent):
 		return
 
@@ -215,7 +215,7 @@ static func show(parent: Node, text: String, color: Color = DEFAULT_COLOR, hold_
 	## As wide as its words, centred, never past the side gutters: a full-screen-wide label lay across the minimap and the
 	## quest tracker on every row (field census, .801).
 	var w: float = vp_size.x - 2.0 * SIDE_MARGIN
-	var font: Font = ThemeDB.fallback_font
+	var font: Font = custom_font if custom_font != null else ThemeDB.fallback_font
 	if font != null:
 		w = minf(w, ceilf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, px).x) + 2.0 * TEXT_PAD)
 		band_h = maxf(LINE_BAND, font.get_multiline_string_size(
@@ -272,6 +272,8 @@ static func show(parent: Node, text: String, color: Color = DEFAULT_COLOR, hold_
 	shadow.position = Vector2(x + SHADOW_PX, y + SHADOW_PX)
 	shadow.add_theme_font_size_override("font_size", px)
 	shadow.add_theme_color_override("font_color", Color(0, 0, 0, 0.6))
+	if custom_font != null:
+		shadow.add_theme_font_override("font", custom_font)
 
 	## Tick 207: neither label carried an autowrap_mode, so a message of ANY length was drawn as
 	## ONE line at content width and the ends fell off both screen edges. That is not a
@@ -300,6 +302,8 @@ static func show(parent: Node, text: String, color: Color = DEFAULT_COLOR, hold_
 	label.size = Vector2(w - SHADOW_PX, band_h - SHADOW_PX)
 	label.add_theme_font_size_override("font_size", px)
 	label.add_theme_color_override("font_color", color)
+	if custom_font != null:
+		label.add_theme_font_override("font", custom_font)
 	label.modulate.a = 0.0
 	layer.add_child(label)
 
