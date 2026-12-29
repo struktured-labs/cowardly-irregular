@@ -202,7 +202,7 @@ func _ready() -> void:
 		if "companion_menu_tips" in GameState:
 			companion_menu_tips = bool(GameState.companion_menu_tips)
 		if "dash_always_on" in GameState:
-			dash_always_on = GameState.dash_always_on
+			dash_always_on = GameState.runs_without_holding()
 		if "llm_enabled" in GameState:
 			llm_enabled = GameState.llm_enabled
 		if "boss_llm_strategy_enabled" in GameState:
@@ -515,7 +515,7 @@ func _build_ui() -> void:
 	var dash_idx: int = _settings_items.size()
 	var dash_item = _create_toggle_setting(
 		"Dash: Always On",
-		"Move at dash speed without holding the dash button (Shift or A; the left face button on a pad)",
+		"Run all the time: a remote has no button to hold. Off: walk." if KeyLabel.remote_only() else "Move at dash speed without holding the dash button (Shift or A; the left face button on a pad)",
 		dash_always_on,
 		dash_idx
 	)
@@ -1834,7 +1834,7 @@ func _save_left_right_confirm_setting() -> void:
 ## Item 9: flip the always-dash flag; OverworldPlayer reads it per-frame.
 func _save_dash_always_on_setting() -> void:
 	if GameState:
-		GameState.dash_always_on = dash_always_on
+		GameState.set_runs_without_holding(dash_always_on)
 	settings_changed.emit("dash_always_on", dash_always_on)
 	print("[SETTINGS] Dash always-on %s" % ("enabled" if dash_always_on else "disabled"))
 	_persist_settings()

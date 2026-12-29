@@ -288,7 +288,7 @@ func _draw_center() -> void:
 	for line in centre_layout():
 		draw_string(font, Vector2(line["rect"].position.x, line["rect"].position.y + font.get_ascent(line["px"])), line["text"],
 			HORIZONTAL_ALIGNMENT_LEFT, -1, line["px"], line["color"])
-	var hint := "[Dir] Aim   %s Confirm   %s Back" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
+	var hint := hint_line()
 	var hw := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(14)).x
 	draw_string(font, Vector2(_center.x - hw * 0.5, size.y - 24.0 * _k()), hint,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, _px(14), DIM_TEXT)
@@ -370,15 +370,22 @@ func centre_layout() -> Array:
 	return _title_above(blocks[0]) + _pack(blocks.slice(1))
 
 
+static func hint_line() -> String:
+	if KeyLabel.remote_only():
+		return "↑↓←→ Aim   %s Confirm   %s: Close" % [KeyLabel.first_key("ui_accept", "OK"), KeyLabel.first_key("ui_cancel", "Back")]
+	return "[Dir] Aim   %s Confirm   %s Back" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
+
+
 func _centre_blocks() -> Array:
 	var font := ring_font()
 	var blocks: Array = [{"text": str(spec.get("title", "Select")), "px": _px(16), "base": -18.0, "color": DIM_TEXT, "cut": false}]
 	if _selected >= 0 and _selected < _options.size():
 		blocks.append({"text": _label_of(_options[_selected]), "px": _px(15), "base": 4.0, "color": ACCENT, "cut": true})
 	if _page_count() > 1:
-		var pg := "%d / %d   [%s/%s]" % [_page + 1, _page_count(),
-			InputProfileManager.hint_for_action("battle_defer"),
-			InputProfileManager.hint_for_action("battle_advance")]
+		# A remote turns the page with the ring's own "More" slot; it has no shoulders to name.
+		var pg := "%d / %d" % [_page + 1, _page_count()]
+		if not KeyLabel.remote_only():
+			pg += "   [%s/%s]" % [InputProfileManager.hint_for_action("battle_defer"), InputProfileManager.hint_for_action("battle_advance")]
 		var pw := font.get_string_size(pg, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(14)).x
 		blocks.append({"text": pg, "px": _px(14), "base": 24.0, "color": DIM_TEXT, "cut": false, "w": pw})
 	return blocks

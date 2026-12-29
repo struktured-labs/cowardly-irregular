@@ -362,7 +362,7 @@ func _drive_name_prompt() -> void:
 		if _prompt_layer == null:
 			_prompt_layer = Mode7Prompt.lift(self, name_label)
 		if name_label.visible:
-			Mode7Prompt.place(name_label, get_viewport_rect().size, Mode7Prompt.ROW_INFO)
+			Mode7Prompt.place(name_label, get_viewport_rect().size, Mode7Prompt.ROW_INFO, false)
 	elif _prompt_layer != null:
 		Mode7Prompt.drop(self, _prompt_layer, name_label, FLAT_NAME_OFFSET, FLAT_NAME_FONT)
 		_prompt_layer = null

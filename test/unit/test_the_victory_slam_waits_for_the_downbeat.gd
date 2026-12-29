@@ -123,7 +123,7 @@ func test_the_lookup_follows_the_BED_not_the_REQUEST() -> void:
 	sm.play_music("victory")
 	var bed: String = ""
 	if sm._music_player != null and sm._music_player.stream != null:
-		bed = str(sm._music_player.stream.resource_path).get_file().get_basename()
+		bed = str(sm.bed_of(sm._music_player.stream).resource_path).get_file().get_basename()
 	assert_ne(bed, "", "CONTROL: nothing loaded, so this arm cannot compare bed against request")
 	if bed == "victory":
 		pass_test("the world resolved to the generic bed, so request and bed agree here — nothing to discriminate")
@@ -170,7 +170,7 @@ func test_a_procedural_bed_does_not_wait() -> void:
 	var gen = sm._procedural_generator_for(sm._music_player, 44100)
 	assert_not_null(gen, "CONTROL: the production generator constructor returned nothing")
 	sm._music_player.stream = gen
-	assert_eq(str(sm._music_player.stream.resource_path), "", "CONTROL: a generator must carry no resource_path, which is what the guard keys on")
+	assert_eq(str(sm.bed_of(sm._music_player.stream).resource_path), "", "CONTROL: a generator must carry no resource_path, which is what the guard keys on")
 	assert_eq(sm.seconds_until_victory_downbeat(), -1.0,
 		"a procedural bed produced a downbeat wait — the accessor is reading a row for a file that is not playing, because an empty resource_path fell through to the lookup")
 

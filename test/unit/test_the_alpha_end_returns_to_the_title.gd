@@ -85,3 +85,37 @@ func test_a_non_demo_build_does_not_take_the_title_path() -> void:
 	var src := FileAccess.get_file_as_string("res://src/GameLoop.gd")
 	assert_true(src.contains("cutscene_id == \"demo_end\" and _demo_mode()"),
 		"a normal build is excluded from the title return by _demo_mode()")
+
+
+## The last card says "The story will wait for you here, on the sidewalk" and nothing was saved there (2026-12-28).
+func test_the_party_is_saved_where_it_stands_before_the_title() -> void:
+	var src := FileAccess.get_file_as_string("res://src/GameLoop.gd")
+	var from := src.find("func _return_to_title_after_demo_end()")
+	var body := src.substr(from, src.find("\nfunc ", from + 10) - from)
+	var state := body.find("current_state = LoopState.EXPLORATION")
+	assert_gt(state, 0, "a save is refused mid-cutscene, so the scene ends first")
+	assert_gt(body.find("SaveSystem.auto_save()"), state, "then it saves")
+	var synced := body.find("_sync_party_to_game_state()")
+	assert_true(synced > 0 and synced < body.find("SaveSystem.auto_save()"), "the live party reaches the save's own check first: a new game that never opened the menu was refused as having no party")
+	assert_true(body.contains("after_saved(SaveSystem.AUTO_SAVE_SLOT, leave)"), "the title waits until it is really stored, in a browser too")
+	assert_true(body.contains("save_failed.connect(leave"), "and still comes when a browser refuses")
+	assert_false(body.contains("party.clear()"), "nothing is taken down before that")
+
+
+func test_a_demo_player_goes_back_but_not_on() -> void:
+	var gl := _loop(true, {"cutscene_flag_demo_end_world2_complete": true})
+	gl._current_map_id = "suburban_overworld"
+	assert_true(gl._demo_stops_before("maple_heights_village"), "into World 2's town: the card again")
+	assert_true(gl._demo_stops_before("steampunk_overworld"), "nor to another world")
+	assert_false(gl._demo_stops_before("overworld"), "back through the portal: yes")
+	gl._current_map_id = "overworld"
+	assert_false(gl._demo_stops_before("suburban_overworld"), "and to the street again")
+	GameState.game_constants["demo_mode"] = false
+	gl._current_map_id = "suburban_overworld"
+	assert_false(gl._demo_stops_before("maple_heights_village"), "the full game stops nobody")
+
+
+func test_the_card_and_the_code_agree() -> void:
+	var card := FileAccess.get_file_as_string("res://data/cutscenes/demo_end.json")
+	assert_true(card.contains("Your saves are safe") and card.contains("wait for you here"), "CONTROL: the promise is still made")
+	assert_true(FileAccess.get_file_as_string("res://src/exploration/SuburbanOverworld.gd").contains("portal_trans.target_map = \"overworld\""), "and the way back to World 1 stands")
