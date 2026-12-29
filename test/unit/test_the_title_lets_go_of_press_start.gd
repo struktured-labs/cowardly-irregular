@@ -67,10 +67,13 @@ func test_the_words_are_gone_once_the_menu_is_up() -> void:
 	KeyLabel.tv_remote = false
 	var t: Control = await _title()
 	assert_almost_eq(t._bg_menu.modulate.a, 0.0, 0.01, "before Start the painted words show")
+	assert_true(t._bg_texture.visible, "the painted title is visible before Start")
 	assert_null(t._press_start, "with a pad or keyboard the painted PRESS START is the only one")
 	t._transition_to_menu()
 	await wait_seconds(0.8)
 	assert_almost_eq(t._bg_menu.modulate.a, 1.0, 0.01, "with the menu up, the picture without the words covers them")
+	assert_not_null(t._bg_menu.texture, "the menu art loaded")
+	assert_false(t._bg_texture.visible, "translucent menu pixels cannot reveal the old letters")
 	assert_gt(t.get_children().find(t._bg_menu), t.get_children().find(t._bg_texture), "drawn over the art, not under it")
 	assert_lt(t.get_children().find(t._bg_menu), t.get_children().find(t._menu_container), "and under the menu")
 
@@ -82,6 +85,7 @@ func test_a_tv_remote_is_told_to_press_ok_where_start_was_painted() -> void:
 		return
 	var t: Control = await _title()
 	assert_almost_eq(t._bg_menu.modulate.a, 1.0, 0.01, "a remote never sees the painted PRESS START")
+	assert_false(t._bg_texture.visible, "the painted title is hidden from the first frame")
 	assert_not_null(t._press_start, "a remote is told what to press")
 	if t._press_start == null:
 		return
