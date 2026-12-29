@@ -1284,7 +1284,10 @@ func _on_roaming_monster_touched(monster_id: String, _monster_types: Array, is_e
 
 
 ## The fight a touched roamer starts: the one rule's group, re-levelled to the story tier of the zone the player stands in.
+## A new party meets the touched roamer without its extra copies.
 func _touch_group(group: Array, gs: Object) -> Array:
+	if MonsterSpawner.first_fight(gs):
+		group = group.slice(0, 1)
 	return EncounterSystem.tiered_group(str(_pool_id_map().get(_current_zone, "")), group, gs)
 
 
