@@ -18,6 +18,10 @@ const MAP_HEIGHT: int = 20
 
 ## ---- BaseVillage hooks ----
 
+func _get_ground_art_tile_letters() -> String:
+	return "WV"
+
+
 func _get_area_id() -> String:
 	return "rivet_row_village"
 

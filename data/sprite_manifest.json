@@ -10628,6 +10628,41 @@
       "walls_in_picture": false,
       "tier": "T1",
       "source": "Drawn from the map rows and footpaths by tools/ground/gen_frontier_roads.py without an image model."
+    },
+    "maple_heights_village": {
+      "path": "res://assets/sprites/tiles/grounds/maple_heights_village.png",
+      "map_sha256": "bcbceaaf170114f780b1f4940c1bd6f0c9344db1c0b80de4dc84bcdb3ae9e5ae",
+      "walls_in_picture": false,
+      "tier": "T1",
+      "source": "Drawn from the map rows and streets by tools/ground/gen_city_streets.py without an image model."
+    },
+    "brasston_village": {
+      "path": "res://assets/sprites/tiles/grounds/brasston_village.png",
+      "map_sha256": "04ca9052f36506a4782fcdb3447cd62f52541ad99de0ecc6a63fabf969e36f8a",
+      "walls_in_picture": false,
+      "tier": "T1",
+      "source": "Drawn from the map rows and streets by tools/ground/gen_city_streets.py without an image model."
+    },
+    "rivet_row_village": {
+      "path": "res://assets/sprites/tiles/grounds/rivet_row_village.png",
+      "map_sha256": "76b8633b891ed04f2d47eb61167b154bd6b54ea5cce035d7da7f8288f71a5ef1",
+      "walls_in_picture": false,
+      "tier": "T1",
+      "source": "Drawn from the map rows and streets by tools/ground/gen_city_streets.py without an image model."
+    },
+    "node_prime_village": {
+      "path": "res://assets/sprites/tiles/grounds/node_prime_village.png",
+      "map_sha256": "f6145367bf46d024a11aab0afebfcff8116062766cff8ec4957ad7281830b471",
+      "walls_in_picture": false,
+      "tier": "T1",
+      "source": "Drawn from the map rows and streets by tools/ground/gen_city_streets.py without an image model."
+    },
+    "vertex_village": {
+      "path": "res://assets/sprites/tiles/grounds/vertex_village.png",
+      "map_sha256": "1da71be835d73c6e95d5443d38e9e6a771fe759eb4b7e1e05b516ebdffedcb00",
+      "walls_in_picture": false,
+      "tier": "T1",
+      "source": "Drawn from the map rows and streets by tools/ground/gen_city_streets.py without an image model."
     }
   }
 }

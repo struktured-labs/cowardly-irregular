@@ -24,6 +24,10 @@ const BUILDING_ART := {
 
 ## ---- BaseVillage hooks ----
 
+func _get_ground_art_tile_letters() -> String:
+	return "W"
+
+
 func _get_area_id() -> String:
 	return "vertex_village"
 

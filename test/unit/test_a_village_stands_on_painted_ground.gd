@@ -128,7 +128,10 @@ func test_every_shipped_picture_matches_todays_map() -> void:
 
 
 func test_roads_keep_the_village_obstacles_and_elevation_visible() -> void:
-	var towns := {"Sandrift": "WOT", "Frosthold": "WTI", "Ironhaven": "WV", "Grimhollow": "WS"}
+	var towns := {
+		"Sandrift": "WOT", "Frosthold": "WTI", "Ironhaven": "WV", "Grimhollow": "WS",
+		"MapleHeights": "Wfe", "Brasston": "WfeF", "RivetRow": "WV", "NodePrime": "WFc", "Vertex": "W",
+	}
 	for town in towns:
 		var v := _build((load("res://src/maps/villages/%sVillage.gd" % town) as GDScript).new())
 		var over: TileMapLayer = v.get_node_or_null("TilesOverGround")
