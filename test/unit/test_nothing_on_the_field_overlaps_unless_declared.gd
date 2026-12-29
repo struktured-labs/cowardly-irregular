@@ -56,7 +56,12 @@ func _field() -> SubViewport:
 	zone.show_zone("industrial_overworld")
 	var mm: Node = MinimapScript.new()
 	host.add_child(mm)
-	mm.setup(host, player, 100, 70, 32, {})
+	mm.setup(host, player, 100, 70, 32, {
+		"village_entrance": Vector2(320, 320),
+		"cave_entrance": Vector2(1440, 320),
+		"ice_dragon_cave": Vector2(320, 1440),
+		"steampunk_portal": Vector2(1440, 1440),
+	})
 	var threat: Node = ThreatScript.new()
 	host.add_child(threat)
 	var spawner := Node.new()

@@ -51,3 +51,49 @@ func test_poi_labels_carry_the_legibility_outline() -> void:
 	var placer := src.substr(src.find("func _poi_label"))
 	assert_true("outline_size" in placer and "font_outline_color" in placer,
 		"POI labels must be outlined for smoke-shot legibility")
+
+
+func _legend_names(mm: Node) -> Array:
+	var names := []
+	for row in mm._legend_rows:
+		names.append(row[1].text)
+	return names
+
+
+func test_the_legend_only_lists_drawn_marker_types_once_in_map_key_order() -> void:
+	var mm := _built_minimap({
+		"from_underground": Vector2(1600, 1500),
+		"maple_heights_entrance": Vector2(320, 320),
+		"station": Vector2(2600, 2400),
+		"ice_dragon_cave": Vector2.ZERO,
+		"unnamed_portal": Vector2(2800, 300),
+	})
+	assert_eq(mm._dots.size(), 3, "two green dots and one dungeon")
+	assert_eq(_legend_names(mm), ["You", "Village", "Cave"])
+	assert_eq(_legend_names(_built_minimap({})), ["You"])
+	var dragons := _built_minimap({"fire_dragon_cave": Vector2(800, 800)})
+	assert_eq(_legend_names(dragons), ["You", "Dragon"])
+	assert_eq(dragons._legend_rows[1][0].color, dragons._dots[0].color)
+
+
+func test_the_legend_background_follows_the_text_and_reserves_its_space() -> void:
+	var saved := GameState.text_size_scale
+	var mm := _built_minimap({"village_entrance": Vector2(640, 640)})
+	var bg := mm.get("_legend_bg") as ColorRect
+	assert_not_null(bg, "a dark backing keeps the words legible against sky")
+	if bg == null:
+		return
+	assert_eq(bg.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	assert_gt(bg.color.a, 0.75)
+	assert_lt(bg.color.get_luminance(), 0.15)
+	for scale in [1.0, 2.0, 0.8]:
+		GameState.set_text_size_scale(scale)
+		await get_tree().process_frame
+		var panel := bg.get_global_rect()
+		assert_true(mm.reserved_rect().encloses(panel))
+		assert_eq(panel.end.x, OverworldMinimap.panel_rect().end.x)
+		for row in mm._legend_rows:
+			for control in row:
+				assert_lt(bg.get_index(), control.get_index())
+				assert_true(panel.encloses(control.get_global_rect()), "legend content at %sx" % scale)
+	GameState.set_text_size_scale(saved)

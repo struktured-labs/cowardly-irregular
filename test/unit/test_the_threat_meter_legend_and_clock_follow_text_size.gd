@@ -48,7 +48,12 @@ func _minimap() -> Node:
 	h.add_child(player)
 	var m: Node = MinimapScript.new()
 	h.add_child(m)
-	m.setup(h, player, 100, 70, 32, {})
+	m.setup(h, player, 100, 70, 32, {
+		"village_entrance": Vector2(320, 320),
+		"cave_entrance": Vector2(1440, 320),
+		"ice_dragon_cave": Vector2(320, 1440),
+		"steampunk_portal": Vector2(1440, 1440),
+	})
 	return m
 
 

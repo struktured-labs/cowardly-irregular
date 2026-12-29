@@ -14,13 +14,18 @@ func _minimap() -> OverworldMinimap:
 	host.add_child(mm)
 	var player := Node2D.new()
 	host.add_child(player)
-	mm.setup(host, player, 64, 64, 32, {})
+	mm.setup(host, player, 64, 64, 32, {
+		"village_entrance": Vector2(320, 320),
+		"cave_entrance": Vector2(1440, 320),
+		"ice_dragon_cave": Vector2(320, 1440),
+		"steampunk_portal": Vector2(1440, 1440),
+	})
 	return mm
 
 
 func test_the_minimap_reserves_its_panel_and_legend() -> void:
 	var r: Rect2 = _minimap().reserved_rect()
-	assert_gt(r.size.y, 200.0, "the block runs from the panel top through the six legend rows (%s)" % str(r))
+	assert_gt(r.size.y, 200.0, "the block runs from the panel top through the five legend rows (%s)" % str(r))
 	assert_true(r.has_point(Vector2(1150, 180)), "the 'Cave' legend row is inside the reserved block (%s)" % str(r))
 
 
