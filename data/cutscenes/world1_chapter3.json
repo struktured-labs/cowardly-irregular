@@ -42,7 +42,7 @@
     },
     {
       "type": "narration",
-      "text": "The antechamber held a knight in ancient plate — still at parade rest, waiting. The party moved past. It was the Fighter's duel to answer, when the moment came."
+      "text": "Past the entrance, in the antechamber, a knight in ancient plate stood at parade rest, waiting. Not for the party. For one of them."
     },
     {
       "type": "wait",
@@ -73,7 +73,7 @@
     },
     {
       "type": "narration",
-      "text": "The deepest chamber was where the whispers converged."
+      "text": "Somewhere far below, the whispers converged. Whatever they were saying, it was being said at the bottom."
     },
     {
       "type": "set_flag",
