@@ -4,7 +4,8 @@ extends GutTest
 ## stands near the boss floor's stair once the boss is gone.
 
 const DIR := "res://src/maps/dungeons/"
-const CAVES := ["WhisperingCave", "FireDragonCave", "IceDragonCave", "LightningDragonCave", "ShadowDragonCave", "CastleHarmonia", "ContrarianDepths"]
+const CAVES := ["WhisperingCave", "FireDragonCave", "IceDragonCave", "LightningDragonCave", "ShadowDragonCave", "CastleHarmonia", "ContrarianDepths",
+	"SuburbanUnderground", "SteampunkMechanism", "AssemblyCore", "RootProcess", "NullChamber"]  # the later worlds' masterite dungeons got the gate too
 
 var _saved: Dictionary = {}
 var _party: Array[Dictionary] = []
@@ -154,3 +155,4 @@ func test_the_floor_below_stops_warning_of_a_boss_that_is_gone() -> void:
 				assert_eq(says[0], "▲ Floor %d · way out" % cave.total_floors, stem)
 			else:
 				assert_string_contains(says[0], "Boss floor ahead", "%s: CONTROL: the warning while the boss stands" % stem)
+
