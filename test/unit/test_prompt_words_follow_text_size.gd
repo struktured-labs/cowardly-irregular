@@ -172,3 +172,8 @@ func test_a_chest_and_a_door_side_by_side_never_mix_their_words() -> void:
 		var far_l: Control = d._indicator_label if near == c else c.name_label
 		assert_gt(near_l.self_modulate.a, 0.5, "%s is nearer and keeps its words" % near.get_class())
 		assert_lt(far_l.self_modulate.a, 0.5, "%s yields" % far.get_class())
+	GameState.set_text_size_scale(1.0)
+	for i in 3:
+		await get_tree().process_frame
+	assert_gt(d._indicator_label.self_modulate.a, 0.5, "back at 100%, the door's words come back")
+	assert_gt(c.name_label.self_modulate.a, 0.5, "and the chest's")

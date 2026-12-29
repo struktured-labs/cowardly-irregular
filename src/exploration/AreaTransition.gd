@@ -98,8 +98,7 @@ func _process(delta: float) -> void:
 			_return_prompt_to_the_world()
 		else:
 			_keep_indicator_clear_of_the_player()
-			if TextScale.scaled(FLAT_FONT) != FLAT_FONT:
-				_indicator_label.self_modulate.a = 0.0 if _flat_words_yield() else 1.0
+			_indicator_label.self_modulate.a = 0.0 if TextScale.scaled(FLAT_FONT) != FLAT_FONT and _flat_words_yield() else 1.0
 
 	if show_gate_visual:
 		_arrow_blink += delta * 2.0
