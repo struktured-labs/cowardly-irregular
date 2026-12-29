@@ -636,7 +636,6 @@ func _current_weather() -> String:
 	return "clear"
 
 
-## True for a player-side guest (the field companion): present in player_party, not a party member.
 ## A hero whose duel has not unlocked them takes auto turns by their own autobattle rules, as the tips say; they fell through to the monster AI (#1251).
 static func waits_for_spotlight(c: Variant) -> bool:
 	if not (is_instance_valid(c) and c is Combatant and "autobattle_locked" in c and c.autobattle_locked):
@@ -644,6 +643,12 @@ static func waits_for_spotlight(c: Variant) -> bool:
 	return not (GameState and "debug_all_pcs_unlocked" in GameState and GameState.debug_all_pcs_unlocked)
 
 
+## Trust delegates the turn even when the character's Auto toggle is off.
+static func _trust_active(c: Combatant) -> bool:
+	return c.player_trust and not GameState.debug_all_pcs_unlocked
+
+
+## True for a player-side guest (the field companion): present in player_party, not a party member.
 static func is_guest(c: Variant) -> bool:
 	return is_instance_valid(c) and c is Combatant and (c as Combatant).is_guest
 
@@ -2397,11 +2402,7 @@ func _process_next_selection() -> void:
 	# Trust gate: player-owned delegation. Separate field so reconciler
 	# doesn't wipe it. Same debug override so the "unlock" test bypass
 	# clears both sources at once.
-	var is_player_trusted = false
-	if "player_trust" in current_combatant and current_combatant.player_trust:
-		is_player_trusted = true
-		if GameState and "debug_all_pcs_unlocked" in GameState and GameState.debug_all_pcs_unlocked:
-			is_player_trusted = false
+	var is_player_trusted := _trust_active(current_combatant)
 
 	# Trust option (a): open a short interrupt window before AI takes over
 	# so B/cancel = "actually, I want this turn." Skip the window in other
@@ -3137,7 +3138,8 @@ func _process_ai_selection(combatant: Combatant) -> void:
 
 	# Check for per-character autobattle script (players only)
 	var char_id = _get_character_id(combatant)
-	if is_player_controlled and (AutobattleSystem.is_autobattle_enabled(char_id) or is_guest(combatant) or waits_for_spotlight(combatant)):
+	if is_player_controlled and (AutobattleSystem.is_autobattle_enabled(char_id)
+			or is_guest(combatant) or waits_for_spotlight(combatant) or _trust_active(combatant)):
 		_process_grid_autobattle(combatant)
 		return
 

@@ -71,3 +71,16 @@ func test_an_unlocked_hero_is_not_routed_here() -> void:
 func test_the_debug_unlock_still_hands_them_over() -> void:
 	GameState.debug_all_pcs_unlocked = true
 	assert_false(BattleManager.waits_for_spotlight(_hero("Cleric", "cleric", true)), "Dev: unlock all PCs, as the turn gate reads it")
+
+
+func test_trust_uses_the_unlocked_heros_own_rules_with_auto_off() -> void:
+	var cleric := _hero("Cleric", "cleric", false)
+	cleric.player_trust = true
+	assert_true(_ran_rules(cleric, _hero("Fighter", "fighter", false)), "Trust delegates to the hero's rules")
+
+
+func test_debug_unlock_suspends_trust_too() -> void:
+	GameState.debug_all_pcs_unlocked = true
+	var cleric := _hero("Cleric", "cleric", false)
+	cleric.player_trust = true
+	assert_false(_ran_rules(cleric, _hero("Fighter", "fighter", false)), "debug override keeps the turn manual")
