@@ -15,6 +15,7 @@ const HEADER_COLOR = Color(0.85, 0.78, 0.45)
 const ACTIVE_COLOR = Color(0.95, 0.9, 0.5)
 const COMPLETE_COLOR = Color(0.45, 0.8, 0.45)
 const LOCKED_COLOR = Color(0.35, 0.35, 0.4)
+const LATER_GOALS_TEXT := "More lies ahead."
 const TEXT_COLOR = Color(0.9, 0.9, 0.9)
 
 ## World chapters with objective progression
@@ -375,6 +376,7 @@ func _build_quest_lines() -> Array:
 			})
 
 			# Objectives
+			var later_hinted := false
 			for obj in chapter["objectives"]:
 				if _objective_hidden(obj):
 					continue
@@ -397,12 +399,15 @@ func _build_quest_lines() -> Array:
 						"color": ACTIVE_COLOR,
 					})
 				else:
-					lines.append({
-						"text": "  ·  " + obj["text"],
-						"indent": 40.0,
-						"size": 13,
-						"color": LOCKED_COLOR,
-					})
+					## Goals past the active one stay unnamed until reached (#1256: the log spoiled all of World 1).
+					if not later_hinted:
+						later_hinted = true
+						lines.append({
+							"text": "  ·  " + LATER_GOALS_TEXT,
+							"indent": 40.0,
+							"size": 13,
+							"color": LOCKED_COLOR,
+						})
 
 			# Optional side-objectives (2026-07-15: W1 dragons) — never claim the ► active marker; ✓ when done, ◇ when open.
 			var optionals: Array = chapter.get("optional", [])
@@ -427,7 +432,7 @@ func _build_quest_lines() -> Array:
 		else:
 			# Locked chapter
 			lines.append({
-				"text": "? " + chapter["title"],
+				"text": "? " + locked_chapter_title(str(chapter["title"])),
 				"indent": 24.0,
 				"size": 15,
 				"color": LOCKED_COLOR,
@@ -442,6 +447,12 @@ func _build_quest_lines() -> Array:
 ## only the HUD tracker line — this section makes the log page the
 ## canonical review spot. Undiscovered quests stay hidden (spoiler-
 ## safe: only "active" and "complete" states render).
+## A world not yet entered keeps its name: "Chapter 2 — The Mundane Sprawl" reads "Chapter 2 — ???".
+static func locked_chapter_title(title: String) -> String:
+	var dash := title.find(" — ")
+	return (title.substr(0, dash) if dash >= 0 else title) + " — ???"
+
+
 func _build_side_quest_lines() -> Array:
 	var lines: Array = []
 	var qs = get_node_or_null("/root/QuestSystem")
