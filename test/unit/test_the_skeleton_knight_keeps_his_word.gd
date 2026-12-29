@@ -157,3 +157,17 @@ func test_a_foe_without_an_oath_is_untouched() -> void:
 	_knight.set_meta("monster_type", "goblin")
 	_hero.is_defending = true
 	assert_eq(BattleManager._keep_oath(_knight, _blow())["type"], "attack", "a goblin gave no word")
+
+
+## Played duel, .944 slot: the Knight's turns went attack, held, Advance x3, debt, Advance x3, debt; he never wound up once.
+func test_a_boss_on_a_clock_never_takes_a_random_advance() -> void:
+	_knight.current_ap = 2
+	var goblin := _c("Goblin", 60)
+	goblin.set_meta("monster_type", "goblin")
+	goblin.current_ap = 2
+	for roll in [0.0, 0.05, 0.14]:
+		assert_true(BattleManager._takes_random_advance(goblin, roll), "CONTROL: a foe with no clock advances on a low roll (%.2f)" % roll)
+		assert_false(BattleManager._takes_random_advance(_knight, roll), "the Knight's tempo is his promise (%.2f)" % roll)
+	assert_false(BattleManager._takes_random_advance(goblin, 0.5), "CONTROL: and not on a high one")
+	var src: String = FileAccess.get_file_as_string("res://src/battle/BattleManager.gd")
+	assert_true("should_advance = not is_player_controlled and _takes_random_advance(combatant, randf())" in src, "the selection asks this, and nothing else")

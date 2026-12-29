@@ -3154,8 +3154,7 @@ func _process_ai_selection(combatant: Combatant) -> void:
 	## Enemies only. A player character routed here (trusted / spotlight-locked) used to take
 	## this branch too, and it hardcodes basic attacks — a Cleric spent 3 AP on ~41-damage
 	## swings instead of casting. PCs fall through to the ability-aware decision below.
-	var should_advance = not is_player_controlled and randf() < 0.15 and combatant.current_ap >= 0 \
-			and not BossCadence.is_charging(combatant.get_meta("_cadence", {}))
+	var should_advance = not is_player_controlled and _takes_random_advance(combatant, randf())
 
 	if should_advance and combatant.current_ap >= 1:
 		# Queue multiple attacks as advance (each action costs 1 AP)
@@ -3197,6 +3196,11 @@ func _process_ai_selection(combatant: Combatant) -> void:
 	var action = _make_ai_decision(combatant, alive_allies, alive_enemies)
 	_queue_action(action)
 	_end_selection_turn()
+
+
+## A foe's 15% Advance. A boss on a clock keeps its clock: the Advance and its AP debt broke the Knight's two turns, wind-up, blow.
+func _takes_random_advance(combatant: Combatant, roll: float) -> bool:
+	return roll < 0.15 and combatant.current_ap >= 0 and _cadence_config(combatant).is_empty()
 
 
 ## The `cadence` row of this combatant's monster, normalised; {} for anyone without one.
