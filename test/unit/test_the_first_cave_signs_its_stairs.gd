@@ -68,3 +68,14 @@ func test_no_two_signs_share_a_cell() -> void:
 				assert_false(cells.has(c), "floor %d: two signs on %s" % [n, c])
 				cells[c] = true
 				assert_true(str(cave.floor_layouts[n][c.y])[c.x] in ".i", "floor %d: '%s' stands on plain floor" % [n, s.sign_text])
+
+
+func test_the_down_stair_sign_leaves_the_save_crystal_visible() -> void:
+	var cave := _floor(3)
+	var crystals: Array = cave.transitions.get_children().filter(func(n): return n is SavePoint and not n.is_queued_for_deletion())
+	assert_eq(crystals.size(), 1)
+	assert_has(_signs(cave), "▼ Floor 2")
+	for crystal in crystals:
+		for s in cave.transitions.get_children():
+			if s is Signpost and not s.is_queued_for_deletion():
+				assert_ne(s.position, crystal.position, s.sign_text)

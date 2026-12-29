@@ -433,6 +433,19 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 		child.queue_free()
 
 	_sign_taken = Signpost.taken_by_spawns(spawn_points, TILE_SIZE)
+	# Save crystal on floor 3 (midway rest point)
+	if floor_num == 3:
+		var save_pt = SavePoint.new()
+		save_pt.position = spawn_points.get("stairs_down", Vector2(5 * TILE_SIZE, 8 * TILE_SIZE)) + Vector2(SAVE_CRYSTAL_OFFSET.x * TILE_SIZE, SAVE_CRYSTAL_OFFSET.y * TILE_SIZE)
+		save_pt.save_requested.connect(func():
+			if SaveSystem and SaveSystem.has_method("quick_save"):
+				SaveSystem.quick_save()
+				print("[SAVE] Quick save in Whispering Cave floor 3")
+		)
+		transitions.add_child(save_pt)
+		# The down-stair sign prefers this same cell. Reserve it before placing signs and chests.
+		_sign_taken[Vector2i(save_pt.position / TILE_SIZE)] = true
+
 	for entry in (_LORE.get(floor_num, []) as Array):
 		var sign := Signpost.new()
 		sign.sign_text = str(entry["text"])
@@ -452,17 +465,6 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 			var wall = TallyWallScript.new()
 			wall.position = Vector2(11 * TILE_SIZE + TILE_SIZE / 2, 9 * TILE_SIZE)
 			transitions.add_child(wall)
-
-	# Save crystal on floor 3 (midway rest point)
-	if floor_num == 3:
-		var save_pt = SavePoint.new()
-		save_pt.position = spawn_points.get("stairs_down", Vector2(5 * TILE_SIZE, 8 * TILE_SIZE)) + Vector2(SAVE_CRYSTAL_OFFSET.x * TILE_SIZE, SAVE_CRYSTAL_OFFSET.y * TILE_SIZE)
-		save_pt.save_requested.connect(func():
-			if SaveSystem and SaveSystem.has_method("quick_save"):
-				SaveSystem.quick_save()
-				print("[SAVE] Quick save in Whispering Cave floor 3")
-		)
-		transitions.add_child(save_pt)
 
 	# Stairs up — plain Area2D sensor at unified 48x48 (same latch-spend fix as DragonCave; ultracode audit defect #9)
 	if spawn_points.has("stairs_up"):
