@@ -49,6 +49,8 @@ func _answer(head: String, body: String) -> PackedByteArray:
 	match _mode:
 		"missing":
 			return _respond(404, MISSING)
+		"ok_echo":
+			return _respond(200, '{"choices": [{"message": {"content": "Connected using this key: %s"}}]}' % KEY)
 		"echoed":
 			return _respond(400, ECHOED)
 	return _respond(200, '{"choices": [{"message": {"content": "%s"}}]}' % REPLY)
@@ -162,6 +164,17 @@ func test_a_key_the_server_echoes_never_reaches_the_screen() -> void:
 	assert_false(said.contains(KEY), "the whole key is not on screen: '%s'" % said)
 	assert_false(said.contains(KEY.substr(8, 10)), "nor a piece of it")
 	assert_false(p._status_label.text.contains(KEY.substr(8, 10)), "nor in the trimmed text drawn on the panel")
+
+
+func test_a_successful_reply_strikes_the_key_before_cutting_the_preview() -> void:
+	_listen()
+	_mode = "ok_echo"
+	var p := _panel(_url())
+	var said: String = await _press(p)
+	assert_true(said.begins_with("Status: OK"), "the probe succeeded")
+	assert_string_contains(said, "Connected using this key: [key]", "even a key spanning the preview boundary is hidden")
+	assert_false(said.contains(KEY.left(6)), "the tooltip contains no prefix")
+	assert_false(p._status_label.text.contains(KEY.left(6)), "the label contains no prefix")
 
 
 func test_control_a_port_nobody_listens_on_fails_without_a_reply() -> void:
