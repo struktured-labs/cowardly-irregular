@@ -109,7 +109,7 @@ func test_every_book_is_in_the_built_room_where_it_was_authored() -> void:
 		var want: Vector2 = lib._examine_px(LibraryBooks.cell_of(b))
 		assert_eq(prop.position, want, "%s was moved by the placement sweep (now %s, authored %s): pick a clearer cell" % [id, str(prop.position), str(want)])
 		var entries: Array = prop._fetch_entries()
-		assert_eq(entries.size(), LibraryBooks.pages_for(id).size(), "%s opens with its pages" % id)
+		assert_eq(entries, LibraryBooks.pages_for(id), "%s opens with its pages" % id)
 	lib.queue_free()
 	await get_tree().process_frame
 
@@ -123,3 +123,22 @@ func test_the_existing_cast_and_examines_are_still_in_the_room() -> void:
 		assert_true(names.has(must), "%s is still placed" % must)
 	lib.queue_free()
 	await get_tree().process_frame
+
+
+func test_a_guide_yields_to_an_existing_examine() -> void:
+	var lib := HarmoniaLibraryInterior.new()
+	autofree(lib)
+	lib.npcs = Node2D.new()
+	lib.add_child(lib.npcs)
+	var index := LibraryBooks.book("guide_index")
+	assert_false(index.is_empty())
+	if index.is_empty():
+		return
+	var plaque := ReadableProp.new()
+	plaque.position = lib._examine_px(LibraryBooks.cell_of(index))
+	lib.npcs.add_child(plaque)
+	assert_eq(lib._place_field_guides(), LibraryBooks.books().size())
+	var seen := {}
+	for n in lib.npcs.get_children():
+		assert_false(seen.has(n.position), "two prompts share %s" % str(n.position))
+		seen[n.position] = true

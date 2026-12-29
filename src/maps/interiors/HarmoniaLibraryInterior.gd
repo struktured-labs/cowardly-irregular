@@ -1448,13 +1448,19 @@ func _place_field_guides() -> int:
 	if npcs == null:
 		return 0
 	var placed := 0
+	var taken := _occupied_interact_cells()
 	for b in LibraryBooks.books():
 		var book: Dictionary = b
 		var book_id := str(book.get("id", ""))
-		var cell := LibraryBooks.cell_of(book)
-		if book_id == "" or cell.x < 0:
+		var want := LibraryBooks.cell_of(book)
+		if book_id == "" or want.x < 0 or want.y < 0:
 			push_warning("[harmonia_library] field guide '%s' has no id or cell" % book_id)
 			continue
+		var cell := _resolve_examine_cell(want, taken)
+		if cell.x < 0:
+			push_warning("[harmonia_library] no free cell for guide " + book_id)
+			continue
+		taken.append(cell)
 		var prop := ReadableProp.new()
 		prop.name = "Guide_" + book_id
 		prop.position = _examine_px(cell)

@@ -205,7 +205,7 @@
     },
     {
      "heading": "Handing a turn back",
-     "body": "Press {auto} to switch autobattle on and off for everyone, or F6 anywhere in the game. In battle you can also hold Auto on a single character to open their rules.\n\nA fighter on autobattle follows their rules from the top. The Autobattle Editor is one keypress away, F5."
+     "body": "To toggle autobattle for the party, use the Auto row in the field menu or press F6. In battle you can also hold Auto on a single character to open their rules.\n\nA fighter on autobattle follows their rules from the top. The Autobattle Editor is one keypress away, F5."
     }
    ]
   },
@@ -220,7 +220,7 @@
    "pages": [
     {
      "heading": "What it is",
-     "body": "The Autobattle Editor is a grid. Each row is one rule: conditions on the left, actions on the right. On a fighter's turn the rules are read from the top, and the first row whose conditions all hold is used. If none match, the fighter makes a basic attack.\n\nOpen it with F5 anywhere, or {field_menu} then Auto Rules. In battle, hold Auto on a character. On a pad, {menu_pad}."
+     "body": "The Autobattle Editor is a grid. Each row is one rule: conditions on the left, actions on the right. On a fighter's turn the rules are read from the top, and the first row whose conditions all hold is used. If none match, the fighter makes a basic attack.\n\nIn the field, press F5 or choose Auto Rules from the field menu ({field_menu}). In battle, hold Auto on a character."
     },
     {
      "heading": "Rows, conditions, actions",
@@ -228,7 +228,7 @@
     },
     {
      "heading": "Keys in the editor",
-     "body": "Arrows: move. {confirm}: edit a cell. - and = : change a number. C: cycle the operator. T: pick a target. {defer}: add an AND condition. Delete: remove a cell. Tab: switch a rule on or off. W: Simulate, a plain-words report of what the grid does. {cancel}: save and close. Ctrl+Z: undo.\n\nE exports and I imports a script. Shift+E copies a share code, Shift+I pastes one. Shift+Tab cycles profiles, Shift+R renames one."
+     "body": "Arrows: move. {confirm}: edit a cell. - and = : change a number. C: cycle the operator. T: pick a target. {defer}: add an AND condition. Delete: remove a cell. Tab: switch a rule on or off. {advance}: Simulate your rules. {cancel}: save and close. Ctrl+Z: undo.\n\nE exports and I imports a script. Shift+E copies a share code, Shift+I pastes one. Shift+Tab cycles profiles, Shift+R renames one."
     }
    ]
   },
@@ -251,7 +251,7 @@
     },
     {
      "heading": "Turn it on",
-     "body": "7. {cancel} saves and closes.\n8. Press {auto} or F6 to switch autobattle on for the party.\n\nWatch one fight. A rule that never fires usually sits under a rule that always does. Move broad rules down and careful rules up.\n\nA mistake? Ctrl+Z undoes it. Tab switches a rule off without deleting it, which is handy for testing."
+     "body": "7. {cancel} saves and closes.\n8. Use Auto in the field menu or press F6 to switch autobattle on.\n\nWatch one fight. A rule that never fires usually sits under a rule that always does. Move broad rules down and careful rules up.\n\nA mistake? Ctrl+Z undoes it. Tab switches a rule off without deleting it, which is handy for testing."
     }
    ]
   },
@@ -420,7 +420,7 @@
    "pages": [
     {
      "heading": "Floors 1 to 3",
-     "body": "The cave has six floors, and the last has no random battles. Each floor has a chest; floor 1 has two. Cave Rats are weak to fire. Rat Guards are weak to lightning and shrug off physical hits. Diseased Rats are weak to fire and holy, resist poison, and poison you.\n\nOn floor 3, find the lever and the save crystal west of the down stairs. An optional stair leads to an annex."
+     "body": "No random battles on floor 6. Two chests on floor 1, one on floors 2 to 5, and one in the annex. Cave Rats are weak to fire. Rat Guards are weak to lightning and shrug off physical hits. Diseased Rats are weak to fire and holy, resist poison, and poison you.\n\nOn floor 3, find the lever and the save crystal west of the down stairs. An optional stair leads to an annex."
     },
     {
      "heading": "Floors 4 to 6",
