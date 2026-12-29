@@ -73,7 +73,7 @@ const _RuleComposerOverlayScene := preload("res://src/ui/autobattle/RuleComposer
 
 ## Grid layout constants
 const CELL_WIDTH = 120
-const CELL_INSET := 8.0  # both sides together. At 12, "Attack" was one pixel too wide at 200% and stood small beside a large "Ignis"
+const CELL_INSET := 8.0  # both sides together. At 200% "Battles" needs 111 px of the 120 px cell.
 const GRID_BASE_POS := Vector2(130, 50)
 const CELL_HEIGHT = 44
 const CELL_PADDING = 16
