@@ -50,6 +50,15 @@ queue() {
   args="$dir/fold_args_$nnn.txt"; ver="$dir/fold_verified_$nnn.txt"
   mkdir -p "$dir"; touch "$args" "$ver"
   local old; old="$(awk -F: -v b="$b" '$1==b{print $2}' "$args")"
+  ## A moved tip that neither holds the queued one nor sits under it is a REWRITE (squash, rebase): what the old READY
+  ## vouched for may be gone. Refuse until someone has compared them and names the old sha in QUEUE_REWRITE_CHECKED.
+  local oldfull=""; [ -n "$old" ] && oldfull="$(git -C "$REPO" rev-parse -q --verify "$old^{commit}" 2>/dev/null)"
+  if [ -n "$oldfull" ] && [ "$oldfull" != "$full" ] \
+     && ! git -C "$REPO" merge-base --is-ancestor "$oldfull" "$full" \
+     && ! git -C "$REPO" merge-base --is-ancestor "$full" "$oldfull"; then
+    case "$oldfull" in "${QUEUE_REWRITE_CHECKED:-none}"*) echo "queue_tip: $b ${full:0:9} REWRITES $old, compared by hand (QUEUE_REWRITE_CHECKED)" >&2 ;;
+      *) echo "queue_tip: REFUSED $b: ${full:0:9} does not hold the queued $old (a squash or rebase?); compare them, then QUEUE_REWRITE_CHECKED=$old" >&2; return 1 ;; esac
+  fi
   awk -F: -v b="$b" '$1!=b' "$args" > "$args.new" && mv "$args.new" "$args"
   [ -n "$old" ] && { grep -vxF "$old" "$ver" > "$ver.new"; mv "$ver.new" "$ver"; }
   echo "$b:${full:0:9}" >> "$args"; echo "${full:0:9}" >> "$ver"
@@ -163,6 +172,15 @@ selftest() {
   arm "--first refuses what queue refuses"     1 "is not on origin/lane/zz-queue-selftest" first 994 zz-queue-selftest "${t3:0:9}"
   [ "$(head -1 "$d/fold_args_994.txt")" = "zz-queue-selftest:${t2:0:9}" ] && echo "ok   a refused --first left the order alone" \
     || { echo "FAIL a refused --first changed the order"; fails=1; }
+  local t4; t4="$(git -C "$REPO" commit-tree "$base^{tree}" -p "$base" -m "queue selftest squash of 1+2")"
+  QUEUE_DIR="$d" QUEUE_NO_FETCH=1 queue 995 zz-queue-selftest "${t2:0:9}" >/dev/null
+  git -C "$REPO" update-ref "$ref" "$t4"
+  arm "a rewrite of the queued tip is refused" 1 "does not hold the queued ${t2:0:9}"  queue 995 zz-queue-selftest "${t4:0:9}"
+  arm "...and the refusal kept the old tip"    0 "zz-queue-selftest:${t2:0:9}"          bash -c "cat '$d/fold_args_995.txt'"
+  arm "a rewrite named as checked is queued"   0 "REWRITES ${t2:0:9}, compared by hand" env QUEUE_REWRITE_CHECKED="${t2:0:9}" "$REPO/tools/fold_gate/queue_tip.sh" 995 zz-queue-selftest "${t4:0:9}"
+  local t5; t5="$(git -C "$REPO" commit-tree "$base^{tree}" -p "$base" -m "queue selftest second rewrite")"; git -C "$REPO" update-ref "$ref" "$t5"
+  arm "a check naming another sha is refused"  1 "does not hold the queued ${t4:0:9}"  env QUEUE_REWRITE_CHECKED="${t2:0:9}" "$REPO/tools/fold_gate/queue_tip.sh" 995 zz-queue-selftest "${t5:0:9}"
+  git -C "$REPO" update-ref "$ref" "$t2"
   arm "a sha off the branch is refused"        1 "is not on origin/lane/zz-queue-selftest" queue 990 zz-queue-selftest "${t3:0:9}"
   arm "a sha already on main is refused"       1 "already on origin/main"             queue 990 zz-queue-selftest "${base:0:9}"
   arm "a sha that names nothing is refused"    1 "names no commit"                    queue 990 zz-queue-selftest 0000000feedface
