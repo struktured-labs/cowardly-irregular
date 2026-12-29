@@ -1848,7 +1848,7 @@ func _dash_multiplier() -> float:
 	if InputMap.has_action("dash") and Input.is_action_pressed("dash"):
 		return DASH_MULTIPLIER
 	var gs: Node = get_node_or_null("/root/GameState")
-	if gs != null and "dash_always_on" in gs and gs.dash_always_on:
+	if gs != null and gs.has_method("runs_without_holding") and gs.runs_without_holding():
 		return DASH_MULTIPLIER
 	return 1.0
 

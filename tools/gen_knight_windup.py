@@ -6,7 +6,7 @@
 
 Built from two shipped cues, armor_clank.ogg and sword_draw_heavy.ogg, both read and never rewritten. He has no wind-up
 pose, so the sound and his lean carry the warning; the blow itself lands a turn later with its own hit sound.
-Levelled to beat_pyrroth_magma_tell, the other "brace now" turn. Rendered at 44.1 kHz mono.
+Levelled to -21.5 LUFS, where Pyrroth's "brace now" rumble stood when it was made. Rendered at 44.1 kHz mono.
 
 --selftest checks the shape on made-up sources: it opens no file, runs no subprocess and writes nothing.
 """
@@ -23,6 +23,7 @@ from repo_scratch import scratch_file  # noqa: E402
 
 SFX = Path(__file__).resolve().parent.parent / "assets/audio/sfx"
 SECONDS = .95
+LEVEL_LUFS = -21.5
 PEAK_CEILING = 10 ** (-3.0 / 20)
 
 
@@ -62,7 +63,7 @@ def write(out):
     y = shape(read("armor_clank"), read("sword_draw_heavy"))
     with scratch_file("windup.wav") as wav:
         _wav(y, wav)
-        y *= 10 ** ((loudness(SFX / "beat_pyrroth_magma_tell.ogg") - loudness(wav)) / 20)
+        y *= 10 ** ((LEVEL_LUFS - loudness(wav)) / 20)
         y *= min(1.0, PEAK_CEILING / float(np.max(np.abs(y))))
         _wav(y, wav)
         subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(wav), "-c:a", "libvorbis", "-q:a", "5", str(out)], check=True)

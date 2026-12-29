@@ -63,6 +63,22 @@ static func place(label: Label, viewport: Vector2, row: float, grows: bool = tru
 	label.position = Vector2(SCREEN_MARGIN, viewport.y * 0.75 - foot - tall)
 
 
+## Meta on a label that hangs over its own thing rather than over the player: the head row is not its row.
+const OVER_ITS_THING := &"mode7_over_its_thing"
+## Over the drawn thing's head: "Treasure ↓" over the player read as treasure at whatever stood there (a road gate).
+static func place_over(label: Label, viewport: Vector2, top: Vector2) -> void:
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var px: int = TextScale.scaled(FONT_SIZE)
+	if label.get_theme_font_size("font_size") != px:
+		label.add_theme_font_size_override("font_size", px)
+	var font: Font = label.get_theme_font("font")
+	var w: float = (font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x if font != null else label.text.length() * px * 0.6) + OUTLINE * 2.0
+	label.size = Vector2(w, _line_height(label, px))
+	var x: float = clampf(top.x - w * 0.5, SCREEN_MARGIN, maxf(SCREEN_MARGIN, viewport.x - SCREEN_MARGIN - w))
+	label.position = Vector2(x, top.y - label.size.y - 4.0)
+	label.set_meta(OVER_ITS_THING, true)
+
+
 static func _line_height(label: Label, px: int) -> float:
 	var font: Font = label.get_theme_font("font")
 	return font.get_height(px) if font != null else float(px)
@@ -159,6 +175,8 @@ static func _owns_row(owner: Node2D, group: StringName, label_of: StringName) ->
 			continue
 		var l = other.call(label_of)
 		if not (l is CanvasItem) or not (l as CanvasItem).is_visible_in_tree():
+			continue
+		if (l as CanvasItem).get_meta(OVER_ITS_THING, false):
 			continue
 		var theirs: float = _row_spot(other as Node2D, pressed).distance_to(player.global_position)
 		if theirs < mine - 0.5 or (absf(theirs - mine) <= 0.5 and other.get_instance_id() < owner.get_instance_id()):

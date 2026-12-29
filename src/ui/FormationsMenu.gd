@@ -18,6 +18,7 @@ var _rows: Array = []
 const LIST_TOP := 92.0
 var _title: Label = null
 var _note: Label = null
+var _stance: Label = null  # how the party stands in a fight, with that formation's numbers
 var _list: Control = null
 var _inner: Control = null
 var _pitch: float = 86.0
@@ -85,6 +86,16 @@ func _build_ui() -> void:
 	note.size = Vector2(panel_w, 18)
 	add_child(note)
 	_note = note
+
+	var stance := Label.new()
+	stance.text = "Your party stands in %s: %s." % [BattleFormation.NAMES[BattleFormation.current], BattleFormation.DESCRIPTIONS[BattleFormation.current]]
+	stance.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	stance.add_theme_color_override("font_color", Color(0.7, 0.85, 1.0))
+	stance.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stance.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stance.size = Vector2(panel_w, 18)
+	add_child(stance)
+	_stance = stance
 
 	var jobs := _party_job_ids()
 	var y := 0.0
@@ -211,9 +222,13 @@ func _fit_to_the_text(panel_w: float) -> void:
 	var g_note: float = maxf(0.0, _h(_note) - _h(_note, 11))
 	if g_title > 0.0:
 		_note.position.y += g_title
-	if g_title + g_note > 0.0:
-		_list.position.y = LIST_TOP + g_title + g_note
-		_list.size.y -= g_title + g_note
+	_stance.size.x = panel_w
+	_stance.update_minimum_size()
+	_stance.size.y = 0.0
+	_stance.position = Vector2(_note.position.x, _note.position.y + _h(_note) + 2.0)
+	var g_stance: float = _h(_stance) + 4.0
+	_list.position.y = LIST_TOP + g_title + g_note + g_stance
+	_list.size.y -= g_title + g_note + g_stance
 	var g := Vector3.ZERO
 	for row in _rows:
 		var r: Control = row as Control
