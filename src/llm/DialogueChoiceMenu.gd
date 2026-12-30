@@ -77,7 +77,7 @@ const PADDING_TOP:    int   = 12
 const PADDING_SIDE:   int   = 16
 const PADDING_BOTTOM: int   = 12
 const ROW_FONT_SIZE:  int   = 18
-const HINT_FONT_SIZE: int   = 13
+const HINT_FONT_SIZE: int   = 14
 ## The hint names the player's own keys, so it wraps rather than trims or shrinks when even a widened panel cannot hold it.
 ## The hint row and the gaps around it at 100%, kept so the derived panel is identical there.
 const HINT_ROW_H:      int  = 24

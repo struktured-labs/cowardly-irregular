@@ -244,6 +244,15 @@ func test_the_hint_is_drawn_at_the_text_size_at_every_preset() -> void:
 			"at %.2fx the hint draws at %d where the setting asks for %d" % [scale, m._hint_label.get_theme_font_size("font_size"), TextScale.scaled(DialogueChoiceMenu.HINT_FONT_SIZE)])
 
 
+## The pixel face snaps to whole steps: 13 px draws at 1x (~7 px tall) and 14 at 2x, so a hint read at 100% must ask for the body step.
+func test_the_hint_is_read_at_the_body_step_at_100_percent() -> void:
+	assert_eq(UiFont.scale_for(13), 1, "control: 13 px no longer draws at the small step, so this arm judges nothing")
+	assert_eq(UiFont.scale_for(UiFont.body_px()), 2, "control: the body step no longer draws at 2x")
+	var m = await _menu(1.0)
+	var px: int = m._hint_label.get_theme_font_size("font_size")
+	assert_gte(UiFont.scale_for(px), 2, "at 100%% the choice hint asks for %d px, which draws at the small ~7 px step" % px)
+
+
 ## A screen too narrow for the grown hint WRAPS it onto more lines, inside a panel that grows to hold them.
 func test_a_narrow_screen_wraps_the_hint_and_grows_the_panel() -> void:
 	var vp := SubViewport.new()
