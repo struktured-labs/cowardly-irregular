@@ -248,7 +248,7 @@ func _build_ui() -> void:
 	var footer_h := maxf(20.0, _glyph_px(14))
 	var footer_y: float = float(vp_size.y) - 8.0 - footer_h
 	var content_bottom: float = footer_y - 16.0
-	var arrow_px: int = TextScale.scaled(10)
+	var arrow_px: int = TextScale.scaled(READ_SIZE)
 	var arrow_size: Vector2 = _label_font().get_string_size(ARROW_UP, HORIZONTAL_ALIGNMENT_LEFT, -1, arrow_px)
 	var arrow_x: float = vp_size.x - 80.0
 	var line_height: float = maxf(20.0, _glyph_px(15))

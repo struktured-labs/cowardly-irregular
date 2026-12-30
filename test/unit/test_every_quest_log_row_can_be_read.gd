@@ -48,3 +48,8 @@ func test_no_row_in_the_source_is_built_under_the_read_size() -> void:
 		if int(m.get_string(2)) < QuestLog.READ_SIZE:
 			assert_eq(m.get_string(1).strip_edges(), '""', "a readable row is built at %s: %s" % [m.get_string(2), m.get_string(0)])
 	assert_gt(seen, 2, "CONTROL: the one-line row literals were found")
+
+
+func test_the_more_markers_are_read_size_too() -> void:
+	var src := FileAccess.get_file_as_string("res://src/ui/QuestLog.gd")
+	assert_string_contains(src, "var arrow_px: int = TextScale.scaled(READ_SIZE)", "'▲ More' / '▼ More' drew at 10, the 1x step")
