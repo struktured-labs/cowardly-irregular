@@ -76,8 +76,8 @@ const DESTINATIONS: Array = [
 
 const ROW_HEIGHT: int = 26
 const SECTION_HEADER_HEIGHT: int = 24
-const ROW_FONT_SIZE: int = 13
-const SECTION_FONT_SIZE: int = 12
+const ROW_FONT_SIZE: int = 14  ## 13 and under draw at the pixel face's small step (~7 px) at 100%
+const SECTION_FONT_SIZE: int = 14
 const ITEM_PADDING_X: int = 24
 
 const BG_COLOR = Color(0.05, 0.05, 0.10, 0.95)

@@ -32,7 +32,7 @@ const BASE_COST: int = 50
 const COST_PER_TIER: int = 100
 
 const ROW_HEIGHT: int = 28
-const ROW_FONT_SIZE: int = 13
+const ROW_FONT_SIZE: int = 14  ## 13 and under draw at the pixel face's small step (~7 px) at 100%
 const BG_COLOR = Color(0.05, 0.05, 0.10, 0.95)
 const PANEL_COLOR = Color(0.10, 0.10, 0.15)
 const SELECTED_COLOR = Color(0.20, 0.30, 0.50)
