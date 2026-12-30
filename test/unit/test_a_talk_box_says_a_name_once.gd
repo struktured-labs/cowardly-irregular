@@ -19,6 +19,16 @@ func test_a_line_that_names_someone_else_keeps_it() -> void:
 	assert_eq(DIALOGUE.without_own_name("Mira", "Mira:"), "Mira:", "CONTROL: a line that is only the name is left alone")
 
 
+func test_a_first_name_is_her_name_too_and_a_last_word_is_not() -> void:
+	assert_eq(DIALOGUE.without_own_name("Borin Ashhand", "Borin: Mind the sparks."), "Mind the sparks.", "the blacksmith's box read 'Borin Ashhand' over 'Borin: ...'")
+	var blacksmith: String = FileAccess.get_file_as_string("res://src/maps/interiors/BlacksmithInterior.gd")
+	assert_true(blacksmith.contains("\"Borin Ashhand\"") and blacksmith.contains("\"Borin: "), "CONTROL: the blacksmith is still named Borin Ashhand and his lines still say 'Borin:'")
+	assert_eq(DIALOGUE.without_own_name("Arbiter of Function", "Function: undefined."), "Function: undefined.", "CONTROL: a last word is the line's own words (the Arbiter's joke)")
+	var arbiter: String = FileAccess.get_file_as_string("res://data/cutscenes/world5_arbiter_defeat.json")
+	assert_true(arbiter.contains("Function: undefined."), "CONTROL: the Arbiter still says it")
+	assert_eq(DIALOGUE.without_own_name("Borin Ashhand", "Ashhand: no."), "Ashhand: no.", "CONTROL: only the first word stands for the name")
+
+
 func test_every_innkeeper_is_named_once_in_her_own_box() -> void:
 	var seen := 0
 	for w in INN.INNKEEPERS:

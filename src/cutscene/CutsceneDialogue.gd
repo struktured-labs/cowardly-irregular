@@ -1200,8 +1200,10 @@ static func without_own_name(speaker: String, text: String) -> String:
 	if who == "":
 		return text
 	var lead := text.strip_edges(true, false)
-	if lead.length() > who.length() + 1 and lead.substr(0, who.length() + 1).to_lower() == (who + ":").to_lower():
-		return lead.substr(who.length() + 1).strip_edges(true, false)
+	## A two-word name's lines often call them by the first word alone (Borin Ashhand's "Borin: ..."); a last word is not taken ("Function:" is the Arbiter's joke).
+	for name in [who, who.split(" ", false)[0]]:
+		if lead.length() > name.length() + 1 and lead.substr(0, name.length() + 1).to_lower() == (name + ":").to_lower():
+			return lead.substr(name.length() + 1).strip_edges(true, false)
 	return text
 
 
