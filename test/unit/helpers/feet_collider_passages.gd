@@ -207,5 +207,3 @@ func _run(paths: Array, prep: Callable = Callable()) -> Dictionary:
 		scene.free()
 		await get_tree().process_frame
 	return {"walked": walked, "stuck": stuck, "floors": floors, "floors_after": floors_after, "totals": totals}
-
-
