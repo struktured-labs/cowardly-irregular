@@ -123,3 +123,17 @@ func test_opening_the_picker_highlights_the_slot_confirm_will_load() -> void:
 	t.load_selected.connect(func(slot): got.append(int(slot)))
 	t._select_item()
 	assert_eq(got, [0] as Array[int], "Confirm must load the highlighted first row")
+
+
+func test_picker_uses_the_party_that_survives_restore() -> void:
+	var saves := PickerSaves.new()
+	autofree(saves)
+	var legacy := [{"name": "Mage"}]
+	saves.files[0] = {"party": legacy, "game_state": {"player_party": []}}
+	saves.files[1] = {"game_state": {"player_party": [null, "invalid"]}}
+	saves.files[2] = {"party": legacy, "game_state": {}}
+	saves.files[SaveSystem.AUTO_SAVE_SLOT] = {"game_state": {"player_party": [null, {"name": "Bard"}]}}
+	assert_false(saves.is_slot_resumable(0), "the empty current party overwrites the legacy one")
+	assert_false(saves.is_slot_resumable(1), "the loader drops every entry")
+	assert_true(saves.is_slot_resumable(2), "a real legacy party still loads when the newer key is absent")
+	assert_true(saves.is_slot_resumable(SaveSystem.AUTO_SAVE_SLOT), "one usable member survives")
