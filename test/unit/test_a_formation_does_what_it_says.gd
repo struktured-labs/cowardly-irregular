@@ -129,5 +129,26 @@ func test_the_words_carry_the_numbers() -> void:
 	for f in BattleFormation.NAMES.size():
 		BattleFormation.current = f
 		var page = load("res://src/ui/FormationsMenu.gd").new()
+		page.party = _party
 		add_child_autofree(page)
 		assert_string_contains(page._stance.text, BattleFormation.DESCRIPTIONS[f], "the Formations page says how the party stands")
+
+
+## Diamond with no Guardian or Fighter does nothing; the page said "the tank takes 1 in 3" all the same.
+func test_the_page_says_who_steps_in_or_that_nobody_can() -> void:
+	var mage := _c("Mira", "mage")
+	var bard := _c("Bo", "bard")
+	var fighter := _c("Leo", "fighter")
+	BattleFormation.current = BattleFormation.DIAMOND
+	var none := BattleFormation.stance_line([mage, bard])
+	assert_true("nobody here can step in" in none and "Guardian or a Fighter" in none, none)
+	assert_eq(BattleFormation.who_takes(mage, [mage, bard], 0.0), mage, "CONTROL: and truly nobody does")
+	var named := BattleFormation.stance_line([mage, fighter, bard])
+	assert_true(BattleFormation.DESCRIPTIONS[BattleFormation.DIAMOND] in named and "Your tank is Leo." in named, named)
+	BattleFormation.current = BattleFormation.SPREAD
+	assert_eq(BattleFormation.stance_line([mage, bard]), "Your party stands in Spread: %s." % BattleFormation.DESCRIPTIONS[BattleFormation.SPREAD], "other formations keep their line")
+	var menu := FormationsMenu.new()
+	menu.party = [mage, bard]
+	BattleFormation.current = BattleFormation.DIAMOND
+	add_child_autofree(menu)
+	assert_eq(menu._stance.text, none, "the page shows it")

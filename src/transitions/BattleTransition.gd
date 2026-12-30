@@ -1,121 +1,188 @@
 extends CanvasLayer
 
-## BattleTransition - Dramatic encounter transitions with per-monster effects
-## Inspired by classic JRPG encounter animations
+## The way into a battle: each kind of monster has its own look, and one without takes the place's: field, dungeon or boss. Built for a weak TV, so each is a few flat shapes or one cheap pass.
 
 signal transition_started(effect_name: String)
 signal transition_midpoint()  # When screen is fully covered
 signal transition_finished()
+## The frozen picture and the ink behind it now hide the field completely, so nothing under them needs drawing.
+signal field_covered()
 
-## Transition types
-enum TransitionType {
-	SHATTER,      # Screen breaks into pieces
-	SPIRAL,       # Spinning vortex into battle
-	ZOOM_BURST,   # Rapid zoom with flash
-	SHAKE_FLASH,  # Violent shaking with strobe
-	DRIP,         # Screen melts/drips away
-	CURTAIN,      # Theater curtain opening
-	PIXELATE,     # Pixel dissolve
-	SLICE,        # Horizontal slices separate
-	RADIAL_WIPE,  # Clock-like wipe
-	SHOCKWAVE     # Expanding ring distortion
+enum Style {
+	IRIS,       # no entry was played (a retry, a chained battle): the plain iris opens
+	CUT,        # field: the picture is sliced once per foe and the pieces slide apart
+	LIGHTS_OUT, # dungeon: the dark closes in cell by cell, and a pair of eyes opens for each foe
+	SHATTER,    # boss: the screen cracks from one point, holds, and falls
+	DRIP,       # slimes and fungi: the picture melts down in columns
+	SPIRAL,     # bats and imps: the picture spins away down a hole
+	POUNCE,     # wolves: three claws tear it and it bursts at you
+	SLAM,       # goblins, trolls, ogres: three blows and it falls off the wall
+	CURTAIN,    # witches and showmen: a curtain closes on it, and opens on the fight
+	BLOCKS,     # ghosts and glitches: it loses its detail until nothing is left
+	SLITHER,    # snakes: it slides off in bands, one way and the other
+	WEB,        # spiders: a web is spun over it and filled in
+	SHOCKWAVE,  # elementals and sentinels: a ring bursts from the middle and leaves the dark behind it
 }
 
-## Monster type to transition mapping
-const MONSTER_TRANSITIONS: Dictionary = {
-	"slime": TransitionType.DRIP,
-	"bat": TransitionType.SPIRAL,
-	"goblin": TransitionType.SHAKE_FLASH,
-	"skeleton": TransitionType.SHATTER,
-	"ghost": TransitionType.PIXELATE,
-	"specter": TransitionType.PIXELATE,
-	"spider": TransitionType.RADIAL_WIPE,
-	"wolf": TransitionType.ZOOM_BURST,
-	"dire_wolf": TransitionType.ZOOM_BURST,
-	"snake": TransitionType.SLICE,
-	"viper": TransitionType.SLICE,
-	"troll": TransitionType.SHAKE_FLASH,
-	"cave_troll": TransitionType.SHAKE_FLASH,
-	"fungoid": TransitionType.DRIP,
-	"imp": TransitionType.SPIRAL,
-	"witch": TransitionType.CURTAIN,
-	"elemental": TransitionType.SHOCKWAVE,
-	"boss": TransitionType.SHATTER,
-	"miniboss": TransitionType.ZOOM_BURST,
-	"fire_dragon": TransitionType.SHATTER,
-	"ice_dragon": TransitionType.PIXELATE,
-	"lightning_dragon": TransitionType.SHOCKWAVE,
-	"shadow_dragon": TransitionType.CURTAIN,
+## The look each kind of monster brings. A kind that isn't here takes the place's look, and a boss that isn't here shatters the screen.
+const FOE_LOOK: Dictionary = {
+	"slime": Style.DRIP, "adaptive_slime": Style.DRIP, "mushroom": Style.DRIP, "fungoid": Style.DRIP, "elder_mushroom": Style.DRIP,
+	"toxic_sludge": Style.DRIP, "memory_leak": Style.DRIP,
+	"bat": Style.SPIRAL, "giant_bat": Style.SPIRAL, "imp": Style.SPIRAL, "spiteful_crow": Style.SPIRAL, "cog_swarm": Style.SPIRAL,
+	"conveyor_gremlin": Style.SPIRAL, "recursive_loop": Style.SPIRAL,
+	"wolf": Style.POUNCE, "dire_wolf": Style.POUNCE, "ice_wolf": Style.POUNCE, "blood_wolf_alpha": Style.POUNCE, "unassuming_dog": Style.POUNCE,
+	"goblin": Style.SLAM, "troll": Style.SLAM, "cave_troll": Style.SLAM, "ogre": Style.SLAM, "barbarian": Style.SLAM,
+	"skate_punk": Style.SLAM, "brass_golem": Style.SLAM, "crystal_golem": Style.SLAM, "assembly_line_automaton": Style.SLAM,
+	"witch": Style.CURTAIN, "new_age_retro_hippie": Style.CURTAIN, "cranky_lady": Style.CURTAIN, "shift_supervisor": Style.CURTAIN,
+	"bard_hostile_courtier": Style.CURTAIN, "shadow_dragon": Style.CURTAIN,
+	"ghost": Style.BLOCKS, "specter": Style.BLOCKS, "cartographer_wraith": Style.BLOCKS, "data_wraith": Style.BLOCKS, "pipe_phantom": Style.BLOCKS,
+	"time_phantom": Style.BLOCKS, "corrupted_sprite": Style.BLOCKS, "glitch_entity": Style.BLOCKS, "script_error": Style.BLOCKS,
+	"rogue_process": Style.BLOCKS, "null_entity": Style.BLOCKS, "forgotten_variable": Style.BLOCKS, "empty_set": Style.BLOCKS,
+	"the_absence": Style.BLOCKS, "ice_dragon": Style.BLOCKS,
+	"snake": Style.SLITHER, "viper": Style.SLITHER,
+	"spider": Style.WEB,
+	"elemental": Style.SHOCKWAVE, "rust_elemental": Style.SHOCKWAVE, "clockwork_sentinel": Style.SHOCKWAVE, "firewall_sentinel": Style.SHOCKWAVE,
+	"ember_warden": Style.SHOCKWAVE, "lightning_dragon": Style.SHOCKWAVE,
+	"skeleton": Style.SHATTER, "skeleton_soldier": Style.SHATTER, "bone_warden": Style.SHATTER, "fire_dragon": Style.SHATTER,
 }
 
-## Transition duration - classic JRPG transitions take 0.8-1.5s
-@export var transition_duration: float = 1.0
+const CELLS_SHADER := preload("res://src/shaders/transition_cells.gdshader")
+const IRIS_SHADER := preload("res://src/shaders/transition_iris.gdshader")
+const BLOCKS_SHADER := preload("res://src/shaders/transition_blocks.gdshader")
 
-## Visual elements
+const INK := Color(0.03, 0.02, 0.06)
+## What each family's cut, eyes and cracks are lit with. Anything not named is lit like a blade.
+const FOE_LIGHT: Dictionary = {
+	"slime": Color(0.45, 0.95, 0.55), "adaptive_slime": Color(0.45, 0.95, 0.55), "toxic_sludge": Color(0.7, 0.95, 0.3), "fungoid": Color(0.75, 0.9, 0.4), "mushroom": Color(0.75, 0.9, 0.4),
+	"bat": Color(0.8, 0.55, 1.0), "imp": Color(1.0, 0.5, 0.3), "witch": Color(0.85, 0.45, 0.95),
+	"ghost": Color(0.6, 0.85, 1.0), "specter": Color(0.6, 0.85, 1.0), "elemental": Color(0.75, 0.6, 1.0), "giant_bat": Color(0.8, 0.55, 1.0), "skeleton": Color(0.95, 0.92, 0.75),
+	"spider": Color(1.0, 0.35, 0.4), "snake": Color(0.7, 0.95, 0.35), "viper": Color(0.7, 0.95, 0.35),
+	"wolf": Color(1.0, 0.8, 0.35), "dire_wolf": Color(1.0, 0.8, 0.35), "ice_wolf": Color(0.6, 0.9, 1.0), "goblin": Color(0.95, 0.85, 0.3),
+	"fire_dragon": Color(1.0, 0.45, 0.2), "ice_dragon": Color(0.55, 0.9, 1.0),
+	"lightning_dragon": Color(1.0, 0.95, 0.4), "shadow_dragon": Color(0.7, 0.4, 1.0),
+}
+const BLADE_LIGHT := Color(1.0, 0.97, 0.88)
+## A wide fight still reads at a glance: never more cuts or pairs of eyes than this.
+const MAX_MARKS := 4
+
 var _overlay: ColorRect
+var _ink: ColorRect
+var _cells: TextureRect
 var _effect_container: Control
-# CanvasItem, not Control: RADIAL_WIPE segments and SHOCKWAVE rings are Polygon2D.
 var _fragments: Array[CanvasItem] = []
 var _is_transitioning: bool = false
-
-## Screen capture for effects
-var _screen_texture: ImageTexture
-var _screen_rect: TextureRect
+var _style: Style = Style.IRIS
+var _light: Color = BLADE_LIGHT
+## The angle of the last cut, so the battle opens along the line the field closed on.
+var _cut_angle: float = 0.0
 var _viewport_size: Vector2
+var _iris: ShaderMaterial
+var _cells_material: ShaderMaterial
+var _blocks_material: ShaderMaterial
+var _eye_tweens: Array[Tween] = []
 
-## Iris-open shader material for battle reveal
-var _iris_shader: ShaderMaterial
+## The frozen field: a viewport that copies the screen once, GPU to GPU. Reading it back to the CPU stalled the TV.
+var _freezer: SubViewport
+var _freezer_rect: TextureRect
 
 
 func _ready() -> void:
 	layer = 100  # Above everything
 	_setup_overlay()
+	_setup_freezer()
+	_warm_shaders()
 
 
 func _setup_overlay() -> void:
-	_effect_container = Control.new()
-	_effect_container.name = "EffectContainer"
-	_effect_container.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_effect_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_effect_container)
-
-	_overlay = ColorRect.new()
-	_overlay.name = "Overlay"
+	_ink = _full_rect(ColorRect.new(), "Ink")
+	_ink.color = INK
+	_ink.visible = false
+	_effect_container = _full_rect(Control.new(), "EffectContainer")
+	_cells_material = ShaderMaterial.new()
+	_cells_material.shader = CELLS_SHADER
+	_cells = _full_rect(TextureRect.new(), "Cells")
+	_cells.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_cells.stretch_mode = TextureRect.STRETCH_SCALE
+	_cells.material = _cells_material
+	_cells.visible = false
+	move_child(_cells, _effect_container.get_index())  # the eyes are drawn over the dark
+	_blocks_material = ShaderMaterial.new()
+	_blocks_material.shader = BLOCKS_SHADER
+	_iris = ShaderMaterial.new()
+	_iris.shader = IRIS_SHADER
+	_overlay = _full_rect(ColorRect.new(), "Overlay")
 	_overlay.color = Color.BLACK
-	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overlay.modulate.a = 0.0
-	add_child(_overlay)
 
 
-## Capture the current screen into _screen_texture and optionally create a TextureRect
+func _full_rect(node: Control, node_name: String) -> Control:
+	node.name = node_name
+	node.set_anchors_preset(Control.PRESET_FULL_RECT)
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(node)
+	return node
+
+
+func _setup_freezer() -> void:
+	_freezer = SubViewport.new()
+	_freezer.name = "Freezer"
+	_freezer.disable_3d = true
+	_freezer.gui_disable_input = true
+	_freezer.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_freezer_rect = TextureRect.new()
+	_freezer_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_freezer_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	_freezer.add_child(_freezer_rect)
+	add_child(_freezer)
+
+
+## Draws each shader once, a pixel wide, behind the boot screen: a TV compiles them there and not in the first fight.
+func _warm_shaders() -> void:
+	var flash := ShaderMaterial.new()
+	flash.shader = load("res://src/shaders/battle_sprite_flash.gdshader")
+	var dots: Array[ColorRect] = []
+	for mat in [_cells_material, _blocks_material, _iris, flash]:
+		var dot := ColorRect.new()
+		dot.size = Vector2.ONE
+		dot.material = mat
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(dot)
+		dots.append(dot)
+	for _frame in 3:
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	for dot in dots:
+		if is_instance_valid(dot):
+			dot.queue_free()
+
+
+## Freezes what the screen shows into the freezer's texture. The virtual pad's bars are left out, as they are not the field.
 func _capture_screen() -> void:
-	await RenderingServer.frame_post_draw
-	var img = VirtualGamepadClass.crop_to_picture(get_viewport().get_texture().get_image())
-	_screen_texture = ImageTexture.create_from_image(img)
+	var uv: Vector4 = VirtualGamepadClass.picture_uv
+	var screen := get_viewport().get_texture()
+	var full := Vector2(screen.get_size())
+	_freezer.size = Vector2i((full * Vector2(uv.z, uv.w)).round()).max(Vector2i(2, 2))
+	_freezer_rect.texture = screen
+	_freezer_rect.size = full
+	_freezer_rect.position = -full * Vector2(uv.x, uv.y)
+	_freezer.render_target_update_mode = SubViewport.UPDATE_ONCE
+	# Two frame starts always have a draw between them; frame_post_draw never comes from a window that is not drawing, and would hang here.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_freezer_rect.texture = null
 
 
-func _create_screen_rect() -> TextureRect:
-	var rect = TextureRect.new()
-	rect.texture = _screen_texture
-	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	rect.stretch_mode = TextureRect.STRETCH_SCALE
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	## FULL_RECT anchors already cover the screen; a size write on a fully anchored node is refused with a warning every battle start.
-	return rect
-
-
-## Quick white flash to sell the "encounter!" moment, like classic FF games
+## Quick flash to sell the "encounter!" moment, like classic FF games. One flash only: the old strobe did five in half a second.
 func _play_encounter_flash() -> void:
 	_overlay.color = Color.WHITE
-	_overlay.modulate.a = 1.0
-	await get_tree().create_timer(0.05, true, false, true).timeout
-	_overlay.modulate.a = 0.0
+	_overlay.modulate.a = 0.7
+	var tween := _wall_tween()
+	tween.tween_property(_overlay, "modulate:a", 0.0, 0.09)
+	await _await_tween_safe(tween)
 	_overlay.color = Color.BLACK
 
 
-## Play battle transition based on enemy type
 ## 2026-09-06 spider wedge: a tween whose targets get freed mid-flight (a concurrent
 ## _cleanup_effects from a second transition / fade_out) NEVER emits finished — the awaiting
 ## coroutine hung forever and leaked GameLoop._battle_transition_starting, so every later
@@ -147,144 +214,148 @@ func _wall_tween() -> Tween:
 	return create_tween().set_ignore_time_scale(true)
 
 
-func play_battle_transition(enemy_types: Array) -> void:
+## `place` is "dungeon" or "field". The lead foe's own look outranks `is_boss`, and that outranks the place.
+func play_battle_transition(enemy_types: Array, place: String = "field", is_boss: bool = false) -> void:
 	if _is_transitioning:
 		push_warning("[TRANSITION] Previous transition still active — force-resetting")
 		_cleanup_effects()
-		_is_transitioning = false
 
 	_is_transitioning = true
 	_viewport_size = get_viewport().get_visible_rect().size
-	_current_enemy_types = enemy_types  # Store for sound generation
-
-	# Resolve transition type up-front so the sound can fire in sync with the flash.
-	var transition_type = _get_transition_for_enemies(enemy_types)
-	var type_name = TransitionType.keys()[transition_type]
+	_style = style_for(enemy_types, place, is_boss)
+	_light = light_for(enemy_types)
+	var style_name: String = Style.keys()[_style]
 
 	# Fire encounter sound before screen capture so audio lands at the flash, not after.
-	_play_encounter_sound(transition_type)
-
-	# Capture screen before any effects are drawn
+	_play_encounter_sound(enemy_types)
 	await _capture_screen()
-
-	# Brief white flash at moment of encounter, classic FF style
-	await _play_encounter_flash()
-
 	if not is_instance_valid(self):
 		return
 
-	# Keep overlay visible for effects
-	_overlay.modulate.a = 0.0
+	# From here the frozen picture is the field, so the real one can stop drawing: on a TV that is most of a frame.
+	_ink.visible = true
+	_build_picture(enemy_types.size())
+	field_covered.emit()
+	await _play_encounter_flash()
+	if not is_instance_valid(self):
+		return
 
-	print("[TRANSITION] Playing %s transition for enemies: %s" % [type_name, enemy_types])
-	transition_started.emit(type_name)
-
-	# Execute the transition — fragments/slices sit on top of the battle scene
-	# and animate away, revealing it naturally underneath
-	match transition_type:
-		TransitionType.SHATTER:
-			await _play_shatter()
-		TransitionType.SPIRAL:
-			await _play_spiral()
-		TransitionType.ZOOM_BURST:
-			await _play_zoom_burst()
-		TransitionType.SHAKE_FLASH:
-			await _play_shake_flash()
-		TransitionType.DRIP:
+	print("[TRANSITION] Playing %s transition for enemies: %s" % [style_name, enemy_types])
+	transition_started.emit(style_name)
+	match _style:
+		Style.CUT:
+			await _play_cut()
+		Style.LIGHTS_OUT:
+			await _play_lights_out(enemy_types.size())
+		Style.SHATTER:
+			await _play_shatter(is_boss)
+		Style.DRIP:
 			await _play_drip()
-		TransitionType.CURTAIN:
+		Style.SPIRAL:
+			await _play_spiral()
+		Style.POUNCE:
+			await _play_pounce()
+		Style.SLAM:
+			await _play_slam()
+		Style.CURTAIN:
 			await _play_curtain()
-		TransitionType.PIXELATE:
-			await _play_pixelate()
-		TransitionType.SLICE:
-			await _play_slice()
-		TransitionType.RADIAL_WIPE:
-			await _play_radial_wipe()
-		TransitionType.SHOCKWAVE:
+		Style.BLOCKS:
+			await _play_blocks()
+		Style.SLITHER:
+			await _play_slither()
+		Style.WEB:
+			await _play_web()
+		Style.SHOCKWAVE:
 			await _play_shockwave()
 
-	if not is_instance_valid(self):
-		return
-
-	# Ensure overlay is opaque black after effects complete
-	# so battle loads behind a black screen
-	_overlay.color = Color.BLACK
-	_overlay.modulate.a = 1.0
-
-	# Signal that screen is fully covered — safe to load battle
 	if not is_instance_valid(self):
 		return
 	transition_midpoint.emit()
 
 
-## Fade out after battle transition to fully reveal battle scene.
-## If the overlay is already transparent (most effects), just clean up fragments.
-## If the overlay is opaque (CURTAIN/RADIAL_WIPE), use iris-open to reveal battle.
+static func style_for(enemy_types: Array, place: String, is_boss: bool) -> Style:
+	var lead := family_of(str(enemy_types[0])) if not enemy_types.is_empty() else ""
+	if FOE_LOOK.has(lead):
+		return FOE_LOOK[lead]
+	if is_boss:
+		return Style.SHATTER
+	return Style.LIGHTS_OUT if place == "dungeon" else Style.CUT
+
+
+## The colour the lead foe lights the transition with.
+static func light_for(enemy_types: Array) -> Color:
+	return FOE_LIGHT.get(family_of(str(enemy_types[0])) if not enemy_types.is_empty() else "", BLADE_LIGHT)
+
+
+## The family key of an enemy id or name: "Goblin B" -> goblin, "cave_rat_2" -> cave_rat. An rstrip of letters here once ate the ends of slime, snake and wolf.
+static func family_of(enemy_type: String) -> String:
+	var id := enemy_type.to_lower().strip_edges().replace(" ", "_")
+	var at := id.rfind("_")
+	if at > 0 and (id.length() - at == 2 or id.substr(at + 1).is_valid_int()):
+		id = id.substr(0, at)
+	return id
+
+
+## Uncovers the battle, in the way the field was covered.
 func fade_out() -> void:
-	print("[TRANSITION] fade_out() called - overlay alpha: %s, color: %s" % [_overlay.modulate.a, _overlay.color])
-
-	if _overlay.modulate.a > 0.05:
-		# Overlay is covering the screen — iris-open to reveal battle beneath
-		var shader_code = """
-shader_type canvas_item;
-uniform float radius : hint_range(0.0, 1.5) = 0.0;
-uniform vec2 center = vec2(0.5, 0.5);
-
-void fragment() {
-    vec2 uv = UV - center;
-    uv.x *= SCREEN_PIXEL_SIZE.x / SCREEN_PIXEL_SIZE.y;
-    float dist = length(uv);
-    float edge = smoothstep(radius - 0.02, radius + 0.02, dist);
-    COLOR = vec4(0.0, 0.0, 0.0, edge);
-}
-"""
-
-		var shader = Shader.new()
-		shader.code = shader_code
-
-		_iris_shader = ShaderMaterial.new()
-		_iris_shader.shader = shader
-		_iris_shader.set_shader_parameter("radius", 0.0)
-		_iris_shader.set_shader_parameter("center", Vector2(0.5, 0.5))
-
-		_overlay.material = _iris_shader
-		_overlay.color = Color.BLACK
-		_overlay.modulate.a = 1.0
-
-		# Expand iris from 0 to 1.2 (past corners) over 0.35s
-		var tween = _wall_tween()
-		tween.tween_method(
-			func(r: float) -> void:
-				if is_instance_valid(_iris_shader):
-					_iris_shader.set_shader_parameter("radius", r),
-			0.0, 1.2, 0.35
-		).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-		await _await_tween_safe(tween)
-
-		if not is_instance_valid(self):
-			return
-
-		_overlay.material = null
-		_overlay.modulate.a = 0.0
-	else:
-		# Battle is already visible through the transparent overlay — just clean up
-		# any lingering fragment particles with a quick fade if needed
-		if _fragments.size() > 0:
-			var tween = _wall_tween()
-			tween.set_parallel(true)
-			for frag in _fragments:
-				if is_instance_valid(frag):
-					tween.tween_property(frag, "modulate:a", 0.0, 0.08)
-			await _await_tween_safe(tween)
+	print("[TRANSITION] fade_out() called - style: %s, overlay alpha: %s" % [Style.keys()[_style], _overlay.modulate.a])
+	await _first_frames_are_drawn()
+	if not is_instance_valid(self):
+		return
+	match _style:
+		Style.CUT:
+			await _open_halves(_cut_angle, 0.28)
+		Style.LIGHTS_OUT:
+			await _lights_on()
+		Style.SHATTER:
+			await _open_halves(0.0, 0.42)
+		Style.POUNCE:
+			await _open_halves(CLAW_ANGLE, 0.28)
+		Style.DRIP:
+			await _open_drip()
+		Style.SLAM:
+			await _open_slam()
+		Style.CURTAIN:
+			await _open_curtain()
+		Style.BLOCKS:
+			await _lights_on()
+		Style.SLITHER:
+			await _open_slither()
+		Style.WEB:
+			await _open_web()
+		Style.SPIRAL, Style.SHOCKWAVE:
+			await _open_iris()
+		_:
+			if _overlay.modulate.a > 0.05:
+				await _open_iris()
 
 	if not is_instance_valid(self):
 		return
-
-	print("[TRANSITION] fade_out() finished - overlay alpha: %s" % _overlay.modulate.a)
 	_cleanup_effects()
-	_is_transitioning = false
-	print("[TRANSITION] Overlay visible: %s, layer: %s" % [_overlay.visible, layer])
+	print("[TRANSITION] fade_out() finished - overlay alpha: %s" % _overlay.modulate.a)
 	transition_finished.emit()
+
+
+## A battle's first frame is its slowest, and a wall-clock tween started before it is over by the time it is drawn. Wait it out covered.
+func _first_frames_are_drawn() -> void:
+	for _frame in 4:
+		var from := Time.get_ticks_msec()
+		await get_tree().process_frame
+		if not is_inside_tree() or (_frame > 0 and Time.get_ticks_msec() - from < 60):
+			return
+
+
+func _open_iris() -> void:
+	_clear_fragments()
+	_ink.visible = false
+	_iris.set_shader_parameter("center", Vector2(0.5, 0.5))
+	_iris.set_shader_parameter("radius", 0.0)
+	_overlay.material = _iris
+	_overlay.color = Color.BLACK
+	_overlay.modulate.a = 1.0
+	var tween := _wall_tween()
+	tween.tween_property(_iris, "shader_parameter/radius", 1.2, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	await _await_tween_safe(tween)
 
 
 func play_exit_transition(victory: bool = true) -> void:
@@ -317,39 +388,14 @@ func _play_victory_exit() -> void:
 	if not is_instance_valid(self):
 		return
 
-	# Iris-close: black circle shrinks from full to zero
-	var shader_code = """
-shader_type canvas_item;
-uniform float radius : hint_range(0.0, 1.5) = 1.2;
-uniform vec2 center = vec2(0.65, 0.5);
-
-void fragment() {
-    vec2 uv = UV - center;
-    uv.x *= SCREEN_PIXEL_SIZE.x / SCREEN_PIXEL_SIZE.y;
-    float dist = length(uv);
-    float edge = smoothstep(radius - 0.02, radius + 0.02, dist);
-    COLOR = vec4(0.0, 0.0, 0.0, edge);
-}
-"""
-	var shader = Shader.new()
-	shader.code = shader_code
-	_iris_shader = ShaderMaterial.new()
-	_iris_shader.shader = shader
-	_iris_shader.set_shader_parameter("radius", 1.3)
-	_iris_shader.set_shader_parameter("center", Vector2(0.65, 0.5))  # Party side
-
-	_overlay.material = _iris_shader
+	# Iris-close: black circle shrinks from full to zero, centred on the party's side
+	_iris.set_shader_parameter("center", Vector2(0.65, 0.5))
+	_iris.set_shader_parameter("radius", 1.3)
+	_overlay.material = _iris
 	_overlay.color = Color.BLACK
 	_overlay.modulate.a = 1.0
-
-	# Shrink iris from 1.3 to 0 over 0.5s
 	var tween = _wall_tween()
-	tween.tween_method(
-		func(r: float) -> void:
-			if is_instance_valid(_iris_shader):
-				_iris_shader.set_shader_parameter("radius", r),
-		1.3, 0.0, 0.5
-	).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tween.tween_property(_iris, "shader_parameter/radius", 0.0, 0.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	await _await_tween_safe(tween)
 
 	if not is_instance_valid(self):
@@ -388,24 +434,6 @@ func reveal_exploration() -> void:
 		_cleanup_effects()
 
 
-func _get_transition_for_enemies(enemy_types: Array) -> TransitionType:
-	if enemy_types.is_empty():
-		return TransitionType.SHAKE_FLASH
-
-	# Check for boss/miniboss first
-	for enemy_type in enemy_types:
-		var type_lower = str(enemy_type).to_lower()
-		if "boss" in type_lower:
-			return MONSTER_TRANSITIONS.get("boss", TransitionType.SHATTER)
-
-	# Use first enemy's transition
-	var first_type = str(enemy_types[0]).to_lower()
-	# Remove suffixes like "_a", "_b", numbers
-	first_type = first_type.rstrip("_abcdefghij0123456789 ")
-
-	return MONSTER_TRANSITIONS.get(first_type, TransitionType.SHAKE_FLASH)
-
-
 ## Monster-specific sound profiles
 const MONSTER_SOUNDS: Dictionary = {
 	"slime": {"base_freq": 200, "mod": "gloop", "pitch": 0.8},
@@ -433,15 +461,13 @@ const MONSTER_SOUNDS: Dictionary = {
 	"shadow_dragon": {"base_freq": 60, "mod": "doom", "pitch": 0.25},
 }
 
-var _current_enemy_types: Array = []
-
 ## Sound cache - avoid regenerating identical synth sounds
 static var _sound_cache: Dictionary = {}
 
-func _play_encounter_sound(transition_type: TransitionType) -> void:
+func _play_encounter_sound(enemy_types: Array) -> void:
 	# Generate monster-specific encounter sound
-	var sound_profile = _get_sound_profile_for_enemies(_current_enemy_types)
-	var sound = _generate_monster_sound(sound_profile, transition_type)
+	var sound_profile = _get_sound_profile_for_enemies(enemy_types)
+	var sound = _generate_monster_sound(sound_profile)
 	if sound:
 		var player = AudioStreamPlayer.new()
 		player.stream = sound
@@ -462,8 +488,7 @@ func _get_sound_profile_for_enemies(enemy_types: Array) -> Dictionary:
 	if enemy_types.is_empty():
 		return {"base_freq": 400, "mod": "growl", "pitch": 1.0}
 
-	var first_type = str(enemy_types[0]).to_lower()
-	first_type = first_type.rstrip("_abcdefghij0123456789 ")
+	var first_type := family_of(str(enemy_types[0]))
 
 	# Check for boss
 	for enemy_type in enemy_types:
@@ -474,7 +499,7 @@ func _get_sound_profile_for_enemies(enemy_types: Array) -> Dictionary:
 	return MONSTER_SOUNDS.get(first_type, {"base_freq": 400, "mod": "growl", "pitch": 1.0})
 
 
-func _generate_monster_sound(profile: Dictionary, transition_type: TransitionType) -> AudioStream:
+func _generate_monster_sound(profile: Dictionary) -> AudioStream:
 	# Check sound cache first
 	var cache_key = profile.get("mod", "growl") + "_" + str(profile.get("base_freq", 400))
 	if _sound_cache.has(cache_key):
@@ -629,494 +654,587 @@ func _generate_monster_sound(profile: Dictionary, transition_type: TransitionTyp
 	return audio
 
 
-## SHATTER - Screen image breaks into grid fragments that fall/rotate away
-func _play_shatter() -> void:
+## The frozen field as convex pieces that together look exactly like it: split by the cuts, by the cracks, or left whole.
+func _build_picture(foes: int) -> void:
+	_clear_fragments()
+	match _style:
+		Style.CUT:
+			_build_cut(clampi(foes, 1, MAX_MARKS))
+		Style.SHATTER:
+			_build_shards()
+		Style.DRIP:
+			_build_strips(DRIP_COLUMNS, true)
+		Style.SLITHER:
+			_build_strips(SLITHER_BANDS, false)
+		Style.POUNCE:
+			_build_torn()
+		Style.SPIRAL, Style.SLAM, Style.CURTAIN, Style.WEB, Style.SHOCKWAVE:
+			_add_piece(_screen_quad())
+		Style.BLOCKS:
+			_cells.texture = _freezer.get_texture()
+			_cells.material = _blocks_material
+			_blocks_material.set_shader_parameter("tint", _light)
+			_blocks_material.set_shader_parameter("gone", 0.0)
+			_cells.visible = true
+		_:
+			_cells.texture = _freezer.get_texture()
+			_cells_material.set_shader_parameter("rim", _light)
+			_cells_material.set_shader_parameter("keep_picture", 1.0)
+			_cells_material.set_shader_parameter("dark", 0.0)
+			_cells.visible = true
+
+
+func _screen_quad() -> PackedVector2Array:
+	var s := _viewport_size
+	return PackedVector2Array([Vector2.ZERO, Vector2(s.x, 0), s, Vector2(0, s.y)])
+
+
+## A piece of the frozen picture. Its polygon is drawn around its own centre, so it can turn and grow in place.
+func _add_piece(points: PackedVector2Array) -> Polygon2D:
+	var centre := Vector2.ZERO
+	for p in points:
+		centre += p
+	centre /= float(points.size())
+	var piece := Polygon2D.new()
+	var local := PackedVector2Array()
+	var uv := PackedVector2Array()
+	var texel := Vector2(_freezer.size) / _viewport_size
+	for p in points:
+		local.append(p - centre)
+		uv.append(p * texel)
+	piece.polygon = local
+	piece.uv = uv
+	piece.texture = _freezer.get_texture()
+	piece.position = centre
+	_effect_container.add_child(piece)
+	_fragments.append(piece)
+	return piece
+
+
+## The half of a convex polygon on the side of the line that `normal` points to.
+static func half_of(points: PackedVector2Array, on_line: Vector2, normal: Vector2) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in points.size():
+		var a := points[i]
+		var b := points[(i + 1) % points.size()]
+		var da := (a - on_line).dot(normal)
+		var db := (b - on_line).dot(normal)
+		if da >= 0.0:
+			out.append(a)
+		if (da > 0.0 and db < 0.0) or (da < 0.0 and db > 0.0):
+			out.append(a.lerp(b, da / (da - db)))
+	return out
+
+
+## A bright sliver along a line, thickest in the middle, lying ready to sweep across.
+func _add_streak(on_line: Vector2, angle: float, length: float, width: float) -> Polygon2D:
+	var streak := Polygon2D.new()
+	streak.polygon = PackedVector2Array([Vector2(-length, 0), Vector2(0, -width), Vector2(length, 0), Vector2(0, width)])
+	streak.color = _light
+	streak.position = on_line
+	streak.rotation = angle
+	streak.scale = Vector2(0.0, 1.0)
+	_effect_container.add_child(streak)
+	_fragments.append(streak)
+	return streak
+
+
+## CUT - one cut per foe. Every cut is parallel, so the pieces are bands and slide off along the blade.
+func _build_cut(cuts: int) -> void:
+	_cut_angle = deg_to_rad(randf_range(18.0, 34.0)) * (1.0 if randf() < 0.5 else -1.0)
+	var normal := Vector2.from_angle(_cut_angle).orthogonal()
+	var gap := _viewport_size.y / float(cuts + 1)
+	var rest := _screen_quad()
+	for i in cuts:
+		var on_line := _viewport_size * 0.5 + normal * gap * (float(i) - float(cuts - 1) * 0.5)
+		var band := half_of(rest, on_line, -normal)
+		rest = half_of(rest, on_line, normal)
+		if band.size() >= 3:
+			_add_piece(band)
+	if rest.size() >= 3:
+		_add_piece(rest)
+
+
+func _play_cut() -> void:
+	var bands: Array[CanvasItem] = _fragments.duplicate()
+	var along := Vector2.from_angle(_cut_angle)
+	var normal := along.orthogonal()
+	var reach := _viewport_size.length()
+	var cuts := bands.size() - 1
+	var gap := _viewport_size.y / float(cuts + 1)
+	var tween := _wall_tween()
+	tween.set_parallel(true)
+	for i in cuts:
+		var on_line := _viewport_size * 0.5 + normal * gap * (float(i) - float(cuts - 1) * 0.5)
+		var streak := _add_streak(on_line, _cut_angle, reach, 7.0)
+		var at := float(i) * 0.05
+		tween.tween_property(streak, "scale:x", 1.0, 0.09).set_delay(at).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		tween.tween_property(streak, "scale:y", 0.0, 0.12).set_delay(at + 0.09)
+	var slide_at := float(cuts - 1) * 0.05 + 0.14
+	for i in bands.size():
+		var way := 1.0 if i % 2 == 0 else -1.0
+		var spread := (float(i) - float(bands.size() - 1) * 0.5) * 60.0
+		var to: Vector2 = bands[i].position + along * way * reach * 1.15 + normal * spread
+		tween.tween_property(bands[i], "position", to, 0.34).set_delay(slide_at).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
+	await _await_tween_safe(tween)
 	_clear_fragments()
 
-	var cols = 6
-	var rows = 5
-	var frag_w = _viewport_size.x / cols
-	var frag_h = _viewport_size.y / rows
 
-	# Create grid fragments, each showing a piece of the captured screen
-	for row in range(rows):
-		for col in range(cols):
-			var region_rect = Rect2(col * frag_w, row * frag_h, frag_w, frag_h)
-
-			var atlas = AtlasTexture.new()
-			atlas.atlas = _screen_texture
-			atlas.region = region_rect
-
-			var frag = TextureRect.new()
-			frag.texture = atlas
-			frag.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			frag.stretch_mode = TextureRect.STRETCH_SCALE
-			frag.size = Vector2(frag_w, frag_h)
-			frag.position = Vector2(col * frag_w, row * frag_h)
-			frag.pivot_offset = Vector2(frag_w / 2.0, frag_h / 2.0)
-			frag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			_effect_container.add_child(frag)
-			_fragments.append(frag)
-
-	# Screen shake: 3 rapid camera jolts for impact feel before fragments fly
-	var original_offset = _effect_container.position
-	for _jolt in range(3):
-		_effect_container.position = original_offset + Vector2(
-			randf_range(-5.0, 5.0),
-			randf_range(-5.0, 5.0)
-		)
-		await get_tree().create_timer(0.1, true, false, true).timeout
-	_effect_container.position = original_offset
-
-	# Phase 1: fragments explode outward with rotation and gravity (0.75s)
-	# EASE_IN + TRANS_QUAD gives strong gravity acceleration feel
-	var phase_duration = transition_duration * 0.75
-	var tween = _wall_tween()
+## Two halves of ink part along a line of light, and the battle is between them.
+func _open_halves(angle: float, seconds: float) -> void:
+	_clear_fragments()
+	_overlay.modulate.a = 0.0
+	var normal := Vector2.from_angle(angle + PI * 0.5)  # the way each half lies from the line, down for side +1
+	var centre := _viewport_size * 0.5
+	var reach := _viewport_size.length()
+	var tween := _wall_tween()
 	tween.set_parallel(true)
-
-	for i in range(_fragments.size()):
-		var frag = _fragments[i]
-		var col = i % cols
-		var row = i / cols
-		# Each fragment flies off in a direction biased away from center
-		var cx = (col + 0.5) / cols - 0.5
-		var cy = (row + 0.5) / rows - 0.5
-		var fly_dir = Vector2(cx, cy).normalized()
-		var fly_dist = randf_range(300, 600)
-		var target_pos = frag.position + fly_dir * fly_dist + Vector2(0, randf_range(200, 500))
-		var rot_amount = randf_range(-TAU * 0.6, TAU * 0.6)
-		var delay = randf_range(0.0, 0.12)
-
-		tween.tween_property(frag, "position", target_pos, phase_duration).set_delay(delay).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-		tween.tween_property(frag, "rotation", rot_amount, phase_duration).set_delay(delay).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-		tween.tween_property(frag, "modulate:a", 0.0, phase_duration * 0.6).set_delay(delay + phase_duration * 0.4)
-
+	for side in [-1.0, 1.0]:
+		var half := Polygon2D.new()
+		var far: Vector2 = Vector2(0, side * reach)
+		half.polygon = PackedVector2Array([Vector2(-reach, 0), Vector2(reach, 0), Vector2(reach, 0) + far, Vector2(-reach, 0) + far])
+		half.color = INK
+		var edge := Polygon2D.new()
+		edge.polygon = PackedVector2Array([Vector2(-reach, -side), Vector2(reach, -side), Vector2(reach, side * 5.0), Vector2(-reach, side * 5.0)])
+		edge.color = _light
+		half.add_child(edge)
+		half.position = centre
+		half.rotation = angle
+		_effect_container.add_child(half)
+		_fragments.append(half)
+		tween.tween_property(half, "position", centre + normal * side * reach * 0.62, seconds).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_CUBIC)
+	_ink.visible = false
 	await _await_tween_safe(tween)
 
-	# Brief white impact flash — overlay returns to transparent so battle shows through
-	_overlay.color = Color.WHITE
-	_overlay.modulate.a = 0.6
-	await get_tree().create_timer(0.04, true, false, true).timeout
-	_overlay.color = Color.BLACK
+
+## LIGHTS_OUT - the dark closes in from the walls in square cells, then the foes open their eyes in it.
+func _play_lights_out(foes: int) -> void:
+	var tween := _wall_tween()
+	tween.tween_property(_cells_material, "shader_parameter/dark", 1.0, 0.42).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_SINE)
+	await _await_tween_safe(tween)
+	if not is_instance_valid(self):
+		return
+	_ink.visible = false
+	_cells_material.set_shader_parameter("dark", 1.0)
+	_open_eyes(clampi(foes, 1, MAX_MARKS))
+
+
+## Eyes stay open for as long as the battle takes to load, and blink, so a slow machine shows something alive.
+func _open_eyes(pairs: int) -> void:
+	for i in pairs:
+		var side := float(i) - float(pairs - 1) * 0.5
+		var pair := Node2D.new()
+		pair.position = (_viewport_size * Vector2(0.5, 0.46) + Vector2(side * 230.0, absf(side) * -46.0 + float(i % 2) * 64.0)).round()
+		pair.scale = Vector2(1.0, 0.0)
+		for x in [-50.0, 20.0]:
+			var eye := Polygon2D.new()
+			var lean := 7.0 if x < 0.0 else -7.0
+			eye.polygon = PackedVector2Array([Vector2(x, -12 - lean), Vector2(x + 30, -12 + lean), Vector2(x + 30, 12), Vector2(x, 12)])
+			eye.color = _light
+			pair.add_child(eye)
+		_effect_container.add_child(pair)
+		_fragments.append(pair)
+		var open := pair.create_tween().set_ignore_time_scale(true)
+		open.tween_interval(float(i) * 0.03)
+		open.tween_property(pair, "scale:y", 1.0, 0.08)
+		var blink := pair.create_tween().set_ignore_time_scale(true).set_loops()
+		blink.tween_interval(0.6 + float(i) * 0.17)
+		blink.tween_property(pair, "scale:y", 0.0, 0.05)
+		blink.tween_property(pair, "scale:y", 1.0, 0.07)
+		_eye_tweens.append_array([open, blink])
+
+
+## The eyes rush forward and shut, and the cells open from the middle on the battle.
+func _lights_on() -> void:
+	_ink.visible = false
 	_overlay.modulate.a = 0.0
-
-
-## SPIRAL - Captured screen spins and shrinks into nothingness with magic dust sparkles
-func _play_spiral() -> void:
-	_clear_fragments()
-
-	# Show the full captured screen as a single TextureRect
-	_screen_rect = _create_screen_rect()
-	_screen_rect.pivot_offset = _viewport_size / 2.0
-	_effect_container.add_child(_screen_rect)
-
-	var phase_duration = transition_duration * 0.75
-	var center = _viewport_size / 2.0
-
-	# Spawn sparkle particles that trail inward toward the vortex
-	var sparkle_count = 28
-	var sparkles: Array[Control] = []
-	for s in range(sparkle_count):
-		var sparkle = ColorRect.new()
-		sparkle.size = Vector2(randf_range(2.0, 5.0), randf_range(2.0, 5.0))
-		# Distribute around a ring outside the center
-		var angle = float(s) / sparkle_count * TAU
-		var dist = randf_range(_viewport_size.x * 0.2, _viewport_size.x * 0.45)
-		sparkle.position = center + Vector2(cos(angle), sin(angle)) * dist
-		# Bright magic colors: white, cyan, pale yellow, lavender
-		var hue = fmod(float(s) / sparkle_count * 2.0, 1.0)
-		sparkle.color = Color.from_hsv(hue, 0.3, 1.0)
-		sparkle.modulate.a = 0.0
-		sparkle.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_effect_container.add_child(sparkle)
-		_fragments.append(sparkle)
-		sparkles.append(sparkle)
-
-	# Tween: rotate 720 degrees, shrink to zero, tint purple
-	# EASE_IN_OUT + TRANS_SINE gives smooth spin-up and spin-down
-	var tween = _wall_tween()
+	for blinking in _eye_tweens:
+		blinking.kill()  # a blink still running would open an eye again over the battle
+	_eye_tweens.clear()
+	_cells.material = _cells_material  # the ghosts' look comes here from its own shader
+	_cells_material.set_shader_parameter("rim", _light)
+	_cells_material.set_shader_parameter("dark", 1.0)
+	_cells_material.set_shader_parameter("keep_picture", 0.0)  # the texture stays set: a TextureRect without one draws nothing at all
+	var tween := _wall_tween()
 	tween.set_parallel(true)
-	tween.tween_property(_screen_rect, "rotation", TAU * 2.0, phase_duration).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
-	tween.tween_property(_screen_rect, "scale", Vector2(0.02, 0.02), phase_duration).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_EXPO)
-	tween.tween_property(_screen_rect, "modulate", Color(0.6, 0.4, 0.9, 0.0), phase_duration).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-
-	# Sparkles: fade in early, then spiral inward to center and fade out
-	for s in range(sparkles.size()):
-		var sparkle = sparkles[s]
-		var delay = float(s) / sparkles.size() * phase_duration * 0.4
-		var inward_duration = phase_duration * 0.65
-		# Drift toward center with slight spiral offset
-		var drift_angle = float(s) / sparkles.size() * TAU + TAU * 0.5
-		var end_pos = center + Vector2(cos(drift_angle), sin(drift_angle)) * 8.0 - sparkle.size / 2.0
-		tween.tween_property(sparkle, "modulate:a", 1.0, 0.12).set_delay(delay)
-		tween.tween_property(sparkle, "position", end_pos, inward_duration).set_delay(delay).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_EXPO)
-		tween.tween_property(sparkle, "modulate:a", 0.0, inward_duration * 0.4).set_delay(delay + inward_duration * 0.6)
-
+	for eyes in _fragments:
+		eyes.scale = Vector2.ONE  # a quick load can beat the last pair: every foe is seen before it rushes
+		tween.tween_property(eyes, "scale", Vector2(2.6, 0.0), 0.14).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tween.tween_property(_cells_material, "shader_parameter/dark", 0.0, 0.34).set_delay(0.06)
 	await _await_tween_safe(tween)
 
-	# Implosion flash — overlay returns to transparent so battle shows through
-	_overlay.color = Color(0.6, 0.4, 0.9)
-	_overlay.modulate.a = 0.7
-	await get_tree().create_timer(0.04, true, false, true).timeout
-	_overlay.color = Color.BLACK
-	_overlay.modulate.a = 0.0
+
+## SHATTER - rays from one point cross a ring, so the shards are small at the blow and large at the edges.
+const SHARD_RAYS := 9
+var _shard_angles: Array[float] = []
 
 
-## ZOOM_BURST - Screen zooms toward viewer while flashing white
-func _play_zoom_burst() -> void:
-	_clear_fragments()
+func _build_shards() -> void:
+	var blow := _viewport_size * Vector2(randf_range(0.36, 0.5), randf_range(0.4, 0.58))
+	_effect_container.pivot_offset = blow
+	var turn := randf() * TAU
+	for i in SHARD_RAYS:
+		var from := turn + TAU * (float(i) + randf_range(-0.22, 0.22)) / float(SHARD_RAYS)
+		_shard_angles.append(from)
+	for i in SHARD_RAYS:
+		var a := _shard_angles[i]
+		var b := _shard_angles[(i + 1) % SHARD_RAYS]
+		var wedge := half_of(half_of(_screen_quad(), blow, Vector2.from_angle(a).orthogonal() * -1.0), blow, Vector2.from_angle(b).orthogonal())
+		var middle := Vector2.from_angle(a + wrapf(b - a, 0.0, TAU) * 0.5)
+		var ring := blow + middle * randf_range(0.2, 0.3) * _viewport_size.x
+		for part in [half_of(wedge, ring, -middle), half_of(wedge, ring, middle)]:
+			if part.size() >= 3:
+				_add_piece(part)
 
-	# Show the full captured screen
-	_screen_rect = _create_screen_rect()
-	_screen_rect.pivot_offset = _viewport_size / 2.0
-	_effect_container.add_child(_screen_rect)
 
-	var phase_duration = transition_duration * 0.65
-
-	# Zoom in hard and fade to white
-	# EASE_IN + TRANS_EXPO gives dramatic exponential acceleration
-	var tween = _wall_tween()
+func _play_shatter(is_boss: bool = true) -> void:
+	var shards: Array[CanvasItem] = _fragments.duplicate()
+	var blow := _effect_container.pivot_offset
+	var tween := _wall_tween()
 	tween.set_parallel(true)
-	tween.tween_property(_screen_rect, "scale", Vector2(3.0, 3.0), phase_duration).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_EXPO)
-	tween.tween_property(_screen_rect, "modulate", Color(2.0, 2.0, 2.0, 0.0), phase_duration).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_EXPO)
-
+	# The blow: cracks run out of it and the picture jumps towards you.
+	for angle in _shard_angles:
+		var crack := _add_streak(blow, angle, _viewport_size.length(), 3.0)
+		crack.polygon = PackedVector2Array([Vector2.ZERO, Vector2(_viewport_size.length(), -2.0), Vector2(_viewport_size.length(), 2.0)])
+		tween.tween_property(crack, "scale:x", 1.0, 0.1).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tween.tween_property(_effect_container, "scale", Vector2(1.05, 1.05), 0.1).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 	await _await_tween_safe(tween)
-
-	# Bright white flash, then back to transparent so battle shows through
-	_overlay.color = Color.WHITE
-	_overlay.modulate.a = 1.0
-	await get_tree().create_timer(0.05, true, false, true).timeout
-	_overlay.color = Color.BLACK
-	_overlay.modulate.a = 0.0
-
-
-## SHAKE_FLASH - Violent shaking with strobe - intense goblin/troll aggression
-func _play_shake_flash() -> void:
-	var original_offset = _effect_container.position
-	var shake_intensity = 18.0
-	var flash_count = 5
-
-	# Rapid shake and flash - escalating intensity over ~0.8s total
-	for i in range(flash_count):
-		_effect_container.position = original_offset + Vector2(
-			randf_range(-shake_intensity, shake_intensity),
-			randf_range(-shake_intensity, shake_intensity)
-		)
-
-		match i % 3:
-			0:
-				_overlay.color = Color.WHITE
-				_overlay.modulate.a = 0.9
-			1:
-				_overlay.color = Color(1.0, 0.3, 0.2)
-				_overlay.modulate.a = 0.7
-			2:
-				_overlay.color = Color(1.0, 0.5, 0.1)
-				_overlay.modulate.a = 0.8
-
-		await get_tree().create_timer(0.1, true, false, true).timeout
-		shake_intensity *= 1.4
-
-	# Final slam flash — back to transparent so battle shows through
-	_effect_container.position = original_offset
-	_overlay.color = Color.WHITE
-	_overlay.modulate.a = 1.0
-	await get_tree().create_timer(0.04, true, false, true).timeout
-	_overlay.color = Color.BLACK
-	_overlay.modulate.a = 0.0
-
-
-## DRIP - Screen image melts into vertical strips sliding down at staggered speeds
-func _play_drip() -> void:
-	_clear_fragments()
-
-	var column_count = 24
-	var column_width = _viewport_size.x / column_count
-
-	# Each column is a TextureRect showing its vertical slice of the captured screen
-	for i in range(column_count):
-		var region_rect = Rect2(i * column_width, 0, column_width, _viewport_size.y)
-
-		var atlas = AtlasTexture.new()
-		atlas.atlas = _screen_texture
-		atlas.region = region_rect
-
-		var col_rect = TextureRect.new()
-		col_rect.texture = atlas
-		col_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		col_rect.stretch_mode = TextureRect.STRETCH_SCALE
-		col_rect.size = Vector2(column_width + 1, _viewport_size.y)
-		col_rect.position = Vector2(i * column_width, 0)
-		col_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_effect_container.add_child(col_rect)
-		_fragments.append(col_rect)
-
-	# Animate strips sliding down at different speeds - wave pattern
-	# EASE_IN + TRANS_CUBIC gives natural gravity drip acceleration
-	var tween = _wall_tween()
-	tween.set_parallel(true)
-
-	var phase_duration = transition_duration * 0.75
-
-	for i in range(_fragments.size()):
-		var col_rect = _fragments[i]
-		# Wave delay: columns at edges drip first, center last (or vice versa)
-		var wave_offset = sin(float(i) / column_count * PI) * 0.15
-		var speed_variation = randf_range(0.7, 1.0)
-		var slide_duration = phase_duration * speed_variation
-		var delay = wave_offset + randf_range(0.0, 0.08)
-		# Slight random horizontal wobble (+-2px) for organic melt feel
-		var wobble_x = col_rect.position.x + randf_range(-2.0, 2.0)
-
-		tween.tween_property(col_rect, "position:x", wobble_x, slide_duration * 0.3).set_delay(delay).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
-		tween.tween_property(col_rect, "position:y", _viewport_size.y, slide_duration).set_delay(delay).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
-
-	await _await_tween_safe(tween)
-	# Columns have dripped off screen — battle is fully visible underneath
-	_overlay.modulate.a = 0.0
-
-
-## CURTAIN - Theater curtain closing - dramatic witch/theatrical enemy
-func _play_curtain() -> void:
-	_clear_fragments()
-
-	# Left curtain with richer color
-	var left_curtain = ColorRect.new()
-	left_curtain.size = Vector2(_viewport_size.x / 2 + 30, _viewport_size.y)
-	left_curtain.position = Vector2(-_viewport_size.x / 2 - 30, 0)
-	left_curtain.color = Color(0.5, 0.08, 0.15)
-	_effect_container.add_child(left_curtain)
-	_fragments.append(left_curtain)
-
-	# Right curtain
-	var right_curtain = ColorRect.new()
-	right_curtain.size = Vector2(_viewport_size.x / 2 + 30, _viewport_size.y)
-	right_curtain.position = Vector2(_viewport_size.x, 0)
-	right_curtain.color = Color(0.55, 0.1, 0.18)
-	_effect_container.add_child(right_curtain)
-	_fragments.append(right_curtain)
-
-	# Add curtain folds (vertical lines) with gradient
-	for curtain_idx in [0, 1]:
-		var base_curtain = _fragments[curtain_idx]
-		for fold in range(10):
-			var fold_line = ColorRect.new()
-			fold_line.size = Vector2(3, _viewport_size.y)
-			fold_line.position = Vector2(fold * 28 + 8, 0)
-			var shade = 0.2 + sin(fold * 0.7) * 0.08
-			fold_line.color = Color(shade, 0.04, 0.06)
-			base_curtain.add_child(fold_line)
-
-	# Curtains slam shut with bounce over ~0.75s
-	var curtain_duration = transition_duration * 0.75
-	var tween = _wall_tween()
-	tween.set_parallel(true)
-	tween.tween_property(left_curtain, "position:x", 0, curtain_duration).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
-	tween.tween_property(right_curtain, "position:x", _viewport_size.x / 2, curtain_duration).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
-
-	await _await_tween_safe(tween)
-	# Curtains now cover the screen — use overlay black so fade_out iris-opens to reveal battle
-	_overlay.color = Color.BLACK
-	_overlay.modulate.a = 1.0
-
-
-## PIXELATE - Simulated pixelation with 12-step smoother progression and darkening
-func _play_pixelate() -> void:
-	_clear_fragments()
-
-	# Show the full captured screen in a TextureRect
-	_screen_rect = _create_screen_rect()
-	_effect_container.add_child(_screen_rect)
-
-	# 12-step smoother block size progression with gradual dark tint
-	var block_sizes = [2, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128]
-	var steps = block_sizes.size()
-	var phase_duration = transition_duration * 0.7
-	var step_time = phase_duration / steps
-
-	var src_img = _screen_texture.get_image()
-	var w = int(_viewport_size.x)
-	var h = int(_viewport_size.y)
-
-	for step in range(steps):
-		var block_size = block_sizes[step]
-
-		# Downsample
-		var small_w = max(1, w / block_size)
-		var small_h = max(1, h / block_size)
-		var small_img = src_img.duplicate()
-		small_img.resize(small_w, small_h, Image.INTERPOLATE_NEAREST)
-
-		# Upsample back to screen size with nearest-neighbor
-		small_img.resize(w, h, Image.INTERPOLATE_NEAREST)
-
-		var pixelated_tex = ImageTexture.create_from_image(small_img)
-		_screen_rect.texture = pixelated_tex
-
-		# Gradually darken the image as blocks get larger (0 = no tint, 1 = full dark)
-		var dark_factor = float(step) / (steps - 1)
-		_screen_rect.modulate = Color(1.0 - dark_factor * 0.7, 1.0 - dark_factor * 0.7, 1.0 - dark_factor * 0.7, 1.0)
-
-		await get_tree().create_timer(step_time, true, false, true).timeout
-
+	if not is_instance_valid(self):
+		return
+	# The held breath a boss gets and nothing else does.
+	if is_boss:
+		await get_tree().create_timer(0.16, true, false, true).timeout
 		if not is_instance_valid(self):
 			return
-
-	# Ethereal flash — overlay returns to transparent so battle shows through
-	_overlay.color = Color(0.7, 0.8, 1.0)
-	_overlay.modulate.a = 0.8
-	await get_tree().create_timer(0.04, true, false, true).timeout
-	_overlay.color = Color.BLACK
-	_overlay.modulate.a = 0.0
-
-
-## SLICE - Horizontal strips of captured screen slide left/right off screen
-func _play_slice() -> void:
-	_clear_fragments()
-
-	var slice_count = 10
-	var slice_height = _viewport_size.y / slice_count
-
-	# Each slice is a TextureRect showing its horizontal band of the screen
-	for i in range(slice_count):
-		var region_rect = Rect2(0, i * slice_height, _viewport_size.x, slice_height)
-
-		var atlas = AtlasTexture.new()
-		atlas.atlas = _screen_texture
-		atlas.region = region_rect
-
-		var slice_rect = TextureRect.new()
-		slice_rect.texture = atlas
-		slice_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		slice_rect.stretch_mode = TextureRect.STRETCH_SCALE
-		slice_rect.size = Vector2(_viewport_size.x, slice_height + 1)
-		slice_rect.position = Vector2(0, i * slice_height)
-		slice_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_effect_container.add_child(slice_rect)
-		_fragments.append(slice_rect)
-
-	# Alternate slices slide left/right off screen
-	# EASE_IN_OUT + TRANS_BACK gives overshoot-and-settle feel
-	var tween = _wall_tween()
+	for i in range(shards.size(), _fragments.size()):
+		_fragments[i].visible = false
+	tween = _wall_tween()
 	tween.set_parallel(true)
-	var phase_duration = transition_duration * 0.75
-
-	for i in range(_fragments.size()):
-		var slice_rect = _fragments[i]
-		var direction = 1 if i % 2 == 0 else -1
-		var target_x = direction * (_viewport_size.x * 1.2)
-		var delay = i * 0.04
-
-		tween.tween_property(slice_rect, "position:x", target_x, phase_duration).set_delay(delay).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_BACK)
-
+	for shard in shards:
+		if not is_instance_valid(shard):
+			continue
+		var out: Vector2 = (shard.position - blow) * 0.55
+		var fall: Vector2 = shard.position + out + Vector2(0.0, _viewport_size.y * randf_range(1.2, 1.6))
+		var wait := clampf(1.0 - shard.position.distance_to(blow) / _viewport_size.x, 0.0, 1.0) * -0.08 + 0.08
+		tween.tween_property(shard, "position:x", fall.x, 0.5).set_delay(wait)
+		tween.tween_property(shard, "position:y", fall.y, 0.5).set_delay(wait).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
+		tween.tween_property(shard, "rotation", randf_range(-1.1, 1.1), 0.5).set_delay(wait).set_ease(Tween.EASE_IN)
 	await _await_tween_safe(tween)
-	# All slices have left the screen — battle is fully visible underneath
-	_overlay.modulate.a = 0.0
-
-
-## RADIAL_WIPE - Clock-like wipe - spider web/trap feel
-func _play_radial_wipe() -> void:
 	_clear_fragments()
 
-	var center = _viewport_size / 2
-	var segment_count = 32
-	var radius = _viewport_size.length()
 
-	# Create pie segments with web-like coloring
-	for i in range(segment_count):
-		var angle_start = (float(i) / segment_count) * TAU - PI / 2
-		var angle_end = (float(i + 1) / segment_count) * TAU - PI / 2
+## DRIP - the picture runs down in columns, the middle ones last, and the ink over the battle runs down after it.
+const DRIP_COLUMNS := 20
 
-		var segment = Polygon2D.new()
-		var points = PackedVector2Array()
-		points.append(center)
 
-		var arc_steps = 4
-		for j in range(arc_steps + 1):
-			var angle = lerp(angle_start, angle_end, float(j) / arc_steps)
-			points.append(center + Vector2(cos(angle), sin(angle)) * radius)
+## The picture in equal strips, side by side or one above the other.
+func _build_strips(count: int, upright: bool) -> void:
+	for i in count:
+		var strip := _strip(i, count, upright)
+		_add_piece(PackedVector2Array([strip.position, Vector2(strip.end.x, strip.position.y), strip.end, Vector2(strip.position.x, strip.end.y)]))
 
-		segment.polygon = points
-		# Dark with subtle purple-gray web colors
-		segment.color = Color(0.18, 0.12, 0.22) if i % 2 == 0 else Color(0.12, 0.1, 0.16)
-		segment.modulate.a = 0.0
-		_effect_container.add_child(segment)
-		_fragments.append(segment)
 
-	# Clockwise reveal over ~0.75s
-	var wipe_duration = transition_duration * 0.75
-	var tween = _wall_tween()
-	for i in range(_fragments.size()):
-		var fragment = _fragments[i]
-		var delay = float(i) / _fragments.size() * wipe_duration
-		tween.parallel().tween_property(fragment, "modulate:a", 1.0, 0.05).set_delay(delay)
+func _strip(i: int, count: int, upright: bool) -> Rect2:
+	var across := _viewport_size.x if upright else _viewport_size.y
+	var from := roundf(across * float(i) / float(count))
+	var to := roundf(across * float(i + 1) / float(count))
+	return Rect2(from, 0.0, to - from, _viewport_size.y) if upright else Rect2(0.0, from, _viewport_size.x, to - from)
 
+
+func _play_drip() -> void:
+	await _run_down(_fragments.duplicate(), 0.36)
+	_clear_fragments()
+
+
+func _open_drip() -> void:
+	_clear_fragments()
+	var columns: Array[CanvasItem] = []
+	for i in DRIP_COLUMNS:
+		var strip := _strip(i, DRIP_COLUMNS, true)
+		var column := _add_flat(PackedVector2Array([strip.position, Vector2(strip.end.x, 0.0), strip.end, Vector2(strip.position.x, strip.end.y)]), INK)
+		# A wet top edge in the foe's colour: this is what is seen running down the battle.
+		column.add_child(_flat(PackedVector2Array([strip.position, Vector2(strip.end.x, 0.0), Vector2(strip.end.x, 12.0), Vector2(strip.position.x, 12.0)]), _light))
+		columns.append(column)
+	_ink.visible = false
+	await _run_down(columns, 0.26)
+
+
+func _run_down(columns: Array[CanvasItem], seconds: float) -> void:
+	var tween := _wall_tween()
+	tween.set_parallel(true)
+	for i in columns.size():
+		var late := sin(float(i) / float(columns.size() - 1) * PI) * 0.045 + randf_range(0.0, 0.045)
+		tween.tween_property(columns[i], "position:y", columns[i].position.y + _viewport_size.y + 14.0, seconds).set_delay(late).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
 	await _await_tween_safe(tween)
-	# All segments cover the screen — set black overlay so fade_out iris-opens to reveal battle
-	_overlay.color = Color.BLACK
-	_overlay.modulate.a = 1.0
 
 
-## SHOCKWAVE - Expanding ring distortion - elemental/magical energy burst
+func _flat(points: PackedVector2Array, color: Color) -> Polygon2D:
+	var shape := Polygon2D.new()
+	shape.polygon = points
+	shape.color = color
+	return shape
+
+
+func _add_flat(points: PackedVector2Array, color: Color) -> Polygon2D:
+	var shape := _flat(points, color)
+	_effect_container.add_child(shape)
+	_fragments.append(shape)
+	return shape
+
+
+## SPIRAL - the picture spins away down a hole, with a flock of small wings after it.
+func _play_spiral() -> void:
+	var picture: CanvasItem = _fragments[0]
+	var centre := _viewport_size * 0.5
+	var tween := _wall_tween()
+	tween.set_parallel(true)
+	tween.tween_property(picture, "rotation", TAU * 1.25, 0.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tween.tween_property(picture, "scale", Vector2.ZERO, 0.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
+	for i in 14:
+		var arm := Node2D.new()
+		arm.position = centre
+		arm.rotation = TAU * float(i) / 14.0 + randf_range(-0.2, 0.2)
+		var wings := _flat(PackedVector2Array([Vector2(0, 6), Vector2(-26, -10), Vector2(-9, -3), Vector2(0, -8), Vector2(9, -3), Vector2(26, -10)]), _light)
+		wings.position = Vector2(_viewport_size.x * randf_range(0.5, 0.62), 0.0)
+		arm.add_child(wings)
+		_effect_container.add_child(arm)
+		_fragments.append(arm)
+		var late := randf_range(0.0, 0.1)
+		tween.tween_property(arm, "rotation", arm.rotation + TAU * 0.6, 0.4).set_delay(late).set_ease(Tween.EASE_IN)
+		tween.tween_property(wings, "position:x", 0.0, 0.4).set_delay(late).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		tween.tween_property(wings, "scale", Vector2.ZERO, 0.12).set_delay(late + 0.28)
+	await _await_tween_safe(tween)
+	_clear_fragments()
+
+
+## POUNCE - three claws tear the picture, and what is left bursts at you.
+const CLAW_ANGLE := -1.05
+const CLAW_GAP := 150.0
+
+
+func _build_torn() -> void:
+	var normal := Vector2.from_angle(CLAW_ANGLE + PI * 0.5)
+	var rest := _screen_quad()
+	for claw: float in [-1.0, 0.0, 1.0]:
+		var on_line := _viewport_size * 0.5 + normal * CLAW_GAP * claw
+		_add_piece(half_of(rest, on_line, -normal))
+		rest = half_of(rest, on_line, normal)
+	_add_piece(rest)
+
+
+func _play_pounce() -> void:
+	var torn: Array[CanvasItem] = _fragments.duplicate()
+	var normal := Vector2.from_angle(CLAW_ANGLE + PI * 0.5)
+	var centre := _viewport_size * 0.5
+	_effect_container.pivot_offset = centre
+	var tween := _wall_tween()
+	tween.set_parallel(true)
+	for i in 3:
+		var claw := _add_streak(centre + normal * CLAW_GAP * float(i - 1), CLAW_ANGLE, _viewport_size.y * 0.72, 15.0)
+		tween.tween_property(claw, "scale:x", 1.0, 0.1).set_delay(float(i) * 0.025).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		tween.tween_property(claw, "scale:y", 0.0, 0.14).set_delay(0.14 + float(i) * 0.025)
+	for i in torn.size():
+		var way := normal * (float(i) - 1.5)
+		tween.tween_property(torn[i], "position", torn[i].position + way * _viewport_size.x * 0.75, 0.32).set_delay(0.16).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
+	tween.tween_property(_effect_container, "scale", Vector2(2.4, 2.4), 0.32).set_delay(0.16).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
+	await _await_tween_safe(tween)
+	_clear_fragments()
+	_effect_container.scale = Vector2.ONE
+
+
+## SLAM - three blows, each harder, and the picture comes off the wall. The ink over the battle falls the same way.
+func _play_slam() -> void:
+	var picture: CanvasItem = _fragments[0]
+	var home: Vector2 = picture.position
+	var tween := _wall_tween()
+	for blow in 3:
+		var hard := 18.0 + 16.0 * float(blow)
+		var way := Vector2(hard if blow % 2 == 0 else -hard, hard * 0.7)
+		tween.tween_property(picture, "position", home + way, 0.03).set_ease(Tween.EASE_OUT)
+		tween.parallel().tween_property(picture, "rotation", 0.016 * float(blow + 1) * signf(way.x), 0.03)
+		tween.tween_property(picture, "position", home, 0.055).set_ease(Tween.EASE_IN)
+	tween.tween_property(picture, "position", home + Vector2(-60.0, _viewport_size.y * 1.35), 0.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
+	tween.parallel().tween_property(picture, "rotation", -0.3, 0.3).set_ease(Tween.EASE_IN)
+	await _await_tween_safe(tween)
+	_clear_fragments()
+
+
+func _open_slam() -> void:
+	_clear_fragments()
+	var reach := _viewport_size.length()
+	var slab := _add_flat(PackedVector2Array([Vector2(-reach, -_viewport_size.y * 0.5), Vector2(reach, -_viewport_size.y * 0.5), Vector2(reach, reach), Vector2(-reach, reach)]), INK)
+	slab.add_child(_flat(PackedVector2Array([Vector2(-reach, -_viewport_size.y * 0.5), Vector2(reach, -_viewport_size.y * 0.5), Vector2(reach, 10.0 - _viewport_size.y * 0.5), Vector2(-reach, 10.0 - _viewport_size.y * 0.5)]), _light))
+	slab.position = _viewport_size * 0.5
+	_ink.visible = false
+	var tween := _wall_tween()
+	tween.set_parallel(true)
+	tween.tween_property(slab, "position:y", _viewport_size.y * 1.9, 0.34).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
+	tween.tween_property(slab, "rotation", 0.16, 0.34).set_ease(Tween.EASE_IN)
+	await _await_tween_safe(tween)
+
+
+## CURTAIN - it swings shut, stays shut while the battle is set, and opens on the fight.
+const CURTAIN_FOLDS := 9
+
+
+func _play_curtain() -> void:
+	var half := _viewport_size.x * 0.5
+	var fold := half / float(CURTAIN_FOLDS)
+	var tween := _wall_tween()
+	tween.set_parallel(true)
+	for side: float in [-1.0, 1.0]:
+		var cloth := _add_flat(PackedVector2Array([Vector2.ZERO, Vector2(half * side, 0), Vector2(half * side, _viewport_size.y), Vector2(0, _viewport_size.y)]), Color(0.44, 0.07, 0.15))
+		for i in CURTAIN_FOLDS:
+			var at := fold * (float(i) + 0.45) * side
+			cloth.add_child(_flat(PackedVector2Array([Vector2(at, 0), Vector2(at + fold * 0.4 * side, 0), Vector2(at + fold * 0.55 * side, _viewport_size.y), Vector2(at + fold * 0.1 * side, _viewport_size.y)]), Color(0.27, 0.03, 0.1)))
+		cloth.add_child(_flat(PackedVector2Array([Vector2.ZERO, Vector2(9.0 * side, 0), Vector2(9.0 * side, _viewport_size.y), Vector2(0, _viewport_size.y)]), Color(0.95, 0.78, 0.35)))
+		cloth.position.x = half + half * side
+		tween.tween_property(cloth, "position:x", half, 0.44).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BOUNCE)
+	await _await_tween_safe(tween)
+
+
+func _open_curtain() -> void:
+	_ink.visible = false
+	var half := _viewport_size.x * 0.5
+	var tween := _wall_tween()
+	tween.set_parallel(true)
+	if not _fragments.is_empty() and is_instance_valid(_fragments[0]):
+		_fragments[0].visible = false  # the picture behind the cloth
+	for i in range(1, _fragments.size()):
+		var side := -1.0 if i == 1 else 1.0
+		tween.tween_property(_fragments[i], "position:x", half + (half + 12.0) * side, 0.36).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_CUBIC)
+	await _await_tween_safe(tween)
+
+
+## BLOCKS - the picture loses its detail and goes. The battle comes back in the dungeon's cells.
+func _play_blocks() -> void:
+	var tween := _wall_tween()
+	tween.tween_property(_blocks_material, "shader_parameter/gone", 1.0, 0.46)
+	await _await_tween_safe(tween)
+	_blocks_material.set_shader_parameter("gone", 1.0)
+
+
+## SLITHER - bands of the picture slide off, one way and the other, in a wave from the top.
+const SLITHER_BANDS := 10
+
+
+func _play_slither() -> void:
+	await _slide_off(_fragments.duplicate(), 0.36)
+	_clear_fragments()
+
+
+func _open_slither() -> void:
+	_clear_fragments()
+	var bands: Array[CanvasItem] = []
+	for i in SLITHER_BANDS:
+		var strip := _strip(i, SLITHER_BANDS, false)
+		bands.append(_add_flat(PackedVector2Array([strip.position, Vector2(strip.end.x, strip.position.y), strip.end, Vector2(0.0, strip.end.y)]), INK))
+	_ink.visible = false
+	await _slide_off(bands, 0.26)
+
+
+func _slide_off(bands: Array[CanvasItem], seconds: float) -> void:
+	var tween := _wall_tween()
+	tween.set_parallel(true)
+	for i in bands.size():
+		var way := 1.0 if i % 2 == 0 else -1.0
+		tween.tween_property(bands[i], "position:x", bands[i].position.x + way * _viewport_size.x * 1.02, seconds).set_delay(float(i) * 0.014).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
+	await _await_tween_safe(tween)
+
+
+## WEB - threads run out from the middle, and the gaps fill in round the clock. They come away the same way round.
+const WEB_SPOKES := 12
+
+
+func _play_web() -> void:
+	var centre := _viewport_size * 0.5
+	var reach := _viewport_size.length() * 0.55
+	var gaps: Array[CanvasItem] = []
+	for i in WEB_SPOKES:
+		var a := centre + Vector2.from_angle(TAU * float(i) / float(WEB_SPOKES) - PI * 0.5) * reach
+		var b := centre + Vector2.from_angle(TAU * float(i + 1) / float(WEB_SPOKES) - PI * 0.5) * reach
+		var gap := _add_flat(PackedVector2Array([centre, a, b]), INK if i % 2 == 0 else INK.lightened(0.05))
+		gap.visible = false
+		gaps.append(gap)
+	var web := Node2D.new()
+	web.position = centre
+	web.scale = Vector2.ZERO
+	for i in WEB_SPOKES:
+		web.add_child(_thread([Vector2.ZERO, Vector2.from_angle(TAU * float(i) / float(WEB_SPOKES) - PI * 0.5) * reach]))
+	for ring in 5:
+		var out := PackedVector2Array()
+		for i in WEB_SPOKES * 2 + 1:
+			# Each thread sags between its spokes.
+			out.append(Vector2.from_angle(PI * float(i) / float(WEB_SPOKES) - PI * 0.5) * reach * (0.14 + 0.17 * float(ring)) * (1.0 if i % 2 == 0 else 0.9))
+		web.add_child(_thread(out))
+	_effect_container.add_child(web)
+	_fragments.append(web)
+	var tween := _wall_tween()
+	tween.set_parallel(true)
+	tween.tween_property(web, "scale", Vector2.ONE, 0.2).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	for i in gaps.size():
+		tween.tween_callback(gaps[i].show).set_delay(0.18 + 0.024 * float(i))
+	await _await_tween_safe(tween)
+
+
+func _thread(points: PackedVector2Array) -> Line2D:
+	var line := Line2D.new()
+	line.points = points
+	line.width = 3.0
+	line.default_color = _light.lerp(Color(0.92, 0.92, 1.0), 0.6)
+	return line
+
+
+func _open_web() -> void:
+	_ink.visible = false
+	if _fragments.size() < WEB_SPOKES + 2:
+		return
+	_fragments[0].visible = false  # the picture under the web
+	var web: CanvasItem = _fragments[-1]
+	var tween := _wall_tween()
+	tween.set_parallel(true)
+	for i in WEB_SPOKES:
+		tween.tween_callback(_fragments[1 + i].hide).set_delay(0.02 * float(i + 1))
+	tween.tween_property(web, "scale", Vector2(3.0, 3.0), 0.3).set_delay(0.06).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
+	tween.tween_property(web, "modulate:a", 0.0, 0.2).set_delay(0.16)
+	await _await_tween_safe(tween)
+
+
+## SHOCKWAVE - rings burst out of the middle, and behind the last one there is nothing.
 func _play_shockwave() -> void:
-	_clear_fragments()
-
-	var center = _viewport_size / 2
-	var ring_count = 10
-
-	# Create expanding rings with energy colors
-	for i in range(ring_count):
-		var ring = _create_ring(center, 40 + i * 15, 15 + i * 3)
-		ring.modulate.a = 0.0
-		ring.scale = Vector2(0.05, 0.05)
-		# Gradient from purple core to blue outer
-		var hue = 0.75 - i * 0.03
-		ring.color = Color.from_hsv(hue, 0.7, 0.8)
+	var picture: CanvasItem = _fragments[0]
+	var centre := _viewport_size * 0.5
+	var reach := _viewport_size.length() * 0.53
+	var tween := _wall_tween()
+	tween.set_parallel(true)
+	tween.tween_property(picture, "scale", Vector2(1.08, 1.08), 0.4).set_ease(Tween.EASE_OUT)
+	for i in 3:
+		var ring := _thread(_circle(1.0))
+		ring.closed = true
+		ring.default_color = _light
+		ring.width = 0.05
 		_effect_container.add_child(ring)
 		_fragments.append(ring)
-
-	# Rings explode outward rapidly over ~0.75s
-	var ring_duration = transition_duration * 0.75
-	var tween = _wall_tween()
-	tween.set_parallel(true)
-
-	for i in range(_fragments.size()):
-		var ring = _fragments[i]
-		var delay = i * 0.04
-		var target_scale = 5.0 + i * 0.6
-
-		tween.tween_property(ring, "modulate:a", 1.0, 0.025).set_delay(delay)
-		tween.tween_property(ring, "scale", Vector2(target_scale, target_scale), ring_duration * 0.6).set_delay(delay).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_EXPO)
-		tween.tween_property(ring, "modulate:a", 0.3, ring_duration * 0.4).set_delay(delay + ring_duration * 0.3)
-
-	await get_tree().create_timer(ring_duration * 0.6, true, false, true).timeout
-
-	# Bright energy flash — overlay returns to transparent so battle shows through
-	_overlay.color = Color(0.9, 0.7, 1.0)
-	_overlay.modulate.a = 1.0
-	await get_tree().create_timer(0.04, true, false, true).timeout
-	_overlay.color = Color.BLACK
-	_overlay.modulate.a = 0.0
+		_burst(tween, ring, centre, reach * 1.1, float(i) * 0.06)
+	var rim := _add_flat(_circle(1.0), _light)
+	_burst(tween, rim, centre, reach * 1.05, 0.2)
+	var hole := _add_flat(_circle(1.0), INK)
+	_burst(tween, hole, centre, reach * 1.02, 0.225)
+	await _await_tween_safe(tween)
+	_clear_fragments()
 
 
-func _create_ring(center: Vector2, radius: float, thickness: float) -> Polygon2D:
-	var ring = Polygon2D.new()
-	var points = PackedVector2Array()
-	var segments = 32
+func _burst(tween: Tween, shape: Node2D, centre: Vector2, reach: float, late: float) -> void:
+	shape.position = centre
+	shape.scale = Vector2.ZERO
+	tween.tween_property(shape, "scale", Vector2(reach, reach), 0.28).set_delay(late).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 
-	# Outer circle
-	for i in range(segments + 1):
-		var angle = float(i) / segments * TAU
-		points.append(center + Vector2(cos(angle), sin(angle)) * radius)
 
-	# Inner circle (reverse order for hole)
-	for i in range(segments, -1, -1):
-		var angle = float(i) / segments * TAU
-		points.append(center + Vector2(cos(angle), sin(angle)) * (radius - thickness))
-
-	ring.polygon = points
-	ring.color = Color(0.6, 0.4, 0.8, 0.8)
-	return ring
+static func _circle(radius: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in 48:
+		out.append(Vector2.from_angle(TAU * float(i) / 48.0) * radius)
+	return out
 
 
 func _clear_fragments() -> void:
@@ -1128,10 +1246,15 @@ func _clear_fragments() -> void:
 
 func _cleanup_effects() -> void:
 	_clear_fragments()
-	if is_instance_valid(_screen_rect):
-		_screen_rect.queue_free()
-		_screen_rect = null
-	_screen_texture = null
-	_iris_shader = null
-	_effect_container.modulate = Color.WHITE
+	_shard_angles.clear()
+	_eye_tweens.clear()
+	_style = Style.IRIS
+	_ink.visible = false
+	_cells.visible = false
+	_cells.texture = null
+	_cells.material = _cells_material
+	_overlay.material = null
+	_overlay.modulate.a = 0.0
+	_effect_container.scale = Vector2.ONE
+	_effect_container.position = Vector2.ZERO
 	_is_transitioning = false  # Safety reset — prevent stuck transitions

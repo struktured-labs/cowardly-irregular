@@ -181,3 +181,31 @@ func test_the_opening_is_pointed_at_after_the_blow_not_during_the_wind_up() -> v
 	assert_false(_said.any(func(l): return l in opening), "nothing about an opening while he winds up: %s" % [_said])
 	BattleManager._speak_the_opening(_knight, _heavy())
 	assert_true(_said.any(func(l): return l in opening), "CONTROL: after the blow he points at it: %s" % [_said])
+
+
+## "Guard, then advance" was drawn by chance; it is said when a hero guarded his heavy blow and then struck him.
+func test_he_names_the_rhythm_only_after_a_guard_then_a_blow() -> void:
+	BattleManager.current_state = BattleManager.BattleState.PROCESSING_ACTION
+	var rhythm: Array = BossDialogue.get_cue_lines(KNIGHT, "rhythm_read")
+	assert_gt(rhythm.size(), 0, "CONTROL: he keeps the line")
+	for phase in [1, 2, 3]:
+		for i in 60:
+			assert_false(BossDialogue.pick_intent(KNIGHT, phase)["taunt_line"] in rhythm, "never by chance, phase %d" % phase)
+	_hero.is_defending = false
+	BattleManager._speak_the_opening(_knight, _heavy())
+	BattleManager._speak_to_the_blade(_hero, _knight, 30)
+	assert_false(_said.any(func(l): return l in rhythm), "took the blow unguarded, then struck: no rhythm read: %s" % [_said])
+	_hero.is_defending = true
+	BattleManager._speak_the_opening(_knight, _heavy())
+	assert_false(_said.any(func(l): return l in rhythm), "guarding alone is half of it")
+	_hero.is_defending = false
+	BattleManager._speak_to_the_blade(_hero, _knight, 30)
+	assert_true(_last_is(rhythm), "guarded, then struck: %s" % [_said])
+	var n := _said.size()
+	BattleManager.current_round += 1
+	BattleManager._speak_to_the_blade(_hero, _knight, 30)
+	assert_false(_said.slice(n).any(func(l): return l in rhythm), "once per guarded blow")
+
+
+func _last_is(pool: Array) -> bool:
+	return not _said.is_empty() and _said[-1] in pool
