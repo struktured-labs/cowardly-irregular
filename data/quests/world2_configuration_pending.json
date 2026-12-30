@@ -98,7 +98,7 @@
     },
     {
       "step": 3,
-      "description": "Borrow the retired surveyor's old maps.",
+      "description": "Borrow the retired surveyor's old maps in Maple Heights.",
       "type": "talk",
       "target_npc": "retired_surveyor_w2",
       "required_flag": "quest_world2_configuration_pending_owners_interviewed",
@@ -106,7 +106,7 @@
     },
     {
       "step": 4,
-      "description": "Bring everything back for the teenager's model.",
+      "description": "Bring everything back to the teenager at Birchwood Commons for the model.",
       "type": "talk",
       "target_npc": "surplus_teen_w2",
       "required_flag": "quest_world2_configuration_pending_maps_obtained"
