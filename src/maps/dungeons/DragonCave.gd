@@ -679,6 +679,9 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 		var save_pt = SavePoint.new()
 		## A boss floor has no stair up: there the crystal stands by the stair you arrived on.
 		var anchor = "stairs_up" if spawn_points.has("stairs_up") else "stairs_down"
+		# The entry floor's crystal stands where you arrive: by the far stair, the walk to it crossed the exit in eight caves.
+		if floor_num == 1 and spawn_points.has("default"):
+			anchor = "default"
 		var pos = spawn_points.get(anchor, Vector2(6 * TILE_SIZE, 6 * TILE_SIZE))
 		# A fixed two-tiles-left landed in a wall or the map border in 7 maze floors, some the rest stop before a boss.
 		save_pt.position = _save_crystal_position(_cell_of(pos) + Vector2i(-2, 0), floor_num)
@@ -1301,11 +1304,72 @@ func _save_crystal_position(mark: Vector2i, floor_num: int) -> Vector2:
 				continue
 			if str(rows[q.y])[q.x] in Signpost.SIGN_GROUND:
 				access += 1
-		if access >= 2:
+		if access >= 2 and not _crystal_walk_crosses(c, floor_num, rows):
 			break
 		blocked[c] = true
 	_sign_taken[_cell_of(spot)] = true
 	return spot
+
+
+## True when a shortest walk from any spot the party lands on this floor to `cell` steps on a stair or exit it did not land in.
+func _crystal_walk_crosses(cell: Vector2i, floor_num: int, rows: Array) -> bool:
+	var sz := floor_size(floor_num)
+	for k in (["default"] if floor_num == 1 else ["stairs_down", "stairs_up"]):
+		if not spawn_points.has(k):
+			continue
+		var from: Vector2i = _cell_of(spawn_points[k])
+		var touch: Dictionary = {}
+		for t in ["stairs_up", "stairs_down", "boss"]:
+			if spawn_points.has(t):
+				var cells := touch_cells(spawn_points[t], TILE_SIZE)
+				if not cells.has(from):
+					touch.merge(cells)
+		if walk_crosses(rows, from, cell, touch, sz.x, sz.y):
+			return true
+	return false
+
+
+## Cells where the player's feet touch a stair or exit box centred on `spawn_px`.
+static func touch_cells(spawn_px: Vector2, tile: int) -> Dictionary:
+	var out: Dictionary = {}
+	var half: Vector2 = InteractGeometry.STAIRS_BOX * 0.5
+	var c := Vector2i(spawn_px / float(tile))
+	for dy in range(-2, 3):
+		for dx in range(-2, 3):
+			var cell := c + Vector2i(dx, dy)
+			var feet: Vector2 = (Vector2(cell) + Vector2(0.5, 0.5)) * tile + InteractGeometry.PLAYER_COLLISION_OFFSET
+			var near := Vector2(clampf(feet.x, spawn_px.x - half.x, spawn_px.x + half.x), clampf(feet.y, spawn_px.y - half.y, spawn_px.y + half.y))
+			if feet.distance_to(near) < InteractGeometry.PLAYER_COLLISION_RADIUS:
+				out[cell] = true
+	return out
+
+
+## True when some shortest walk from `from` to `to` steps on a cell in `touch`.
+static func walk_crosses(rows: Array, from: Vector2i, to: Vector2i, touch: Dictionary, map_w: int, map_h: int) -> bool:
+	var ds := _walk_steps(rows, from, map_w, map_h)
+	if not ds.has(to):
+		return false
+	var dg := _walk_steps(rows, to, map_w, map_h)
+	for c in touch:
+		if ds.has(c) and dg.has(c) and int(ds[c]) + int(dg[c]) == int(ds[to]):
+			return true
+	return false
+
+
+static func _walk_steps(rows: Array, start: Vector2i, map_w: int, map_h: int) -> Dictionary:
+	var d: Dictionary = {start: 0}
+	var q: Array[Vector2i] = [start]
+	var i := 0
+	while i < q.size():
+		var c: Vector2i = q[i]
+		i += 1
+		for n in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var m: Vector2i = c + n
+			if d.has(m) or _layout_blocked(rows, m.x, m.y, map_w, map_h):
+				continue
+			d[m] = int(d[c]) + 1
+			q.append(m)
+	return d
 
 
 func _cell_of(px: Vector2) -> Vector2i:
