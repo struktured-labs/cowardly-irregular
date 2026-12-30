@@ -24,6 +24,8 @@ class SpawnHost:
 
 	func _update_ui() -> void:
 		pass
+	func _panels_soon() -> void:
+		pass
 
 	func _announce_boss_banner(_lines: Array, _title: String) -> void:
 		pass

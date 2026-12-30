@@ -1652,6 +1652,18 @@
         ]
       },
       {
+        "id": "rhythm_read",
+        "cue": "rhythm_read",
+        "name": "Rhythm Read",
+        "conditions": {
+          "min_phase": 1,
+          "weight": 1.0
+        },
+        "taunt_lines": [
+          "The Skeleton Knight: 'Better — you read my rhythm now. Guard, then advance. Guard, then advance.'"
+        ]
+      },
+      {
         "id": "honor",
         "name": "Honor's Cadence",
         "conditions": {
@@ -1659,8 +1671,7 @@
           "weight": 0.8
         },
         "taunt_lines": [
-          "The Skeleton Knight: 'You fight by hand. Good. The dead have no patience for macros.'",
-          "The Skeleton Knight: 'Better — you read my rhythm now. Guard, then advance. Guard, then advance.'"
+          "The Skeleton Knight: 'You fight by hand. Good. The dead have no patience for macros.'"
         ]
       }
     ],
@@ -1705,6 +1716,18 @@
         ]
       },
       {
+        "id": "health_dips",
+        "cue": "health_dips",
+        "name": "Health Dips",
+        "conditions": {
+          "min_phase": 1,
+          "weight": 1.0
+        },
+        "taunt_lines": [
+          "The Grinding Wound: 'Your health dips. A good Cleric sees that coming and prays FIRST.'"
+        ]
+      },
+      {
         "id": "erode",
         "name": "Erode",
         "conditions": {
@@ -1712,7 +1735,6 @@
           "weight": 1.0
         },
         "taunt_lines": [
-          "The Grinding Wound: 'Your health dips. A good Cleric sees that coming and prays FIRST.'",
           "The Grinding Wound: 'Strike me all you like. The clock does not care. Survive it.'"
         ]
       }
@@ -1872,8 +1894,8 @@
           "weight": 1.0
         },
         "taunt_lines": [
-          "The Prismatic Construct absorbs the spell untouched. 'Wrong element. I felt nothing. Look at the color BEFORE you cast — RED FIRE, BLUE FROST, GOLD STORM.'",
-          "The Prismatic Construct: 'Habit is not strategy. The element you memorized is the one I am immune to this turn. Check the color.'"
+          "The spell lands, but the Prismatic Construct barely flinches. 'Wrong element. You only scratched me. Look at the color BEFORE you cast: RED FIRE, BLUE FROST, GOLD STORM.'",
+          "The Prismatic Construct: 'Habit is not strategy. The element you memorized only scratches me this turn. Check the color.'"
         ]
       },
       {
@@ -1896,7 +1918,7 @@
       "The Prismatic Construct stills. 'Fire, frost, storm — you matched each in turn. That is mastery, not memory.'"
     ],
     "defeat_lines": [
-      "The Prismatic Construct hums, untouched. 'You cast by habit into the wrong aspect. Watch my color; match it live. Again.'",
+      "The Prismatic Construct hums, barely scratched. 'You cast by habit into the wrong aspect. Watch my color; match it live. Again.'",
       "The Prismatic Construct: 'One spell, cast blindly, every turn. Read me. The element must match the face. Once more.'"
     ]
   },
@@ -1920,6 +1942,18 @@
     "_comment_held_lines": ["The Sneering Courtier: 'One sway landed. Two more and I concede — but hack at me and we begin again.'"],
     "scripted_intents": [
       {
+        "id": "blade_rebuffed",
+        "cue": "blade_struck",
+        "name": "Blade Rebuffed",
+        "conditions": {
+          "min_phase": 1,
+          "weight": 1.0
+        },
+        "taunt_lines": [
+          "The Sneering Courtier waves a hand. 'Your blade glances off my composure. Try charm, not chopping.'"
+        ]
+      },
+      {
         "id": "rebuff",
         "name": "Rebuff",
         "conditions": {
@@ -1927,7 +1961,6 @@
           "weight": 1.3
         },
         "taunt_lines": [
-          "The Sneering Courtier waves a hand. 'Your blade glances off my composure. Try charm, not chopping.'",
           "The Sneering Courtier: 'Lullaby. Discord. A well-placed word. THAT is how one wins a court — not with a cudgel.'",
           "The Sneering Courtier: 'Sway me thrice. Damage is simply... beneath the occasion.'"
         ]

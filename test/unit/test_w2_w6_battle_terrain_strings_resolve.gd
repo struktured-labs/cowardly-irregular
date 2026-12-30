@@ -82,12 +82,7 @@ func test_w2_branches_differ() -> void:
 
 
 func test_default_arm_still_returns_plains() -> void:
-	# Sanity: the catch-all `_:` arm must still exist so unknown
-	# strings degrade to PLAINS rather than crashing.
-	var src := _read(BATTLE_BG)
-	var idx: int = src.find("func set_terrain_from_string")
-	var next_fn: int = src.find("\nfunc ", idx + 1)
-	var body: String = src.substr(idx, next_fn - idx) if next_fn > -1 else src.substr(idx)
-	# Look for the underscore default arm
-	assert_true(body.contains("_:\n\t\t\tset_terrain(TerrainType.PLAINS)"),
-		"set_terrain_from_string must keep its catch-all `_:` → PLAINS arm — defensive default for unknown strings")
+	# Unknown strings degrade to PLAINS rather than crashing.
+	var bg: GDScript = load(BATTLE_BG)
+	assert_eq(bg.terrain_named("no such ground"), bg.TerrainType.PLAINS)
+	assert_eq(bg.terrain_named(""), bg.TerrainType.PLAINS)

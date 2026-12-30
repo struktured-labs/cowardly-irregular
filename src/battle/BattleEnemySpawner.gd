@@ -823,7 +823,7 @@ func spawn_encounter_enemies() -> void:
 	else:
 		_scene.log_message("[color=gray]%s appeared![/color]" % phrase)
 
-	_scene._update_ui()
+	_scene._panels_soon()  # start_battle repaints both panels in this same frame
 
 
 func load_monsters_data() -> Dictionary:
