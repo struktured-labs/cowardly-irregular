@@ -48,9 +48,9 @@ func _overlay_at_100() -> Control:
 
 
 func test_the_read_size_is_the_faces_first_2x_step() -> void:
-	## Derived from the face, so it holds at any COWIR_UIFONT_NOMINAL: the read size is 2x, one under it is 1x.
+	## Derived from the face, so it holds at any COWIR_UIFONT_NOMINAL: the read size is 2x, one under body_px is 1x.
 	assert_eq(UiFont.scale_for(OverlayScript.read_px()), 2, "the read size draws the 2x step")
-	assert_eq(UiFont.scale_for(OverlayScript.read_px() - 1), 1, "CONTROL: one under it draws the ~7 px step")
+	assert_eq(UiFont.scale_for(UiFont.body_px() - 1), 1, "CONTROL: one under the face's 2x size draws the ~7 px step")
 
 
 func test_every_card_line_draws_at_the_read_step_at_100() -> void:

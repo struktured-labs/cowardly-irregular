@@ -43,7 +43,7 @@ const BAR_PX := 16.0
 const BAR_PX_COMPACT := 12.0
 ## Every line a player reads on a hero card: the pixel face's 2x step (14 at nominal 9); under it draws the ~7 px step at 100% (adhoc 40795).
 static func read_px() -> int:
-	return UiFont.body_px()
+	return maxi(14, UiFont.body_px())
 const CARD_GAP := 8.0
 ## Cards grow with Text Size so the post-tween top line ("Name  +99999 EXP  ★ Lv.11") still fits,
 ## but never past what the screen can stack. Set once per build from the party count.
