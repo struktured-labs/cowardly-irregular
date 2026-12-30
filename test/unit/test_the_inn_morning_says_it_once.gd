@@ -109,3 +109,45 @@ func test_the_morning_box_does_not_repeat_the_sky() -> void:
 	assert_false(text.to_lower().contains("restored"), "the restore is the sky's to say")
 	var dead: Array[String] = ["Bard"]
 	assert_true(inn_script.morning_text("Dawn already.", dead).contains("Bard cannot be roused"), "the permanent dead are still named in words")
+
+
+## End the night immediately so only the real receipt timeout runs (#1364).
+func _wake_up() -> Node:
+	var night := _night_for([_member("Mage", true)])
+	assert_not_null(night, "a paid rest starts the night")
+	if night == null:
+		return null
+	var inn := night._host
+	night._finish(true)
+	assert_true(is_instance_valid(inn._rest_dialog), "the morning receipt appears")
+	return inn
+
+
+func test_the_morning_receipt_expires_on_its_own() -> void:
+	var inn := _wake_up()
+	if inn == null:
+		return
+	var receipt: CanvasLayer = inn._rest_dialog
+	await get_tree().create_timer(1.8).timeout
+	await get_tree().process_frame
+	assert_false(is_instance_valid(receipt), "the receipt goes away without another interaction")
+	assert_null(inn._rest_dialog)
+
+
+func test_the_morning_timeout_leaves_a_new_paid_offer_visible() -> void:
+	var inn := _wake_up()
+	if inn == null:
+		return
+	var receipt: CanvasLayer = inn._rest_dialog
+	inn._on_rest_request()
+	var offer: CanvasLayer = inn._rest_dialog
+	assert_ne(offer, receipt, "the bell replaces the receipt with an offer")
+	await get_tree().create_timer(1.8).timeout
+	await get_tree().process_frame
+	assert_true(inn._rest_pending)
+	assert_true(InputLockManager.has_lock(inn.REST_LOCK))
+	assert_true(is_instance_valid(offer) and offer.is_inside_tree() and offer.visible and inn._rest_dialog == offer,
+		"Confirm can still spend gold, so the new offer must remain on screen")
+	inn._cancel_pending_rest()
+	assert_false(InputLockManager.has_lock(inn.REST_LOCK))
+	assert_eq(GameState.party_gold, 500 - inn.REST_COST, "only the first night was paid for")

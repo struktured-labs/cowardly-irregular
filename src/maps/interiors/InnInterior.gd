@@ -1647,10 +1647,12 @@ func _do_rest() -> void:
 	var done: String = InnDialogue.line(_origin_map_id(), "rest_complete")
 	if done == "":
 		done = "Your party is rested." if not beyond_rest.is_empty() else "Your party is fully rested!"
-	_rest_dialog = _make_inn_dialog(morning_text(done, beyond_rest))
+	var receipt := _make_inn_dialog(morning_text(done, beyond_rest))
+	_rest_dialog = receipt
 	await get_tree().create_timer(1.6).timeout
-	if _rest_dialog and is_instance_valid(_rest_dialog):
-		_rest_dialog.queue_free()
+	# The bell can open a new, payable offer while the morning receipt is still visible.
+	if is_instance_valid(receipt) and _rest_dialog == receipt:
+		receipt.queue_free()
 		_rest_dialog = null
 
 
