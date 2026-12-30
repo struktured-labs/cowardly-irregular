@@ -669,6 +669,8 @@ func _try_load_artist_backdrop() -> bool:
 		1.0
 	) * (1.0 + tint_data["brightness"])
 	_artist_backdrop_rect.modulate = tint
+	if current_terrain == TerrainType.BOSS and native == Vector2(320, 180):
+		_add_arena_haze()
 	if not _low_memory() and AMBIENT_DRIFT.has(current_terrain):
 		var motes := PaintedMotes.new()
 		motes.name = "PaintedMotes"
@@ -682,6 +684,41 @@ func _try_load_artist_backdrop() -> bool:
 	_sky_base_modulate = tint
 	_using_artist_backdrop = true
 	return true
+
+
+## The shared duel painting has two dark pillars against a red sky. Soften their
+## straight joins with low, dithered haze, stopping at the checkerboard floor.
+const HAZE_TOP := 44
+const ARENA_FLOOR := 130
+const HAZE_WIDTH := 64
+static var _arena_haze: ImageTexture
+
+
+static func arena_haze_image() -> Image:
+	var img := Image.create(HAZE_WIDTH, ARENA_FLOOR - HAZE_TOP, false, Image.FORMAT_RGBA8)
+	img.fill(Color.TRANSPARENT)
+	for y in img.get_height():
+		var height := float(y) / (img.get_height() - 1)
+		for x in HAZE_WIDTH:
+			var inward := 1.0 - smoothstep(28.0, 63.0, x)
+			var density := smoothstep(0.0, 22.0, x) * inward * smoothstep(0.0, 0.72, height)
+			## Four opacity steps, staggered on the painting's pixel grid.
+			var steps := floorf(density * 4.0 + BAYER_4X4[y % 4][x % 4])
+			img.set_pixel(x, y, Color(0.125 + 0.063 * height, 0.063, 0.063, steps * 0.1875))
+	return img
+
+
+func _add_arena_haze() -> void:
+	if _arena_haze == null:
+		_arena_haze = ImageTexture.create_from_image(arena_haze_image())
+	for right in [false, true]:
+		var mist := Sprite2D.new()
+		mist.centered = false
+		mist.texture = _arena_haze
+		mist.flip_h = right
+		mist.scale = Vector2.ONE * _artist_scale
+		mist.position = Vector2(320 - HAZE_WIDTH if right else 0, HAZE_TOP) * _artist_scale
+		_artist_backdrop_rect.add_child(mist)
 
 
 ## Pixels per second on the source painting. The other depth moves at half speed.

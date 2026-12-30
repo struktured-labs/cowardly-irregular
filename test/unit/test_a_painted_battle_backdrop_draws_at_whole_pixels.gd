@@ -95,3 +95,29 @@ func test_painted_motes_step_on_the_source_grid_and_leave_with_the_painting() ->
 	_bg.current_terrain = BB.TerrainType.PLAINS
 	_bg._draw_background_immediate()
 	assert_true(rect.is_queued_for_deletion())
+
+
+func test_arena_haze_softens_the_pillar_join_and_spares_the_floor() -> void:
+	var rect := _rect_for(BB.TerrainType.BOSS)
+	var strips := rect.get_children().filter(func(c): return c is Sprite2D)
+	assert_eq(strips.size(), 2)
+	if strips.size() != 2:
+		return
+	assert_false(strips[0].flip_h)
+	assert_true(strips[1].flip_h)
+	assert_eq(strips[0].texture, strips[1].texture)
+	assert_eq(strips[1].position.x + BB.HAZE_WIDTH * strips[1].scale.x, rect.size.x)
+	var haze := BB.arena_haze_image()
+	assert_eq(BB.HAZE_TOP + haze.get_height(), 130)
+	for y in haze.get_height():
+		assert_eq(haze.get_pixel(0, y).a, 0.0)
+		assert_eq(haze.get_pixel(haze.get_width() - 1, y).a, 0.0)
+	var art := Image.load_from_file(ProjectSettings.globalize_path(BB.BACKDROP_PATHS[BB.TerrainType.BOSS]))
+	for x in [26, 292]:
+		var left := art.get_pixel(x - 1, 125)
+		var right := art.get_pixel(x, 125)
+		var a := left.blend(haze.get_pixel(x - 1 if x == 26 else 320 - x, 125 - BB.HAZE_TOP))
+		var b := right.blend(haze.get_pixel(x if x == 26 else 319 - x, 125 - BB.HAZE_TOP))
+		var contrast := absf(left.r - right.r)
+		assert_gt(contrast, 0.15)
+		assert_lt(absf(a.r - b.r), contrast * 0.4)
