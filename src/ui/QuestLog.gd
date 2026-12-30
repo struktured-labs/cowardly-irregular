@@ -333,7 +333,7 @@ func _build_ui() -> void:
 	## which three families print as L/LB/L1 and R/RB/R1, so a literal would be right on one pad only.
 	footer.text = "↑↓/D-pad / Wheel: Scroll    %s    %s / RClick: Close" % [
 		page_hint(), InputProfileManager.hint_for_action("ui_cancel")]
-	footer.text = KeyLabel.on_tv(footer.text)
+	footer.text = KeyLabel.on_tv(footer.text, true)
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footer.position = Vector2(0, footer_y)
 	footer.size = Vector2(vp_size.x, footer_h)
@@ -612,7 +612,7 @@ func _input(event: InputEvent) -> void:
 	# cancel/up/down chain — page_delta matches none of them, and an elif must follow its if.
 	# This log scrolls by LINES, so a page is a screenful (_max_visible_lines), not
 	# MenuPaging.PAGE_ROWS, which counts rows in the menus that select one. Clamped, never wrapped.
-	var page := MenuPaging.page_delta(event)
+	var page := MenuPaging.page_delta(event) + MenuPaging.remote_page(event)
 	if page != 0:
 		var before: int = _scroll_offset
 		var limit: int = maxi(0, _total_lines - _max_visible_lines)
