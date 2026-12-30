@@ -76,13 +76,16 @@ func _load_after_fight(fight_floor: int, saved_floor: int) -> void:
 	loop._current_cave_floor = fight_floor
 	loop._player_position = Vector2(144, 208)
 	loop._position_floor = fight_floor
+	loop._position_layout = 2
 	loop._held_cave_duel = "world1_spotlight_rogue_ch3"
 	assert_false(saves.load_game(1), "a failed load leaves the return intact")
 	assert_eq(loop._current_cave_floor, fight_floor)
+	assert_eq(loop._position_layout, 2, "a failed load keeps the return layout")
 	assert_true(saves.load_game(0))
 	assert_eq(loop._held_cave_duel, "world1_spotlight_rogue_ch3", "Continue after losing a duel keeps the hold")
 	assert_eq(loop._player_position, Vector2.ZERO, "a file without a tile cannot inherit the defeat tile")
 	assert_eq(loop._position_floor, 0)
+	assert_eq(loop._position_layout, 0, "a slot without a tile has no layout tag")
 	var cave: Node = loop._create_dragon_cave_from_script(ShadowCave)
 	add_child_autofree(cave)
 	await get_tree().process_frame
