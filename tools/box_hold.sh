@@ -9,7 +9,10 @@
 # BETWEEN its steps there is no process to count. This writes the slot marker box_busy reads (--slot-marker names the
 # path): pid, lane, what, since. The channel CLAIM/RELEASE is still the protocol; this makes the claim visible to a script.
 #
-# It REFUSES to start (exit 3, nothing run) when box_busy reads BUSY: a gate, a publish, or another lane's live hold.
+# It REFUSES to start (exit 3, nothing run) when box_busy reads BUSY: a gate, a publish, or another lane's live hold;
+# and when the slot would be the THIRD godot on the box: struktured's box-wide limit is two (2026-12-28, after the 14:15
+# freeze), so with two engines up that hold no slot (a playtest, say) it waits. One playtest beside one slot stays allowed
+# (cowir-main 40390). box_busy only REPORTS such engines and exits 0, so a hold started beside them; box_busy is unchanged.
 # The marker is taken with noclobber, so two lanes starting in the same second cannot both get it. A marker whose pid is
 # dead is stale: it is replaced, and said. The marker is removed on exit by a trap, and ONLY if it is still this hold's
 # own (a later holder's marker is never deleted). The command's own steps may ask box_busy: a process inside its own hold
@@ -22,7 +25,7 @@ BB="${BOX_HOLD_BUSY:-$HERE/box_busy.sh}"
 if [ "${1:-}" = "--selftest" ]; then
   mkdir -p "$HERE/../tmp"; T="$(mktemp -d "$HERE/../tmp/box_hold_selftest.XXXXXX")"; T="$(cd "$T" && pwd)"; trap 'kill $(jobs -p) 2>/dev/null; rm -rf "$T"' EXIT
   STAY=900  # a stand-in is killed by its arm; its lifetime must never decide a verdict (box_busy arm 18a, .930 chain)
-  fails=0; arms=0; EXPECT_ARMS=10; A() { arms=$((arms + 1)); }
+  fails=0; arms=0; EXPECT_ARMS=11; A() { arms=$((arms + 1)); }
   export BOX_GUT_LOCK="$T/gut.lock"  # a SCRATCH GUT flock: never the real one a seat or a flock run holds
   ## every arm runs against SCRATCH markers and a fold tree that does not exist: nothing here can see or touch a real hold
   E=(BOX_SLOT_MARKER="$T/slot" BOX_MARKER="$T/none.m" DEPLOY_DIR="$T/d" DEPLOY_GLOB="$T/none" FOLD_TREE="$T/none" BOX_BUSY_ENGINE="$T/no-engine")
@@ -85,6 +88,27 @@ if [ "${1:-}" = "--selftest" ]; then
   { [ "$e" = 3 ] && [ ! -e "$T/gl.ran" ]; } || { echo "FAIL arm10c: with box_busy blind to it, a hold still ran beside the GUT flock (ec=$e): $out"; fails=1; }
   pkill -P "$fp" sleep 2>/dev/null; kill "$fp" 2>/dev/null; wait "$fp" 2>/dev/null
   [ ! -e "$T/slot" ] || { echo "FAIL arm10d: a refused hold left its marker"; fails=1; }
+  A  # arm 11  THE BOX-WIDE LIMIT: 0 and 1 unheld engines run, 2 refuse (naming them, running nothing, no marker left)
+  ## a stand-in engine keeps the NAME sleep (the box's coreutils dispatch on argv[0]), copied so it is no other process's exe
+  mkdir -p "$T/bin" "$T/lane"; cp "$(readlink -f "$(command -v sleep)")" "$T/bin/sleep"; SI="$T/bin/sleep"
+  _up() { local n=0; until [ "$(readlink "/proc/$1/exe" 2>/dev/null)" = "$SI" ]; do [ "$n" -lt 600 ] || return 1; sleep 0.1; n=$((n + 1)); done; }
+  pids=""
+  for k in 0 1 2; do
+    if [ "$k" -gt 0 ]; then ( cd "$T/lane" && exec "$SI" "$STAY" ) & p=$!; pids="$pids $p"; _up "$p"; fi
+    rm -f "$T/k$k.ran"
+    out="$(env "${E[@]}" BOX_BUSY_ENGINE="$SI" "$0" cowir-zz -- sh -c "touch \"$T/k$k.ran\"" 2>&1)"; e=$?
+    case "$k" in
+      0|1) { [ "$e" = 0 ] && [ -e "$T/k$k.ran" ]; } || { echo "FAIL arm11-$k: with $k unheld engine(s) the hold did not run (ec=$e): $out"; fails=1; } ;;
+      2) { [ "$e" = 3 ] && [ ! -e "$T/k$k.ran" ]; } || { echo "FAIL arm11-2: with 2 unheld engines up the slot ran as the third (ec=$e): $out"; fails=1; }
+         case "$out" in *"$T/lane"*) ;; *) echo "FAIL arm11-2b: the refusal did not name where the engines run: $out"; fails=1 ;; esac ;;
+    esac
+    [ ! -e "$T/slot" ] || { echo "FAIL arm11-$k: the marker outlived the hold"; fails=1; }
+  done
+  ## and the held-slot case is untouched: with 2 unheld engines up, a live hold still reads as that hold (arm 3's refusal)
+  sleep "$STAY" & hp2=$!; printf 'pid=%s\nlane=cowir-held\n' "$hp2" > "$T/slot"
+  out="$(env "${E[@]}" BOX_BUSY_ENGINE="$SI" "$0" cowir-zz -- true 2>&1)"; e=$?
+  { [ "$e" = 3 ] && case "$out" in *cowir-held*) true ;; *) false ;; esac; } || { echo "FAIL arm11-held: a live hold was not what refused (ec=$e): $out"; fails=1; }
+  kill "$hp2" $pids 2>/dev/null; wait "$hp2" $pids 2>/dev/null; rm -f "$T/slot"
   A  # arm 7  usage: no lane, no --, no command, a lane with a space
   for bad in "" "cowir-zz" "cowir-zz --" "cowir zz -- true"; do
     # shellcheck disable=SC2086
@@ -124,6 +148,16 @@ trap _release EXIT
 trap 'exit 130' INT; trap 'exit 143' TERM
 r="$("$BB" 2>/dev/null)"; bec=$?
 [ "$bec" = 0 ] || { echo "box_hold: REFUSED for $LANE, nothing run: ${r:-box_busy exit $bec with no reason}" >&2; exit 3; }
+## THE BOX-WIDE LIMIT. Engines that hold no slot (a playtest) are only reported by box_busy, which exits 0 beside them; so
+## this slot would start as the third godot. --others exits 0 and prints "other lanes' engines up: N (who)" when N > 0.
+MAX_ENGINES="${BOX_MAX_ENGINES:-2}"
+if o="$("$BB" --others 2>/dev/null)"; then
+  n="$(printf '%s' "$o" | sed -nE 's/^other lanes. engines up: ([0-9]+).*/\1/p')"
+  [ -n "$n" ] || { echo "box_hold: REFUSED for $LANE, nothing run: cannot read box_busy --others: $o" >&2; exit 3; }
+  if [ "$n" -ge "$MAX_ENGINES" ]; then
+    echo "box_hold: REFUSED for $LANE, nothing run: this would be godot number $((n + 1)) on the box, the limit is $MAX_ENGINES. Up, holding no slot: ${o#*: }" >&2; exit 3
+  fi
+fi
 ## THE GUT FLOCK (main 30304): the command runs under flock(1) on the lock the 12-01 auto-merge order gates GUT on, so a
 ## flock-gated run waits for this seat. flock stays up as the command's parent, so /proc/locks names an ANCESTOR of every
 ## step and the seat's own box_busy checks still read free. -n: an outside holder refuses the hold instead of queueing it

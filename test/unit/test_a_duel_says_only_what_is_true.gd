@@ -147,3 +147,58 @@ func test_a_boss_won_by_damage_still_counts_its_hp() -> void:
 func test_the_courtiers_false_threat_is_not_spoken() -> void:
 	for it in BossDialogue._data["bard_hostile_courtier"]["scripted_intents"]:
 		assert_false(it["taunt_lines"].any(func(l): return "we begin again" in l), "attacking him resets nothing")
+
+
+## Played duel (.944 slot): "Your blade glances off my composure" came before any blow, and again right after a Lullaby.
+func test_the_courtier_rebuffs_a_blade_only_when_one_lands() -> void:
+	var blade: Array = _pool("bard_hostile_courtier", "blade_struck")
+	for phase in [1, 2, 3]:
+		for i in 60:
+			assert_false(BossDialogue.pick_intent("bard_hostile_courtier", phase)["taunt_line"] in blade, "never by chance, phase %d" % phase)
+	_duel("bard_hostile_courtier")
+	BattleManager.current_round = 1
+	BattleManager._speak_to_the_blade(_hero, _foe, 0)
+	assert_eq(_said, [], "a blow that did nothing is no blade")
+	BattleManager._speak_to_the_blade(_foe, _hero, 30)
+	assert_eq(_said, [], "her own blow on the hero is not one")
+	BattleManager._speak_to_the_blade(_hero, _foe, 12)
+	assert_true(_last() in blade, "a hero's blow lands: %s" % _last())
+	BattleManager._speak_to_the_blade(_hero, _foe, 12)
+	assert_eq(_said.size(), 1, "once a round")
+	BattleManager.current_round = 2
+	BattleManager._speak_to_the_blade(_hero, _foe, 12)
+	assert_eq(_said.size(), 2, "and again the next round")
+	var src: String = FileAccess.get_file_as_string("res://src/battle/BattleManager.gd")
+	assert_eq(src.count("_speak_to_the_blade(attacker, actual_target, actual_damage)"), 1, "an Attack that lands asks")
+	assert_eq(src.count("_speak_to_the_blade(caster, target, hit_damage)"), 1, "a physical skill that lands asks")
+
+
+## Played duel (.944 slot): the Wound said "Your health dips" with the Cleric at nearly full health.
+func test_the_wound_says_health_dips_only_when_it_does() -> void:
+	var dip: Array = _pool("cleric_survive_target", "health_dips")
+	for phase in [1, 2, 3]:
+		for i in 60:
+			assert_false(BossDialogue.pick_intent("cleric_survive_target", phase)["taunt_line"] in dip, "never by chance, phase %d" % phase)
+	_duel("cleric_survive_target")
+	_hero.current_hp = 900
+	BattleManager._speak_to_the_dip(_hero, 100)
+	assert_eq(_said, [], "at 90% nothing has dipped")
+	_hero.current_hp = 500
+	BattleManager._speak_to_the_dip(_hero, 400)
+	assert_true(_last() in dip, "under 60%%: %s" % _last())
+	_hero.current_hp = 400
+	BattleManager._speak_to_the_dip(_hero, 100)
+	assert_eq(_said.size(), 1, "once, until healed")
+	_hero.current_hp = 700
+	BattleManager._rearm_the_dip(_hero, 300)
+	BattleManager._speak_to_the_dip(_foe, 100)
+	_hero.current_hp = 500
+	BattleManager._speak_to_the_dip(_hero, 200)
+	assert_eq(_said.size(), 1, "a heal to 70% does not re-arm it")
+	_hero.current_hp = 850
+	BattleManager._rearm_the_dip(_hero, 350)
+	_hero.current_hp = 450
+	BattleManager._speak_to_the_dip(_hero, 400)
+	assert_eq(_said.size(), 2, "healed past 80%, a new dip is news")
+	var src: String = FileAccess.get_file_as_string("res://src/battle/BattleManager.gd")
+	assert_true("healing_done.connect(_rearm_the_dip)" in src and "	_speak_to_the_dip(target, amount)" in src, "both hooks are live")
