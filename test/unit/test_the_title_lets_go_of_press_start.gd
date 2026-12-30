@@ -89,8 +89,14 @@ func test_a_tv_remote_is_told_to_press_ok_where_start_was_painted() -> void:
 	var spot: Rect2 = t.painted_press_start_on_screen()
 	assert_almost_eq(t._press_start.get_rect().get_center().x, spot.get_center().x, 1.0, "where the painted words stood")
 	assert_almost_eq(t._press_start.get_rect().get_center().y, spot.get_center().y, 1.0, "where the painted words stood")
-	## As big as the painted words, for a TV across a room: at the band's own height it drew a third of their size.
-	assert_gte(t._press_start.get_theme_font_size("font_size"), int(spot.size.y / 0.8), "PRESS OK is drawn about as tall as the painted words")
+	## As big as the painted words, for a TV across a room, judged on the DRAWN capitals (7 rows x the face's step), not the
+	## asked size: the face snaps, so a size can look right and draw a step too big (.946's first try: 35 px against 27).
+	var painted: float = t.PAINTED_LETTERS_H * spot.size.y / t.PAINTED_PRESS_START.size.y
+	var drawn: float = float(UiFont.ROWS * UiFont.scale_for(t._press_start.get_theme_font_size("font_size")))
+	assert_almost_eq(drawn / painted, 1.0, 0.15, "PRESS OK's capitals are %.0f px, the painted ones %.0f" % [drawn, painted])
+	## CONTROL: the old share-of-the-band size draws a step too big here, so this arm can tell the two apart.
+	var old_drawn: float = float(UiFont.ROWS * UiFont.scale_for(int(round(spot.size.y / 0.75))))
+	assert_gt(absf(old_drawn / painted - 1.0), 0.15, "CONTROL: the old size draws %.0f px against %.0f, off by more than 15%%" % [old_drawn, painted])
 
 
 func test_the_painted_words_are_found_on_any_screen_shape() -> void:
