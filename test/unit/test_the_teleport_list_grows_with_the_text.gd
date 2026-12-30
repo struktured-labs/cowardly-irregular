@@ -42,6 +42,27 @@ func _menu_at(scale: float) -> Control:
 	return m
 
 
+func test_teleport_names_the_five_dungeons_as_their_floor_signs_do() -> void:
+	var menu: Control = await _menu_at(1.0)
+	var names := {}
+	for script in [IceDragonCaveScene, FireDragonCaveScene, LightningDragonCaveScene, ShadowDragonCaveScene, SteampunkMechanismScene]:
+		var cave: DragonCave = autofree(script.new())
+		names[cave.cave_id] = cave.cave_name
+	assert_eq(names.size(), 5)
+	for i in menu.DESTINATIONS.size():
+		var id: String = menu.DESTINATIONS[i]["id"]
+		if not names.has(id):
+			continue
+		var labels: Array = []
+		for child in menu._row_refs[i].get_children():
+			if child is Label:
+				labels.append(child.text)
+		assert_has(labels, names[id], "the player can pick %s by its floor name" % id)
+		assert_has(labels, id, "the separate map ID remains visible")
+		names.erase(id)
+	assert_true(names.is_empty(), "all five destinations are offered")
+
+
 func _snapshot(m: Control) -> Dictionary:
 	return {
 		"row_h": int(m._row_h()),
