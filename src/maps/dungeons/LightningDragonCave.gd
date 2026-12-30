@@ -10,6 +10,7 @@ func _init() -> void:
 	cave_name = "Stormspire Cavern"
 	cave_id = "lightning_dragon_cave"
 	boss_id = "lightning_dragon"
+	boss_sign_name = "Voltharion"
 	boss_flag_key = "lightning_dragon_defeated"
 	boss_cutscene_id = "world1_voltharion_intro"
 	total_floors = 5
