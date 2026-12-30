@@ -164,7 +164,7 @@ func test_it_appears_on_open_and_leaves_on_close() -> void:
 
 ## The pixel face snaps to whole steps: 13 px and under draw at 1x (~7 px tall), so his name and line ask for the body step.
 func test_his_name_and_line_are_read_at_the_body_step_at_100_percent() -> void:
-	assert_eq(UiFont.scale_for(13), 1, "control: 13 px no longer draws at the small step, so this arm judges nothing")
+	assert_eq(UiFont.scale_for(UiFont.body_px() - 1), 1, "control: one under the body step no longer draws at 1x, so this arm judges nothing")
 	assert_eq(UiFont.scale_for(UiFont.body_px()), 2, "control: the body step no longer draws at 2x")
 	var gs = get_tree().root.get_node_or_null("GameState")
 	assert_true(gs != null and "text_size_scale" in gs, "PRECONDITION: GameState carries the Text Size")

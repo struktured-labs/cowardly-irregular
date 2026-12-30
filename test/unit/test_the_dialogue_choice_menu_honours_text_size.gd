@@ -246,7 +246,7 @@ func test_the_hint_is_drawn_at_the_text_size_at_every_preset() -> void:
 
 ## The pixel face snaps to whole steps: 13 px draws at 1x (~7 px tall) and 14 at 2x, so a hint read at 100% must ask for the body step.
 func test_the_hint_is_read_at_the_body_step_at_100_percent() -> void:
-	assert_eq(UiFont.scale_for(13), 1, "control: 13 px no longer draws at the small step, so this arm judges nothing")
+	assert_eq(UiFont.scale_for(UiFont.body_px() - 1), 1, "control: one under the body step no longer draws at 1x, so this arm judges nothing")
 	assert_eq(UiFont.scale_for(UiFont.body_px()), 2, "control: the body step no longer draws at 2x")
 	var m = await _menu(1.0)
 	var px: int = m._hint_label.get_theme_font_size("font_size")
