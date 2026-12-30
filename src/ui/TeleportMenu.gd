@@ -76,8 +76,6 @@ const DESTINATIONS: Array = [
 
 const ROW_HEIGHT: int = 26
 const SECTION_HEADER_HEIGHT: int = 24
-const ROW_FONT_SIZE: int = 14  ## 13 and under draw at the pixel face's small step (~7 px) at 100%
-const SECTION_FONT_SIZE: int = 14
 const ITEM_PADDING_X: int = 24
 
 const BG_COLOR = Color(0.05, 0.05, 0.10, 0.95)
@@ -196,7 +194,7 @@ func _build_ui() -> void:
 			header.position = Vector2(8, y)
 			if _menu_font():
 				header.add_theme_font_override("font", _menu_font())
-			header.add_theme_font_size_override("font_size", TextScale.scaled(SECTION_FONT_SIZE))
+			header.add_theme_font_size_override("font_size", TextScale.scaled(read_size()))
 			header.add_theme_color_override("font_color", SECTION_COLOR)
 			_content.add_child(header)
 			y += _section_h()
@@ -232,11 +230,11 @@ func _line_h(base: int) -> float:
 
 
 func _row_h() -> int:
-	return int(maxf(float(ROW_HEIGHT), _line_h(ROW_FONT_SIZE) + 6.0))
+	return int(maxf(float(ROW_HEIGHT), _line_h(read_size()) + 6.0))
 
 
 func _section_h() -> int:
-	return int(maxf(float(SECTION_HEADER_HEIGHT), _line_h(SECTION_FONT_SIZE) + 6.0))
+	return int(maxf(float(SECTION_HEADER_HEIGHT), _line_h(read_size()) + 6.0))
 
 
 ## ⛔ THE PANEL WIDENS SO BOTH COLUMNS KEEP ROOM. Measured at 2.0x without this: the longest
@@ -252,7 +250,7 @@ func _panel_w_frac() -> float:
 	if fnt:
 		for dest in DESTINATIONS:
 			name_w = maxf(name_w, fnt.get_string_size(str((dest as Dictionary).get("label", "")),
-				HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(ROW_FONT_SIZE)).x)
+				HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(read_size())).x)
 	var needed: float = float(ITEM_PADDING_X) * _tf() + name_w + NAME_ID_GAP * _tf() \
 		+ _id_col_w() + 28.0
 	return clampf(needed / size.x, 0.64, 0.96)
@@ -306,7 +304,7 @@ func _add_row(idx: int, y: float) -> void:
 	cursor.position = Vector2(4, 2)
 	if _menu_font():
 		cursor.add_theme_font_override("font", _menu_font())
-	cursor.add_theme_font_size_override("font_size", TextScale.scaled(ROW_FONT_SIZE))
+	cursor.add_theme_font_size_override("font_size", TextScale.scaled(read_size()))
 	cursor.add_theme_color_override("font_color", Color.YELLOW)
 	item.add_child(cursor)
 
@@ -315,7 +313,7 @@ func _add_row(idx: int, y: float) -> void:
 	label.position = Vector2(float(ITEM_PADDING_X) * _tf(), 2)
 	if _menu_font():
 		label.add_theme_font_override("font", _menu_font())
-	label.add_theme_font_size_override("font_size", TextScale.scaled(ROW_FONT_SIZE))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(read_size()))
 	label.add_theme_color_override("font_color", TEXT_COLOR)
 	item.add_child(label)
 
@@ -429,3 +427,8 @@ func _close() -> void:
 		SoundManager.play_ui("menu_cancel")
 	closed.emit()
 	queue_free()
+
+
+## 14, or the pixel face's smallest 2x size if larger, so a face change cannot leave this text at its small step.
+static func read_size() -> int:
+	return maxi(14, UiFont.body_px())

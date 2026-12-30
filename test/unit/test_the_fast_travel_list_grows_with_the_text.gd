@@ -94,7 +94,7 @@ func _menu_at(scale: float, row_count: int = 24) -> Control:
 func _snapshot(m: Control) -> Dictionary:
 	return {
 		"row_h": int(m._row_h()),
-		"row_font": TextScale.scaled(m.ROW_FONT_SIZE),
+		"row_font": TextScale.scaled(m.read_size()),
 		"cost_col": float(m._cost_col_w()),
 		"gold_col": float(m._gold_col_w()),
 		"name_x": float(m._name_x()),

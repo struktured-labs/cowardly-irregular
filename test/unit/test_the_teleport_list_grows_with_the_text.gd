@@ -49,7 +49,7 @@ func _snapshot(m: Control) -> Dictionary:
 		"id_col": float(m._id_col_w()),
 		"sub_y": float(m._sub_y()),
 		"list_top": float(m._list_top()),
-		"row_font": TextScale.scaled(m.ROW_FONT_SIZE),
+		"row_font": TextScale.scaled(m.read_size()),
 	}
 
 
