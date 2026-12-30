@@ -880,6 +880,11 @@ func _find_active_player() -> Node2D:
 	return null
 
 
+## Old files may store coordinates as numeric strings. Reject other shapes before converting them.
+static func _is_coordinate(value: Variant) -> bool:
+	return value is int or value is float or (value is String and value.is_valid_float())
+
+
 ## Save data application
 func _apply_save_data(data: Dictionary) -> void:
 	"""Apply loaded save data to game state.
@@ -927,18 +932,25 @@ func _apply_save_data(data: Dictionary) -> void:
 	## at pos["x"], leaving the player no recovery path. Now we
 	## push_warning and skip the position restore — the player keeps
 	## the scene's default spawn marker instead of crashing.
-	if data.has("player") and data["player"].has("position"):
-		var pos: Variant = data["player"]["position"]
-		if pos is Dictionary and pos.has("x") and pos.has("y"):
+	pending_player_position = Vector2.INF
+	var player_data: Variant = data.get("player", {})
+	if not (player_data is Dictionary):
+		push_warning("[SaveSystem] player block malformed — keeping default spawn")
+	elif player_data.has("position"):
+		var pos: Variant = player_data["position"]
+		if pos is Dictionary and pos.has("x") and pos.has("y") \
+				and _is_coordinate(pos["x"]) and _is_coordinate(pos["y"]):
 			pending_player_position = Vector2(float(pos["x"]), float(pos["y"]))
+		if not pending_player_position.is_finite():
+			pending_player_position = Vector2.INF
+			push_warning("[SaveSystem] _apply_save_data: player.position malformed (type=%s, value=%s) — keeping default spawn, no crash" % [typeof(pos), pos])
+		else:
 			var player = _find_active_player()
 			if player:
 				if player.has_method("teleport"):
 					player.teleport(pending_player_position)
 				else:
 					player.position = pending_player_position
-		else:
-			push_warning("[SaveSystem] _apply_save_data: player.position malformed (type=%s, value=%s) — keeping default spawn, no crash" % [typeof(pos), pos])
 
 	# Apply party data
 	if data.has("party"):
