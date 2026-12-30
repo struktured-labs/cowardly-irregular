@@ -31,6 +31,7 @@ NARROW = 0.5
 ON_PURPOSE = {
     "advance_rogue_1": "the Rogue's falling Advance ladder, which struktured likes as it is; mono loss 5.9 dB, his call",
     "advance_rogue_2": "the same ladder; mono loss 4.3 dB, his call",
+    "heal_v3": "in the heal family, whose level spread is an open decision with struktured (WIDE_PENDING in test_a_variant_varies_texture_not_level); made mono-safe alone it stood 5.4 LU over its siblings in mono; mono loss 6.3 dB, his call",
 }
 
 

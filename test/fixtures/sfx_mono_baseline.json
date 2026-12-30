@@ -481,8 +481,9 @@
     },
     "heal_v3": {
       "file": "assets/audio/sfx/heal_v3.ogg",
-      "mono_loss_db": 1.0,
-      "sha256": "ec9a4469e6f7175875681d30f71c438f72dbddc6a86d6c1cf971fd0a5050aaa5"
+      "mono_loss_db": 6.3,
+      "sha256": "9afcd3a472e13c5c267df5e4f18337b3e4b5db4a252f538acf1696e4b5f11193",
+      "on_purpose": "in the heal family, whose level spread is an open decision with struktured (WIDE_PENDING in test_a_variant_varies_texture_not_level); made mono-safe alone it stood 5.4 LU over its siblings in mono; mono loss 6.3 dB, his call"
     },
     "heartbeat": {
       "file": "assets/audio/sfx/heartbeat.ogg",

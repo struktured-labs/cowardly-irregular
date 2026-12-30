@@ -1351,8 +1351,7 @@
       "file": "assets/audio/sfx/heal_v3.ogg",
       "prompt": "Sustained soft choral pad blooming and fading, warm and enveloping, restorative, no bells, no chimes, no glissando, no birdsong, no chirping",
       "duration_seconds": 1.0,
-      "prompt_influence": 0.8,
-      "repair": "2026-12-29: made safe for a mono phone or TV speaker by tools/mono_safe_cue.py from the take before it: summed to mono it lost 6.3 dB, now 1.0; stereo loudness +0.0 dB. Not heard by struktured yet."
+      "prompt_influence": 0.8
     },
     "heartbeat": {
       "file": "assets/audio/sfx/heartbeat.ogg",
