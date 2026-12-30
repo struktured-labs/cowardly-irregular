@@ -143,9 +143,16 @@ func _read(path: String) -> String:
 const KEY_SPACE_DEFINERS: Array[String] = ["sfx_manifest.json", "music_manifest.json"]
 
 
+## One read per corpus per run: three arms each re-reading and re-stripping src/ cost ~85 s of a gate.
+static var _corpus_cache := {}
+
+
 func _slurp_dir(root: String, ext: String, skip_file: String = "") -> String:
 	## Concatenate every file under root with the given extension.
-	var out := ""
+	var cache_key := "%s|%s|%s" % [root, ext, skip_file]
+	if _corpus_cache.has(cache_key):
+		return _corpus_cache[cache_key]
+	var parts: PackedStringArray = []
 	var dirs: Array[String] = [root]
 	while not dirs.is_empty():
 		var cur: String = dirs.pop_back()
@@ -165,9 +172,11 @@ func _slurp_dir(root: String, ext: String, skip_file: String = "") -> String:
 				## src/ is 22.8% comment and 0 of 338 keys flip when stripped, so this is
 				## preventive today, exactly like KEY_SPACE_DEFINERS above. JSON has no comments,
 				## so only .gd is stripped.
-				out += _code_only(_read(full), "") if ext == ".gd" else _read(full)
+				parts.append(_code_only(_read(full), "") if ext == ".gd" else _read(full))
 			name = d.get_next()
 		d.list_dir_end()
+	var out := "".join(parts)
+	_corpus_cache[cache_key] = out
 	return out
 
 
@@ -513,6 +522,14 @@ func _code_only(text: String, must_survive: String) -> String:
 		elif fences == 1:
 			line = line.substr(0, line.find("\"\"\""))
 			in_doc = true
+		var hash_at := line.find("#")
+		if hash_at == -1:
+			out.append(line)
+			continue
+		var head := line.substr(0, hash_at)
+		if not head.contains("\"") and not head.contains("'"):
+			out.append(head)
+			continue
 		var quote := ""
 		var cut := -1
 		var i := 0
