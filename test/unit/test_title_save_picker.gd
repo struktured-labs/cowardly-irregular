@@ -73,3 +73,31 @@ func test_the_chosen_slot_rides_continues_load_path() -> void:
 		var fn_end: int = src.find("\nfunc ", fn_start + 1)
 		assert_true(src.substr(fn_start, fn_end - fn_start).contains("_title_load_slot"),
 			"both title entry points delegate to the ONE slot-loading core")
+
+
+## Reuse the real eligibility and preview code with no file access.
+class PickerSaves extends "res://src/save/SaveSystem.gd":
+	var files := {}
+
+	func save_exists(slot: int) -> bool:
+		return files.has(slot)
+
+	func _read_save_file(slot: int) -> Dictionary:
+		return files.get(slot, {})
+
+
+func test_picker_skips_unusable_files_and_keeps_manual_and_special_saves() -> void:
+	var t := _title()
+	var saves := PickerSaves.new()
+	autofree(saves)
+	saves.files[0] = {"metadata": {"save_time": 1}, "game_state": {"player_party": []}}
+	saves.files[1] = {}
+	for slot in [2, SaveSystem.AUTO_SAVE_SLOT, SaveSystem.QUICK_SAVE_SLOT]:
+		saves.files[slot] = {"metadata": {"save_time": 2}, "game_state": {"player_party": [{"name": "Mage"}]}}
+	t._build_load_menu(saves)
+	var shown: Array[int] = []
+	for item in t.menu_items:
+		if item.id == "load_slot":
+			shown.append(item.slot)
+	assert_eq(shown, [2, SaveSystem.AUTO_SAVE_SLOT, SaveSystem.QUICK_SAVE_SLOT] as Array[int])
+	assert_eq(t.menu_items.back().id, "load_back")
