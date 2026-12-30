@@ -157,6 +157,32 @@ func test_no_shortest_walk_to_a_crystal_steps_on_a_stair() -> void:
 	assert_eq(bad, [], "a shortest walk to a save crystal steps on a stair or exit that fires on touch: %s" % "; ".join(bad))
 
 
+## A crystal beside a chest makes two prompts fight for one press (five entry floors, measured offline).
+func test_no_crystal_stands_beside_a_chest() -> void:
+	var bad: Array = []
+	var pairs := 0
+	for path in _subjects():
+		var probe = await _build(path, 1)
+		var floors: int = int(probe.total_floors)
+		await _teardown(probe)
+		for fl in range(1, floors + 1):
+			var d = await _build(path, fl)
+			var chests: Array = []
+			for n in d.find_children("*", "", true, false):
+				if n is TreasureChest:
+					chests.append(n)
+			for sp in _crystals(d):
+				for c in chests:
+					pairs += 1
+					var gap: Vector2 = ((c as Node2D).global_position - (sp as Node2D).global_position).abs() / _step
+					if maxf(gap.x, gap.y) < 1.5:
+						bad.append("%s floor %d: crystal at %s, chest '%s' at %s" % [path.get_file().get_basename(), fl, Vector2i((sp as Node2D).position / _step), c.name, Vector2i((c as Node2D).position / _step)])
+			await _teardown(d)
+	assert_gt(pairs, 10, "CONTROL: only %d crystal/chest pairs measured" % pairs)
+	bad.sort()
+	assert_eq(bad, [], "a save crystal stands beside a chest: %s" % "; ".join(bad))
+
+
 ## POSITIVE CONTROL: the crystal where it stood before this fix, by the Grotto's far stair, must be reported.
 func test_the_grotto_crystal_by_the_far_stair_is_reported() -> void:
 	var d = await _build(DIR + "/FireDragonCave.gd", 1)
