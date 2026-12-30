@@ -1,6 +1,7 @@
 extends GutTest
 
 ## cowir-main 40822 / controller 40824: a list's description room was MEASURED at scaled(13) while the box DRAWS at scaled(14).
+## At the shipped nominal 9; at nominal 10 the body arms red honestly (14 draws 1x there).
 ## The pixel face snaps (round(size / 9)), so at 100% that measured the 1x step for 2x text and kept about half the height.
 ## Also the Party Status leader star, built at 10 (the 1x speck) where the overworld card's star is 14.
 
@@ -24,10 +25,12 @@ func _presets() -> Array:
 	return p
 
 
-func test_control_13_draws_a_step_under_14() -> void:
-	assert_eq(UiFont.scale_for(13), 1, "CONTROL: 13 draws the 1x step")
-	assert_eq(UiFont.scale_for(14), 2, "CONTROL: 14 draws the 2x step, so a 13/14 split is a real difference at 100%")
-	assert_gte(Win98Menu.DESCRIPTION_PX, UiFont.body_px(), "the description size is a body size")
+## Derived from the face (cowir-main 40950): body_px() is 12/14/15 at nominal 8/9/10, so no literal 13/14 pair holds at all three.
+func test_control_one_under_the_body_size_draws_a_step_smaller() -> void:
+	var body: int = UiFont.body_px()
+	assert_eq(UiFont.scale_for(body - 1), 1, "CONTROL: %d (one under the body size) draws the 1x step" % (body - 1))
+	assert_eq(UiFont.scale_for(body), 2, "CONTROL: %d (the body size) draws the 2x step, so a one-size split is a real difference at 100%%" % body)
+	assert_gte(Win98Menu.DESCRIPTION_PX, body, "the description size is a body size (%d vs %d at nominal %d)" % [Win98Menu.DESCRIPTION_PX, body, UiFont.nominal()])
 
 
 func _list(floor_y: float) -> Win98Menu:
@@ -93,7 +96,7 @@ func test_the_party_status_leader_star_draws_the_body_step_at_100() -> void:
 		if (l as Label).text == "★":
 			shown += 1
 			var px: int = (l as Label).get_theme_font_size("font_size")
-			assert_gte(UiFont.scale_for(px), 2, "the leader star draws the 2x step at 100%% (asks %d px)" % px)
+			assert_gte(UiFont.scale_for(px), UiFont.scale_for(UiFont.body_px()), "the leader star draws the body step at 100%% (asks %d px, body %d)" % [px, UiFont.body_px()])
 	assert_eq(shown, 1, "CONTROL: only the leader's card shows the star")
 	a.free()
 	b.free()
