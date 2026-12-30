@@ -94,13 +94,22 @@ static func fight_files(monster_ids: Array, terrain: String, source: String, wor
 	var bed := bed_file(monster_ids, world_suffix)
 	if bed != "":
 		out.append(bed)
+		## A song with a Muse plays beside its lifted copy, and the battle reads both.
+		var lifted := SoloLift.lifted_file(bed.get_file().get_basename())
+		if lifted != "":
+			out.append(lifted)
 	return out
 
 
-## The song BattleScene._on_battle_started will ask for: the commonest monster's own bed, else the world's.
+## The song BattleScene._on_battle_started will ask for: a boss's song, else the commonest monster's own bed, else the world's.
 static func bed_file(monster_ids: Array, world_suffix: String) -> String:
 	if monster_ids.is_empty() or SoundManager == null:
 		return ""
+	var boss := boss_track(monster_ids, world_suffix)
+	if boss != "":
+		SoundManager._load_music_manifest()
+		## play_music's own answer to a boss theme that does not exist: the world's boss bed.
+		return _music_path(boss if SoundManager._music_manifest.has(boss) else "boss_" + world_suffix)
 	var counts := {}
 	for id in monster_ids:
 		counts[id] = int(counts.get(id, 0)) + 1
@@ -115,6 +124,31 @@ static func bed_file(monster_ids: Array, world_suffix: String) -> String:
 	SoundManager._load_music_manifest()
 	if not SoundManager._music_manifest.has(track):
 		track = "battle_" + world_suffix
+	return _music_path(track)
+
+
+## BattleScene's boss order, for the first boss in the fight: its declared theme, a Masterite's, the Rat King's, Mordaine's, else the world's boss bed. "" for no boss.
+static func boss_track(monster_ids: Array, world_suffix: String) -> String:
+	for id in monster_ids:
+		var rec: Variant = EncounterSystem.monster_database.get(str(id), {}) if EncounterSystem else {}
+		if not (rec is Dictionary) or not (bool(rec.get("boss", false)) or bool(rec.get("miniboss", false))):
+			continue
+		var declared := str(rec.get("music_track", ""))
+		if declared != "":
+			return declared
+		if bool(rec.get("masterite", false)):
+			return "boss_%s_%s" % [str(rec.get("masterite_type", "")), world_suffix]
+		match str(id):
+			"cave_rat_king":
+				return "boss_rat_king"
+			"chancellor_mordaine":
+				return "boss_mordaine"
+		return "boss_" + world_suffix
+	return ""
+
+
+static func _music_path(track: String) -> String:
+	SoundManager._load_music_manifest()
 	var path := str((SoundManager._music_manifest.get(track, {}) as Dictionary).get("file", ""))
 	if path == "":
 		return ""

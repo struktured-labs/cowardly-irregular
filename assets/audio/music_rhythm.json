@@ -1,5 +1,5 @@
 {
-	"_comment": "Per-bed rhythm for music-driven combat intensity, keyed by audio file stem (same key as battle_moods.json). MEASURED from the oggs by tools/measure_battle_rhythm.py (per-20s-window beat-grid comb; method in its docstring). steady: bpm is exact and offset_ms is the downbeat phase from 0, so beat = (pos_ms - offset_ms) / (60000 / bpm). Not steady: bpm is the median, tempo_map lists [window_start_s, bpm], offset_ms is the first downbeat. The file loops to 0, so the clock jumps by loop_beats' fraction at the wrap. Danger raises music pitch_scale up to 1.15, so a real-time beat lasts beat_ms / pitch_scale. beats_per_bar is 3 only where the prompt says waltz/3-4/6-8. grid_strength, downbeat_confidence, tempo_spread_pct, prompt_bpm and check are diagnostics; a row with check wants a listen. PROVISIONAL. Kept out of data/ so its tracks block is not read as bed consumers. solos: passages where one voice carries the song, chosen by struktured by ear (2026-12-23), start and end in seconds of the file; start is on a beat, pickup is where the voice enters if that is earlier. Not measured, so the tool carries them over.",
+	"_comment": "Per-bed rhythm for music-driven combat intensity, keyed by audio file stem (same key as battle_moods.json). MEASURED from the oggs by tools/measure_battle_rhythm.py (per-20s-window beat-grid comb; method in its docstring). steady: bpm is exact and offset_ms is the downbeat phase from 0, so beat = (pos_ms - offset_ms) / (60000 / bpm). Not steady: bpm is the median, tempo_map lists [window_start_s, bpm], offset_ms is the first downbeat. The file loops to 0, so the clock jumps by loop_beats' fraction at the wrap. Danger raises music pitch_scale up to 1.15, so a real-time beat lasts beat_ms / pitch_scale. beats_per_bar is 3 only where the prompt says waltz/3-4/6-8. grid_strength, downbeat_confidence, tempo_spread_pct, prompt_bpm and check are diagnostics; a row with check wants a listen. PROVISIONAL. Kept out of data/ so its tracks block is not read as bed consumers. solos: passages where one voice carries the song, chosen by struktured by ear (2026-12-23), start and end in seconds of the file; start is on a beat, pickup is where the voice enters if that is earlier. Not measured, so the tool carries them over. bar_stretches (songs whose bar is not sure as a whole): [from_s, to_s, phase_beats] where the mix and the separated stems put the bar on the same beat for 3 or more 4-bar sections in a row; the downbeat pays there only.",
 	"tracks": {
 		"battle_absence": {
 			"bpm": 130.0,
@@ -13,7 +13,29 @@
 			"prompt_bpm": 130,
 			"length_s": 168.4,
 			"loop_beats": 364.87,
-			"downbeat_witnesses_agree": false
+			"downbeat_witnesses_agree": false,
+			"bar_stretches": [
+				[
+					7.847,
+					37.385,
+					0
+				],
+				[
+					52.154,
+					89.077,
+					0
+				],
+				[
+					96.462,
+					118.616,
+					0
+				],
+				[
+					126.0,
+					148.154,
+					0
+				]
+			]
 		},
 		"battle_abstract": {
 			"bpm": 99.99,
@@ -27,7 +49,19 @@
 			"prompt_bpm": null,
 			"length_s": 86.649,
 			"loop_beats": 144.4,
-			"downbeat_witnesses_agree": false
+			"downbeat_witnesses_agree": false,
+			"bar_stretches": [
+				[
+					9.609,
+					38.412,
+					0
+				],
+				[
+					48.013,
+					85.817,
+					0
+				]
+			]
 		},
 		"battle_automaton": {
 			"bpm": 156.0,
@@ -334,7 +368,24 @@
 					"instrument": "guitar"
 				}
 			],
-			"downbeat_witnesses_agree": false
+			"downbeat_witnesses_agree": false,
+			"bar_stretches": [
+				[
+					24.021,
+					42.021,
+					0
+				],
+				[
+					66.021,
+					90.021,
+					0
+				],
+				[
+					114.021,
+					137.271,
+					0
+				]
+			]
 		},
 		"battle_industrial": {
 			"bpm": 139.0,
@@ -397,7 +448,29 @@
 				]
 			],
 			"downbeat_witnesses_agree": true,
-			"check": "tempo drifts 11.7%"
+			"check": "tempo drifts 11.7%",
+			"bar_stretches": [
+				[
+					15.546,
+					45.136,
+					0
+				],
+				[
+					50.954,
+					80.045,
+					0
+				],
+				[
+					85.863,
+					103.731,
+					0
+				],
+				[
+					122.986,
+					162.459,
+					2
+				]
+			]
 		},
 		"battle_medieval": {
 			"bpm": 100.0,
@@ -548,7 +621,14 @@
 			"length_s": 74.6,
 			"loop_beats": 149.2,
 			"downbeat_witnesses_agree": false,
-			"check": "weak downbeat 0.38"
+			"check": "weak downbeat 0.38",
+			"bar_stretches": [
+				[
+					24.004,
+					73.504,
+					0
+				]
+			]
 		},
 		"battle_skate_punk": {
 			"bpm": 166.8,
@@ -562,7 +642,14 @@
 			"prompt_bpm": 158,
 			"length_s": 73.681,
 			"loop_beats": 204.83,
-			"downbeat_witnesses_agree": true
+			"downbeat_witnesses_agree": true,
+			"bar_stretches": [
+				[
+					0.933,
+					18.199,
+					3
+				]
+			]
 		},
 		"battle_skeleton": {
 			"bpm": 148.28,
@@ -621,7 +708,19 @@
 			"prompt_bpm": 120,
 			"length_s": 103.66,
 			"loop_beats": 207.32,
-			"downbeat_witnesses_agree": false
+			"downbeat_witnesses_agree": false,
+			"bar_stretches": [
+				[
+					24.164,
+					48.164,
+					0
+				],
+				[
+					64.164,
+					102.664,
+					0
+				]
+			]
 		},
 		"battle_slime": {
 			"bpm": 113.01,
@@ -777,7 +876,14 @@
 			"prompt_bpm": 120,
 			"length_s": 123.302,
 			"loop_beats": 246.6,
-			"downbeat_witnesses_agree": true
+			"downbeat_witnesses_agree": true,
+			"bar_stretches": [
+				[
+					96.018,
+					122.518,
+					0
+				]
+			]
 		},
 		"boss_arbiter_digital": {
 			"bpm": 160.0,
@@ -856,7 +962,19 @@
 			"prompt_bpm": 155,
 			"length_s": 123.995,
 			"loop_beats": 320.32,
-			"downbeat_witnesses_agree": true
+			"downbeat_witnesses_agree": true,
+			"bar_stretches": [
+				[
+					55.762,
+					74.343,
+					0
+				],
+				[
+					80.536,
+					99.117,
+					0
+				]
+			]
 		},
 		"boss_calibrant": {
 			"bpm": 150.0,
@@ -871,7 +989,19 @@
 			"length_s": 169.2,
 			"loop_beats": 423.0,
 			"downbeat_witnesses_agree": true,
-			"check": "weak grid 1.42"
+			"check": "weak grid 1.42",
+			"bar_stretches": [
+				[
+					6.4,
+					76.8,
+					0
+				],
+				[
+					89.6,
+					160.0,
+					3
+				]
+			]
 		},
 		"boss_cartographer_wraith": {
 			"bpm": 140.03,
@@ -885,7 +1015,14 @@
 			"prompt_bpm": 138,
 			"length_s": 157.6,
 			"loop_beats": 367.81,
-			"downbeat_witnesses_agree": true
+			"downbeat_witnesses_agree": true,
+			"bar_stretches": [
+				[
+					55.475,
+					96.609,
+					0
+				]
+			]
 		},
 		"boss_castle_warden": {
 			"bpm": 134.32,
@@ -942,7 +1079,29 @@
 				]
 			],
 			"downbeat_witnesses_agree": true,
-			"check": "tempo drifts 12.3%"
+			"check": "tempo drifts 12.3%",
+			"bar_stretches": [
+				[
+					21.876,
+					43.069,
+					1
+				],
+				[
+					81.647,
+					110.387,
+					0
+				],
+				[
+					117.565,
+					160.499,
+					0
+				],
+				[
+					167.623,
+					201.495,
+					0
+				]
+			]
 		},
 		"boss_corrupted_guardian": {
 			"bpm": 151.5,
@@ -1025,7 +1184,14 @@
 			"length_s": 125.42,
 			"loop_beats": 303.1,
 			"downbeat_witnesses_agree": false,
-			"check": "weak downbeat 0.26"
+			"check": "weak downbeat 0.26",
+			"bar_stretches": [
+				[
+					39.739,
+					72.843,
+					0
+				]
+			]
 		},
 		"boss_curator_industrial": {
 			"bpm": 129.99,
@@ -1108,7 +1274,14 @@
 			"prompt_bpm": 120,
 			"length_s": 70.42,
 			"loop_beats": 140.84,
-			"downbeat_witnesses_agree": false
+			"downbeat_witnesses_agree": false,
+			"bar_stretches": [
+				[
+					8.018,
+					48.018,
+					0
+				]
+			]
 		},
 		"boss_digital": {
 			"bpm": 91.91,
@@ -1153,7 +1326,14 @@
 				]
 			],
 			"downbeat_witnesses_agree": false,
-			"check": "tempo drifts 20.0%; weak downbeat 0.27"
+			"check": "tempo drifts 20.0%; weak downbeat 0.27",
+			"bar_stretches": [
+				[
+					93.953,
+					135.696,
+					0
+				]
+			]
 		},
 		"boss_dragon_fire": {
 			"bpm": 161.03,
@@ -1269,7 +1449,14 @@
 				]
 			],
 			"downbeat_witnesses_agree": false,
-			"check": "bpm 94.7 vs prompt 178; tempo drifts 2.2%; weak downbeat 0.35"
+			"check": "bpm 94.7 vs prompt 178; tempo drifts 2.2%; weak downbeat 0.35",
+			"bar_stretches": [
+				[
+					11.735,
+					62.1,
+					0
+				]
+			]
 		},
 		"boss_dragon_shadow": {
 			"bpm": 130.66,
@@ -1421,7 +1608,14 @@
 				]
 			],
 			"downbeat_witnesses_agree": false,
-			"check": "tempo drifts 32.5%; weak downbeat 0.29"
+			"check": "tempo drifts 32.5%; weak downbeat 0.29",
+			"bar_stretches": [
+				[
+					21.058,
+					67.241,
+					0
+				]
+			]
 		},
 		"boss_margin": {
 			"bpm": 150.0,
@@ -1449,7 +1643,24 @@
 			"prompt_bpm": null,
 			"length_s": 141.5,
 			"loop_beats": 283.0,
-			"downbeat_witnesses_agree": true
+			"downbeat_witnesses_agree": true,
+			"bar_stretches": [
+				[
+					0.026,
+					48.026,
+					0
+				],
+				[
+					48.026,
+					104.026,
+					2
+				],
+				[
+					104.026,
+					140.526,
+					0
+				]
+			]
 		},
 		"boss_meta_knight": {
 			"bpm": 84.57,
@@ -1494,7 +1705,22 @@
 				]
 			],
 			"downbeat_witnesses_agree": false,
-			"check": "octave: measured 84.6, prompt 160; tempo drifts 1.6%; weak downbeat 0.23"
+			"check": "octave: measured 84.6, prompt 160; tempo drifts 1.6%; weak downbeat 0.23",
+			"bar_stretches": [
+				[
+					60.791,
+					94.85,
+					0
+				]
+			],
+			"solos": [
+				{
+					"start": 20.836,
+					"end": 40.848,
+					"beats": 28,
+					"instrument": "guitar"
+				}
+			]
 		},
 		"boss_mordaine": {
 			"bpm": 137.01,
@@ -1516,7 +1742,14 @@
 					"instrument": "brass"
 				}
 			],
-			"downbeat_witnesses_agree": true
+			"downbeat_witnesses_agree": true,
+			"bar_stretches": [
+				[
+					77.5,
+					144.502,
+					0
+				]
+			]
 		},
 		"boss_mushroom": {
 			"bpm": 123.13,
@@ -1668,7 +1901,29 @@
 			"prompt_bpm": 170,
 			"length_s": 123.0,
 			"loop_beats": 350.54,
-			"downbeat_witnesses_agree": false
+			"downbeat_witnesses_agree": false,
+			"bar_stretches": [
+				[
+					12.612,
+					29.454,
+					0
+				],
+				[
+					35.068,
+					51.91,
+					0
+				],
+				[
+					63.138,
+					85.595,
+					0
+				],
+				[
+					91.209,
+					122.086,
+					0
+				]
+			]
 		},
 		"boss_phase2_curator": {
 			"bpm": 150.0,
@@ -1697,7 +1952,14 @@
 			"prompt_bpm": 180,
 			"length_s": 21.48,
 			"loop_beats": 65.95,
-			"downbeat_witnesses_agree": false
+			"downbeat_witnesses_agree": false,
+			"bar_stretches": [
+				[
+					0.132,
+					15.765,
+					0
+				]
+			]
 		},
 		"boss_phase2_warden": {
 			"bpm": 146.54,
@@ -1726,7 +1988,14 @@
 			"prompt_bpm": null,
 			"length_s": 119.72,
 			"loop_beats": 309.25,
-			"downbeat_witnesses_agree": true
+			"downbeat_witnesses_agree": true,
+			"bar_stretches": [
+				[
+					18.609,
+					43.385,
+					0
+				]
+			]
 		},
 		"boss_script_error": {
 			"bpm": 175.0,
@@ -1781,7 +2050,19 @@
 				]
 			],
 			"downbeat_witnesses_agree": false,
-			"check": "tempo drifts 2.3%; weak downbeat 0.35"
+			"check": "tempo drifts 2.3%; weak downbeat 0.35",
+			"bar_stretches": [
+				[
+					19.504,
+					66.033,
+					0
+				],
+				[
+					84.615,
+					122.313,
+					2
+				]
+			]
 		},
 		"boss_spotlight_cleric_survive_target": {
 			"bpm": 124.77,
@@ -1796,7 +2077,24 @@
 			"length_s": 166.15,
 			"loop_beats": 345.5,
 			"downbeat_witnesses_agree": false,
-			"check": "octave: measured 124.8, prompt 60"
+			"check": "octave: measured 124.8, prompt 60",
+			"bar_stretches": [
+				[
+					8.842,
+					31.925,
+					0
+				],
+				[
+					39.619,
+					70.395,
+					0
+				],
+				[
+					78.09,
+					116.56,
+					0
+				]
+			]
 		},
 		"boss_spotlight_fighter_skeleton_knight": {
 			"bpm": 77.98,
@@ -1810,7 +2108,14 @@
 			"prompt_bpm": 80,
 			"length_s": 104.74,
 			"loop_beats": 136.13,
-			"downbeat_witnesses_agree": false
+			"downbeat_witnesses_agree": false,
+			"bar_stretches": [
+				[
+					0.358,
+					49.601,
+					0
+				]
+			]
 		},
 		"boss_spotlight_mage_prismatic_construct": {
 			"bpm": 120.0,
@@ -1838,7 +2143,14 @@
 			"prompt_bpm": 110,
 			"length_s": 175.441,
 			"loop_beats": 319.05,
-			"downbeat_witnesses_agree": false
+			"downbeat_witnesses_agree": false,
+			"bar_stretches": [
+				[
+					140.934,
+					174.478,
+					0
+				]
+			]
 		},
 		"boss_steampunk": {
 			"bpm": 87.02,
@@ -2062,7 +2374,14 @@
 			"length_s": 117.58,
 			"loop_beats": 264.56,
 			"downbeat_witnesses_agree": false,
-			"check": "weak downbeat 0.27"
+			"check": "weak downbeat 0.27",
+			"bar_stretches": [
+				[
+					35.566,
+					56.899,
+					0
+				]
+			]
 		},
 		"boss_warden_medieval": {
 			"bpm": 146.0,
@@ -2115,7 +2434,14 @@
 			"length_s": 90.96,
 			"loop_beats": 212.24,
 			"downbeat_witnesses_agree": false,
-			"check": "weak downbeat 0.25"
+			"check": "weak downbeat 0.25",
+			"bar_stretches": [
+				[
+					68.573,
+					90.002,
+					0
+				]
+			]
 		},
 		"danger": {
 			"bpm": 122.66,
@@ -2144,7 +2470,14 @@
 			"prompt_bpm": null,
 			"length_s": 93.24,
 			"loop_beats": 135.86,
-			"downbeat_witnesses_agree": false
+			"downbeat_witnesses_agree": false,
+			"bar_stretches": [
+				[
+					57.599,
+					92.603,
+					0
+				]
+			]
 		},
 		"danger_digital": {
 			"bpm": 90.0,
@@ -2159,7 +2492,14 @@
 			"length_s": 122.831,
 			"loop_beats": 184.25,
 			"downbeat_witnesses_agree": false,
-			"check": "weak downbeat 0.25"
+			"check": "weak downbeat 0.25",
+			"bar_stretches": [
+				[
+					33.006,
+					65.006,
+					0
+				]
+			]
 		},
 		"danger_industrial": {
 			"bpm": 123.99,

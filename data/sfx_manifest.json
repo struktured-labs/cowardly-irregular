@@ -16875,7 +16875,7 @@
       "description": "Grinding Wound voiced line (boss_dialogue cleric_survive_target.taunt.grind)",
       "file": "assets/audio/sfx/boss_line_grinding_wound_06.ogg",
       "speaker": "Grinding Wound",
-      "line": "The Grinding Wound spreads filth across the party. 'Heal through it — do not swing at it.'",
+      "line": "The Grinding Wound presses in on the party. 'Heal through it — do not swing at it.'",
       "spoken": "Heal through it, do not swing at it.",
       "source_sha": "9a9113d91ebea36d",
       "voice": "Chatterbox clone of VCTK p237 (Fife), reference -5 st formants shifted, voice_refs/grinding_wound.wav (CC BY 4.0)",

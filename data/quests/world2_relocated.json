@@ -111,7 +111,7 @@
     },
     {
       "step": 4,
-      "description": "Tell the mail carrier they're coming home.",
+      "description": "Find the mail carrier in Maple Heights and tell them they're coming home.",
       "type": "talk",
       "target_npc": "mail_carrier_w2",
       "required_flag": "quest_world2_relocated_kids_freed"

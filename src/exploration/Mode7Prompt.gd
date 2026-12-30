@@ -79,6 +79,28 @@ static func place_over(label: Label, viewport: Vector2, top: Vector2) -> void:
 	label.set_meta(OVER_ITS_THING, true)
 
 
+## Where two pressable things' grown words meet on a flat map (door, chest, sword rack), the one nearer the player keeps them.
+## At 100% they never meet, so callers ask only when Text Size has grown the words.
+static func flat_words_yield(owner: Node2D, label: Control) -> bool:
+	if not owner.is_inside_tree() or label == null:
+		return false
+	var mine := label.get_global_rect()
+	var player := owner.get_tree().get_first_node_in_group("player") as Node2D
+	for other in owner.get_tree().get_nodes_in_group(ACTION_GROUP):
+		if other == owner or not (other is Node2D) or not other.has_method("_action_row_label"):
+			continue
+		var l = other.call("_action_row_label")
+		if not (l is Control) or not (l as Control).is_visible_in_tree():
+			continue
+		if not mine.intersects((l as Control).get_global_rect()):
+			continue
+		var d_me: float = owner.global_position.distance_to(player.global_position) if player else 0.0
+		var d_it: float = (other as Node2D).global_position.distance_to(player.global_position) if player else 0.0
+		if d_it < d_me - 0.5 or (absf(d_it - d_me) <= 0.5 and other.get_instance_id() < owner.get_instance_id()):
+			return true
+	return false
+
+
 static func _line_height(label: Label, px: int) -> float:
 	var font: Font = label.get_theme_font("font")
 	return font.get_height(px) if font != null else float(px)
