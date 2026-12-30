@@ -47,21 +47,19 @@ func _overlay_at_100() -> Control:
 	return o
 
 
-func test_the_face_really_snaps_below_the_read_size() -> void:
-	## CONTROL: without the snap a 13 would be a fine size and this guard would mean nothing.
-	if _drawn_h(OverlayScript.READ_SIZE - 1) >= _drawn_h(OverlayScript.READ_SIZE) * 0.75:
-		pending("this face (COWIR_UIFONT_NOMINAL=%d) draws 13 and 14 on one step; the shipped nominal 9 does not" % UiFont.nominal())
-		return
-	assert_lt(_drawn_h(OverlayScript.READ_SIZE - 1), _drawn_h(OverlayScript.READ_SIZE) * 0.75, "13 draws a step smaller than 14")
+func test_the_read_size_is_the_faces_first_2x_step() -> void:
+	## Derived from the face, so it holds at any COWIR_UIFONT_NOMINAL: the read size is 2x, one under it is 1x.
+	assert_eq(UiFont.scale_for(OverlayScript.read_px()), 2, "the read size draws the 2x step")
+	assert_eq(UiFont.scale_for(OverlayScript.read_px() - 1), 1, "CONTROL: one under it draws the ~7 px step")
 
 
 func test_every_card_line_draws_at_the_read_step_at_100() -> void:
 	var o: Control = await _overlay_at_100()
-	var want := _drawn_h(OverlayScript.READ_SIZE)
+	var want := _drawn_h(OverlayScript.read_px())
 	for line in READ_LINES:
 		var found: Array = o.find_children(line, "Label", true, false)
 		assert_gt(found.size(), 0, "CONTROL: the cards build a %s" % line)
 		for n in found:
 			var px := (n as Label).get_theme_font_size("font_size")
-			assert_gte(px, OverlayScript.READ_SIZE, "%s is built at %d" % [line, px])
+			assert_gte(UiFont.scale_for(px), 2, "%s is built at %d, the 1x step" % [line, px])
 			assert_almost_eq(_drawn_h(px), want, 0.5, "%s draws the read step at 100%%" % line)
