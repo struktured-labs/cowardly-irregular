@@ -33,8 +33,9 @@ var _cards: Array = []
 var _detail_panel: Control = null
 ## Index of the overworld leader, for the card star; -1 = unknown (standalone/tests).
 var leader_index: int = -1
-## The leader star at the overworld card's size: 10 drew the 1x step, a 7 px speck at 100%.
-const LEADER_STAR_PX := 14
+## The leader star at the body size (the overworld card's 14): 10 drew the 1x step, a 7 px speck at 100%.
+static func leader_star_px() -> int:
+	return maxi(14, UiFont.body_px())
 ## Release-edge gate for L/R, EquipmentMenu's shape: an L2/R2 ramp is a burst of pressed events.
 var _shoulder_held: bool = false
 
@@ -215,7 +216,7 @@ func _build_card(member, w: float, h: float, index: int) -> Control:
 	star.name = "LeaderStar"
 	star.text = "★" if index == leader_index else ""
 	star.position = Vector2(6, 4)
-	star.add_theme_font_size_override("font_size", TextScale.scaled(LEADER_STAR_PX))
+	star.add_theme_font_size_override("font_size", TextScale.scaled(leader_star_px()))
 	star.add_theme_color_override("font_color", Color.YELLOW)
 	card.add_child(star)
 

@@ -1,7 +1,7 @@
 extends GutTest
 
 ## cowir-main 40822 / controller 40824: a list's description room was MEASURED at scaled(13) while the box DRAWS at scaled(14).
-## At the shipped nominal 9; at nominal 10 the body arms red honestly (14 draws 1x there).
+## Both sizes are max(14, UiFont.body_px()), so they rise with the face (15 at nominal 10) instead of falling to 1x.
 ## The pixel face snaps (round(size / 9)), so at 100% that measured the 1x step for 2x text and kept about half the height.
 ## Also the Party Status leader star, built at 10 (the 1x speck) where the overworld card's star is 14.
 
@@ -30,7 +30,7 @@ func test_control_one_under_the_body_size_draws_a_step_smaller() -> void:
 	var body: int = UiFont.body_px()
 	assert_eq(UiFont.scale_for(body - 1), 1, "CONTROL: %d (one under the body size) draws the 1x step" % (body - 1))
 	assert_eq(UiFont.scale_for(body), 2, "CONTROL: %d (the body size) draws the 2x step, so a one-size split is a real difference at 100%%" % body)
-	assert_gte(Win98Menu.DESCRIPTION_PX, body, "the description size is a body size (%d vs %d at nominal %d)" % [Win98Menu.DESCRIPTION_PX, body, UiFont.nominal()])
+	assert_gte(Win98Menu.description_px(), body, "the description size is a body size (%d vs %d at nominal %d)" % [Win98Menu.description_px(), body, UiFont.nominal()])
 
 
 func _list(floor_y: float) -> Win98Menu:
@@ -60,7 +60,7 @@ func test_the_description_room_holds_the_drawn_box_at_every_size() -> void:
 		if tip == null:
 			continue
 		assert_true(tip.visible, "CONTROL at %s: and shows (rows did not take its room)" % [s])
-		assert_eq(tip.get_theme_font_size("font_size"), TextScale.scaled(Win98Menu.DESCRIPTION_PX), "at %s the box draws at the one description size" % [s])
+		assert_eq(tip.get_theme_font_size("font_size"), TextScale.scaled(Win98Menu.description_px()), "at %s the box draws at the one description size" % [s])
 		var need: float = 4.0 + tip.size.y
 		assert_gte(float(m._description_room), need - 0.5, "at %s the room kept (%d px) holds the drawn box (4 + %d px)" % [s, m._description_room, int(tip.size.y)])
 		judged += 1
