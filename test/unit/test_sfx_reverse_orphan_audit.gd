@@ -564,6 +564,11 @@ func _code_only(text: String, must_survive: String) -> String:
 		elif fences == 1:
 			line = line.substr(0, line.find("\"\"\""))
 			in_doc = true
+		# Quotes only matter when a hash could start a comment. Keep the fence
+		# handling above even on lines without a hash, since it spans lines.
+		if not line.contains("#"):
+			out.append(line)
+			continue
 		var quote := ""
 		var cut := -1
 		var i := 0
