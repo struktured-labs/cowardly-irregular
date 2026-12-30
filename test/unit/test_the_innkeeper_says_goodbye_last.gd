@@ -31,7 +31,10 @@ func _press(inn: Node, action: String) -> void:
 	var ev := InputEventAction.new()
 	ev.action = action
 	ev.pressed = true
-	inn._unhandled_input(ev)
+	## The offer reads Back in _unhandled_input until #1254's fix moves it to _input; a press reaches whichever is there.
+	inn._input(ev)
+	if inn._rest_pending and inn.has_method("_unhandled_input"):
+		inn._unhandled_input(ev)
 
 
 func test_her_goodbye_is_not_among_the_lines_before_the_offer() -> void:
