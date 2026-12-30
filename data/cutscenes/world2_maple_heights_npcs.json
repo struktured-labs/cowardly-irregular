@@ -25,8 +25,8 @@
         {
           "speaker": "Kid on Bicycle",
           "text": "Cool cosplay. What convention?",
-          "theme": "shopkeeper",
-          "portrait": "shopkeeper"
+          "theme": "child",
+          "portrait": "child"
         },
         {
           "speaker": "Fighter",
@@ -37,8 +37,8 @@
         {
           "speaker": "Kid on Bicycle",
           "text": "The mall has a Spirit Halloween now. Seasonal, obviously. You could probably get better armor there. No offense.",
-          "theme": "shopkeeper",
-          "portrait": "shopkeeper"
+          "theme": "child",
+          "portrait": "child"
         }
       ]
     },
