@@ -79,3 +79,18 @@ func test_leaving_the_inn_lets_go() -> void:
 	_inn._on_rest_request()
 	remove_child(_inn)
 	assert_false(InputLockManager.has_lock(_inn.REST_LOCK), "an inn left with the offer up kept the field locked")
+
+
+## The real field: GameLoop's _input takes Back as the menu toggle and swallows it while any lock is held, so the inn must read Back before it (children's _input runs first).
+func test_back_reaches_the_offer_past_a_parent_that_swallows_it_while_locked() -> void:
+	var gate := GDScript.new()
+	gate.source_code = "extends Node\nvar swallowed := 0\nfunc _input(e):\n\tif e.is_action_pressed('ui_cancel') and InputLockManager.is_locked():\n\t\tswallowed += 1\n\t\tget_viewport().set_input_as_handled()\n"
+	assert_eq(gate.reload(), OK, "CONTROL: the stand-in for GameLoop compiles")
+	var loop: Node = gate.new()
+	add_child_autofree(loop)
+	_inn.reparent(loop)
+	await get_tree().process_frame
+	_inn._on_rest_request()
+	await _press("ui_cancel")
+	assert_false(_inn._rest_pending, "Back never reached the offer: the field's menu toggle swallowed it first")
+	assert_eq(loop.swallowed, 0, "the inn must take Back before the field's toggle sees it")

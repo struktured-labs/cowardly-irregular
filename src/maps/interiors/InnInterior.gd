@@ -1606,13 +1606,8 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_accept"):
 		get_viewport().set_input_as_handled()
 		_do_rest()
-
-
-## A pending rest was cancellable ONLY by walking the character away — 44 files under src/ui honour ui_cancel and the inn honoured none, so the one screen that asks for money was the one you could not back out of.
-func _unhandled_input(event: InputEvent) -> void:
-	if not _rest_pending:
-		return
-	if event.is_action_pressed("ui_cancel"):
+	## Back is read here too: GameLoop's _input takes Back as the field-menu toggle and swallows it while the offer's lock is held (#1254).
+	elif event.is_action_pressed("ui_cancel"):
 		_cancel_pending_rest()
 		if SoundManager:
 			SoundManager.play_ui("menu_cancel")
