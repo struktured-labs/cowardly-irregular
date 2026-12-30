@@ -669,11 +669,71 @@ func _try_load_artist_backdrop() -> bool:
 		1.0
 	) * (1.0 + tint_data["brightness"])
 	_artist_backdrop_rect.modulate = tint
+	if not _low_memory() and AMBIENT_DRIFT.has(current_terrain):
+		var motes := PaintedMotes.new()
+		motes.name = "PaintedMotes"
+		motes.scale = Vector2.ONE * _artist_scale
+		motes.extent = native
+		motes.velocity = AMBIENT_DRIFT[current_terrain]
+		motes.palette = AMBIENT_PALETTES[current_terrain]
+		_artist_backdrop_rect.add_child(motes)
 
 	_sky_rect = _artist_backdrop_rect
 	_sky_base_modulate = tint
 	_using_artist_backdrop = true
 	return true
+
+
+## Pixels per second on the source painting. The other depth moves at half speed.
+const AMBIENT_DRIFT = {
+	TerrainType.ICE: Vector2(-3, 8),
+	TerrainType.VOLCANIC: Vector2(2, -9),
+	TerrainType.SWAMP: Vector2(1, -2),
+	TerrainType.FOREST: Vector2(-2, -2),
+	TerrainType.DESERT: Vector2(-12, 1),
+	TerrainType.DIGITAL: Vector2(0, 12),
+}
+const AMBIENT_PALETTES = {
+	TerrainType.ICE: [Color8(176, 208, 232), Color8(248, 248, 248)],
+	TerrainType.VOLCANIC: [Color8(200, 64, 32), Color8(248, 176, 64)],
+	TerrainType.SWAMP: [Color8(96, 144, 80), Color8(208, 240, 112)],
+	TerrainType.FOREST: [Color8(128, 168, 80), Color8(240, 232, 120)],
+	TerrainType.DESERT: [Color8(192, 136, 72), Color8(248, 216, 144)],
+	TerrainType.DIGITAL: [Color8(40, 120, 160), Color8(88, 232, 240)],
+}
+
+
+## One draw list, inheriting the painting's tint, crop and lifetime. No battle RNG.
+class PaintedMotes extends Node2D:
+	var extent: Vector2
+	var velocity: Vector2
+	var palette: Array
+	var elapsed := 0.0
+	var tick := 0
+
+	func _process(delta: float) -> void:
+		elapsed += delta
+		var next := floori(elapsed * 8.0)
+		if next != tick:
+			tick = next
+			queue_redraw()
+
+	func pixel_at(i: int) -> Vector2:
+		var t := tick / 8.0 * (0.5 if i % 2 == 0 else 1.0)
+		var pos := Vector2(i * 137, i * 71) + velocity * t
+		if velocity.x != 0:
+			pos.x += 3.0 * sin(t + i)
+		return pos.posmodv(extent).floor()
+
+	func _draw() -> void:
+		for i in 24:
+			var phase := (tick + i * 13) % 48
+			var bright := phase >= 20 and phase < 28
+			var pos := pixel_at(i)
+			draw_rect(Rect2(pos, Vector2.ONE), palette[1 if bright else 0])
+			if bright and i % 2 == 1:
+				var tail := Vector2.RIGHT if absf(velocity.x) > absf(velocity.y) else Vector2.DOWN
+				draw_rect(Rect2(pos - tail * velocity.sign(), Vector2.ONE), palette[0])
 
 
 ## The web build at ?lowmem=1 keeps the layered look but stops animating it.
