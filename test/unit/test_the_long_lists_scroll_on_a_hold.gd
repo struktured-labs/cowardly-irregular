@@ -154,8 +154,24 @@ func test_a_hidden_ability_list_does_not_walk() -> void:
 	assert_eq(_hold(m, "selected_index", "ui_down"), 0, "a hold must not navigate a closed menu")
 
 
+## The real log is short since #1256 (later goals stay unnamed), and every step rebuilds it, so these arms bring their own.
+class LongLog extends "res://src/ui/QuestLog.gd":
+	func _build_quest_lines() -> Array:
+		var out: Array = []
+		for i in 200:
+			out.append({"text": "line %d" % i, "indent": 40.0, "size": 13, "color": Color.WHITE})
+		return out
+
+
+func _long_log() -> Node:
+	var n: Node = LongLog.new()
+	add_child_autofree(n)
+	n.visible = true
+	return n
+
+
 func test_holding_down_scrolls_the_quest_log() -> void:
-	var m := _menu(QUESTLOG)
+	var m := _long_log()
 	m.set("_total_lines", 200)
 	m.set("_max_visible_lines", 20)
 	m.set("_scroll_offset", 0)
@@ -164,7 +180,7 @@ func test_holding_down_scrolls_the_quest_log() -> void:
 
 
 func test_a_hidden_quest_log_does_not_scroll() -> void:
-	var m := _menu(QUESTLOG)
+	var m := _long_log()
 	m.set("_total_lines", 200)
 	m.set("_max_visible_lines", 20)
 	m.set("_scroll_offset", 30)

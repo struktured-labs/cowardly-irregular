@@ -1,0 +1,140 @@
+{
+  "cases": [
+    {
+      "adapter": "save",
+      "gold": 5156,
+      "id": "save_514",
+      "party": [
+        {
+          "alive": true,
+          "hp": 1724,
+          "job": "fighter",
+          "level": 17,
+          "max_hp": 1730,
+          "mp": 49,
+          "name": "Fighter"
+        },
+        {"alive": true, "hp": 1049, "job": "cleric", "level": 17, "max_hp": 1049, "mp": 160, "name": "Cleric"},
+        {"alive": true, "hp": 991, "job": "rogue", "level": 18, "max_hp": 1112, "mp": 67, "name": "Rogue"},
+        {"alive": true, "hp": 832, "job": "mage", "level": 17, "max_hp": 942, "mp": 169, "name": "Mage"},
+        {"alive": false, "hp": 0, "job": "bard", "level": 17, "max_hp": 825, "mp": 137, "name": "Bard"}
+      ],
+      "source": {
+        "build": "7ed498b8f871b460e178e4d78666373c4a9e44bb",
+        "run": "20261226-1206-7ed498b-machine-ember-continue"
+      },
+      "start": {"floor": 6, "map": "fire_dragon_cave", "switches": {}, "tile": [9, 13]}
+    },
+    {
+      "adapter": "save",
+      "gold": 5556,
+      "id": "save_2",
+      "party": [
+        {
+          "alive": true,
+          "hp": 1411,
+          "job": "fighter",
+          "level": 18,
+          "max_hp": 1941,
+          "mp": 46,
+          "name": "Fighter"
+        },
+        {"alive": true, "hp": 1049, "job": "cleric", "level": 18, "max_hp": 1177, "mp": 116, "name": "Cleric"},
+        {"alive": true, "hp": 927, "job": "rogue", "level": 18, "max_hp": 1112, "mp": 67, "name": "Rogue"},
+        {"alive": true, "hp": 851, "job": "mage", "level": 18, "max_hp": 1057, "mp": 129, "name": "Mage"},
+        {"alive": true, "hp": 825, "job": "bard", "level": 18, "max_hp": 926, "mp": 119, "name": "Bard"}
+      ],
+      "source": {
+        "build": "7ed498b8f871b460e178e4d78666373c4a9e44bb",
+        "run": "20261226-1416-7ed498b-machine-ice-continue"
+      },
+      "start": {"floor": 1, "map": "fire_dragon_cave", "switches": {}, "tile": [10, 13]}
+    },
+    {
+      "adapter": "save",
+      "gold": 1289,
+      "id": "save_410",
+      "party": [
+        {
+          "alive": true,
+          "hp": 2017,
+          "job": "fighter",
+          "level": 19,
+          "max_hp": 2163,
+          "mp": 51,
+          "name": "Fighter"
+        },
+        {"alive": true, "hp": 1313, "job": "cleric", "level": 19, "max_hp": 1313, "mp": 176, "name": "Cleric"},
+        {"alive": true, "hp": 1240, "job": "rogue", "level": 19, "max_hp": 1240, "mp": 68, "name": "Rogue"},
+        {"alive": true, "hp": 1179, "job": "mage", "level": 19, "max_hp": 1179, "mp": 176, "name": "Mage"},
+        {"alive": true, "hp": 1033, "job": "bard", "level": 19, "max_hp": 1033, "mp": 154, "name": "Bard"}
+      ],
+      "source": {
+        "build": "7ed498b8f871b460e178e4d78666373c4a9e44bb",
+        "run": "20261226-1416-7ed498b-machine-ice-continue"
+      },
+      "start": {
+        "floor": 5,
+        "map": "ice_dragon_cave",
+        "switches": {"sw0": true, "sw1": true, "sw2": true},
+        "tile": [9, 13]
+      }
+    },
+    {
+      "adapter": "save",
+      "gold": 3252,
+      "id": "save_245",
+      "party": [
+        {
+          "alive": true,
+          "hp": 2646,
+          "job": "fighter",
+          "level": 21,
+          "max_hp": 2646,
+          "mp": 54,
+          "name": "Fighter"
+        },
+        {"alive": true, "hp": 1609, "job": "cleric", "level": 21, "max_hp": 1609, "mp": 183, "name": "Cleric"},
+        {"alive": true, "hp": 1519, "job": "rogue", "level": 21, "max_hp": 1519, "mp": 72, "name": "Rogue"},
+        {"alive": true, "hp": 1418, "job": "mage", "level": 21, "max_hp": 1445, "mp": 189, "name": "Mage"},
+        {"alive": true, "hp": 1266, "job": "bard", "level": 21, "max_hp": 1266, "mp": 162, "name": "Bard"}
+      ],
+      "source": {
+        "build": "7ed498b8f871b460e178e4d78666373c4a9e44bb",
+        "run": "20261226-1431-7ed498b-machine-lightning-continue"
+      },
+      "start": {
+        "floor": 5,
+        "map": "lightning_dragon_cave",
+        "switches": {"sw0": true, "sw1": true, "sw2": true},
+        "tile": [9, 13]
+      }
+    },
+    {
+      "adapter": "save",
+      "gold": 5599,
+      "id": "save_291",
+      "party": [
+        {
+          "alive": true,
+          "hp": 2846,
+          "job": "fighter",
+          "level": 23,
+          "max_hp": 3180,
+          "mp": 56,
+          "name": "Fighter"
+        },
+        {"alive": true, "hp": 1773, "job": "cleric", "level": 23, "max_hp": 1935, "mp": 190, "name": "Cleric"},
+        {"alive": true, "hp": 1587, "job": "rogue", "level": 23, "max_hp": 1828, "mp": 75, "name": "Rogue"},
+        {"alive": true, "hp": 1645, "job": "mage", "level": 23, "max_hp": 1738, "mp": 195, "name": "Mage"},
+        {"alive": true, "hp": 1284, "job": "bard", "level": 23, "max_hp": 1523, "mp": 168, "name": "Bard"}
+      ],
+      "source": {
+        "build": "7ed498b8f871b460e178e4d78666373c4a9e44bb",
+        "run": "20261226-1442-7ed498b-machine-shadow-continue"
+      },
+      "start": {"floor": 5, "map": "shadow_dragon_cave", "switches": {"sw0": true, "sw2": true}, "tile": [9, 13]}
+    }
+  ],
+  "schema": 1
+}

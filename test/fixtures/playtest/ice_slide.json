@@ -1,0 +1,23 @@
+{
+  "cases": [
+    {
+      "adapter": "dungeon",
+      "id": "dungeon_306",
+      "source": {
+        "build": "7ed498b8f871b460e178e4d78666373c4a9e44bb",
+        "run": "20261226-1416-7ed498b-machine-ice-continue"
+      },
+      "start": {
+        "floor": 3,
+        "map": "ice_dragon_cave",
+        "switches": {"sw0": true, "sw1": true, "sw2": true},
+        "tile": [13, 9]
+      },
+      "steps": [
+        {"action": "ui_right", "expect": {"can_move": true, "floor": 3, "tile": [17, 9]}},
+        {"action": "ui_down", "expect": {"can_move": true, "floor": 4, "tile": [1, 1]}}
+      ]
+    }
+  ],
+  "schema": 1
+}

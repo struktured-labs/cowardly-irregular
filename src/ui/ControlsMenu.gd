@@ -346,13 +346,21 @@ func _relayout_rows() -> void:
 				hdr.size.y = _header_band_h()
 
 
+## A TV remote has only the arrows, OK and Back; a TV has no mouse at all.
+const REMOTE_FOOTER := "↑↓: Select   ←→: Change   OK: Choose   Back: Close"
+const MOUSE_CLAUSE := "     Mouse: LMB Click · RMB Back"
+
+
 func _footer_text() -> String:
+	if KeyLabel.remote_only():
+		return REMOTE_FOOTER
 	## Keys derived from the live InputMap: this line said "Z Confirm · X Back" after .555 swapped them to X/Z.
-	return "%s     Keyboard: %s Confirm · %s Back · Enter Remap     Mouse: LMB Click · RMB Back" % [
+	var text := "%s     Keyboard: %s Confirm · %s Back · Enter Remap" % [
 		_gamepad_column(),
 		InputProfileManager.first_key_label("ui_accept", "X"),
 		InputProfileManager.first_key_label("ui_cancel", "Z"),
 	]
+	return text if KeyLabel.tv_remote else text + MOUSE_CLAUSE
 
 
 ## Brevity when the family is knowable, completeness when it is not — and NEVER a guess: with no

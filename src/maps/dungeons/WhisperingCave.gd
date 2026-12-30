@@ -438,6 +438,7 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 		sign.sign_text = str(entry["text"])
 		sign.position = Signpost.floor_spot(floor_layouts.get(floor_num, floor_layouts[1]), Vector2i(entry["pos"] as Vector2), TILE_SIZE, _sign_taken)
 		transitions.add_child(sign)
+	_place_stair_signs(floor_num)
 
 	# Place treasure chest per floor (progressively better loot)
 	_place_floor_treasure(floor_num)
@@ -523,6 +524,44 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 			_setup_transition_collision(way_out, InteractGeometry.STAIRS_BOX)
 			way_out.transition_triggered.connect(_on_transition_triggered)
 			transitions.add_child(way_out)
+
+
+## Every other dungeon names its floor and says where each stair leads; the first one, where people learn dungeons, said nothing.
+func stair_sign_texts(floor_num: int) -> Dictionary:
+	var out := {"default": "Whispering Cave · the annex" if floor_num == SIDE_FLOOR else "Whispering Cave · Floor %d / %d" % [floor_num, total_floors]}
+	if spawn_points.has("stairs_up"):
+		if floor_num == total_floors - 1:
+			out["stairs_up"] = "▲ Floor %d · way out" % total_floors if boss_defeated else "▲ The Rat King ⚠"
+		else:
+			out["stairs_up"] = "▲ Floor %d" % (floor_num + 1)
+	if spawn_points.has("stairs_down"):
+		out["stairs_down"] = "▼ Exit" if floor_num == 1 else "▼ Floor %d" % (floor_num - 1)
+	if spawn_points.has("stairs_side"):
+		out["stairs_side"] = "◀ Floor 3" if floor_num == SIDE_FLOOR else "▶ The annex"  # the annex's only way out, and floor 3's way in
+	return out
+
+
+## A stair sign stands this many cells clear of every stair, so a scene that starts on arrival has room to set the party down.
+const ARRIVAL_ROOM := 3
+
+
+func _place_stair_signs(floor_num: int) -> void:
+	var rows: Array = floor_layouts.get(floor_num, floor_layouts[1])
+	var said := stair_sign_texts(floor_num)
+	var clear := _sign_taken.duplicate()
+	for key in ["stairs_up", "stairs_down", "stairs_side"]:
+		if spawn_points.has(key):
+			var at := Vector2i(Vector2(spawn_points[key]) / TILE_SIZE)
+			for dy in range(-ARRIVAL_ROOM, ARRIVAL_ROOM + 1):
+				for dx in range(-ARRIVAL_ROOM, ARRIVAL_ROOM + 1):
+					clear[at + Vector2i(dx, dy)] = true
+	for key in said:
+		var sign := Signpost.new()
+		sign.sign_text = said[key]
+		var near := Vector2i(Vector2(spawn_points[key]) / TILE_SIZE) + (Vector2i(0, -1) if key == "default" else Vector2i(-2, 0))
+		sign.position = Signpost.floor_spot(rows, near, TILE_SIZE, clear)
+		_sign_taken[Vector2i(sign.position / TILE_SIZE)] = true
+		transitions.add_child(sign)
 
 
 func _add_stair_visuals() -> void:

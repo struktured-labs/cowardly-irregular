@@ -33,7 +33,7 @@ const STEP_SCHEMA := {
 	                  "optional": ["speaker", "speaker_fallback", "party", "fallback", "expand_sec", "collapse_sec", "step_out_px", "spacing_px"]},
 
 	# Camera
-	"camera_focus":  {"required": ["target"], "optional": ["duration", "ease", "trans"]},
+	"camera_focus":  {"required": ["target"], "optional": ["duration", "ease", "trans", "past_the_edge"]},
 	"camera_restore":{"required": [], "optional": ["duration", "ease", "trans"]},
 
 	# Dialogue / narration
