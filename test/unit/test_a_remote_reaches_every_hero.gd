@@ -119,3 +119,30 @@ func test_left_takes_gear_off() -> void:
 	assert_eq(hero.equipped_weapon, "iron_sword", "CONTROL: Right does nothing here")
 	_press(screen, KEY_LEFT)
 	assert_eq(hero.equipped_weapon, "")
+
+
+func test_job_choices_page_without_changing_the_hero() -> void:
+	var party := _party()
+	var screen = load("res://src/ui/JobMenu.gd").new()
+	screen.party = party
+	screen.character = party[0]
+	add_child_autofree(screen)
+	await wait_process_frames(2)
+	screen.mode = screen.Mode.JOB_SELECT
+	screen._build_ui()
+	await wait_process_frames(2)
+	var count: int = screen._get_available_jobs().size()
+	assert_gt(count, 1, "a page must have somewhere to go")
+	var hints: Array = []
+	for child in screen.get_children():
+		if child is Label:
+			hints.append(child.text)
+	assert_string_contains(" ".join(hints), "←→: Page")
+	_press(screen, KEY_RIGHT)
+	assert_eq(screen.selected_job_index, mini(MenuPaging.PAGE_ROWS, count - 1))
+	assert_eq(screen.character, party[0])
+	_press(screen, KEY_LEFT)
+	assert_eq(screen.selected_job_index, 0)
+	KeyLabel.tv_remote = false
+	_press(screen, KEY_RIGHT)
+	assert_eq(screen.selected_job_index, 0, "keyboard arrows still leave the job list alone")

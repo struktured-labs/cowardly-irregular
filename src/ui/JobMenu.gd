@@ -138,6 +138,8 @@ func _build_ui() -> void:
 	footer_text = KeyLabel.on_tv(footer_text)
 	if KeyLabel.remote_only() and mode == Mode.SLOT_SELECT and party.size() > 1:
 		footer_text += "  ←→: Member"
+	elif KeyLabel.remote_only() and mode == Mode.JOB_SELECT:
+		footer_text += "  ←→: Page"
 	var footer = Label.new()
 	footer.text = footer_text
 	## A literal 32 off the bottom drew 722 in a 720px viewport at 200%. Floored at 32 so a 100%
@@ -975,7 +977,7 @@ func _handle_job_input(event: InputEvent) -> void:
 
 	var nav := MenuNav.step(event, true)
 	# page_delta CONSUMES the trigger axis, so it is read ONCE here beside nav, never in a branch.
-	var page := MenuPaging.page_delta(event)
+	var page := MenuPaging.page_delta(event) + MenuPaging.remote_page(event)
 	if nav == "ui_up" or nav == "ui_down":
 		_nav_step_job(-1 if nav == "ui_up" else 1, jobs)
 		get_viewport().set_input_as_handled()
