@@ -8,7 +8,7 @@ class_name VirtualGamepadClass
 
 ## Advance is dim while a press on it would take no further action.
 var _can_advance: bool = true
-const TONES := {"go": Color(0.18, 0.59, 0.29), "stop": Color(0.74, 0.26, 0.26), "turn": Color(0.24, 0.34, 0.63), "calm": Color(0.29, 0.31, 0.41)}
+const TONES := {"go": Color(0.09, 0.44, 0.32), "stop": Color(0.65, 0.20, 0.27), "turn": Color(0.24, 0.34, 0.63), "calm": Color(0.29, 0.31, 0.41)}
 const COVER := Color(0.055, 0.055, 0.09)
 const EMULATED_MOUSE := -1  # the device id the engine gives a mouse made from a finger
 const CONTEXT_POLL := 0.12
@@ -387,20 +387,22 @@ func _draw_face() -> void:
 		var at: Vector2 = b["pos"]
 		var r: float = b["radius"]
 		var tone: Color = TONES[b["tone"]]
-		var idle: bool = key == "advance" and not _can_advance
+		var idle: bool = b["name"] == "advance" and not _can_advance
 		if idle:
 			tone = tone.darkened(0.55)
 		if b["pressed"]:
-			tone = tone.lightened(0.35)
+			tone = tone.darkened(0.22)
 		var over: bool = Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size).grow(-r * 0.4).has_point(at)
-		_face.draw_circle(at, r, Color(tone, 0.72 if over else solid))
-		_face.draw_arc(at, r, 0.0, TAU, 40, Color(1, 1, 1, 0.55), maxf(1.5, r * 0.05), true)
+		var rim := Color.WHITE if b["pressed"] else tone.lightened(0.46)
+		var stroke := r * (0.11 if b["pressed"] else 0.055)
+		_face.draw_circle(at, r, Color(tone, 0.86 if over else solid))
+		_face.draw_arc(at, r - stroke * 0.5, 0.0, TAU, 40, rim, stroke, true)
 		var letter: String = InputProfileManager.button_name_for_index(b["button"], RealPads.TOUCH_NAME) if InputProfileManager else ""
 		var word: String = b["word"]
 		if word == "":  # a menu asks for this button by its letter
 			_word(font, letter, at, r * 0.6, r * 1.7, 0.95)
 		else:
-			_word(font, word, at, r * 0.5, r * 1.5, 0.5 if idle else 1.0)
+			_word(font, word, at, r * 0.60, r * 1.72, 0.65 if idle else 1.0)
 	if _stick_home != null:
 		var base: Vector2 = _stick_from if _stick_finger != -1 else _stick_home
 		var reach := TouchLayout.STICK_RADIUS * _scale
@@ -415,12 +417,15 @@ func _draw_face() -> void:
 func _word(font: Font, text: String, at: Vector2, height: float, width: float, alpha: float) -> void:
 	if text == "":
 		return
-	var px := maxi(6, int(height))
+	# The bitmap face snaps to whole steps. Fit its actual ink with a draw
+	# transform so a seven-letter word cannot snap back out over the rim.
+	var px := maxi(UiFont.NOMINAL_SIZE * 2, roundi(height))
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	if w > width:
-		px = maxi(6, int(px * width / w))
-		w = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	_face.draw_string(font, at + Vector2(-w * 0.5, (font.get_ascent(px) - font.get_descent(px)) * 0.5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(1, 1, 1, alpha))
+	var fit := minf(height / px, width / maxf(w, 1.0))
+	_face.draw_set_transform(at, 0.0, Vector2.ONE * fit)
+	var baseline := Vector2(-w * 0.5, (font.get_ascent(px) - font.get_descent(px)) * 0.5)
+	_face.draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(1, 1, 1, alpha))
+	_face.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## Only where no window feeds it (a test's SubViewport).

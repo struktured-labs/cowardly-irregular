@@ -4,7 +4,8 @@ extends GutTest
 ## They stand in the bars now, or below the picture, 52 px and more, and only those that do something are there.
 
 const VG := preload("res://src/ui/VirtualGamepad.gd")
-const PHONES := {"sideways": Vector2(844, 390), "long, sideways": Vector2(915, 412), "upright": Vector2(390, 844), "tablet": Vector2(1024, 768),
+const PHONES := {"compact landscape": Vector2(568, 320), "compact portrait": Vector2(320, 568),
+	"minimum portrait room": Vector2(320, 527), "sideways": Vector2(844, 390), "long, sideways": Vector2(915, 412), "upright": Vector2(390, 844), "tablet": Vector2(1024, 768),
 	"tablet upright": Vector2(768, 1024), "old 16:9 phone": Vector2(667, 375)}
 
 
@@ -25,10 +26,16 @@ func test_no_button_leaves_the_screen_or_touches_another() -> void:
 	for name in PHONES:
 		for thumb in [1.0, 3.0]:
 			var window: Vector2 = PHONES[name] * thumb
+			var picture := _picture(window)
+			picture.position += TouchLayout.picture_shift(window, picture, thumb)
 			for context in TouchLayout.CONTEXTS:
-				var plan := TouchLayout.plan(window, _picture(window), context, thumb)
+				var plan := TouchLayout.plan(window, picture, context, thumb)
 				var buttons: Array = plan["buttons"]
 				assert_gt(buttons.size(), 1, "CONTROL: %s, %s has buttons" % [name, context])
+				if context == "menu":
+					var names := buttons.map(func(b): return b["name"])
+					names.sort()
+					assert_eq(names, ["back", "l", "ok", "r", "select", "start", "x", "y"])
 				var bad: Array = []
 				for i in buttons.size():
 					var a: Dictionary = buttons[i]

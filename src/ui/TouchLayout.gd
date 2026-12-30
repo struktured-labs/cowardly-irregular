@@ -41,7 +41,9 @@ const CONTEXTS := {
 	"grind": {"left_top": ["pause"], "left_bottom": ["stop"], "right_top": ["rules"], "right_bottom": ["turbo"], "stick": "never"},
 	"scene": {"left_top": [], "left_bottom": [], "right_top": [], "right_bottom": ["ok", "back"], "stick": "always"},
 	"title": {"left_top": [], "left_bottom": [], "right_top": [], "right_bottom": ["ok", "back"], "stick": "always"},
-	"menu": {"left_top": ["l", "select"], "left_bottom": [], "right_top": ["r", "start"], "right_bottom": ["ok", "back", "y", "x"], "stick": "always"},
+	# Six buttons in one column leave only 42 dp each on a 320 dp screen.
+	"menu": {"left_top": ["l", "select"], "left_bottom": [], "right_top": ["r", "start"], "right_bottom": ["ok", "back", "y", "x"], "stick": "always",
+		"sideways_left_top": ["l", "select", "x"], "sideways_right_bottom": ["ok", "back", "y"]},
 }
 
 const RADIUS := 32.0
@@ -49,6 +51,7 @@ const BIG_RADIUS := 40.0
 const GAP := 9.0
 const EDGE := 7.0
 const STICK_RADIUS := 60.0
+const SIDE_STICK_BOTTOM := 76.0
 ## Below the picture, this much is room enough for the handheld layout.
 const UPRIGHT_ROOM := 295.0
 ## Upright the picture hangs at the top, below the clock and the camera hole, and leaves the rest to the thumbs.
@@ -79,7 +82,11 @@ static func plan(window: Vector2, picture: Rect2, context: String, thumb: float)
 		entry["radius"] = spots[name][1]
 		buttons.append(entry)
 	var steers: bool = ctx["stick"] == "always" or (ctx["stick"] == "upright" and upright)
-	var home := Vector2(100.0, 0.0) * thumb + Vector2(0, window.y - 112.0 * thumb) if upright else Vector2((STICK_RADIUS + EDGE) * thumb, window.y - 76.0 * thumb)
+	var home := Vector2((STICK_RADIUS + EDGE) * thumb, window.y - SIDE_STICK_BOTTOM * thumb)
+	if upright:
+		# Leave the lower right for Back and the second shortcut row above the stick.
+		home.x = clampf(window.x * 0.23, (STICK_RADIUS + EDGE) * thumb, 100.0 * thumb)
+		home.y = window.y - 84.0 * thumb
 	var zone := Rect2()
 	if steers:
 		zone = Rect2(0, picture.end.y, window.x * 0.5, window.y - picture.end.y) if upright else Rect2(0, window.y * 0.3, window.x * 0.45, window.y * 0.7)
@@ -89,10 +96,13 @@ static func plan(window: Vector2, picture: Rect2, context: String, thumb: float)
 static func _sideways(window: Vector2, picture: Rect2, ctx: Dictionary, thumb: float) -> Dictionary:
 	var out := {}
 	for side in ["left", "right"]:
-		var top: Array = ctx[side + "_top"]
-		var bottom: Array = ctx[side + "_bottom"]
+		var top: Array = ctx.get("sideways_" + side + "_top", ctx[side + "_top"])
+		var bottom: Array = ctx.get("sideways_" + side + "_bottom", ctx[side + "_bottom"])
 		var count := maxi(1, top.size() + bottom.size())
-		var radius := minf(RADIUS * thumb, (window.y - 2.0 * EDGE * thumb) / count * 0.5 - GAP * thumb * 0.5)
+		var available := window.y - 2.0 * EDGE * thumb
+		if side == "left" and ctx["stick"] == "always":
+			available -= (SIDE_STICK_BOTTOM + STICK_RADIUS) * thumb
+		var radius := minf(RADIUS * thumb, (available - (count - 1) * GAP * thumb) / (2.0 * count))
 		var x := maxf(picture.position.x * 0.5, radius + EDGE * thumb)
 		if side == "right":
 			x = window.x - x
@@ -112,7 +122,7 @@ static func _upright(window: Vector2, picture: Rect2, ctx: Dictionary, thumb: fl
 	for i in top.size():
 		var x: float = window.x * (i + 0.5) / top.size() if top.size() > 2 else (46.0 * thumb if top[i] in ctx["left_top"] else window.x - (46.0 + 70.0 * ctx["right_top"].find(top[i])) * thumb)
 		out[top[i]] = [Vector2(x, y), radius]
-	var corner := window - Vector2(56.0, 118.0) * thumb
+	var corner := window - Vector2(56.0, 98.0) * thumb
 	var second := y + 28.0 * thumb + GAP * thumb + 30.0 * thumb
 	var left_x := 46.0 * thumb
 	var right_x := window.x - 46.0 * thumb
@@ -121,7 +131,7 @@ static func _upright(window: Vector2, picture: Rect2, ctx: Dictionary, thumb: fl
 		if tone == "go":
 			out[name] = [corner, BIG_RADIUS * thumb]
 		elif tone == "stop":
-			out[name] = [window - Vector2(134.0, 58.0) * thumb, RADIUS * thumb]
+			out[name] = [window - Vector2(128.0, 48.0) * thumb, RADIUS * thumb]
 		elif name in ctx["left_bottom"]:
 			out[name] = [Vector2(left_x, second), 30.0 * thumb]
 			left_x += (60.0 + GAP) * thumb
