@@ -19,6 +19,15 @@ func _sandboxed() -> bool:
 	return ProjectSettings.globalize_path("user://").begins_with(ProjectSettings.globalize_path("res://tmp/"))
 
 
+## True when none of `paths` exists; a save already there is someone else's, so the test writes nothing and deletes nothing.
+func _all_free(paths: Array) -> bool:
+	for p in paths:
+		if FileAccess.file_exists(p):
+			fail_test("%s already exists; this test will not overwrite or delete it" % p)
+			return false
+	return true
+
+
 func _write(path: String) -> void:
 	DirAccess.make_dir_recursive_absolute(SaveSystem.SAVE_DIR)
 	var f := FileAccess.open(path, FileAccess.WRITE)
@@ -40,7 +49,8 @@ func test_a_save_the_replay_did_not_write_survives_its_cleanup() -> void:
 		return
 	var own: String = SaveSystem._get_save_path(Trace.SAVE_SLOT)
 	var foreign: String = SaveSystem._get_save_path(FOREIGN_SLOT)
-	assert_false(FileAccess.file_exists(own) or FileAccess.file_exists(foreign), "CONTROL: both slots start empty")
+	if not _all_free([own, foreign]):
+		return
 	var trace = Trace.new(self)
 	trace.begin()
 	trace._snapshot_files()
@@ -55,7 +65,10 @@ func test_an_occupied_slot_stops_the_replay_before_it_builds_a_cave() -> void:
 	if not _sandboxed():
 		pending("needs a sandboxed user:// (run through tools/run_tests.sh)")
 		return
-	_write(SaveSystem._get_save_path(Trace.SAVE_SLOT))
+	var own: String = SaveSystem._get_save_path(Trace.SAVE_SLOT)
+	if not _all_free([own]):
+		return
+	_write(own)
 	var rec := Recorder.new()
 	add_child_autofree(rec)
 	var trace = Trace.new(rec)
