@@ -6,6 +6,11 @@ extends GutTest
 const Preloader := preload("res://src/battle/BattlePreloader.gd")
 
 
+func after_each() -> void:
+	EncounterSystem.monster_database.erase("__probe_masterite")
+	EncounterSystem.monster_database.erase("__probe_boss")
+
+
 func _bed(ids: Array) -> String:
 	return Preloader.bed_file(ids, "medieval").get_file()
 
@@ -25,6 +30,19 @@ func test_a_boss_named_by_the_battle_scene_reads_its_own_song() -> void:
 func test_a_masterite_reads_its_role_in_its_world() -> void:
 	assert_eq(_bed(["masterite_warden_medieval"]), "boss_warden_medieval.ogg")
 	assert_eq(_bed(["masterite_arbiter_medieval"]), "boss_arbiter_medieval.ogg")
+
+
+## BattleScene asks for "boss" or a Masterite key with no bed; play_music answers both with the world's boss bed.
+func test_a_boss_without_a_song_reads_the_worlds_boss_bed() -> void:
+	var db: Dictionary = EncounterSystem.monster_database
+	db["__probe_masterite"] = {"boss": true, "masterite": true, "masterite_type": "unthemed"}
+	db["__probe_boss"] = {"boss": true}
+	assert_eq(Preloader.bed_file(["__probe_masterite"], "steampunk").get_file(), "boss_steampunk.ogg")
+	assert_eq(Preloader.bed_file(["__probe_boss"], "steampunk").get_file(), "boss_steampunk.ogg")
+	db.erase("__probe_masterite")
+	db.erase("__probe_boss")
+	assert_eq(Preloader.bed_file(["masterite_warden_medieval"], "steampunk").get_file(), "boss_warden_steampunk.ogg",
+		"CONTROL: a Masterite with its own song in that world reads it")
 
 
 func test_a_boss_outnumbered_by_its_guards_still_brings_its_song() -> void:

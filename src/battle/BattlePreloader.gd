@@ -107,7 +107,9 @@ static func bed_file(monster_ids: Array, world_suffix: String) -> String:
 		return ""
 	var boss := boss_track(monster_ids, world_suffix)
 	if boss != "":
-		return _music_path(boss)
+		SoundManager._load_music_manifest()
+		## play_music's own answer to a boss theme that does not exist: the world's boss bed.
+		return _music_path(boss if SoundManager._music_manifest.has(boss) else "boss_" + world_suffix)
 	var counts := {}
 	for id in monster_ids:
 		counts[id] = int(counts.get(id, 0)) + 1
@@ -125,7 +127,7 @@ static func bed_file(monster_ids: Array, world_suffix: String) -> String:
 	return _music_path(track)
 
 
-## BattleScene's boss order, for the first boss in the fight: its declared theme, a Masterite's, the Rat King's, Mordaine's. "" for no boss, or one with no song of its own.
+## BattleScene's boss order, for the first boss in the fight: its declared theme, a Masterite's, the Rat King's, Mordaine's, else the world's boss bed. "" for no boss.
 static func boss_track(monster_ids: Array, world_suffix: String) -> String:
 	for id in monster_ids:
 		var rec: Variant = EncounterSystem.monster_database.get(str(id), {}) if EncounterSystem else {}
@@ -141,7 +143,7 @@ static func boss_track(monster_ids: Array, world_suffix: String) -> String:
 				return "boss_rat_king"
 			"chancellor_mordaine":
 				return "boss_mordaine"
-		return ""
+		return "boss_" + world_suffix
 	return ""
 
 
