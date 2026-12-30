@@ -2,6 +2,7 @@
 """Keep a stereo cue whole when a phone or TV plays it in mono.
 
     python3 tools/mono_safe_cue.py --audit [--over DB]
+    python3 tools/mono_safe_cue.py --write
     python3 tools/mono_safe_cue.py <in.ogg> <out.ogg>
     python3 tools/mono_safe_cue.py --selftest
 
@@ -11,7 +12,10 @@ FLIP_BELOW) gets its right channel's polarity turned, which keeps both channels'
 that still loses over LOSS_DB keeps its middle and has its sides narrowed by NARROW. Loudness over the loudest 400 ms in
 stereo is kept. Rate and channels are the input's own. Run it on the take from git, not on its own output.
 --audit decodes only and writes nothing; it exits 1 when a cue loses more than --over. --selftest opens no file.
+--write measures every stereo cue in the manifest into test/fixtures/sfx_mono_baseline.json, with each file's sha256, so
+test_a_cue_survives_a_mono_speaker can hold the line in godot (it cannot do DSP) and red when a cue's bytes change unmeasured.
 """
+import hashlib
 import json
 import subprocess
 import sys
@@ -83,6 +87,40 @@ def write(src, dst):
     print("wrote %s: %s; mono loss %.1f -> %.1f dB" % (dst, how, mono_loss_db(lr, sr), mono_loss_db(out, sr)))
 
 
+BASELINE = REPO / "test/fixtures/sfx_mono_baseline.json"
+
+
+def measure_all():
+    sfx = json.loads((REPO / "data/sfx_manifest.json").read_text(encoding="utf-8"))["sfx"]
+    rows = {}
+    for k, e in sfx.items():
+        rel = str(e.get("file") or "")
+        f = REPO / rel
+        if not rel or not f.is_file() or f.suffix != ".ogg":
+            continue
+        sr, ch = probe(f)
+        if ch == 2:
+            rows[k] = (round(float(mono_loss_db(read(f, 2), sr)), 1), rel, hashlib.sha256(f.read_bytes()).hexdigest())
+    return rows
+
+
+def write_baseline():
+    rows = measure_all()
+    cues = {}
+    for k in sorted(rows):
+        db, rel, sha = rows[k]
+        cues[k] = {"file": rel, "mono_loss_db": db, "sha256": sha}
+        if k in ON_PURPOSE:
+            cues[k]["on_purpose"] = ON_PURPOSE[k]
+    doc = {"_note": "written by tools/mono_safe_cue.py --write; test_a_cue_survives_a_mono_speaker pins these hashes",
+           "loss_max_db": LOSS_DB, "cues": cues}
+    BASELINE.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print("wrote %s: %d stereo cues, %d over %.1f dB (all on purpose: %s)" % (
+        BASELINE.relative_to(REPO), len(cues), sum(c["mono_loss_db"] > LOSS_DB for c in cues.values()), LOSS_DB,
+        all(k in ON_PURPOSE for k, c in cues.items() if c["mono_loss_db"] > LOSS_DB)))
+    return 0
+
+
 def audit(over):
     sfx = json.loads((REPO / "data/sfx_manifest.json").read_text(encoding="utf-8"))["sfx"]
     rows = []
@@ -131,6 +169,8 @@ def selftest():
 def main(argv):
     if argv == ["--selftest"]:
         return selftest()
+    if argv == ["--write"]:
+        return write_baseline()
     if argv[:1] == ["--audit"]:
         return audit(float(argv[2]) if argv[1:2] == ["--over"] else LOSS_DB)
     if len(argv) == 2 and argv[0] != argv[1]:
