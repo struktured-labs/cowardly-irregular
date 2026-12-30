@@ -1,5 +1,7 @@
 extends GutTest
 
+const WhisperingCaveScript := preload("res://src/maps/dungeons/WhisperingCave.gd")
+
 ## The dragon caves name their floor and say where each stair leads; the Whispering Cave, the one that teaches dungeons, said nothing.
 
 var _saved: Dictionary = {}
@@ -118,7 +120,7 @@ func test_a_stair_sign_stands_by_its_own_stair() -> void:
 			for st in stairs:
 				assert_gt(maxi(absi(cell.x - st.x), absi(cell.y - st.y)), room, "floor %d: '%s' leaves an arrival its room" % [n, says[key]])
 			for c in steps:
-				if steps[c] >= steps[cell] or not (str(rows[c.y])[c.x] in ".i") or where.values().has(c) or spawned.has(c) or cave.prop_room(n).has(c):
+				if steps[c] >= steps[cell] or not (str(rows[c.y])[c.x] in ".i") or where.values().has(c) or spawned.has(c) or cave.prop_room(n).has(c) or _in_another_signs_room(c, cell, where):
 					continue
 				var free := true
 				for st in stairs:
@@ -145,3 +147,11 @@ func test_no_sign_stands_where_the_tally_wall_reads() -> void:
 			wall_cell = Vector2i(int(s.position.x / 32.0), int(s.position.y / 32.0))
 	assert_gt(signs, 1, "CONTROL: floor 5 placed its signs (%d)" % signs)
 	assert_true(room.has(wall_cell), "and the reserved room is where the wall really stands (%s)" % wall_cell)
+
+
+## A cell inside another sign's SIGN_ROOM is not free to a stair sign (the room rule, DragonCave.SIGN_ROOM).
+func _in_another_signs_room(c: Vector2i, own: Vector2i, where: Dictionary) -> bool:
+	for other in where.values():
+		if other != own and WhisperingCaveScript.room_around(other).has(c):
+			return true
+	return false

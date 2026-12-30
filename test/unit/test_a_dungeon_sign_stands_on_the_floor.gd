@@ -82,8 +82,6 @@ func test_no_two_signs_stand_inside_each_others_room() -> void:
 	assert_gt(room.y, 1, "CONTROL: a sign keeps more than one row clear (%s): a post two rows up still meets its words" % room)
 	var pairs := 0
 	for path in _dungeons():
-		if path in NOT_A_DRAGON_CAVE_BUT_A_DUNGEON:
-			continue
 		var vp := SubViewport.new()
 		vp.size = Vector2i(64, 64)
 		add_child_autofree(vp)

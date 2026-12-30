@@ -72,6 +72,8 @@ var lighting: DungeonLighting
 var ambience: DungeonAmbience  # drips and crystal glints, as every DragonCave has had since .605
 ## Cells a sign or prop already claimed on this floor (Signpost.floor_spot).
 var _sign_taken: Dictionary = {}
+## Cells inside a placed signpost's DragonCave.SIGN_ROOM, which no later signpost may take.
+var _sign_room: Dictionary = {}
 var spawn_points: Dictionary = {}
 
 ## Floor layouts (U = stairs up, D = stairs down, B = boss)
@@ -434,10 +436,15 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 
 	_sign_taken = Signpost.taken_by_spawns(spawn_points, TILE_SIZE)
 	_sign_taken.merge(prop_room(floor_num))
+	_sign_room = {}
 	for entry in (_LORE.get(floor_num, []) as Array):
 		var sign := Signpost.new()
 		sign.sign_text = str(entry["text"])
-		sign.position = Signpost.floor_spot(floor_layouts.get(floor_num, floor_layouts[1]), Vector2i(entry["pos"] as Vector2), TILE_SIZE, _sign_taken)
+		var kept := _sign_taken.duplicate()
+		kept.merge(_sign_room)
+		sign.position = Signpost.floor_spot(floor_layouts.get(floor_num, floor_layouts[1]), Vector2i(entry["pos"] as Vector2), TILE_SIZE, kept)
+		_sign_taken[Vector2i(sign.position / TILE_SIZE)] = true
+		_sign_room.merge(room_around(Vector2i(sign.position / TILE_SIZE)))
 		transitions.add_child(sign)
 	_place_stair_signs(floor_num)
 
@@ -580,6 +587,7 @@ func _place_stair_signs(floor_num: int) -> void:
 	var rows: Array = floor_layouts.get(floor_num, floor_layouts[1])
 	var said := stair_sign_texts(floor_num)
 	var clear := _sign_taken.duplicate()
+	clear.merge(_sign_room)
 	for key in ["stairs_up", "stairs_down", "stairs_side"]:
 		if spawn_points.has(key):
 			var at := Vector2i(Vector2(spawn_points[key]) / TILE_SIZE)
@@ -596,8 +604,20 @@ func _place_stair_signs(floor_num: int) -> void:
 			sign.position = (Vector2(walk) + Vector2(0.5, 0.5)) * TILE_SIZE
 		else:
 			sign.position = Signpost.floor_spot(rows, at + Vector2i(0, -1), TILE_SIZE, clear)
-		_sign_taken[Vector2i(sign.position / TILE_SIZE)] = true
+		var cell := Vector2i(sign.position / TILE_SIZE)
+		_sign_taken[cell] = true
+		_sign_room.merge(room_around(cell))
+		clear.merge(room_around(cell))
 		transitions.add_child(sign)
+
+
+## The cells a signpost at `cell` keeps clear of other signposts: its words rise over the posts above it.
+static func room_around(cell: Vector2i) -> Dictionary:
+	var out := {}
+	for dy in range(-DragonCave.SIGN_ROOM.y, DragonCave.SIGN_ROOM.y + 1):
+		for dx in range(-DragonCave.SIGN_ROOM.x, DragonCave.SIGN_ROOM.x + 1):
+			out[cell + Vector2i(dx, dy)] = true
+	return out
 
 
 func _add_stair_visuals() -> void:
