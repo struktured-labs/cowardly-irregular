@@ -35,6 +35,10 @@ def capacity_now():
 
 
 def launch(argv):
+    if argv[1:4] != ["--headless", "--audio-driver", "Dummy"]:
+        sys.exit("Expected a headless Dummy engine")
+    if "addons/gut/gut_cmdln.gd" in argv:
+        argv.append("-gjunit_xml_file=" + os.environ["SHARD_JUNIT"])
     # The runner already holds the seat. Serialize the final check through exec,
     # including when both devjobs finish setup at the same instant. Python opens
     # this fd close-on-exec. The second process then sees the first in pgrep.

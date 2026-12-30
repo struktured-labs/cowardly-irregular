@@ -19,7 +19,7 @@
 # Exit codes follow run_tests.sh: 0 pass · 1 test failures · 2 bad invocation · 3 nothing ran /
 # a shard was lost or ran fewer scripts than it was assigned · 124 a shard wedged.
 set -uo pipefail
-cd "$(cd "$(dirname "$0")/.." && pwd)"
+cd "$(cd "$(dirname "$0")/.." && pwd)" || exit 3
 ROOT="$PWD"
 
 JOBS="${SHARD_JOBS:-2}"
@@ -36,7 +36,7 @@ while [ "$#" -gt 0 ]; do
     --write-timings) WRITE_TIMINGS=1; shift ;;
     --selftest) SELFTEST=1; shift ;;
     --isolated) echo "run_tests_sharded.sh: test/isolated is quarantined by design; run tools/run_tests.sh --isolated" >&2; exit 2 ;;
-    -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     --*) echo "run_tests_sharded.sh: unknown option: $1" >&2; exit 2 ;;
     *) INPUTS+=("$1"); shift ;;
   esac
@@ -74,7 +74,7 @@ for n in "${INPUTS[@]}"; do
     fi
   fi
 done
-sort -u -o "$FILES" "$FILES"
+sort -u -o "$FILES" "$FILES" || exit 3
 NFILES="$(wc -l < "$FILES" | tr -dc '0-9')"
 if [ "$NFILES" -eq 0 ]; then echo "run_tests_sharded.sh: no test files selected" >&2; rm -rf "$RUN_DIR"; exit 2; fi
 
@@ -101,22 +101,21 @@ export SHARD_LOCK="$RUN_DIR/launch.lock"
 # ---- godot shim: adds GUT's JUnit export (per-script timing) without touching run_tests.sh ----
 REAL_GODOT="$(command -v godot || true)"
 [ -n "$REAL_GODOT" ] || { echo "run_tests_sharded.sh: godot not on PATH" >&2; rm -rf "$RUN_DIR"; exit 2; }
-mkdir -p "$RUN_DIR/shim"
-cat > "$RUN_DIR/shim/godot" <<EOF
+mkdir -p "$RUN_DIR/shim" || exit 3
+export REAL_GODOT
+cat > "$RUN_DIR/shim/godot" <<'SHIM' || exit 3
 #!/usr/bin/env bash
-if [ -n "\${SHARD_JUNIT:-}" ] && printf '%s\n' "\$@" | grep -qx 'addons/gut/gut_cmdln.gd'; then
-  exec python3 "$ROOT/tools/gut_shard_capacity.py" "$REAL_GODOT" "\$@" "-gjunit_xml_file=\$SHARD_JUNIT"
-fi
-exec python3 "$ROOT/tools/gut_shard_capacity.py" "$REAL_GODOT" "\$@"
-EOF
-chmod +x "$RUN_DIR/shim/godot"
+exec python3 tools/gut_shard_capacity.py "$REAL_GODOT" "$@"
+SHIM
+chmod +x "$RUN_DIR/shim/godot" || exit 3
 
 # devjob supplies nice 19 and the capped slice. Tighten swap only in this
 # transient scope, before any test starts. Never fall back to an uncapped run.
-cat > "$RUN_DIR/worker" <<'WORKER'
+cat > "$RUN_DIR/worker" <<'WORKER' || exit 3
 set -eu
 scope=$(cut -d: -f3 /proc/self/cgroup)
 [[ "$scope" == */devjobs.slice/*.scope ]]
+[[ $(command -v godot) == "${SHARD_DIR%/*}/shim/godot" ]]
 systemctl --user set-property --runtime "${scope##*/}" MemorySwapMax=0
 [[ $(cat "/sys/fs/cgroup$scope/memory.swap.max") == 0 ]]
 [[ $(cat "/sys/fs/cgroup$scope/memory.max") == 6442450944 ]]
@@ -145,6 +144,7 @@ T0=$(date +%s.%N)
 SAMPLER=$!
 
 declare -a PIDS=()
+started=0
 for lst in "$RUN_DIR"/shard_*.lst; do
   i="$(basename "$lst" .lst)"; i="${i#shard_}"
   mapfile -t sel < "$lst"
@@ -170,6 +170,7 @@ for lst in "$RUN_DIR"/shard_*.lst; do
     echo "$?" > "$sd/ec"
   ) &
   PIDS+=("$!")
+  started=$((started + 1))
 done
 
 for p in "${PIDS[@]}"; do wait "$p"; done
@@ -184,10 +185,11 @@ RC=$?
 if [ "$RC" -eq 0 ] && [ "$WRITE_TIMINGS" -eq 1 ]; then
   J=()
   for x in "$RUN_DIR"/shard_*/junit.xml; do [ -f "$x" ] && J+=(--junit "$x"); done
-  if [ "${#J[@]}" -gt 0 ]; then
-    python3 tools/gut_shard_plan.py timings "${J[@]}" --previous "$TIMINGS" --out "$TIMINGS"
+  if [ "${#J[@]}" -eq "$started" ]; then
+    python3 tools/gut_shard_plan.py timings "${J[@]}" --previous "$TIMINGS" --out "$TIMINGS" || RC=3
   else
-    echo "run_tests_sharded.sh: no JUnit files written; timings not updated" >&2
+    echo "run_tests_sharded.sh: missing JUnit files; timings not updated" >&2
+    RC=3
   fi
 fi
 
