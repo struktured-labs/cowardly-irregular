@@ -671,6 +671,10 @@ func _pack_party_cards(count: int, panel_h: float) -> Dictionary:
 	return {"title": title, "height": body, "gap": gap}
 
 
+static func _stat_fraction(current: int, maximum: int) -> float:
+	return clampf(float(current) / maximum, 0.0, 1.0) if maximum > 0 else 0.0
+
+
 func _create_stat_bar(label: String, current: int, maximum: int, color_full: Color, color_low: Color) -> Control:
 	"""Create a labeled stat bar"""
 	var k: float = _card_k()
@@ -693,7 +697,7 @@ func _create_stat_bar(label: String, current: int, maximum: int, color_full: Col
 	container.add_child(bar_bg)
 
 	# Bar fill
-	var fill_pct = float(current) / float(maximum) if maximum > 0 else 0.0
+	var fill_pct := _stat_fraction(current, maximum)
 	var bar_fill = ColorRect.new()
 	bar_fill.name = "Fill"
 	bar_fill.color = color_full if fill_pct > 0.3 else color_low
@@ -748,7 +752,8 @@ func _create_exp_indicator(member: Combatant) -> Control:
 
 	var pips = Label.new()
 	pips.text = pip_str
-	pips.position = Vector2(30.0 * _card_k(), 0)
+	var level_width := UiFont.display().get_string_size(lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(14)).x
+	pips.position = Vector2(level_width + 6.0 * _card_k(), 0)
 	pips.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	pips.add_theme_color_override("font_color", Color(0.6, 0.9, 0.6))
 	container.add_child(pips)
@@ -1146,7 +1151,7 @@ func _update_party_stats() -> void:
 		if hp_bar:
 			var hp_fill = hp_bar.get_node_or_null("Fill")
 			var hp_value = hp_bar.get_node_or_null("Value")
-			var hp_pct = float(member.current_hp) / float(member.max_hp) if member.max_hp > 0 else 0.0
+			var hp_pct := _stat_fraction(member.current_hp, member.max_hp)
 			if hp_fill:
 				hp_fill.size.x = STAT_BAR_W * _card_k() * hp_pct
 				hp_fill.color = Color.LIME if hp_pct > 0.3 else Color.RED
@@ -1157,7 +1162,7 @@ func _update_party_stats() -> void:
 		if mp_bar:
 			var mp_fill = mp_bar.get_node_or_null("Fill")
 			var mp_value = mp_bar.get_node_or_null("Value")
-			var mp_pct = float(member.current_mp) / float(member.max_mp) if member.max_mp > 0 else 0.0
+			var mp_pct := _stat_fraction(member.current_mp, member.max_mp)
 			if mp_fill:
 				mp_fill.size.x = STAT_BAR_W * _card_k() * mp_pct
 				mp_fill.color = Color.CYAN if mp_pct > 0.3 else Color.DARK_CYAN
