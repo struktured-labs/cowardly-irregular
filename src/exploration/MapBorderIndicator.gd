@@ -14,7 +14,7 @@ var _pulse_time: float = 0.0
 const EDGE_THRESHOLD: float = 128.0  # Pixels from map edge to start showing
 const LABEL_COLOR = Color(0.8, 0.7, 0.5)  # self_modulate fades it in by proximity, shadow and all
 const ARROW_FONT_SIZE: int = 14
-const TEXT_FONT_SIZE: int = 10
+const TEXT_FONT_SIZE: int = 14  ## 13 and under draw at the pixel face's small step (~7 px) at 100%
 const MIN_LABEL := Vector2(80, 20)  ## the authored label box; it only grows when the scaled text needs it
 
 const EDGE_CONFIG = {

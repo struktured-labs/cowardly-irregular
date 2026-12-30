@@ -129,3 +129,18 @@ func test_one_x_is_the_authored_layout() -> void:
 	assert_eq(m._k, 1.0, "at 100% the layout factor is 1")
 	assert_almost_eq((m._world_cards[0] as Control).position, Vector2(24, 64), Vector2.ONE, "the first card at its authored (24, 64)")
 	assert_almost_eq((m._world_cards[0] as Control).size.y, 82.0, 0.5, "and its authored height")
+
+
+## cowir-adhoc 40795: the footer and a card's theme line (13) and YOU ARE HERE (11) drew at the pixel face's small step at 100%.
+func test_every_word_on_it_draws_at_the_reading_step_at_100() -> void:
+	assert_eq(UiFont.scale_for(13), 1, "CONTROL: 13 really draws at the small step")
+	assert_eq(UiFont.scale_for(14), 2, "CONTROL: and 14 at the reading step")
+	GameState.set_text_size_scale(1.0)
+	var m := _menu(1)
+	var labels := _live_labels(m)
+	assert_gt(labels.size(), 5, "CONTROL: the cards were built (%d labels with words)" % labels.size())
+	var here := false
+	for l in labels:
+		here = here or (l as Label).text == "YOU ARE HERE"
+		assert_gte(UiFont.scale_for((l as Label).get_theme_font_size("font_size")), 2, "'%s' draws at the reading step at 100%%" % (l as Label).text.left(30))
+	assert_true(here, "CONTROL: the YOU ARE HERE marker was among them")

@@ -157,8 +157,21 @@ func test_the_authored_layout_holds_at_1x() -> void:
 	assert_true(lab.size.x >= ArrowScript.MIN_BOX.x and lab.size.y >= ArrowScript.MIN_BOX.y, "and never smaller than the authored box")
 	var b := _border()
 	var n: Label = b._labels["north"]
-	assert_eq(n.size, BorderScript.MIN_LABEL, "at 1.0x a border label keeps its authored 80x20 box")
-	assert_almost_eq(n.position.x, _vp(n).x * 0.5 - 40.0, 0.01, "and the north label sits where it was authored")
+	var nw: float = _text_w(n, n.text)
+	assert_eq(n.size, Vector2(maxf(BorderScript.MIN_LABEL.x, nw), maxf(BorderScript.MIN_LABEL.y, n.get_theme_font("font").get_height(_px(n)))), "at 1.0x a border label is its text's extent, floored at the authored 80x20")
+	assert_almost_eq(n.position.x + n.size.x * 0.5, _vp(n).x * 0.5, 0.01, "and the north label is centred where it was authored")
 	var z := _zone()
 	z._fit_banner_to("Plains")
 	assert_eq(z._bg.offset_bottom - z._bg.offset_top, ZoneScript.BANNER_MIN_H, "at 1.0x the banner keeps its authored 48px height")
+
+
+## cowir-adhoc 40795: "Edge of world" was built at 10, the pixel face's small step (~7 px) at 100%.
+func test_the_edge_words_draw_at_the_reading_step_at_100() -> void:
+	assert_eq(UiFont.scale_for(13), 1, "CONTROL: 13 really draws at the small step")
+	assert_eq(UiFont.scale_for(14), 2, "CONTROL: and 14 at the reading step")
+	GameState.text_size_scale = 1.0
+	var b := _border()
+	assert_eq(b._labels.size(), 4, "CONTROL: all four edges built a label")
+	for dir in b._labels:
+		var l: Label = b._labels[dir]
+		assert_gte(UiFont.scale_for(l.get_theme_font_size("font_size")), 2, "the %s edge's words draw at the reading step at 100%%" % dir)
