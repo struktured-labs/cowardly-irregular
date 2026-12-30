@@ -16,6 +16,8 @@ const ZOOMS := [1.0, 2.0, 4.0]  ## multiples of the fit-to-screen scale
 const PAN_STEP := 6  ## tiles per pan press at fit zoom; divided by the zoom
 const ICONS := "res://assets/sprites/ui/world_map_icons.png"  ## cowir-sprites' 12px strip, one cell per marker kind
 const ICON_CELL := 12
+## The pixel face draws 13 px and under at its small step (~7 px tall); the footer and place names are read, so they start at 14.
+const READ_SIZE := 14
 const ICON_ORDER := ["village", "cave", "dragon", "castle", "portal", "you_are_here"]
 const PIN_TIP := Vector2(5.5, 9.5)  ## where in its cell the you-are-here pin points
 ## The name this map prints, where the minimap's label is cut short: each is the name the place's own door or sign shows.
@@ -118,7 +120,7 @@ func _build() -> void:
 	_footer = Label.new()
 	_footer.name = "Footer"
 	_footer.text = footer_text()
-	_footer.add_theme_font_size_override("font_size", 13)
+	_footer.add_theme_font_size_override("font_size", READ_SIZE)
 	TextScale.apply(_footer)
 	_footer.add_theme_color_override("font_color", DIM)
 	_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -165,7 +167,7 @@ func _build() -> void:
 		var lbl := Label.new()
 		lbl.name = "Name_" + key
 		lbl.text = place_label(key)
-		lbl.add_theme_font_size_override("font_size", 12)
+		lbl.add_theme_font_size_override("font_size", READ_SIZE)
 		TextScale.apply(lbl)
 		lbl.add_theme_color_override("font_color", color.lightened(0.45))
 		lbl.add_theme_constant_override("outline_size", 3)
