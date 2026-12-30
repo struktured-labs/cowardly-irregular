@@ -72,6 +72,19 @@ echo 124 > "$d/shard_01/ec"; echo "wedged" > "$d/shard_01/out.log"
 rc=$(report "$d" 3)
 [ "$rc" = 124 ] && ok "a wedged shard exits 124" || bad "wedged shard (rc=$rc)"
 
+# A late failure must win over a complete-looking Totals block.
+for ec in 3 137; do
+  d="$T/late-$ec"; cp -r "$T/green" "$d"
+  echo "$ec" > "$d/shard_01/ec"
+  rc=$(report "$d" 3)
+  [ "$rc" = 3 ] && ok "late $ec is lost" || bad "late $ec (rc=$rc)"
+done
+d="$T/swapped"; cp -r "$T/green" "$d"
+sed -i 's/test_a.gd/test_b.gd/' "$d/shard_00/out.log"
+sed -i 's/test_b.gd/test_a.gd/' "$d/shard_01/out.log"
+rc=$(report "$d" 3)
+[ "$rc" = 3 ] && ok "wrong shard refused even at equal totals" || bad "swapped files (rc=$rc)"
+
 # 7. runner argument checks
 bash tools/run_tests_sharded.sh -j 0 > /dev/null 2>&1; [ $? = 2 ] && ok "-j 0 refused" || bad "-j 0 accepted"
 bash tools/run_tests_sharded.sh -j x > /dev/null 2>&1; [ $? = 2 ] && ok "-j x refused" || bad "-j x accepted"

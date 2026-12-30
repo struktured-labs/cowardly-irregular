@@ -82,7 +82,8 @@ def main():
         ec = int(ec_s) if ec_s.isdigit() else None
         tot = last_totals(text)
         wall = None
-        tt = read(os.path.join(sd, "time.txt")).split()
+        # GNU time adds a diagnostic line on nonzero exit. The samples are last.
+        tt = read(os.path.join(sd, "time.txt")).split()[-2:]
         if tt:
             try:
                 wall = float(tt[0])
@@ -98,8 +99,12 @@ def main():
             status = f"LOST (no Totals block, exit {ec})"; lost.append(name)
             if ec == 124:
                 wedged.append(name)
+        elif ec in (3, 137) or tot["Tests"] == 0:
+            status = f"LOST (exit {ec}, tests {tot['Tests']})"; lost.append(name)
         elif tot["Scripts"] < assigned_scripts:
             status = f"SHORT (Scripts {tot['Scripts']} < assigned {assigned_scripts})"; lost.append(name)
+        elif set(assigned) - reached:
+            status = "LOST (missing assigned file)"; lost.append(name)
         elif ec == 124:
             status = "WEDGED"; wedged.append(name)
         elif tot["Failing"] > 0 or ec in (1, 4):

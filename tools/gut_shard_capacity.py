@@ -22,7 +22,22 @@ def engines():
     return int(p.stdout)
 
 
+def require_slot():
+    # A dead slot marker is ignored by box_busy. Require this process to be
+    # descended from the live holder, even if the outer runner went away.
+    path = subprocess.check_output(["tools/box_busy.sh", "--slot-marker"], text=True).strip()
+    marker = dict(line.split("=", 1) for line in Path(path).read_text().splitlines() if "=" in line)
+    pid = os.getppid()
+    while pid > 1:
+        if str(pid) == marker.get("pid") and marker.get("lane") == "codex-sq-gate":
+            return
+        status = Path(f"/proc/{pid}/status").read_text()
+        pid = next(int(s.split()[1]) for s in status.splitlines() if s.startswith("PPid:"))
+    sys.exit("Run inside tools/box_hold.sh codex-sq-gate --")
+
+
 def capacity_now():
+    require_slot()
     available = next(int(line.split()[1]) * 1024 for line in
                      Path("/proc/meminfo").read_text().splitlines() if line.startswith("MemAvailable:"))
     group = subprocess.check_output(["systemctl", "--user", "show", "devjobs.slice",

@@ -79,10 +79,11 @@ NFILES="$(wc -l < "$FILES" | tr -dc '0-9')"
 if [ "$NFILES" -eq 0 ]; then echo "run_tests_sharded.sh: no test files selected" >&2; rm -rf "$RUN_DIR"; exit 2; fi
 
 # Expected Scripts = files + inner Test classes, the same count tools/authored_scripts.sh makes.
-EXPECTED=$(python3 - "$FILES" <<'PYCOUNT'
-import re, sys
-inner = re.compile(r'^class Test[A-Za-z0-9_]* extends (GutTest|"res://addons/gut/test.gd")', re.M)
-print(sum(1 + len(inner.findall(open(f.rstrip()).read())) for f in open(sys.argv[1])))
+EXPECTED=$(python3 -B - "$FILES" <<'PYCOUNT'
+import sys
+sys.path.insert(0, "tools")
+from gut_shard_report import inner_count
+print(sum(1 + inner_count(f.rstrip()) for f in open(sys.argv[1])))
 PYCOUNT
 ) || exit 3
 
@@ -90,10 +91,8 @@ JOBS_EFF="$(python3 tools/gut_shard_plan.py plan --jobs "$JOBS" --files "$FILES"
 cat "$RUN_DIR/plan.txt"
 [ "$PLAN_ONLY" -eq 1 ] && { rm -rf "$RUN_DIR"; exit 0; }
 
-# Refuse direct launches and foreign holds. box_busy verifies ancestry too.
-marker=$(tools/box_busy.sh --slot-marker) || exit 3
-if ! grep -qx 'lane=codex-sq-gate' "$marker" || ! tools/box_busy.sh; then
-  echo "Run inside tools/box_hold.sh codex-sq-gate --" >&2
+# Refuse foreign holds and release gates before creating any workers.
+if ! tools/box_busy.sh; then
   rm -rf "$RUN_DIR"; exit 3
 fi
 export SHARD_LOCK="$RUN_DIR/launch.lock"
