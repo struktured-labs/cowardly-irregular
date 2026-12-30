@@ -251,8 +251,8 @@ func test_place_names_never_print_over_each_other_or_off_the_map() -> void:
 
 ## cowir-adhoc 40795: the pixel face snaps, so the footer (13) and place names (12) drew at its small step at the default size.
 func test_the_footer_and_place_names_draw_at_the_reading_step() -> void:
-	assert_eq(UiFont.scale_for(13), 1, "CONTROL: 13 really draws at the small step")
-	assert_eq(UiFont.scale_for(14), 2, "CONTROL: and 14 at the reading step")
+	assert_eq(UiFont.scale_for(UiFont.body_px() - 1), 1, "CONTROL: a size under the reading step really draws small (nominal %d)" % UiFont.nominal())
+	assert_eq(UiFont.scale_for(UiFont.body_px()), 2, "CONTROL: and the reading step draws at 2x")
 	GameState.current_world = W
 	GameState.set_text_size_scale(1.0)
 	WorldAtlas.reveal(W, Vector2i(12, 10), {"maple_heights_entrance": Vector2(12 * 32 + 16, 10 * 32 + 16), "brasston_entrance": Vector2(14 * 32 + 16, 10 * 32 + 16)}, 32)

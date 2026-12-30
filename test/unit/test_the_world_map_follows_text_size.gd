@@ -133,8 +133,8 @@ func test_one_x_is_the_authored_layout() -> void:
 
 ## cowir-adhoc 40795: the footer and a card's theme line (13) and YOU ARE HERE (11) drew at the pixel face's small step at 100%.
 func test_every_word_on_it_draws_at_the_reading_step_at_100() -> void:
-	assert_eq(UiFont.scale_for(13), 1, "CONTROL: 13 really draws at the small step")
-	assert_eq(UiFont.scale_for(14), 2, "CONTROL: and 14 at the reading step")
+	assert_eq(UiFont.scale_for(UiFont.body_px() - 1), 1, "CONTROL: a size under the reading step really draws small (nominal %d)" % UiFont.nominal())
+	assert_eq(UiFont.scale_for(UiFont.body_px()), 2, "CONTROL: and the reading step draws at 2x")
 	GameState.set_text_size_scale(1.0)
 	var m := _menu(1)
 	var labels := _live_labels(m)

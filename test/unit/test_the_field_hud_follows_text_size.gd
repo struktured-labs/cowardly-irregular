@@ -167,8 +167,8 @@ func test_the_authored_layout_holds_at_1x() -> void:
 
 ## cowir-adhoc 40795: "Edge of world" was built at 10, the pixel face's small step (~7 px) at 100%.
 func test_the_edge_words_draw_at_the_reading_step_at_100() -> void:
-	assert_eq(UiFont.scale_for(13), 1, "CONTROL: 13 really draws at the small step")
-	assert_eq(UiFont.scale_for(14), 2, "CONTROL: and 14 at the reading step")
+	assert_eq(UiFont.scale_for(UiFont.body_px() - 1), 1, "CONTROL: a size under the reading step really draws small (nominal %d)" % UiFont.nominal())
+	assert_eq(UiFont.scale_for(UiFont.body_px()), 2, "CONTROL: and the reading step draws at 2x")
 	GameState.text_size_scale = 1.0
 	var b := _border()
 	assert_eq(b._labels.size(), 4, "CONTROL: all four edges built a label")

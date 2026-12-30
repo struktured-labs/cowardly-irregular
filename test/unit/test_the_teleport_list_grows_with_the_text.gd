@@ -269,8 +269,8 @@ func test_the_header_band_scales_with_the_text() -> void:
 
 ## cowir-adhoc 40820: the pixel face snaps at round(size / 9), so rows built at 13 (and headers at 12) drew ~7 px at 100%.
 func test_every_word_on_it_draws_at_the_reading_step_at_100() -> void:
-	assert_eq(UiFont.scale_for(13), 1, "CONTROL: 13 really draws at the small step")
-	assert_eq(UiFont.scale_for(14), 2, "CONTROL: and 14 at the reading step")
+	assert_eq(UiFont.scale_for(UiFont.body_px() - 1), 1, "CONTROL: a size under the reading step really draws small (nominal %d)" % UiFont.nominal())
+	assert_eq(UiFont.scale_for(UiFont.body_px()), 2, "CONTROL: and the reading step draws at 2x")
 	var m: Control = await _menu_at(1.0)
 	var read := 0
 	for l in m.find_children("*", "Label", true, false):
