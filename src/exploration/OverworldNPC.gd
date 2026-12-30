@@ -1402,7 +1402,7 @@ func _start_dialogue() -> void:
 			var line_text = base[(i + offset) % n]
 			lines.append({
 				"speaker": npc_name,
-				"text": TutorialHints.resolve_tokens(str(line_text)),
+				"text": _spoken(str(line_text)),
 				"theme": npc_type,
 				"portrait": _portrait_key(),
 				"hide_portrait": is_object,
@@ -1412,7 +1412,7 @@ func _start_dialogue() -> void:
 		for line_text in source_lines:
 			lines.append({
 				"speaker": npc_name,
-				"text": TutorialHints.resolve_tokens(str(line_text)),
+				"text": _spoken(str(line_text)),
 				"theme": npc_type,
 				"portrait": _portrait_key(),
 				"hide_portrait": is_object,
@@ -1424,6 +1424,11 @@ func _start_dialogue() -> void:
 		player.set_can_move(true)
 
 	_end_dialogue()
+
+
+## "Marta: Welcome" under a plate that already says Marta: the plate names the speaker, so the words need not.
+func _spoken(text: String) -> String:
+	return TutorialHints.resolve_tokens(text.trim_prefix(npc_name + ": "))
 
 
 func _advance_dialogue() -> void:
