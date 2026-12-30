@@ -151,7 +151,9 @@ const BOB_SPEED: float = 10.0
 var _bob_timer: float = 0.0
 var _bob_y: float = 0.0  ## the hero's step, taken out of the ground's reckoning or every sign and chest hops along
 var _last_player_pos: Vector2 = Vector2.ZERO
-var _player_moving: bool = false
+# Six pixels at 60 Hz gave the original full lean.
+const FULL_SWAY_SPEED := 360.0
+const SWAY_RESPONSE := 6.0
 
 static var camera_angle: float = 0.0
 static var _pending_dissolve_in: bool = false
@@ -374,8 +376,7 @@ func process_frame() -> void:
 	_player_overlay_sprite.flip_h = src.flip_h
 	src.visible = false
 
-	var move_delta = _player_ref.position - _last_player_pos
-	_player_moving = move_delta.length_squared() > 0.5
+	var speed := _travel_velocity(delta)
 	_last_player_pos = _player_ref.position
 
 	# Camera rotation DISABLED — deferred to future release.
@@ -407,32 +408,33 @@ func process_frame() -> void:
 
 	# _update_compass()  # Disabled — no rotation
 
-	# Sway — proportional to horizontal velocity instead of binary step.
-	# Smoothly ramps from 0 → ±SWAY_PIXELS based on how fast the player moves
-	# sideways. Feels more natural than a sudden snap at any non-zero speed.
-	var screen_move = move_delta.rotated(-_current_rotation)
-	var sway_x = 0.0
-	if abs(screen_move.x) > 0.1:
-		var vel_factor = clampf(screen_move.x / 6.0, -1.0, 1.0)
-		sway_x = -vel_factor * SWAY_PIXELS
-
-	# Bob
-	var bob_y = 0.0
-	if _player_moving:
-		_bob_timer += delta * BOB_SPEED
-		bob_y = sin(_bob_timer) * BOB_AMPLITUDE
-	else:
-		_bob_timer = 0.0
-	_bob_y = bob_y
-
-	var sway_offset = Vector2(
-		lerp(_player_overlay_sprite.position.x - player_screen_pos.x, sway_x, 6.0 * delta),
-		bob_y
-	)
-	_player_overlay_sprite.position = player_screen_pos + sway_offset
+	var previous := _player_overlay_sprite.position.x - player_screen_pos.x
+	_player_overlay_sprite.position = player_screen_pos + _step_offset(speed, previous, delta)
 	_player_overlay_sprite.scale = Vector2(s, s)
 
 	_update_billboards()
+
+
+## Render frames can fall between physics steps. A stationary frame there must
+## not restart the walk cycle. A stopped body can retain its last slide speed.
+func _travel_velocity(delta: float) -> Vector2:
+	if _player_ref is CharacterBody2D:
+		var body := _player_ref as CharacterBody2D
+		return Vector2.ZERO if body.velocity.is_zero_approx() else body.get_real_velocity()
+	return (_player_ref.position - _last_player_pos) / delta if delta > 0.0 else Vector2.ZERO
+
+
+func _step_offset(speed: Vector2, previous: float, delta: float) -> Vector2:
+	var across := speed.rotated(-_current_rotation).x
+	var target := -clampf(across / FULL_SWAY_SPEED, -1.0, 1.0) * SWAY_PIXELS
+	var lean := lerpf(previous, target, 1.0 - exp(-SWAY_RESPONSE * delta))
+	if speed.length_squared() > 1.0:
+		_bob_timer += delta * BOB_SPEED
+		_bob_y = sin(_bob_timer) * BOB_AMPLITUDE
+	else:
+		_bob_timer = 0.0
+		_bob_y = move_toward(_bob_y, 0.0, BOB_SPEED * BOB_AMPLITUDE * delta)
+	return Vector2(lean, _bob_y)
 
 
 func set_dissolve(progress: float) -> void:
