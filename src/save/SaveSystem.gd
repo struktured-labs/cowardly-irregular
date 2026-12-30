@@ -156,6 +156,9 @@ func save_game(slot: int = -1) -> bool:
 	## below sets it — including the block path, because otherwise a blocked save would be
 	## captioned by an older disk failure: specific, plausible, and about a different thing.
 	_last_save_reason = ""
+	# Force saves may cross a battle or interior gate, but never replace a loss recovery point; consumed before any return.
+	var bypass_gate: bool = _meta_save_bypass and not _game_over_is_showing()
+	_meta_save_bypass = false
 	if slot == -1:
 		slot = current_save_slot
 
@@ -173,9 +176,6 @@ func save_game(slot: int = -1) -> bool:
 	# message when the player is actually inside a chapel.
 	## Tick 397: meta-ability quicksave bypasses the gate. Consume the
 	## flag on entry so it can't leak.
-	# Force saves may cross a battle or interior gate, but never replace a loss recovery point.
-	var bypass_gate: bool = _meta_save_bypass and not _game_over_is_showing()
-	_meta_save_bypass = false
 	if not bypass_gate and not can_quick_save():
 		var reason: String = _save_block_reason()
 		_last_save_reason = reason

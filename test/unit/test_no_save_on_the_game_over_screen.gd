@@ -70,3 +70,12 @@ func test_even_a_forced_save_stops_before_sync_on_game_over() -> void:
 	assert_eq(probe.last_save_reason(), "Cannot save on the Game Over screen")
 	assert_signal_not_emitted(probe, "pre_save_sync")
 	assert_false(probe._meta_save_bypass, "the next attempt has no bypass")
+
+
+## codex-sq-review 40977: a forced save refused for its SLOT used to keep the bypass, so the next ordinary save skipped every gate.
+func test_a_forced_save_refused_for_its_slot_leaves_no_bypass() -> void:
+	var probe := SaveProbe.new()
+	add_child_autofree(probe)
+	assert_false(probe.force_quick_save(-2))
+	assert_eq(probe.last_save_reason(), "no save slot was selected", "CONTROL: refused for the slot, not a gate")
+	assert_false(probe._meta_save_bypass, "the next ordinary save still meets the battle and interior gates")
