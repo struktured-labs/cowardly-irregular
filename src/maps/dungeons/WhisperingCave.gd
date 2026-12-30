@@ -541,14 +541,26 @@ func stair_sign_texts(floor_num: int) -> Dictionary:
 	return out
 
 
+## A stair sign stands this many cells clear of every stair, so a scene that starts on arrival has room to set the party down.
+const ARRIVAL_ROOM := 3
+
+
 func _place_stair_signs(floor_num: int) -> void:
 	var rows: Array = floor_layouts.get(floor_num, floor_layouts[1])
 	var said := stair_sign_texts(floor_num)
+	var clear := _sign_taken.duplicate()
+	for key in ["stairs_up", "stairs_down", "stairs_side"]:
+		if spawn_points.has(key):
+			var at := Vector2i(Vector2(spawn_points[key]) / TILE_SIZE)
+			for dy in range(-ARRIVAL_ROOM, ARRIVAL_ROOM + 1):
+				for dx in range(-ARRIVAL_ROOM, ARRIVAL_ROOM + 1):
+					clear[at + Vector2i(dx, dy)] = true
 	for key in said:
 		var sign := Signpost.new()
 		sign.sign_text = said[key]
 		var near := Vector2i(Vector2(spawn_points[key]) / TILE_SIZE) + (Vector2i(0, -1) if key == "default" else Vector2i(-2, 0))
-		sign.position = Signpost.floor_spot(rows, near, TILE_SIZE, _sign_taken)
+		sign.position = Signpost.floor_spot(rows, near, TILE_SIZE, clear)
+		_sign_taken[Vector2i(sign.position / TILE_SIZE)] = true
 		transitions.add_child(sign)
 
 

@@ -4,7 +4,7 @@ extends GutTest
 
 const OverworldMenuScript = preload("res://src/ui/OverworldMenu.gd")
 const CombatantScript = preload("res://src/battle/Combatant.gd")
-const LONG := "a_place_whose_name_runs_on_far_longer_than_any_panel_was_ever_drawn_to_hold"
+const LONG := "a_place_whose_name_runs_on_far_longer_than_any_panel_was_ever_drawn_to_hold_even_at_the_smallest_text_size_there_is_and_then_keeps_going_for_good_measure_past_every_edge"
 
 var _saved_map: String = ""
 
@@ -70,4 +70,21 @@ func test_a_long_name_stays_inside_the_panel_at_every_text_size() -> void:
 			assert_true(font.get_string_size(real.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= real.size.x, "@%s a real place name shows in full" % s)
 		var long := await _location_label(LONG, float(s))
 		assert_true(long.get_global_rect().end.x <= long.get_parent().get_global_rect().end.x + 1.0, "@%s an over-long name is cut at the panel's edge" % s)
-		assert_true(font.get_string_size(long.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > long.size.x, "CONTROL @%s: the long name really is wider than its line" % s)
+		assert_true(font.get_string_size(long.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > long.size.x, "CONTROL @%s: the long name really is wider than its line (%.0f vs %.0f)" % [s, font.get_string_size(long.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x, long.size.x])
+
+
+## The line spans its panel so a long name clips; the companion's tip must still see the corner past a short name as free.
+func test_a_short_place_leaves_the_tips_corner_free() -> void:
+	var line := await _location_label("whispering_cave", 1.0)
+	var menu: Node = line.get_parent()
+	while menu != null and not menu.has_method("companion_popup_keep_out"):
+		menu = menu.get_parent()
+	assert_not_null(menu, "CONTROL: the line sits in the field menu")
+	if menu == null:
+		return
+	var seen := false
+	for r in menu.companion_popup_keep_out():
+		if (r as Rect2).position.is_equal_approx(line.global_position):
+			seen = true
+			assert_lt((r as Rect2).size.x, line.size.x * 0.6, "the tip keeps out of the words, not the whole stretched line")
+	assert_true(seen, "CONTROL: the Location line is in the tip's keep-out list")

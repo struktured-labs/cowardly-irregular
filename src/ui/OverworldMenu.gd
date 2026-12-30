@@ -315,6 +315,9 @@ func _collect_label_rects(node: Node, out: Array) -> void:
 		if child is Label and (child as Label).is_visible_in_tree():
 			var label := child as Label
 			var size_now: Vector2 = label.size.max(label.get_minimum_size())
+			if label.clip_text and label.horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT:
+				var font_px: int = label.get_theme_font_size("font_size")
+				size_now.x = minf(label.size.x, label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_px).x)  # a clipped line's words, not its stretched box
 			out.append(Rect2(label.global_position, size_now))
 		_collect_label_rects(child, out)
 
