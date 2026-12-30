@@ -375,3 +375,22 @@ func test_the_roll_scrolls_far_enough_to_show_its_last_line() -> void:
 	assert_gte(prev, base * top - 1.0,
 		"the extent is %.0f at the top rung; scaling %.0f by the ladder's own top (%.2f) needs %.0f" % [
 			prev, base, top, base * top])
+
+
+func test_every_line_a_player_reads_draws_at_the_large_step_at_one_hundred_percent() -> void:
+	## The pixel face snaps: a size draws round(size / 9) x its glyphs (UiFont.scale_for). The row table built the
+	## licence lines, the pipelines and the artist's credit at 12 and 13, which drew at 1x, about 7 px tall, at 100%.
+	## CONTROL first, so this arm judges the face the game really draws with and not a constant.
+	assert_eq(UiFont.scale_for(13), 1, "CONTROL: 13 draws at the small step (else this arm proves nothing)")
+	assert_eq(UiFont.scale_for(14), 2, "CONTROL: 14 draws at the large step")
+	await _build_at(1.0, 1)
+	var read := 0
+	for l in _rows():
+		var lab := l as Label
+		if lab.text.strip_edges() == "":
+			continue
+		read += 1
+		var fs: int = lab.get_theme_font_size("font_size")
+		assert_gte(fs, CreditsScript.READ_SIZE, "'%s' is built at %d, under the readable %d" % [lab.text.substr(0, 32), fs, CreditsScript.READ_SIZE])
+		assert_gte(UiFont.scale_for(fs), 2, "'%s' draws at %dx at 100%%" % [lab.text.substr(0, 32), UiFont.scale_for(fs)])
+	assert_gt(read, 10, "the real roll was built (%d read lines)" % read)
