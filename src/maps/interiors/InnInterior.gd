@@ -1647,12 +1647,16 @@ func _do_rest() -> void:
 	var done: String = InnDialogue.line(_origin_map_id(), "rest_complete")
 	if done == "":
 		done = "Your party is rested." if not beyond_rest.is_empty() else "Your party is fully rested!"
-	var receipt := _make_inn_dialog(morning_text(done, beyond_rest))
-	_rest_dialog = receipt
+	await _show_rest_result(morning_text(done, beyond_rest))
+
+
+## Neither the receipt nor a refusal requires a reply. The bell can open a new paid offer before either times out.
+func _show_rest_result(text: String) -> void:
+	var result := _make_inn_dialog(text)
+	_rest_dialog = result
 	await get_tree().create_timer(1.6).timeout
-	# The bell can open a new, payable offer while the morning receipt is still visible.
-	if is_instance_valid(receipt) and _rest_dialog == receipt:
-		receipt.queue_free()
+	if is_instance_valid(result) and _rest_dialog == result:
+		result.queue_free()
 		_rest_dialog = null
 
 
@@ -1720,7 +1724,7 @@ func _charge_for_rest() -> bool:
 		var refuse: String = InnDialogue.line(_origin_map_id(), "cant_afford")
 		if refuse == "":
 			refuse = "Not enough gold!"
-		_rest_dialog = _make_inn_dialog(refuse + "\nNeed %d G, you have %d G." % [REST_COST, current_gold])
+		_show_rest_result(refuse + "\nNeed %d G, you have %d G." % [REST_COST, current_gold])
 		return false
 	# spend_gold (not a raw party_gold write) so the gold_multiplier constant stays consistent with shop transactions.
 	if GameState.has_method("spend_gold"):
