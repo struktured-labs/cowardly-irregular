@@ -309,6 +309,21 @@ func test_every_line_keeps_clear_of_the_screen_edges() -> void:
 			assert_lte(left + drawn, screen * 0.96, "%s: '%s' ends at %.0f of %.0f" % [_label(i), lab.text.substr(0, 24), left + drawn, screen])
 
 
+func test_the_skip_hint_keeps_clear_of_the_screen_edges() -> void:
+	## It ended 42 px from the right edge at 200%. Measured on the drawn words, not the box: right-aligned, so the words
+	## end where the box ends, and a box too narrow for its words would spill past it.
+	for i in PRESETS.size():
+		await _build_at(PRESETS[i], 1)
+		var vp: Vector2 = _c._viewport_size()
+		var hint := _c._skip_hint as Label
+		var f: Font = hint.get_theme_font("font")
+		var w: float = f.get_string_size(hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, hint.get_theme_font_size("font_size")).x
+		var right: float = hint.position.x + hint.size.x
+		assert_lte(right, vp.x * 0.96, "%s: 'Skip' ends at %.0f of %.0f" % [_label(i), right, vp.x])
+		assert_lte(hint.position.y + hint.size.y, vp.y * 0.96, "%s: the hint's foot is at %.0f of %.0f" % [_label(i), hint.position.y + hint.size.y, vp.y])
+		assert_gte(right - w, vp.x * 0.04, "%s: the words ('%s', %.0f px) start inside the screen" % [_label(i), hint.text, w])
+
+
 func test_no_credit_line_is_drawn_through_the_next() -> void:
 	## The consequence arm: consecutive rows must not overlap once the fonts scale.
 	for w in WORLDS:
