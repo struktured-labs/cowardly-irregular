@@ -11954,6 +11954,14 @@ func _resolve_gloat_boss_persona() -> String:
 	var boss_dlg = get_node_or_null("/root/BossDialogue")
 	if boss_dlg == null:
 		return ""
+	## The scene names and voices the lead boss (lead_boss_index); its words must be the lead's too, not the first knight's.
+	var live: Array = enemy_party.filter(func(e): return is_instance_valid(e))
+	var lead: int = BattleEnemySpawner.lead_boss_index(
+		live.map(func(e): return str(e.get_meta("monster_type", ""))),
+		live.map(func(e): return bool(e.get_meta("is_boss", false)) or bool(e.get_meta("is_miniboss", false))),
+		EncounterSystem.monster_database if EncounterSystem else {})
+	if lead >= 0 and boss_dlg.has_entry(_boss_persona_id(live[lead])):
+		return _boss_persona_id(live[lead])
 	for e in enemy_party:
 		if not is_instance_valid(e):
 			continue
