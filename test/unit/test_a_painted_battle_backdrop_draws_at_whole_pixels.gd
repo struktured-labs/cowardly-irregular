@@ -75,3 +75,23 @@ func test_the_scale_is_the_smallest_that_covers() -> void:
 	assert_not_null(rect, "ICE draws its painted backdrop")
 	if rect:
 		assert_eq(rect.size, rect.texture.get_size() * 3, "ice_battle.png is drawn at 3x")
+
+
+func test_painted_motes_step_on_the_source_grid_and_leave_with_the_painting() -> void:
+	var rect := _rect_for(BB.TerrainType.ICE)
+	var motes = rect.get_node("PaintedMotes")
+	assert_eq(motes.scale, rect.size / rect.texture.get_size())
+	var first: Vector2 = motes.pixel_at(1)
+	motes._process(0.0625)
+	assert_eq(motes.pixel_at(1), first)
+	motes._process(0.9375)
+	assert_eq(motes.pixel_at(1).y, first.y + 8.0)
+	assert_eq(motes.pixel_at(2).y, 146.0, "distant snow falls at half speed")
+	motes._process(120.0)
+	for i in 24:
+		var pixel: Vector2 = motes.pixel_at(i)
+		assert_eq(pixel, pixel.floor())
+		assert_true(Rect2(Vector2.ZERO, rect.texture.get_size()).has_point(pixel))
+	_bg.current_terrain = BB.TerrainType.PLAINS
+	_bg._draw_background_immediate()
+	assert_true(rect.is_queued_for_deletion())
