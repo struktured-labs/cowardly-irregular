@@ -428,16 +428,24 @@ func _draw_dpad(base: Vector2, reach: float) -> void:
 		_face.draw_colored_polygon(PackedVector2Array([back - wing, tip, back + wing]), COVER if active else Color.WHITE)
 
 
+## A long word may be a little narrower than the letters on OK. Keep
+## three quarters of its proportions so Advance still has readable capitals.
+static func word_fit(width: float, height: float, measured: float, ascent: float) -> Vector2:
+	var vertical := height / maxf(1.0, ascent)
+	var horizontal := minf(vertical, width / maxf(measured, 1.0))
+	return Vector2(horizontal, minf(vertical, horizontal / 0.75))
+
+
 ## `text` centred on `at`, as big as `height` allows inside `width`.
 func _word(font: Font, text: String, at: Vector2, height: float, width: float, alpha: float) -> void:
 	if text == "":
 		return
 	# The bitmap face snaps to whole steps. Fit its actual ink with a draw
 	# transform so a seven-letter word cannot snap back out over the rim.
-	var px := maxi(UiFont.NOMINAL_SIZE * 2, roundi(height))
+	var px := maxi(UiFont.nominal() * 2, roundi(height))
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	var fit := minf(height / px, width / maxf(w, 1.0))
-	_face.draw_set_transform(at, 0.0, Vector2.ONE * fit)
+	var fit := word_fit(width, height, w, font.get_ascent(px))
+	_face.draw_set_transform(at, 0.0, fit)
 	var baseline := Vector2(-w * 0.5, (font.get_ascent(px) - font.get_descent(px)) * 0.5)
 	_face.draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(1, 1, 1, alpha))
 	_face.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
