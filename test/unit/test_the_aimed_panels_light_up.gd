@@ -242,3 +242,17 @@ func test_only_the_aimed_panel_is_drawn_on() -> void:
 	ui.mark_targets([])
 	await wait_process_frames(2)
 	assert_eq(boxes.filter(func(b): return b[1]), [], "and let go")
+
+
+func test_popup_focus_uses_the_living_subset_and_clears_on_invalid_focus() -> void:
+	var battle := preload("res://src/battle/BattleScene.gd").new()
+	battle._ui_manager = UIManager.new(battle)
+	battle.is_selecting_target = true
+	var targets: Array[Combatant] = [_scene.test_enemies[1], _scene.test_enemies[2]]
+	battle._preview_popup_target(0, targets)
+	assert_eq(battle._ui_manager._aimed_at, [targets[0]])
+	battle._preview_popup_target(1, targets)
+	assert_eq(battle._ui_manager._aimed_at, [targets[1]])
+	battle._preview_popup_target(-1, targets)
+	assert_eq(battle._ui_manager._aimed_at, [])
+	battle.free()
