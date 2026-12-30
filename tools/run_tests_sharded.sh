@@ -130,16 +130,27 @@ echo "run_tests_sharded.sh: $NFILES files ($EXPECTED scripts expected) across $J
 T0=$(date +%s.%N)
 # ---- memory sampler: summed RSS of the godot processes whose cwd is this worktree -----------
 (
-  peak=0
+  peak=0; concurrent=0
   while [ ! -f "$RUN_DIR/done" ] && kill -0 "$$" 2>/dev/null; do
-    tot=0
-    for p in $(ps -eo pid=,comm= | awk '$2 == "godot" {print $1}'); do
+    tot=0; active=0
+    for pidfile in "$RUN_DIR"/shard_*/engine.pid; do
+      [ -s "$pidfile" ] || continue
+      p=$(<"$pidfile")
+      [[ "$p" =~ ^[0-9]+$ ]] || continue
       [ "$(readlink /proc/$p/cwd 2>/dev/null)" = "$ROOT" ] || continue
-      r=$(awk '/VmRSS/{print $2}' /proc/$p/status 2>/dev/null || echo 0)
-      tot=$(( tot + ${r:-0} ))
+      r=$(awk '/^Name:/ && $2 != "godot" {exit} /^VmRSS:/ {print $2}' /proc/$p/status 2>/dev/null)
+      [ -n "$r" ] || continue
+      tot=$(( tot + r ))
+      active=$(( active + 1 ))
     done
-    [ "$tot" -gt "$peak" ] && peak=$tot
-    echo "$peak" > "$RUN_DIR/peak_rss_kb"
+    if (( tot > peak )); then
+      peak=$tot
+      echo "$peak" > "$RUN_DIR/peak_rss_kb"
+    fi
+    if (( active > concurrent )); then
+      concurrent=$active
+      echo "$concurrent" > "$RUN_DIR/peak_engines"
+    fi
     sleep 0.5
   done
 ) &

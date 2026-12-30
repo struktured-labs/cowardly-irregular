@@ -132,6 +132,9 @@ def main():
               f"{('-' if rss is None else f'{rss / 1024:.0f}'):>11}  {status}")
     if walls:
         print(f"shard wall: min {min(walls):.1f}s  max {max(walls):.1f}s  avg {sum(walls) / len(walls):.1f}s")
+    concurrent = read(os.path.join(rd, "peak_engines")).strip()
+    if concurrent.isdigit():
+        print(f"peak concurrent shard engines sampled: {concurrent}")
     peak = read(os.path.join(rd, "peak_rss_kb")).strip()
     if peak.isdigit():
         print(f"peak summed godot RSS in this worktree: {int(peak) / 1024 / 1024:.2f} GiB")
