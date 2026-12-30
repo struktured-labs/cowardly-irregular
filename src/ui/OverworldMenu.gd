@@ -126,6 +126,7 @@ var _menu_cols := 1
 var _menu_pitch := 0.0
 var _menu_first := 0
 var _menu_window: Control = null
+var _menu_title: Label = null
 var _menu_more_up: Button = null
 var _menu_more_down: Button = null
 var _built_touch_target := 0
@@ -832,6 +833,7 @@ func _create_menu_panel(panel_size: Vector2) -> Control:
 
 	# Title
 	var title = Label.new()
+	_menu_title = title
 	title.text = "MENU"
 	title.position = Vector2(8, 4)
 	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
@@ -1058,6 +1060,14 @@ func _page_button(direction: int, at: Vector2, target_size: Vector2) -> Button:
 	button.size = target_size
 	button.focus_mode = Control.FOCUS_NONE
 	button.add_theme_font_size_override("font_size", TextScale.scaled(INFO_FONT_SIZE))
+	for state in ["normal", "hover", "pressed"]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = SELECTED_COLOR.lightened(0.12) if state == "hover" else SELECTED_COLOR
+		style.set_border_width_all(2)
+		style.border_color = BORDER_LIGHT if state == "pressed" else BORDER_SHADOW
+		if state == "pressed":
+			style.bg_color = PANEL_COLOR
+		button.add_theme_stylebox_override(state, style)
 	button.pressed.connect(_page_options.bind(direction))
 	return button
 
@@ -1080,6 +1090,8 @@ func _follow_menu_cursor() -> void:
 		return
 	_menu_first = clampi(_menu_first, selected_index - _menu_per_col + 1, selected_index)
 	_menu_first = clampi(_menu_first, 0, maxi(_menu_labels.size() - _menu_per_col, 0))
+	# The cursor can scroll one item at a time, so show the actual range.
+	_menu_title.text = "MENU   %d-%d / %d" % [_menu_first + 1, _menu_first + _menu_per_col, _menu_labels.size()]
 	for i in range(_menu_labels.size()):
 		(_menu_labels[i] as Control).position.y = (i - _menu_first) * _menu_pitch
 	if _menu_more_up != null:

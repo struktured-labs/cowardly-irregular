@@ -220,6 +220,10 @@ func test_phone_pages_reach_every_row_without_tapping_through() -> void:
 				assert_lt(arrow.get_global_rect().end.x, 1280.0 - 78.0 * per_thumb, "clear of the landscape pad")
 		var reached := {}
 		for page in m._menu_labels.size():
+			var first: int = m._menu_first + 1
+			var last: int = first + m._menu_per_col - 1
+			assert_string_contains(m._menu_title.text, "%d-%d / %d" % [first, last, m._menu_labels.size()])
+			assert_lte(m._menu_title.get_global_rect().end.y, m._menu_window.global_position.y)
 			for index in range(m._menu_first, m._menu_first + m._menu_per_col):
 				var item: Control = m._menu_labels[index]
 				var hit := item.get_child(-1) as Button
