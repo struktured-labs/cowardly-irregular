@@ -51,3 +51,47 @@ func test_a_fresh_entry_into_a_cleared_cave_still_starts_at_the_entrance() -> vo
 	var cave := _build(3, false)
 	await get_tree().process_frame
 	assert_eq(int(cave.current_floor), 1, "CONTROL: re-entering a cleared cave still starts at floor 1 (Tick 153's rule)")
+
+
+## In-memory slot. Exercise load_game's success signal without changing the live map, party or save files.
+class FloorSave extends "res://src/save/SaveSystem.gd":
+	var saved_floor := 2
+
+	func save_exists(slot: int) -> bool:
+		return slot == 0
+
+	func _read_save_file(_slot: int) -> Dictionary:
+		return {"game_state": {"game_constants": {"shadow_dragon_cave_floor": saved_floor}}}
+
+	func _apply_save_data(data: Dictionary) -> void:
+		GameState.game_constants = data.game_state.game_constants.duplicate(true)
+
+
+func _load_after_fight(fight_floor: int, saved_floor: int) -> void:
+	var loop = autofree(load("res://src/GameLoop.gd").new())
+	var saves := FloorSave.new()
+	autofree(saves)
+	saves.saved_floor = saved_floor
+	loop._watch_slot_loads(saves)
+	loop._current_cave_floor = fight_floor
+	loop._player_position = Vector2(144, 208)
+	loop._position_floor = fight_floor
+	loop._held_cave_duel = "world1_spotlight_rogue_ch3"
+	assert_false(saves.load_game(1), "a failed load leaves the return intact")
+	assert_eq(loop._current_cave_floor, fight_floor)
+	assert_true(saves.load_game(0))
+	assert_eq(loop._held_cave_duel, "world1_spotlight_rogue_ch3", "Continue after losing a duel keeps the hold")
+	assert_eq(loop._player_position, Vector2.ZERO, "a file without a tile cannot inherit the defeat tile")
+	assert_eq(loop._position_floor, 0)
+	var cave: Node = loop._create_dragon_cave_from_script(ShadowCave)
+	add_child_autofree(cave)
+	await get_tree().process_frame
+	assert_eq(int(cave.current_floor), saved_floor, "the loaded cave must open on the file's floor")
+
+
+func test_continue_after_a_floor_four_loss_opens_the_saved_second_floor() -> void:
+	await _load_after_fight(4, 2)
+
+
+func test_continue_on_the_same_floor_keeps_it() -> void:
+	await _load_after_fight(3, 3)
