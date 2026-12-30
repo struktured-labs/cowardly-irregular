@@ -119,3 +119,8 @@ func test_a_name_never_breaks_inside_a_word() -> void:
 		assert_lte(font.get_string_size(got[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x, room, "'%s' fits its column" % got[i])
 		assert_true(got[i] == given[i] or (got[i].ends_with("…") and given[i].begins_with(got[i].trim_suffix("…"))), "'%s' is '%s' whole or marked cut" % [got[i], given[i]])
 	assert_eq(ui._name_in_whole_words(label, "Goblin A"), "Goblin A", "a name that fits is untouched")
+	var foe: Combatant = _scene.test_enemies[0]
+	foe.combatant_name = long
+	ui.update_enemy_status()
+	await wait_process_frames(2)
+	assert_eq(label.get_parsed_text(), shown, "the panel draws the name it fitted")
