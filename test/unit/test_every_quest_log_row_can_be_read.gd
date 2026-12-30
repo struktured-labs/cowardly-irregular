@@ -3,11 +3,14 @@ extends GutTest
 
 var _flags: Dictionary
 var _constants: Dictionary
+var _quests: Dictionary
 
 
 func before_each() -> void:
 	_flags = GameState.story_flags
 	_constants = GameState.game_constants
+	_quests = GameState.quests
+	GameState.quests = {}
 	GameState.story_flags = {}
 	GameState.game_constants = GameState.DEFAULT_GAME_CONSTANTS.duplicate(true)
 
@@ -15,6 +18,7 @@ func before_each() -> void:
 func after_each() -> void:
 	GameState.story_flags = _flags
 	GameState.game_constants = _constants
+	GameState.quests = _quests
 
 
 func _drawn_h(size: int) -> float:
