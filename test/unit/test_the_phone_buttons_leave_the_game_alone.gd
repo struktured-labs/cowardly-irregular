@@ -1,11 +1,12 @@
 extends GutTest
 
 ## The phone's buttons lay ON the game: over HP, turn order, the log and the hint bar, 46 px wide sideways and 26 upright.
-## They stand in the bars now, or below the picture, 52 px and more, and only those that do something are there.
+## They stand in the bars now, or below the picture, 50 dp and more, and only those that do something are there.
 
 const VG := preload("res://src/ui/VirtualGamepad.gd")
 const PHONES := {"compact landscape": Vector2(568, 320), "compact portrait": Vector2(320, 568),
-	"minimum portrait room": Vector2(320, 527), "sideways": Vector2(844, 390), "long, sideways": Vector2(915, 412), "upright": Vector2(390, 844), "tablet": Vector2(1024, 768),
+	"minimum portrait room": Vector2(320, 480), "short tablet": Vector2(800, 600),
+	"square": Vector2(480, 480), "sideways": Vector2(844, 390), "long, sideways": Vector2(915, 412), "upright": Vector2(390, 844), "tablet": Vector2(1024, 768),
 	"tablet upright": Vector2(768, 1024), "old 16:9 phone": Vector2(667, 375)}
 
 
@@ -31,6 +32,12 @@ func test_no_button_leaves_the_screen_or_touches_another() -> void:
 			for context in TouchLayout.CONTEXTS:
 				var plan := TouchLayout.plan(window, picture, context, thumb)
 				var buttons: Array = plan["buttons"]
+				if name in ["minimum portrait room", "compact portrait", "tablet", "short tablet", "square"]:
+					for b in buttons:
+						assert_gte(b.at.y - b.radius, picture.end.y, "%s %s: %s below the picture" % [name, context, b.name])
+					if plan.stick != null:
+						assert_gte(plan.stick.y - TouchLayout.STICK_RADIUS * thumb, picture.end.y)
+						assert_lte(plan.stick.y + TouchLayout.STICK_RADIUS * thumb, window.y)
 				assert_gt(buttons.size(), 1, "CONTROL: %s, %s has buttons" % [name, context])
 				if context == "menu":
 					var names := buttons.map(func(b): return b["name"])
