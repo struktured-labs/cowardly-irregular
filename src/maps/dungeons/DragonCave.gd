@@ -664,6 +664,7 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 		child.queue_free()
 	# One claimed-cell set per floor, shared by chest, signs and crystal so no two props stand on one cell.
 	_sign_taken = Signpost.taken_by_spawns(spawn_points, TILE_SIZE)
+	_sign_room = {}
 
 	# Treasure chests at each T marker on the floor (plus boss-floor drop)
 	_place_floor_treasure(floor_num)
@@ -1214,7 +1215,7 @@ func _place_dungeon_signposts(floor_num: int) -> void:
 	var floor_label = Signpost.new()
 	floor_label.sign_text = "%s · Floor %d / %d" % [cave_name, floor_num, total_floors]
 	var default_pos = spawn_points.get("default", Vector2(10 * TILE_SIZE, 12 * TILE_SIZE))
-	floor_label.position = _sign_position(_cell_of(default_pos) + Vector2i(0, -1), floor_num)
+	floor_label.position = _signpost_position(_cell_of(default_pos) + Vector2i(0, -1), floor_num)
 	transitions.add_child(floor_label)
 
 	if spawn_points.has("stairs_up"):
@@ -1225,7 +1226,7 @@ func _place_dungeon_signposts(floor_num: int) -> void:
 			up_sign.sign_text = "▲ %s ⚠" % boss_sign_name if boss_sign_name != "" else "▲ Boss floor ahead ⚠"
 		else:
 			up_sign.sign_text = "▲ Floor %d" % (floor_num + 1)
-		up_sign.position = _sign_position(_cell_of(spawn_points["stairs_up"]) + Vector2i(-2, 0), floor_num)
+		up_sign.position = _signpost_position(_cell_of(spawn_points["stairs_up"]) + Vector2i(-2, 0), floor_num)
 		transitions.add_child(up_sign)
 
 	if spawn_points.has("stairs_down"):
@@ -1234,7 +1235,7 @@ func _place_dungeon_signposts(floor_num: int) -> void:
 			down_sign.sign_text = "▼ Exit to Overworld"
 		else:
 			down_sign.sign_text = "▼ Floor %d" % (floor_num - 1)
-		down_sign.position = _sign_position(_cell_of(spawn_points["stairs_down"]) + Vector2i(-2, 0), floor_num)
+		down_sign.position = _signpost_position(_cell_of(spawn_points["stairs_down"]) + Vector2i(-2, 0), floor_num)
 		transitions.add_child(down_sign)
 
 
@@ -1248,6 +1249,26 @@ func _sign_position(mark: Vector2i, floor_num: int) -> Vector2:
 	kept.merge(_under_traps(floor_num))
 	var spot := Signpost.floor_spot(rows, mark, TILE_SIZE, kept)
 	_sign_taken[_cell_of(spot)] = true
+	return spot
+
+
+## How far another sign keeps from a signpost: its words rise above its post, so a sign two rows below drew them over this one's post (Infernal Grotto, .946).
+const SIGN_ROOM := Vector2i(2, 2)
+var _sign_room: Dictionary = {}
+
+
+## A signpost's cell: `_sign_position`, kept out of every earlier signpost's SIGN_ROOM; NPCs and props do not claim a room.
+func _signpost_position(mark: Vector2i, floor_num: int) -> Vector2:
+	var rows: Array = floor_layouts.get(floor_num, floor_layouts.get(1, []))
+	var kept := _sign_taken.duplicate()
+	kept.merge(_under_traps(floor_num))
+	kept.merge(_sign_room)
+	var spot := Signpost.floor_spot(rows, mark, TILE_SIZE, kept)
+	var cell := _cell_of(spot)
+	_sign_taken[cell] = true
+	for dy in range(-SIGN_ROOM.y, SIGN_ROOM.y + 1):
+		for dx in range(-SIGN_ROOM.x, SIGN_ROOM.x + 1):
+			_sign_room[cell + Vector2i(dx, dy)] = true
 	return spot
 
 
