@@ -22,9 +22,9 @@ const BUBBLE_W := 300.0
 const PAD := 10.0
 const SPRITE_OVERLAP := 20.0
 const MARGIN := 10.0
-const NAME_FONT := 11
-## Tried in order: the row-sized face first, the small print when the line is too long for a free corner.
-const BODY_FONTS := [14, 11]
+const NAME_FONT := 14
+## Tried in order; no small print, since anything under 14 draws at the pixel face's ~7 px step at 100%.
+const BODY_FONTS := [14]
 const MAX_HEIGHT_SHARE := 0.42
 const SLIDE_PX := 56.0
 const IN_SECONDS := 0.38

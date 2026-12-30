@@ -117,6 +117,28 @@ func test_the_answer_fits_its_box() -> void:
 	assert_gte(ask._box.position.y, 0.0, "and starts on it")
 
 
+## The pixel face snaps to whole steps: 13 px and under draw at 1x (~7 px tall), so every line he shows asks for the body step.
+func test_every_line_in_the_picker_is_read_at_the_body_step_at_100_percent() -> void:
+	assert_eq(UiFont.scale_for(13), 1, "control: 13 px no longer draws at the small step, so this arm judges nothing")
+	assert_eq(UiFont.scale_for(UiFont.body_px()), 2, "control: the body step no longer draws at 2x")
+	var gs = get_tree().root.get_node_or_null("GameState")
+	assert_true(gs != null and "text_size_scale" in gs, "PRECONDITION: GameState carries the Text Size")
+	if gs == null or not ("text_size_scale" in gs):
+		return
+	var held: float = float(gs.text_size_scale)
+	gs.text_size_scale = 1.0
+	var ask := _open_picker({"map_id": "overworld", "rng": _rng()})
+	await get_tree().process_frame
+	var labels := {"name": ask._name_label, "answer": ask._answer, "hint": ask._hint}
+	for i in ask._row_nodes.size():
+		labels["topic row %d" % i] = ask._row_nodes[i]
+	gs.text_size_scale = held
+	assert_gt(labels.size(), 3, "PRECONDITION: the picker built its topic rows")
+	for what in labels:
+		var px: int = (labels[what] as Label).get_theme_font_size("font_size")
+		assert_gte(UiFont.scale_for(px), 2, "at 100%% his %s asks for %d px, which draws at the ~7 px step" % [what, px])
+
+
 func test_a_missing_portrait_is_a_plate_not_an_error() -> void:
 	var tex := CompanionAskMenu.portrait_texture()
 	assert_eq(tex != null, ResourceLoader.exists(CompanionData.PORTRAIT), "a texture exactly when the art exists")

@@ -14,9 +14,9 @@ const PAD := 14.0
 const SIDE_MARGIN := 40.0
 const TITLE_FONT := 18
 const ROW_FONT := 14
-const NAME_FONT := 13
+const NAME_FONT := 14
 const ANSWER_FONT := 14
-const HINT_FONT := 11
+const HINT_FONT := 14
 
 const PANEL_BG := Color(0.06, 0.08, 0.14, 0.96)
 const BOX_BG := Color(0.05, 0.05, 0.1, 0.96)

@@ -162,6 +162,29 @@ func test_it_appears_on_open_and_leaves_on_close() -> void:
 	assert_false(is_instance_valid(exit_layer), "and the exit layer goes with him")
 
 
+## The pixel face snaps to whole steps: 13 px and under draw at 1x (~7 px tall), so his name and line ask for the body step.
+func test_his_name_and_line_are_read_at_the_body_step_at_100_percent() -> void:
+	assert_eq(UiFont.scale_for(13), 1, "control: 13 px no longer draws at the small step, so this arm judges nothing")
+	assert_eq(UiFont.scale_for(UiFont.body_px()), 2, "control: the body step no longer draws at 2x")
+	var gs = get_tree().root.get_node_or_null("GameState")
+	assert_true(gs != null and "text_size_scale" in gs, "PRECONDITION: GameState carries the Text Size")
+	if gs == null or not ("text_size_scale" in gs):
+		return
+	var held: float = float(gs.text_size_scale)
+	gs.text_size_scale = 1.0
+	GameState.set_story_flag(FLAG, true)
+	var menu = await _open_menu()
+	var found := _popups_under(menu)
+	gs.text_size_scale = held
+	assert_eq(found.size(), 1, "PRECONDITION: the tip is up")
+	if found.is_empty():
+		return
+	var popup: CompanionMenuPopup = found[0]
+	for label in [popup._name_label, popup._text_label]:
+		var px: int = (label as Label).get_theme_font_size("font_size")
+		assert_gte(UiFont.scale_for(px), 2, "at 100%% his %s asks for %d px, which draws at the ~7 px step" % [label.name, px])
+
+
 func test_the_card_covers_no_menu_item() -> void:
 	GameState.set_story_flag(FLAG, true)
 	var menu = await _open_menu()
