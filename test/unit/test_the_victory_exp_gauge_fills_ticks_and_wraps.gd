@@ -80,12 +80,14 @@ func _run(o: VictoryOverlay, seconds: float) -> Array:
 		o._tick_meters(DT)
 		var ratios: Array = []
 		var lvs: Array = []
+		var chip_colors: Array = []
 		for c in cards:
 			var m := _meter(c)
 			ratios.append(m.ratio if m else -1.0)
 			var lv: Label = c.find_child("LvChip", true, false)
 			lvs.append(lv.text if lv else "")
-		samples.append({"t": t, "ratios": ratios, "lv": lvs, "filling": filling,
+			chip_colors.append(lv.get_theme_color("font_color") if lv else Color.TRANSPARENT)
+		samples.append({"t": t, "ratios": ratios, "lv": lvs, "chip_colors": chip_colors, "filling": filling,
 			"cues_before": before, "cues_after": o.meter_cues.size()})
 		t += DT
 	return samples
@@ -263,6 +265,9 @@ func test_a_level_up_fills_to_full_jingles_drops_to_zero_then_fills_the_rest() -
 	var card: Node = _cards(o)[0]
 	assert_eq((card.find_child("LvChip", true, false) as Label).text, "LV 3", "the chip starts on the old level")
 	var s := _run(o, 5.0)
+	var gold: Color = s[0]["chip_colors"][0]
+	assert_true(s.any(func(sample): return sample["chip_colors"][0].b > gold.b + 0.2))
+	assert_eq(s.back()["chip_colors"][0], gold, "the chip returns to gold")
 	var series := _series(s, 0)
 	assert_eq(_wraps(series), 1, "one level, one full -> empty")
 	var full_at := -1
