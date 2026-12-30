@@ -1,0 +1,6 @@
+# Test files that write FIXED paths in the shared tmp/ directory of the worktree.
+# tools/run_tests_sharded.sh puts every file listed here on shard 0, where one Godot process runs
+# them one after another, so two concurrent shards never race on the same scratch file.
+# Paths are relative to the repo root. Add a file here if it writes a fixed tmp/ path.
+test/unit/test_run_tests_bounds_a_wedged_run.gd
+test/unit/test_run_tests_vacuous_selection_regression.gd
