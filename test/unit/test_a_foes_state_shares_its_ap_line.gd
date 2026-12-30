@@ -60,12 +60,12 @@ func test_a_healthy_foe_takes_two_lines_up_to_150() -> void:
 
 func test_with_room_the_line_is_as_it_was() -> void:
 	for l in await _lines(1.0):
-		assert_eq(l.get_parsed_text(), "AP: +0 · Healthy")
+		assert_eq(l.get_parsed_text(), "Healthy · AP: +0")
 
 
 func test_the_short_form_is_only_for_a_line_that_needs_it() -> void:
 	var lines: Array = await _lines(1.5)
-	assert_eq(lines[0].get_parsed_text(), "+0 Healthy")
+	assert_eq(lines[0].get_parsed_text(), "Healthy +0")
 
 
 ## Three foes at 200% run past the panel: whatever shows, shows whole.
@@ -86,3 +86,36 @@ func test_the_list_never_ends_inside_a_line() -> void:
 			if top + h * n < shown - 1.0 and top + h * (n + 1) > shown + 1.0:
 				cut.append("foe %d line %d: %d to %d, shown %d" % [i, n, top + h * n, top + h * (n + 1), shown])
 	assert_eq(cut, [])
+
+
+## Voltharion at 200%: name, "AP: +0 [Blind 1] · HP:", and the number below the panel (playtest 40647).
+func test_health_leads_the_line_before_any_status() -> void:
+	var lines: Array = await _lines(2.0, 1)
+	var foe: Combatant = _scene.test_enemies[0]
+	foe.add_status("blind")
+	_scene._ui_manager.reveal_enemy_stats(foe)
+	await wait_process_frames(2)
+	var text: String = lines[0].get_parsed_text()
+	assert_string_contains(text, "Blind", "CONTROL: the status is on the line")
+	assert_string_contains(text, "HP: 76/76", "CONTROL: a scanned foe shows its number")
+	assert_lt(text.find("HP: 76/76"), text.find("Blind"), "the number comes before the status: '%s'" % text)
+
+
+## "Volthario / n, the": a name wraps between words, and a word wider than the column ends in "…" (40865).
+func test_a_name_never_breaks_inside_a_word() -> void:
+	await _lines(2.0, 1)
+	var ui = _scene._ui_manager
+	var label: RichTextLabel = ui._enemy_status_boxes[0].get_node("Name")
+	var font := label.get_theme_font("normal_font")
+	var px := label.get_theme_font_size("normal_font_size")
+	var room: float = label.size.x
+	var long := "Voltharion, the Storm's Edge"
+	assert_gt(font.get_string_size("Voltharion,", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x, room, "CONTROL: at 200% his first word is wider than the column")
+	var shown: String = ui._name_in_whole_words(label, long)
+	var given := long.split(" ")
+	var got := shown.split(" ")
+	assert_eq(got.size(), given.size(), "every word stays a word")
+	for i in got.size():
+		assert_lte(font.get_string_size(got[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x, room, "'%s' fits its column" % got[i])
+		assert_true(got[i] == given[i] or (got[i].ends_with("…") and given[i].begins_with(got[i].trim_suffix("…"))), "'%s' is '%s' whole or marked cut" % [got[i], given[i]])
+	assert_eq(ui._name_in_whole_words(label, "Goblin A"), "Goblin A", "a name that fits is untouched")
