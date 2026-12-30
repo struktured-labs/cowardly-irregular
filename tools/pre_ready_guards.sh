@@ -146,6 +146,17 @@ for t in ${TREES[@]+"${TREES[@]}"}; do
   FILES+=("${L[@]}")
 done
 
+# Discover the same eligible scenes once per invocation. In a release worktree
+# tmp/ includes entire staged projects. Prune just the two excluded roots before
+# descending, retaining untracked scenes and nested directories named tmp.
+SCENE_FILES=()
+for f in ${TOUCHED[@]+"${TOUCHED[@]}"}; do
+  if [[ "$f" == *.gd && -f "$f" ]]; then
+    mapfile -d '' -t SCENE_FILES < <(find . \( -path ./tmp -o -path ./.godot \) -prune -o -type f -name '*.tscn' -print0)
+    break
+  fi
+done
+
 for f in ${TOUCHED[@]+"${TOUCHED[@]}"}; do
   [ -f "$f" ] || continue
   mapfile -t BY_PATH < <(grep -rlF "$f" test/unit --include='test_*.gd' 2>/dev/null | sort)
@@ -169,7 +180,10 @@ for f in ${TOUCHED[@]+"${TOUCHED[@]}"}; do
   BY_SCENE=()
   case "$f" in
     *.gd)
-      mapfile -t SCENES < <(grep -rlF --include='*.tscn' "path=\"res://$f\"" . 2>/dev/null | sed 's|^\./||' | grep -v '^\.godot/' | grep -v '^tmp/' | sort)
+      SCENES=()
+      if [ "${#SCENE_FILES[@]}" -gt 0 ]; then
+        mapfile -t SCENES < <(printf '%s\0' "${SCENE_FILES[@]}" | xargs -0 -r grep -lF "path=\"res://$f\"" 2>/dev/null | sed 's|^\./||' | sort)
+      fi
       for sc in ${SCENES[@]+"${SCENES[@]}"}; do
         mapfile -t -O "${#BY_SCENE[@]}" BY_SCENE < <(grep -rlF "$sc" test/unit --include='test_*.gd' 2>/dev/null | sort)
       done ;;
