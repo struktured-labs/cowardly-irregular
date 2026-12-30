@@ -7,6 +7,8 @@ const SCENE := preload("res://src/battle/BattleScene.tscn")
 const BattleStateGuard := preload("res://test/unit/helpers/battle_state.gd")
 const SoundState := preload("res://test/unit/helpers/sound_state.gd")
 const CAP_MS := 30000
+## The whole fight's bound is a hang guard only: its length rides on luck (misses, summons, a Royal Flush), and 46 test files seed the shared RNG, so the full suite replays one unlucky draw (.946 gate: 22 actions, 30 s).
+const FIGHT_CAP_MS := 120000
 
 var _guard = null
 var _saved_constants: Dictionary = {}
@@ -79,7 +81,11 @@ func _fight(turbo: bool, speed_index: int) -> Dictionary:
 	scene._enable_all_autobattle()
 	var out := {"ended": false, "won": false, "low_hp": false, "defeat": false, "low_hp_panel": false, "defeat_panel": false, "ms": 0, "watchdog": 0}
 	var t0: int = Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < CAP_MS and is_instance_valid(scene) and not scene._battle_ended:
+	var t_line := 0
+	while Time.get_ticks_msec() - t0 < FIGHT_CAP_MS and (t_line == 0 or Time.get_ticks_msec() - t_line < CAP_MS) \
+			and is_instance_valid(scene) and not scene._battle_ended:
+		if scene._boss_low_hp_spoken and t_line == 0:
+			t_line = Time.get_ticks_msec()  # the claim is about the open line, so its clock starts here
 		if scene._boss_low_hp_spoken and scene._battle_dialogue.visible:
 			out["low_hp_panel"] = true
 		## Once he has spoken, 1 HP lets the next blow end it (from here, not the tip: the flag can land after the tip's emit returns).
@@ -90,6 +96,7 @@ func _fight(turbo: bool, speed_index: int) -> Dictionary:
 		out["watchdog"] = maxi(out["watchdog"], scene._menu_wd_retries)
 		await get_tree().process_frame
 	out["ms"] = Time.get_ticks_msec() - t0
+	out["after_line_ms"] = Time.get_ticks_msec() - t_line if t_line > 0 else -1
 	if is_instance_valid(scene):
 		out["ended"] = scene._battle_ended
 		out["low_hp"] = scene._boss_low_hp_spoken
@@ -112,7 +119,7 @@ func _judge(r: Dictionary, label: String) -> void:
 	gut.p("%s: %s" % [label, r])
 	assert_true(r["low_hp"], "CONTROL @%s: the Rat King's low_hp line was spoken" % label)
 	assert_true(r["low_hp_panel"], "CONTROL @%s: the low_hp panel was open while the fight ran" % label)
-	assert_true(r["ended"], "@%s: the autobattle fight never ended with the boss's panel up (%d ms)" % [label, r["ms"]])
+	assert_true(r["ended"], "@%s: the autobattle fight never ended with the boss's panel up (%d ms after his line, %d in all)" % [label, r["after_line_ms"], r["ms"]])
 	assert_true(r["won"], "@%s: the fight ended without the Rat King down" % label)
 	assert_true(r["defeat"], "CONTROL @%s: the defeat line was staged" % label)
 	assert_eq(r["watchdog"], 0, "CONTROL @%s: no turn waited on the menu watchdog, so the time measured is the fight's own" % label)

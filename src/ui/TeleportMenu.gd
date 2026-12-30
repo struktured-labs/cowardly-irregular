@@ -161,7 +161,7 @@ func _build_ui() -> void:
 		InputProfileManager.hint_for_action("ui_accept"),
 		InputProfileManager.hint_for_action("ui_cancel"),
 	]
-	sub.text = KeyLabel.on_tv(sub.text)
+	sub.text = KeyLabel.on_tv(sub.text, true)
 	sub.position = Vector2(16, _sub_y())
 	var sub_font: Font = _menu_font()
 	_sub_h = sub_font.get_multiline_string_size(sub.text, HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 32.0, TextScale.scaled(14)).y if sub_font else 0.0
@@ -347,7 +347,7 @@ func _input(event: InputEvent) -> void:
 	# an axis carries no echo flag — so one stick push used to step the cursor five rows.
 	var nav := MenuNav.step(event)
 	# page_delta CONSUMES the trigger axis, so a second read in the branch paged nothing on L2/R2.
-	var page := MenuPaging.page_delta(event)
+	var page := MenuPaging.page_delta(event) + MenuPaging.remote_page(event)
 	## The wheel is an Up/Down step (clamped, silent at an end), as in the other long lists; it did nothing here.
 	if event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 		nav = "ui_up" if event.button_index == MOUSE_BUTTON_WHEEL_UP else "ui_down"

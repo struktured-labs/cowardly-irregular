@@ -35,7 +35,9 @@ CHANNELS="linux windows web"
 TARGET="struktured/cowardly-irregular"
 
 # Overridable so the BLOCKED re-sample path is testable without touching itch.
-STORE_BUTLER="${STORE_BUTLER:-butler}"
+## Found the way deploy_web.sh finds it: a fresh worktree has no butler-bin and a systemd unit may lack ~/.local/bin on PATH;
+## .945's read-back said "channel 'linux' not found" when the real fault was "butler: command not found" (grokbot 40674).
+STORE_BUTLER="${STORE_BUTLER:-$(command -v butler || { [ -x "$HOME/.local/bin/butler" ] && echo "$HOME/.local/bin/butler"; } || echo ./butler-bin/butler)}"
 STORE_RECHECK_DELAY="${STORE_RECHECK_DELAY:-15}"
 # How many re-samples a BLOCKED first read gets before it is believed. The budget is
 # DELAY x MAX = 120s by default, sized from the queued->serving HANDOFF gap, NOT from itch's
@@ -305,6 +307,12 @@ FAKE
         _tout="$(STORE_BUTLER="$fake" STORE_RECHECK_DELAY=0 STORE_RECHECK_MAX="$max" STORE_TAG="${_rstag:-v3.33.279-alpha}" "$self" 2>&1)"; _tec=$?
     }
 
+    # 0) No butler at all: say so (exit 2), never "channel not found" (.945's false BLOCK).
+    _tout="$(STORE_BUTLER="$dir/no_such_butler" STORE_TAG=v3.33.279-alpha "$self" 2>&1)"; _tec=$?
+    if [ "$_tec" -eq 2 ] && grep -q 'butler not found' <<<"$_tout" && ! grep -q 'not found in the status' <<<"$_tout"; then
+        pass=$((pass+1)); saw2=1; printf '  ok    %-40s exit %s\n' "missing butler is named, not a channel" "$_tec"
+    else fail=$((fail+1)); printf '  FAIL  %-40s exit %s: %s\n' "missing butler is named, not a channel" "$_tec" "$_tout"; fi
+
     # 1) The transient: sample 1 BLOCKED, sample 2 CURRENT -> report the re-sample.
     _rs 8 "$WEBLAGS" "$ALL279"
     _rsarm "transient BLOCK -> reports re-sample" 0 2 'first sample read BLOCKED' 'past the handoff budget'
@@ -409,6 +417,10 @@ FAKE
 case "${1:-}" in
     --selftest) selftest ;;
     "")         tmp="$(mktemp)"; tmp2="$(mktemp)"; trap 'rm -f "$tmp" "$tmp2"' EXIT
+                if ! command -v "$STORE_BUTLER" >/dev/null 2>&1; then
+                    echo "[store] UNDETERMINED: butler not found ($STORE_BUTLER; looked on PATH, ~/.local/bin, ./butler-bin). Nothing was read." >&2
+                    exit 2
+                fi
                 # The tag is resolved ONCE. Re-resolving it per sample would let a tag cut
                 # between the two samples change the SUBJECT of the comparison, so the
                 # re-check would answer a different question than the one that failed.
