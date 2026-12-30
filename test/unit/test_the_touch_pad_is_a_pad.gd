@@ -153,3 +153,25 @@ func test_a_menu_arrow_takes_one_tap_without_a_drag() -> void:
 	_finger(home, true)
 	_finger(home, false)
 	assert_false(_sent.any(func(e): return e is InputEventJoypadButton), "centre stays neutral")
+
+
+func test_the_pressed_ring_follows_the_last_finger_on_a_button() -> void:
+	var ok := _at("ui_accept")
+	_finger(ok, true, 1)
+	_finger(ok, true, 2)
+	_finger(ok, false, 1)
+	assert_true(_pad._buttons.ui_accept.pressed)
+	assert_true(Input.is_action_pressed("ui_accept"))
+	_finger(ok, false, 2)
+	assert_false(_pad._buttons.ui_accept.pressed)
+	assert_false(Input.is_action_pressed("ui_accept"))
+	var events := _sent.filter(func(e): return e is InputEventJoypadButton)
+	assert_eq(events.map(func(e): return e.pressed), [true, false])
+
+
+func test_an_empty_part_of_the_phone_bars_does_not_click_the_world() -> void:
+	var below := Vector2(640, SIZE.y + 100)
+	_finger(below, true)
+	_finger(below, false)
+	assert_false(_sent.any(func(e): return e is InputEventMouse))
+	assert_eq(_pad._mouse_finger, -1)

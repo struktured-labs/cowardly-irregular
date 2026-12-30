@@ -242,9 +242,8 @@ func _on_window_input(event: InputEvent) -> void:
 ## ⛔ LIFTS EVERY FINGER THE PAD IS STILL HOLDING. A release only ever arrives as a touch-UP event,
 ## so any path that ends a hold without one leaves the action pressed with nothing able to lift it.
 func _release_all_touches() -> void:
-	for idx in _touch_map:
-		_release_action(_touch_map[idx])
-	_touch_map.clear()
+	for idx in _touch_map.keys():
+		_track_button(idx, "")
 	_let_go_of_the_stick()
 	if _mouse_finger != -1:
 		_mouse_finger = -1
@@ -464,39 +463,46 @@ func _handle_touch(event: InputEvent, raw: Vector2) -> void:
 	if event is InputEventScreenTouch and event.pressed:
 		var action := _get_button_at(event.position)
 		if action != "":
-			_touch_map[event.index] = action
-			_press_action(action)
+			_track_button(event.index, action)
 		elif _stick_finger == -1 and _stick_takes(event.position):
 			_stick_finger = event.index
 			# A field drag starts under the thumb. A menu arrow also accepts a tap.
 			_stick_from = event.position if _context.begins_with("field") else _stick_home
 			_move_the_stick(event.position)
-		elif _mouse_finger == -1:
+		elif _mouse_finger == -1 and get_viewport().get_visible_rect().has_point(event.position):
 			_mouse_finger = event.index
 			_send_mouse(raw, true)
 	elif event is InputEventScreenTouch:
 		if _touch_map.has(event.index):
-			_release_action(_touch_map[event.index])
-			_touch_map.erase(event.index)
+			_track_button(event.index, "")
 		elif event.index == _stick_finger:
 			_let_go_of_the_stick()
 		elif event.index == _mouse_finger:
 			_mouse_finger = -1
 			_send_mouse(raw, false)
 	elif _touch_map.has(event.index):
-		var old_action: String = _touch_map[event.index]
-		var new_action := _get_button_at(event.position)
-		if new_action != old_action:
-			_release_action(old_action)
-			if new_action != "":
-				_touch_map[event.index] = new_action
-				_press_action(new_action)
-			else:
-				_touch_map.erase(event.index)
+		_track_button(event.index, _get_button_at(event.position))
 	elif event.index == _stick_finger:
 		_move_the_stick(event.position)
 	elif event.index == _mouse_finger:
 		_move_mouse(raw, event.relative, MOUSE_BUTTON_MASK_LEFT)
+
+
+## Two fingers can share a button while sliding between controls. Keep the
+## pressed ring and the pad event paired until the last finger leaves.
+func _track_button(index: int, action: String) -> void:
+	var old: String = _touch_map.get(index, "")
+	if old == action:
+		return
+	if old != "":
+		_touch_map.erase(index)
+		if not _touch_map.values().has(old):
+			_release_action(old)
+	if action != "":
+		var held := _touch_map.values().has(action)
+		_touch_map[index] = action
+		if not held:
+			_press_action(action)
 
 
 ## In the field the left thumb may land anywhere on its side. Elsewhere rows need their taps, so only the drawn stick answers.
