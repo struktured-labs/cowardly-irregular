@@ -79,4 +79,3 @@ func test_leaving_the_inn_lets_go() -> void:
 	_inn._on_rest_request()
 	remove_child(_inn)
 	assert_false(InputLockManager.has_lock(_inn.REST_LOCK), "an inn left with the offer up kept the field locked")
-	add_child(_inn)
