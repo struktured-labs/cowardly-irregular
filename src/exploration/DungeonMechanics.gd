@@ -121,6 +121,12 @@ func _save_persisted_state() -> void:
 func rebuild_floor(floor_num: int) -> void:
 	if _cave == null or _container == null:
 		return
+	# A slide must not carry the player away from the next floor's arrival point.
+	if _ice_sliding and floor_num != _ice_floor:
+		if _ice_tween != null and _ice_tween.is_valid():
+			_ice_tween.kill()
+		_ice_tween = null
+		_ice_sliding = false
 	for c in _container.get_children():
 		c.queue_free()
 	_apply_opened_tiles(floor_num)
@@ -602,6 +608,8 @@ func rebuild_floor_round2(floor_num: int) -> void:
 
 
 var _ice_sliding: bool = false
+var _ice_tween: Tween = null
+var _ice_floor: int = -1
 
 ## Classic "can't stop on ice" rule, polled rather than physics-driven (SLIDE_ICE_CHAR tiles can
 ## sit over a lava pass-through, which a CharacterBody2D would otherwise collide with). While
@@ -660,10 +668,13 @@ func _process(_delta: float) -> void:
 	if sm:
 		sm.play_ui("portal_enter")
 	var tween := create_tween()
+	_ice_tween = tween
+	_ice_floor = int(_cave.current_floor)
 	var dist: float = absf(landing.x - cell.x) + absf(landing.y - cell.y)
 	tween.tween_property(player, "position", dest, clampf(dist * 0.08, 0.1, 0.6))
 	tween.finished.connect(func():
 		_ice_sliding = false
+		_ice_tween = null
 		if player and is_instance_valid(player) and player.has_method("set_can_move"):
 			player.set_can_move(true)
 	)

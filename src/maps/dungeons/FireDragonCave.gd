@@ -12,6 +12,7 @@ func _init() -> void:
 	cave_name = "Infernal Grotto"
 	cave_id = "fire_dragon_cave"
 	boss_id = "fire_dragon"
+	boss_sign_name = "Pyrroth"
 	boss_flag_key = "fire_dragon_defeated"
 	boss_cutscene_id = "world1_pyrroth_intro"
 	total_floors = 6
@@ -220,7 +221,7 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 	for entry in (_LORE.get(floor_num, []) as Array):
 		var sign := Signpost.new()
 		sign.sign_text = str(entry["text"])
-		sign.position = _sign_position(Vector2i(entry["pos"] as Vector2), floor_num)
+		sign.position = _signpost_position(Vector2i(entry["pos"] as Vector2), floor_num)
 		transitions.add_child(sign)
 
 

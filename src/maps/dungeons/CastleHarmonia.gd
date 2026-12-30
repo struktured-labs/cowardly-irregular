@@ -34,12 +34,15 @@ func _init() -> void:
 	cave_name = "Castle Harmonia"
 	cave_id = "castle_harmonia"
 	boss_id = "chancellor_mordaine"
+	boss_sign_name = "Chancellor Mordaine"
 	# BossDialogue persona (matches data/boss_dialogue.json entry key so
 	# BattleManager._update_boss_dialogue_phase finds Mordaine's intents).
 	boss_llm_persona_id = "chancellor_mordaine"
 	boss_cutscene_id = "world1_mordaine_intro"
 	boss_flag_key = "world1_mordaine_defeated"
 	total_floors = 4
+	## F3's crystal stands before the Warden, so a loss to Mordaine sent you back through him; one on F4 saves past him.
+	extra_save_floors = [4]
 	overworld_exit_spawn = "castle_entrance"
 
 	unlock_world = 2
@@ -254,7 +257,7 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 	for entry in (_LORE.get(floor_num, []) as Array):
 		var sign := Signpost.new()
 		sign.sign_text = str(entry["text"])
-		sign.position = _sign_position(Vector2i(entry["pos"] as Vector2), floor_num)
+		sign.position = _signpost_position(Vector2i(entry["pos"] as Vector2), floor_num)
 		transitions.add_child(sign)
 	_place_castle_npcs(floor_num)
 	_place_castle_examines(floor_num)
@@ -280,7 +283,8 @@ func _place_castle_examines(floor_num: int) -> void:
 		if text == "":
 			push_warning("[castle_harmonia] examine '%s' is authored with no text" % examine_id)
 			continue
-		var at: Vector2 = _sign_position(Vector2i(marks[examine_id] as Vector2), floor_num)
+		var mark := Vector2i(marks[examine_id] as Vector2)
+		var at: Vector2 = _signpost_position(mark, floor_num) if str(entry.get("prop", "")) == _ROOM_BEAT else _sign_position(mark, floor_num)
 		if str(entry.get("prop", "")) == _ROOM_BEAT:
 			var sign := Signpost.new()
 			sign.sign_text = text
@@ -414,7 +418,34 @@ func _maybe_play_throne_approach() -> void:
 		# a repeat playtester on the threshold — mark seen and continue.
 		GameState.set_story_flag(THRONE_APPROACH_FLAG)
 		return
+	# After her fall the approach is past: played then, it took the director from her defeat scene and the W1 ending was refused (playtest, 2026-12-29).
+	if _mordaine_is_down():
+		GameState.set_story_flag(THRONE_APPROACH_FLAG)
+		return
+	# The story path's scene goes first; the approach waits its turn instead of being refused, then asks again.
+	for i in APPROACH_WAIT_FRAMES:
+		if not _director_busy(director):
+			break
+		await get_tree().process_frame
+	if not is_inside_tree() or current_floor != total_floors or _director_busy(director) \
+			or GameState.is_story_flag_set(THRONE_APPROACH_FLAG) or _mordaine_is_down():
+		return
 	await director.play_cutscene(THRONE_APPROACH_ID)
+	# A story scene turned away while the approach played gets its turn now, not at the next floor.
+	if is_instance_valid(game_loop) and game_loop.has_method("check_pending_cutscene"):
+		game_loop.check_pending_cutscene()
+
+
+## How long the approach waits for another scene to finish before it gives up until the next arrival.
+const APPROACH_WAIT_FRAMES := 36000
+
+
+func _director_busy(director) -> bool:
+	return is_instance_valid(director) and director.has_method("is_active") and director.is_active()
+
+
+func _mordaine_is_down() -> bool:
+	return GameState.is_story_flag_set("world1_mordaine_defeated")  # reads the boss bridge's cutscene_flag_ key too
 
 
 ## Grandfathered two ways: a save past Mordaine skips it, and a save already ON F4 never

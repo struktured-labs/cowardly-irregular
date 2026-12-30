@@ -175,6 +175,8 @@ func _process(_delta: float) -> void:
 		_prompt_layer = null
 	else:
 		_label.visible = _player_nearby and not is_open()
+		if _label.visible:
+			_label.self_modulate.a = 0.0 if TextScale.scaled(FLAT_FONT) != FLAT_FONT and Mode7Prompt.flat_words_yield(self, _label) else 1.0
 
 
 func _on_body_entered(body: Node2D) -> void:
