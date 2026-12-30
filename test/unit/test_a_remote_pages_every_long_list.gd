@@ -68,3 +68,23 @@ func test_the_screens_ask_for_the_arrow_hint() -> void:
 		if path.ends_with("JukeboxMenu.gd"):
 			continue
 		assert_string_contains(FileAccess.get_file_as_string(path), ", true)", "%s hints a page a remote cannot find" % path)
+
+
+# Keep the page geometry fixed across redraws, independent of story progress.
+class ShortLog extends QuestLog:
+	func _build_ui() -> void:
+		pass
+
+
+func test_the_remote_pages_by_visible_lines_in_the_quest_log() -> void:
+	KeyLabel.tv_remote = true
+	var log_menu := ShortLog.new()
+	add_child_autofree(log_menu)
+	log_menu._max_visible_lines = 7
+	log_menu._total_lines = 17
+	log_menu._input(_key(KEY_RIGHT))
+	assert_eq(log_menu._scroll_offset, 7)
+	log_menu._input(_key(KEY_RIGHT))
+	assert_eq(log_menu._scroll_offset, 10, "clamp to the last full screen")
+	log_menu._input(_key(KEY_LEFT))
+	assert_eq(log_menu._scroll_offset, 3)

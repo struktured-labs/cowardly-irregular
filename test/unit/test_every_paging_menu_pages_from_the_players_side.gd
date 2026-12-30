@@ -48,7 +48,14 @@ const MENUS := [
 ]
 
 
+const RemoteInputState := preload("res://test/unit/helpers/remote_input_state.gd")
+var _remote_state: RemoteInputState
+
+
 func after_each() -> void:
+	if _remote_state != null:
+		_remote_state.restore()
+		_remote_state = null
 	_release()
 
 
@@ -253,3 +260,31 @@ func test_the_job_list_pages_and_clamps() -> void:
 	assert_eq(int(m.selected_job_index), maxi(0, after - MenuPaging.PAGE_ROWS),
 		"page UP must move a full page back, clamped at row 0 — from %d it landed on %d"
 		% [after, int(m.selected_job_index)])
+
+
+func test_remote_arrows_turn_one_page_in_each_list() -> void:
+	_remote_state = RemoteInputState.new()
+	KeyLabel.tv_remote = true
+	var checked := 0
+	for spec in MENUS:
+		if spec["name"] not in ["FastTravelMenu", "TeleportMenu", "PartyChatMenu", "ItemsMenu"]:
+			continue
+		var m: Node = await _open(spec)
+		if not _assert_live(m, spec):
+			continue
+		m.set(spec["sel"], 0)
+		var right := InputEventKey.new()
+		right.keycode = KEY_RIGHT
+		right.pressed = true
+		_send(m, right)
+		assert_eq(m.get(spec["sel"]), MenuPaging.PAGE_ROWS, spec["name"])
+		right.echo = true
+		_send(m, right)
+		assert_eq(m.get(spec["sel"]), MenuPaging.PAGE_ROWS, "held Right in %s" % spec["name"])
+		var left := InputEventJoypadButton.new()
+		left.button_index = JOY_BUTTON_DPAD_LEFT
+		left.pressed = true
+		_send(m, left)
+		assert_eq(m.get(spec["sel"]), 0, "remote D-pad Left in %s" % spec["name"])
+		checked += 1
+	assert_eq(checked, 4, "all four lists must reach the last press")
