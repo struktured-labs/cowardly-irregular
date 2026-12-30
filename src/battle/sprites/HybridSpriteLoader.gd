@@ -798,6 +798,64 @@ static func dressed_fps(base_fps: float, sheet_path: String, base_sheet: String,
 	return retimed_fps(base_fps, frames, base_tex.get_width() / frame_width)
 
 
+## A world-dressed sheet wins ONLY when it exists; absence falls back to artist base.
+static func dressed_sheet_path(base_path: String, anim_name: String, suffix: String) -> String:
+	if suffix != "":
+		var dressed: String = "%s/%s_%s.png" % [base_path, anim_name, suffix]
+		if ResourceLoader.exists(dressed):
+			return dressed
+	return "%s/%s.png" % [base_path, anim_name]
+
+
+## The file a battle really reads for a sheet: the TV's trimmed strip where there is one, else the sheet.
+static func _file_read_for(sheet_path: String) -> String:
+	if packs_root != "":
+		var pack := packs_root + sheet_path.trim_prefix("res://") + ".res"
+		if ResourceLoader.exists(pack):
+			return pack
+	return sheet_path if ResourceLoader.exists(sheet_path) else ""
+
+
+## Every file _load_external_sheet reads for this job in the current world, so BattlePreloader can read them ahead.
+static func job_battle_files(job_id: String) -> PackedStringArray:
+	_load_manifest()
+	var out := PackedStringArray()
+	var entry: Variant = _manifest.get(job_id, {})
+	if not (entry is Dictionary) or (entry as Dictionary).is_empty():
+		return out
+	var base_path: String = str(entry.get("path", "res://assets/sprites/jobs/%s" % job_id))
+	var suffix := world_suffix()
+	for anim_name in entry.get("animations", ["idle", "walk", "attack", "cast", "hit", "dead"]):
+		var base_sheet := "%s/%s.png" % [base_path, anim_name]
+		var sheet := dressed_sheet_path(base_path, str(anim_name), suffix)
+		# A dressed sheet is timed against its base, so the base is read as well (dressed_fps).
+		for path in ([sheet] if sheet == base_sheet else [sheet, base_sheet]):
+			var file := _file_read_for(path)
+			if file != "" and not out.has(file):
+				out.append(file)
+	return out
+
+
+## Every file load_monster_sprite_frames reads for this monster in the current world: its costume's when one is registered.
+static func monster_battle_files(monster_id: String) -> PackedStringArray:
+	_load_manifest()
+	var out := PackedStringArray()
+	var suffix := world_suffix()
+	var id := monster_id
+	if suffix != "" and _monster_manifest.has("%s_%s" % [monster_id, suffix]):
+		id = "%s_%s" % [monster_id, suffix]
+	var entry: Variant = _monster_manifest.get(id, {})
+	if not (entry is Dictionary) or (entry as Dictionary).is_empty():
+		return out
+	var paths: Array = [str(entry.get("path", "res://assets/sprites/monsters/%s.png" % id))]
+	for anim_name in entry.get("animations", {}):
+		paths.append(animation_sheet_path(entry, anim_name, id))
+	for path in paths:
+		if not out.has(path) and ResourceLoader.exists(path):
+			out.append(path)
+	return out
+
+
 static func _load_external_sheet(sheet_data: Dictionary, job_id: String) -> SpriteFrames:
 	var base_path = sheet_data.get("path", "res://assets/sprites/jobs/%s" % job_id)
 	var frame_width = sheet_data.get("frame_width", 32)
@@ -813,12 +871,7 @@ static func _load_external_sheet(sheet_data: Dictionary, job_id: String) -> Spri
 
 	for anim_name in animations:
 		var base_sheet: String = "%s/%s.png" % [base_path, anim_name]
-		var sheet_path: String = base_sheet
-		# A world-dressed sheet wins ONLY when it exists; absence falls back to artist base.
-		if suffix != "":
-			var dressed: String = "%s/%s_%s.png" % [base_path, anim_name, suffix]
-			if ResourceLoader.exists(dressed):
-				sheet_path = dressed
+		var sheet_path: String = dressed_sheet_path(base_path, anim_name, suffix)
 		if not ResourceLoader.exists(sheet_path):
 			continue
 
