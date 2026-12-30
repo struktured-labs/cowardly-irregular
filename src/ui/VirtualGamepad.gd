@@ -111,11 +111,13 @@ func _grow_the_text(per_thumb: float) -> void:
 	var factor := 2.0 if per_thumb > 2.4 else (1.5 if per_thumb > 1.5 else 0.0)
 	var smallest := roundi(11.0 * per_thumb) if factor == 1.5 else 0
 	var row := 48 if factor > 0.0 else 0
-	if factor == TextScale.touch_factor and smallest == TextScale.touch_min_px and row == TextScale.touch_row_px:
+	var target := ceili(44.0 * per_thumb)
+	if factor == TextScale.touch_factor and smallest == TextScale.touch_min_px and row == TextScale.touch_row_px and target == TextScale.touch_target_px:
 		return
 	TextScale.touch_factor = factor
 	TextScale.touch_min_px = smallest
 	TextScale.touch_row_px = row
+	TextScale.touch_target_px = target
 	if GameState:
 		GameState.text_size_scale_changed.emit.call_deferred(maxf(GameState.text_size_scale, factor))
 

@@ -126,8 +126,9 @@ var _menu_cols := 1
 var _menu_pitch := 0.0
 var _menu_first := 0
 var _menu_window: Control = null
-var _menu_more_up: Label = null
-var _menu_more_down: Label = null
+var _menu_more_up: Button = null
+var _menu_more_down: Button = null
+var _built_touch_target := 0
 const INFO_FONT_SIZE := 14
 const HEAL_READOUT_COLOR := Color(0.55, 1.0, 0.55)
 const INFO_FX_FONT_SIZE := 14
@@ -284,6 +285,7 @@ func _build_ui() -> void:
 	for card in _party_panels:
 		_card_bg_refs.append(card.get_node("Background"))
 
+	_built_touch_target = TextScale.touch_target_px
 	_ui_built = true
 	_update_selection()
 	_show_companion_popup()
@@ -835,8 +837,9 @@ func _create_menu_panel(panel_size: Vector2) -> Control:
 
 	# Menu items. Pitch and width come from the scaled font, so a larger Text Size moves the rows
 	# apart instead of stacking them on top of each other.
-	var row_h: float = _menu_row_h()
-	var y_offset: float = maxf(32.0, 4.0 + row_h)
+	var line_h := _menu_row_h()
+	var y_offset: float = maxf(32.0, 4.0 + line_h)
+	var row_h := maxf(line_h, TextScale.touch_target_px)
 	var row_w: float = _menu_row_w(panel_size.x)
 	var item_height: float = row_h + MENU_ROW_GAP
 	var step: float = _info_step()
@@ -859,11 +862,20 @@ func _create_menu_panel(panel_size: Vector2) -> Control:
 		_menu_window.name = "MenuWindow"
 		_menu_window.clip_contents = true
 		_menu_window.position = Vector2(8, y_offset)
-		_menu_window.size = Vector2(row_w, _menu_per_col * item_height - MENU_ROW_GAP)
+		# The arrows have their own column. A tap on one must never open
+		# the option underneath, even at the largest reading size.
+		var window_h := _menu_per_col * item_height - MENU_ROW_GAP
+		var page_w := minf(row_h, panel_size.x * 0.3)
+		var page_h := minf(row_h, (window_h - MENU_ROW_GAP) * 0.5)
+		# Keep the page controls near the words, clear of the virtual pad
+		# on the far right of a landscape phone.
+		row_w = minf(maxf(row_w, panel_size.x * 0.5), panel_size.x - 16.0 - MENU_COL_GAP - page_w)
+		_menu_window.size = Vector2(row_w, window_h)
 		panel.add_child(_menu_window)
 		row_host = _menu_window
-		_menu_more_up = _menu_more_marker("▲", Vector2(8.0 + row_w - 18.0, y_offset))
-		_menu_more_down = _menu_more_marker("▼", Vector2(8.0 + row_w - 18.0, y_offset + _menu_window.size.y - row_h))
+		var page_x := 8.0 + row_w + MENU_COL_GAP
+		_menu_more_up = _page_button(-1, Vector2(page_x, y_offset), Vector2(page_w, page_h))
+		_menu_more_down = _page_button(1, Vector2(page_x, y_offset + window_h - page_h), Vector2(page_w, page_h))
 		panel.add_child(_menu_more_up)
 		panel.add_child(_menu_more_down)
 
@@ -1036,14 +1048,27 @@ static func menu_layout(count: int, pitch: float, row_w: float, avail_w: float, 
 	return {"windowed": true, "cols": 1, "per_col": fit}
 
 
-func _menu_more_marker(glyph: String, at: Vector2) -> Label:
-	var l := Label.new()
-	l.text = glyph
-	l.position = at
-	l.add_theme_font_size_override("font_size", TextScale.scaled(INFO_FONT_SIZE))
-	l.add_theme_color_override("font_color", DISABLED_COLOR)
-	l.visible = false
-	return l
+func _page_button(direction: int, at: Vector2, target_size: Vector2) -> Button:
+	var button := Button.new()
+	button.text = "▲" if direction < 0 else "▼"
+	button.position = at
+	button.size = target_size
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", TextScale.scaled(INFO_FONT_SIZE))
+	button.pressed.connect(_page_options.bind(direction))
+	return button
+
+
+func _page_options(direction: int) -> void:
+	if _submenu_open or not _menu_windowed:
+		return
+	var next := clampi(_menu_first + direction * _menu_per_col, 0, _menu_labels.size() - _menu_per_col)
+	if next == _menu_first:
+		return
+	selected_index += next - _menu_first
+	_menu_first = next
+	_update_selection()
+	SoundManager.play_ui("menu_move")
 
 
 ## Windowed only: slide the rows so the selected one is inside the window, and show which way more rows lie.
@@ -1064,6 +1089,7 @@ func _create_menu_item(option: Dictionary, index: int, row_w: float, row_h: floa
 	"""Create a single menu item. `row_w`/`row_h` are derived from the scaled font by the caller."""
 	var item = Control.new()
 	item.size = Vector2(row_w, row_h)
+	var text_y := 2.0 + floorf((row_h - _menu_row_h()) * 0.5)
 
 	# Selection highlight
 	## Anchored, not sized: the row's own width is the only correct answer at any Text Size, and a
@@ -1077,7 +1103,7 @@ func _create_menu_item(option: Dictionary, index: int, row_w: float, row_h: floa
 	# Cursor indicator
 	var cursor = Label.new()
 	cursor.text = "▶" if index == selected_index else " "
-	cursor.position = Vector2(MENU_CURSOR_X, 2)
+	cursor.position = Vector2(MENU_CURSOR_X, text_y)
 	cursor.add_theme_font_size_override("font_size", TextScale.scaled(MENU_FONT_SIZE))
 	cursor.add_theme_color_override("font_color", Color.YELLOW if option["enabled"] else DISABLED_COLOR)
 	cursor.name = "Cursor"
@@ -1086,7 +1112,7 @@ func _create_menu_item(option: Dictionary, index: int, row_w: float, row_h: floa
 	# Label
 	var label = Label.new()
 	label.text = option["label"]
-	label.position = Vector2(_menu_label_x(), 2)
+	label.position = Vector2(_menu_label_x(), text_y)
 	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", TEXT_COLOR if option["enabled"] else DISABLED_COLOR)
 	label.name = "Label"
@@ -1097,7 +1123,7 @@ func _create_menu_item(option: Dictionary, index: int, row_w: float, row_h: floa
 		var fs: int = TextScale.scaled(MENU_FONT_SIZE)
 		var f: Font = _menu_font()
 		var label_w: float = float(str(option["label"]).length() * fs) if f == null else f.get_string_size(str(option["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		tag.position = Vector2(_menu_label_x() + label_w + NEWS_TAG_GAP, 2)
+		tag.position = Vector2(_menu_label_x() + label_w + NEWS_TAG_GAP, text_y)
 		tag.visible = _option_has_news(option)
 		item.add_child(tag)
 		_news_tags[str(option["id"])] = tag
@@ -1312,6 +1338,11 @@ func _process(delta: float) -> void:
 		_defer_axis_held = false
 	if _advance_axis_held and not Input.is_action_pressed("battle_advance"):
 		_advance_axis_held = false
+	# Rotation changes how many picture pixels fit under a finger. Rebuilding
+	# while a submenu owns the screen would also free that submenu.
+	if _ui_built and visible and not _submenu_open and not is_queued_for_deletion() and _built_touch_target != TextScale.touch_target_px:
+		_ui_built = false
+		_build_ui()
 	# is_queued_for_deletion too: none of these hide before queue_free(), so a menu closed
 	# mid-hold stays visible one more frame and the ramped repeat steps a dying node.
 	if not visible or is_queued_for_deletion() or modulate.a < 1.0 or _submenu_open or party.is_empty():
@@ -1526,6 +1557,11 @@ func _open_cutscene_gallery() -> void:
 ## profile cycle moves the shoulders too — this is not only the face-convention case. ControlsMenu
 ## opens as a child of this screen, so every one of them could go stale while the player watched.
 func _footer_text() -> String:
+	if RealPads.touch_only():
+		return "Tap to open    %s: Close    %s/%s: Character" % [
+			InputProfileManager.hint_for_action("ui_cancel"),
+			InputProfileManager.hint_for_action("battle_defer"),
+			InputProfileManager.hint_for_action("battle_advance")]
 	## ←→ is named only when there is a second column for it to reach.
 	return KeyLabel.on_tv(("↑↓: Select" if _menu_cols <= 1 else "↑↓←→: Select") + "  %s/Click: Confirm  %s/RClick: Close  %s/%s: Character" % [
 		InputProfileManager.hint_for_action("ui_accept"),

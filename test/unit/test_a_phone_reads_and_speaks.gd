@@ -28,6 +28,7 @@ func after_each() -> void:
 	TextScale.touch_factor = 0.0
 	TextScale.touch_min_px = 0
 	TextScale.touch_row_px = 0
+	TextScale.touch_target_px = 0
 	RealPads.touch_pad = false
 	RealPads.touch_words = {}
 	Input.emulate_mouse_from_touch = true
@@ -55,6 +56,11 @@ func test_a_menu_row_is_tall_enough_for_a_thumb() -> void:
 	assert_eq(menu._line_row_height(), Win98Menu.ITEM_HEIGHT, "CONTROL: 24 px rows elsewhere")
 	_pad._grow_the_text(1280.0 / 693.0)
 	assert_eq(menu._line_row_height(), 48)
+	assert_gte(TextScale.touch_target_px * 693.0 / 1280.0, 44.0)
+	_pad._grow_the_text(1280.0 / 320.0)
+	assert_gte(TextScale.touch_target_px * 320.0 / 1280.0, 44.0)
+	_pad._hide_pad()
+	assert_eq(TextScale.touch_target_px, 0)
 
 
 func test_tips_say_what_the_buttons_say() -> void:
