@@ -2089,7 +2089,9 @@ func _step_camera_focus(step: Dictionary) -> void:
 	## A pan moves the view by camera.offset, which the camera's own limits do not hold back: on a
 	## Castle Harmonia floor (640 px wide, exactly the 1280 px screen at zoom 2) world1_mordaine_speaks'
 	## camera_focus [512, 240] slid the floor left and left a ~370 px band of nothing down the right.
-	new_offset = _offset_that_keeps_the_map_in_view(cam, new_offset)
+	# A vista authored past the map's edge says so (Harmonia's castle reveal looks above the top row); every other pan stays on the map.
+	if not bool(step.get("past_the_edge", false)):
+		new_offset = _offset_that_keeps_the_map_in_view(cam, new_offset)
 	_run_camera_tween(cam, new_offset, step)
 	await _await_pan(cam, new_offset)
 

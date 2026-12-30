@@ -85,3 +85,30 @@ func test_every_castle_camera_focus_mark_keeps_the_floor_on_screen() -> void:
 			assert_true(v.position.x >= -0.5 and v.end.x <= FLOOR.size.x + 0.5 and v.position.y >= -0.5 and v.end.y <= FLOOR.size.y + 0.5,
 				"%s camera_focus %s keeps the floor filling the screen: %s" % [id, step["target"], v])
 			_director._stage_cam_base_offset = Vector2.INF
+
+
+## Harmonia's castle reveal looks above the map's top row at a skyline drawn there on purpose; the clamp must not pull it back down.
+func test_a_vista_marked_past_the_edge_still_reaches_above_the_map() -> void:
+	_cam.limit_right = 2048
+	_cam.limit_bottom = 2048
+	_cam.position = Vector2(1000, 600)
+	await get_tree().process_frame
+	await _director._step_camera_focus({"type": "camera_focus", "target": [736, -60], "duration": 0.05})
+	await _settle()
+	assert_gt(_cam.get_screen_center_position().y, 100.0, "CONTROL: an unmarked pan above the map is held on the map")
+	_director._stage_cam_base_offset = Vector2.INF
+	_cam.offset = Vector2.ZERO
+	await get_tree().process_frame
+	await _director._step_camera_focus({"type": "camera_focus", "target": [736, -60], "duration": 0.05, "past_the_edge": true})
+	await _settle()
+	assert_almost_eq(_cam.get_screen_center_position().y, -60.0, 1.0, "a vista marked past_the_edge reaches its mark above the map")
+
+
+func test_the_castle_reveal_is_the_vista_marked_past_the_edge() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/cutscenes/world1_harmonia_after_cave.json"))
+	var marked := 0
+	for step in data.get("steps", []):
+		if step.get("type") == "camera_focus" and step.get("target") is Array and float(step["target"][1]) < 0.0:
+			assert_true(bool(step.get("past_the_edge", false)), "the look up at the castle must say it frames past the edge: %s" % [step])
+			marked += 1
+	assert_eq(marked, 1, "CONTROL: the castle reveal still has its one pan above the map")
