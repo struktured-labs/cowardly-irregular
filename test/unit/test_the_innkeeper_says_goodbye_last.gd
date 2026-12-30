@@ -57,6 +57,19 @@ func test_turning_the_room_down_gets_the_goodbye() -> void:
 	assert_eq(_box_text(inn), "", "the goodbye must clear itself")
 
 
+func test_asking_again_during_the_goodbye_keeps_the_new_offer() -> void:
+	var inn := _inn()
+	inn._on_rest_request()
+	_press(inn, "ui_cancel")
+	assert_eq(_box_text(inn), InnDialogue.line(HARMONIA, "farewell"), "CONTROL: the goodbye is up")
+	await get_tree().create_timer(0.3).timeout
+	inn._on_rest_request()
+	await get_tree().create_timer(1.8).timeout
+	assert_true(_box_text(inn).contains(str(inn.REST_COST)), "the goodbye's timer took the new offer down")
+	assert_eq(inn.find_children("RestDialogLayer*", "CanvasLayer", true, false).size(), 1, "the goodbye must not stay under the new offer")
+	inn._cancel_pending_rest()
+
+
 func test_a_name_on_the_plate_is_not_said_again() -> void:
 	var npc = NPCScript.new()
 	autofree(npc)
