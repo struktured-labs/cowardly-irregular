@@ -48,6 +48,8 @@ const SPEEDRUN_CLEAR_MS: int = 300000
 var cave_id: String = "dragon_cave"
 var boss_id: String = "dragon"
 var boss_flag_key: String = "dragon_defeated"
+## Who the stair up to the boss floor names ("▲ Pyrroth ⚠"); empty keeps "Boss floor ahead", so a later world's surprise stays one.
+var boss_sign_name: String = ""
 var boss_cutscene_id: String = ""  # Cutscene JSON ID to play before boss fight (empty = console fallback)
 # LLM dialogue persona handle — empty for plain monster bosses, set by
 # subclasses (e.g. CastleHarmonia sets "chancellor_mordaine") so BattleManager's
@@ -662,6 +664,7 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 		child.queue_free()
 	# One claimed-cell set per floor, shared by chest, signs and crystal so no two props stand on one cell.
 	_sign_taken = Signpost.taken_by_spawns(spawn_points, TILE_SIZE)
+	_sign_room = {}
 
 	# Treasure chests at each T marker on the floor (plus boss-floor drop)
 	_place_floor_treasure(floor_num)
@@ -675,7 +678,8 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 	# Save crystal on entry floor (floor 1) and penultimate floor (rest before boss)
 	if floor_num == 1 or floor_num == total_floors - 1 or floor_num in extra_save_floors:
 		var save_pt = SavePoint.new()
-		var anchor = "stairs_up" if floor_num == 1 else "stairs_up"
+		## A boss floor has no stair up: there the crystal stands by the stair you arrived on.
+		var anchor = "stairs_up" if spawn_points.has("stairs_up") else "stairs_down"
 		var pos = spawn_points.get(anchor, Vector2(6 * TILE_SIZE, 6 * TILE_SIZE))
 		# A fixed two-tiles-left landed in a wall or the map border in 7 maze floors, some the rest stop before a boss.
 		save_pt.position = _save_crystal_position(_cell_of(pos) + Vector2i(-2, 0), floor_num)
@@ -1211,25 +1215,28 @@ func _place_dungeon_signposts(floor_num: int) -> void:
 	var floor_label = Signpost.new()
 	floor_label.sign_text = "%s · Floor %d / %d" % [cave_name, floor_num, total_floors]
 	var default_pos = spawn_points.get("default", Vector2(10 * TILE_SIZE, 12 * TILE_SIZE))
-	floor_label.position = _sign_position(_cell_of(default_pos) + Vector2i(0, -1), floor_num)
+	floor_label.position = _signpost_position(_cell_of(default_pos) + Vector2i(0, -1), floor_num)
 	transitions.add_child(floor_label)
 
 	if spawn_points.has("stairs_up"):
 		var up_sign = Signpost.new()
-		if floor_num == total_floors - 1:
-			up_sign.sign_text = "▲ Boss floor ahead ⚠"
+		if floor_num == total_floors - 1 and boss_defeated:
+			up_sign.sign_text = "▲ Floor %d · way out" % (floor_num + 1)  # the boss is gone; up there stands the gate to the front door
+		elif floor_num == total_floors - 1 and boss_id != "":
+			up_sign.sign_text = "▲ %s ⚠" % boss_sign_name if boss_sign_name != "" else "▲ Boss floor ahead ⚠"
 		else:
 			up_sign.sign_text = "▲ Floor %d" % (floor_num + 1)
-		up_sign.position = _sign_position(_cell_of(spawn_points["stairs_up"]) + Vector2i(-2, 0), floor_num)
+		up_sign.position = _signpost_position(_cell_of(spawn_points["stairs_up"]) + Vector2i(-2, 0), floor_num)
 		transitions.add_child(up_sign)
 
 	if spawn_points.has("stairs_down"):
 		var down_sign = Signpost.new()
 		if floor_num == 1:
-			down_sign.sign_text = "▼ Exit to Overworld"
+			var destination := SaveSystem.location_display_name(overworld_exit_map) if overworld_exit_map.ends_with("_village") else "Overworld"
+			down_sign.sign_text = "▼ Exit to %s" % destination
 		else:
 			down_sign.sign_text = "▼ Floor %d" % (floor_num - 1)
-		down_sign.position = _sign_position(_cell_of(spawn_points["stairs_down"]) + Vector2i(-2, 0), floor_num)
+		down_sign.position = _signpost_position(_cell_of(spawn_points["stairs_down"]) + Vector2i(-2, 0), floor_num)
 		transitions.add_child(down_sign)
 
 
@@ -1243,6 +1250,26 @@ func _sign_position(mark: Vector2i, floor_num: int) -> Vector2:
 	kept.merge(_under_traps(floor_num))
 	var spot := Signpost.floor_spot(rows, mark, TILE_SIZE, kept)
 	_sign_taken[_cell_of(spot)] = true
+	return spot
+
+
+## How far another sign keeps from a signpost: its words rise above its post, so a sign two rows below drew them over this one's post (Infernal Grotto, .946).
+const SIGN_ROOM := Vector2i(2, 2)
+var _sign_room: Dictionary = {}
+
+
+## A signpost's cell: `_sign_position`, kept out of every earlier signpost's SIGN_ROOM; NPCs and props do not claim a room.
+func _signpost_position(mark: Vector2i, floor_num: int) -> Vector2:
+	var rows: Array = floor_layouts.get(floor_num, floor_layouts.get(1, []))
+	var kept := _sign_taken.duplicate()
+	kept.merge(_under_traps(floor_num))
+	kept.merge(_sign_room)
+	var spot := Signpost.floor_spot(rows, mark, TILE_SIZE, kept)
+	var cell := _cell_of(spot)
+	_sign_taken[cell] = true
+	for dy in range(-SIGN_ROOM.y, SIGN_ROOM.y + 1):
+		for dx in range(-SIGN_ROOM.x, SIGN_ROOM.x + 1):
+			_sign_room[cell + Vector2i(dx, dy)] = true
 	return spot
 
 

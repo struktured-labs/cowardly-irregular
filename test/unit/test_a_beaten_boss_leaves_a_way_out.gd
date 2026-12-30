@@ -4,14 +4,21 @@ extends GutTest
 ## stands near the boss floor's stair once the boss is gone.
 
 const DIR := "res://src/maps/dungeons/"
-const CAVES := ["WhisperingCave", "FireDragonCave", "IceDragonCave", "LightningDragonCave", "ShadowDragonCave", "CastleHarmonia", "ContrarianDepths"]
+const CAVES := ["WhisperingCave", "FireDragonCave", "IceDragonCave", "LightningDragonCave", "ShadowDragonCave", "CastleHarmonia", "ContrarianDepths",
+	"SuburbanUnderground", "SteampunkMechanism", "AssemblyCore", "RootProcess", "NullChamber"]  # the later worlds' masterite dungeons got the gate too
 
 var _saved: Dictionary = {}
 var _party: Array[Dictionary] = []
+var _music_world := ""
+var _music_area := ""
+var _world := 0
 
 
 func before_each() -> void:
 	_saved = GameState.game_constants.duplicate(true)
+	_music_world = SoundManager._current_world_suffix  # a cave's _ready plays its area music, which sets the world the next "boss" resolves to
+	_music_area = SoundManager._current_area
+	_world = GameState.current_world
 	_party = GameState.player_party
 	var somebody: Array[Dictionary] = [{"name": "Hero"}]
 	GameState.player_party = somebody  # DragonCave reads a beaten boss only for a party
@@ -20,6 +27,9 @@ func before_each() -> void:
 func after_each() -> void:
 	GameState.game_constants = _saved
 	GameState.player_party = _party
+	SoundManager._current_world_suffix = _music_world
+	SoundManager._current_area = _music_area
+	GameState.current_world = _world
 
 
 func _boss_floor(stem: String, beaten: bool) -> Node2D:
@@ -129,3 +139,72 @@ func test_confirm_takes_it_from_every_floor_cell_around() -> void:
 		assert_gt(pressed, 2, "%s: CONTROL: the gate has floor around it (%d cells)" % [stem, pressed])
 		if stem == "CastleHarmonia":
 			assert_eq(str(rows[cell.y + 1])[cell.x], "M", "CONTROL: in the castle the cell below is rock")
+
+
+## The stair up to a beaten boss's floor still warned "Boss floor ahead"; it says where the way out is instead.
+func test_the_floor_below_stops_warning_of_a_boss_that_is_gone() -> void:
+	var judged := 0
+	for stem in CAVES:
+		if stem == "WhisperingCave":
+			continue  # Rat King and annex signs are covered in test_the_first_cave_signs_its_stairs
+		for beaten in [false, true]:
+			var cave := _boss_floor(stem, beaten)
+			var below: Array = cave.floor_layouts.get(cave.total_floors - 1, [])
+			if not "".join(PackedStringArray(below)).contains("U"):
+				continue  # the Warren's floor 3 has no stair up: you go down to go up, by portal
+			judged += 1
+			cave.current_floor = cave.total_floors - 1
+			cave.tile_map.clear()
+			cave._generate_map_for_floor(cave.current_floor)
+			for i in 2:
+				await get_tree().process_frame
+			var says: Array = []
+			for n in cave.transitions.get_children():
+				if n is Signpost and n.sign_text.begins_with("▲"):
+					says.append(n.sign_text)
+			assert_eq(says.size(), 1, "%s: CONTROL: one sign at the stair up" % stem)
+			if says.is_empty():
+				continue
+			if beaten:
+				assert_eq(says[0], "▲ Floor %d · way out" % cave.total_floors, stem)
+			else:
+				var warns: String = "▲ %s ⚠" % cave.boss_sign_name if cave.boss_sign_name != "" else "▲ Boss floor ahead ⚠"
+				assert_eq(says[0], warns, "%s: CONTROL: the warning while the boss stands" % stem)
+	assert_gt(judged, 15, "CONTROL: the stair below the boss was read in most dungeons, beaten and not (%d)" % judged)
+
+
+
+## World 1's stairs name the dragon or the Chancellor waiting up there, by the name the fight itself shows.
+func test_a_world1_boss_stair_names_who_waits() -> void:
+	var monsters: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/monsters.json"))
+	var named := 0
+	for stem in ["FireDragonCave", "IceDragonCave", "LightningDragonCave", "ShadowDragonCave", "CastleHarmonia"]:
+		var cave = load("res://src/maps/dungeons/%s.gd" % stem).new()
+		var full: String = ""
+		if monsters is Dictionary and (monsters as Dictionary).has(cave.boss_id):
+			full = str(monsters[cave.boss_id].get("name", ""))
+		elif monsters is Array:
+			for m in monsters:
+				if str(m.get("id", "")) == cave.boss_id:
+					full = str(m.get("name", ""))
+		assert_ne(cave.boss_sign_name, "", "%s names its boss" % stem)
+		assert_true(full.begins_with(cave.boss_sign_name), "%s: '%s' is how the fight names %s ('%s')" % [stem, cave.boss_sign_name, cave.boss_id, full])
+		named += 1
+		cave.free()
+	assert_eq(named, 5, "CONTROL: five caves read")
+
+
+func test_rivet_row_tunnels_have_no_boss_and_exit_into_town() -> void:
+	var cave := _boss_floor("RivetRowTunnels", false)
+	assert_eq(cave.boss_id, "", "no fight waits on the second floor")
+	cave.current_floor = 1
+	cave.tile_map.clear()
+	cave._generate_map_for_floor(1)
+	var stairs := []
+	for n in cave.transitions.get_children():
+		if n is Signpost and not n.is_queued_for_deletion():
+			if n.sign_text.begins_with("▲") or n.sign_text.begins_with("▼"):
+				stairs.append(n.sign_text)
+	assert_eq(stairs.size(), 2)
+	assert_has(stairs, "▲ Floor 2")
+	assert_has(stairs, "▼ Exit to Rivet Row")
