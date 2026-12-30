@@ -63,7 +63,9 @@ float ground_seam() {
 vec4 sky_behind(vec2 uv, float h_raw) {
 	float sky_t = clamp(uv.y / max(horizon + ground_seam(), 0.001), 0.0, 1.0);
 	vec4 c = mix(sky_top, sky_bottom, sky_t);
-	if (cloud_density > 0.0) {
+	// At and below the seam the cloud mask is zero. Skip all three
+	// noise octaves there, including during a fade along the ground edge.
+	if (cloud_density > 0.0 && sky_t < 1.0) {
 		vec2 cloud_uv = vec2(uv.x * 4.0 + cloud_scroll * 0.1, sky_t * 2.0 + cloud_scroll * 0.02);
 		float clouds = cloud_fbm(cloud_uv);
 		float cloud_mask = smoothstep(0.4, 0.7, clouds) * cloud_density;
@@ -81,10 +83,8 @@ void fragment() {
 
 	float h_raw = uv.y - horizon;
 
-	if (h_raw <= 0.0) {
-		result = sky_behind(uv, h_raw);
-	} else if (h_raw < horizon_band) {
-		// Thin atmospheric haze strip, decoupled from near_scale. Its rows sit above the ground seam, so they show the sky.
+	// Above the seam sy <= 0, so the ground mix would have zero weight.
+	if (h_raw < horizon_band || h_raw <= ground_seam()) {
 		result = sky_behind(uv, h_raw);
 	} else {
 		float h = max(h_raw, 0.001);
@@ -129,7 +129,9 @@ void fragment() {
 		}
 		// Past the sides the far ground still fades to fog, as before; only rows above the seam had no world and show the sky.
 		result = mix(fog_color, result, edge_x);
-		result = mix(sky_behind(uv, h_raw), result, edge_y);
+		if (edge_y < 1.0) {
+			result = mix(sky_behind(uv, h_raw), result, edge_y);
+		}
 	}
 
 	// Scanline effect (W5 Digital: CRT/terminal aesthetic)
