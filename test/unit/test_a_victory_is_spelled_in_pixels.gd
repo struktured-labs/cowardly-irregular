@@ -226,7 +226,7 @@ func test_every_boss_name_is_drawable() -> void:
 	assert_gt(names.size(), 10, "floor: the bosses were read (%d)" % names.size())
 	var missing: Array = []
 	for n in names:
-		var line := "BARD TAKES THE SPOTLIGHT — %s FELLED" % n.to_upper()
+		var line := "BARD TAKES THE SPOTLIGHT — %s FELLED WON OVER OUTLASTED" % n.to_upper()
 		for ch in line:
 			if not PixelText.can_draw(ch) and not missing.has(ch):
 				missing.append(ch)

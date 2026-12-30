@@ -19,6 +19,24 @@ const MAP_HEIGHT: int = 34
 
 ## ---- BaseVillage hooks ----
 
+
+## The town never heard a dragon fall; its sleeper counts them instead of sheep (one line per count, one to four).
+const SLEEPER_COUNTS := [
+	"Zzz... one dragon... counting dragons... to fall asleep...",
+	"Zzz... two dragons... jumping over a fence...",
+	"Zzz... three dragons... the fence is on fire...",
+	"Zzz... four dragons... none left to count... can't... sleep...",
+]
+const DRAGON_FLAGS := ["fire_dragon_defeated", "ice_dragon_defeated", "lightning_dragon_defeated", "shadow_dragon_defeated"]
+
+
+static func dragons_beaten(gs: Node) -> int:
+	var n := 0
+	for f in DRAGON_FLAGS:
+		if gs != null and gs.is_story_flag_set(f):
+			n += 1
+	return n
+
 func _get_area_id() -> String:
 	return "harmonia_village"
 
@@ -512,7 +530,7 @@ func _setup_npcs() -> void:
 	var scholar = _create_npc("Scholar Milo", "villager", Vector2(25 * TILE_SIZE, 11 * TILE_SIZE), [
 		"Ah, a fellow seeker of knowledge!",
 		"I've been studying an ancient art called 'AUTOBATTLE'.",
-		"F5 opens the Autobattle Editor. On a pad it's the start button mid-battle — Start, Options or Plus, depending whose plastic you're holding — or pick Auto Rules from the menu!",
+		"F5 opens the Autobattle Editor. On a pad it's the start button mid-battle — Start, Options or Plus, depending whose plastic you're holding — but only while Auto's off. Or pick Auto Rules from the menu!",
 		"You can create rules like 'If HP < 25%, use Potion'.",
 		"The system executes your script when it's your turn.",
 		"It's not cheating - it's ENLIGHTENMENT!"
@@ -530,7 +548,7 @@ func _setup_npcs() -> void:
 		"*cough* In my day, we ground levels by HAND!",
 		"But these young folk... they let the game PLAY ITSELF.",
 		# battle_toggle_auto: F6, or joypad button 4, whose NAME differs across all three profiles.
-		"Press F6 — or whatever your pad calls Select. Back. Share. Minus. In MY day it was ONE button!",
+		"Press F6 — or whatever your pad calls Select. Back. Share. Minus. No Select button? The menu's Auto row does it. In MY day it was ONE button!",
 		"Some say it's lazy. I say it's WISDOM.",
 		"Why waste time when monsters await?",
 		"Just... be careful in that cave. It... adapts."
@@ -582,14 +600,15 @@ func _setup_npcs() -> void:
 	npcs.add_child(notebook)
 
 	# Chicken Chaser wannabe
-	var chicken = _create_npc("Cluck Norris", "villager", Vector2(14 * TILE_SIZE, 25 * TILE_SIZE), [
-		"HAVE YOU SEEN MY CHICKENS?!",
+	var chicken = _create_npc("Excitable Ned", "villager", Vector2(14 * TILE_SIZE, 25 * TILE_SIZE), [
+		"HAVE YOU SEEN ALDWICK'S CHICKENS?!",
 		"They escaped during the last monster attack!",
-		"I had SEVENTEEN of them!",
-		"...What do you mean 'wrong game'?",
-		"Every game needs a chicken guy!",
+		"Aldwick says seven. I counted SEVENTEEN.",
+		"...They move around a lot. Some of them twice.",
+		"Every village needs a chicken guy!",
 		"*bawk bawk*"
 	])
+	chicken.sprite_archetype = "young_man"  # the look he had as "Cluck Norris"; a villager's look otherwise follows a hash of the name
 	npcs.add_child(chicken)
 
 	# Fourth Wall Breaker
@@ -604,14 +623,18 @@ func _setup_npcs() -> void:
 	npcs.add_child(meta)
 
 	# Sleeping NPC
-	var sleepy = _create_npc("Zzz...", "villager", Vector2(5 * TILE_SIZE, 8 * TILE_SIZE), [
+	var _dreams := [
 		"Zzz...",
 		"Zzz... five more minutes...",
 		"Zzz... no... I don't want to fight slimes...",
 		"Zzz... automate... the farming...",
 		"Zzz... *snore* ...",
 		"ZZZ!!!"
-	])
+	]
+	var _counted: int = dragons_beaten(_chancellor_gs)
+	if _counted > 0:
+		_dreams.insert(1, SLEEPER_COUNTS[_counted - 1])
+	var sleepy = _create_npc("Zzz...", "villager", Vector2(5 * TILE_SIZE, 8 * TILE_SIZE), _dreams)
 	npcs.add_child(sleepy)
 
 	# === HELPFUL NPCs ===
