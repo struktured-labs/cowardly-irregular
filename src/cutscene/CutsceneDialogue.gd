@@ -74,6 +74,7 @@ var _backlog: Array = []
 var _backlog_layer: Control = null
 var _backlog_rows: VBoxContainer = null
 var _backlog_scroll: ScrollContainer = null
+var _backlog_hint: Label = null
 var _typing_timer: Timer
 ## Does THIS panel own the music duck? Freeing mid-line must unduck, but only its own.
 var _ducked_music: bool = false
@@ -926,10 +927,8 @@ func open_backlog() -> void:
 		_backlog_rows.add_child(row)
 
 	var hint := Label.new()
-	hint.text = "[%s] Scroll    [%s] Close" % [
-		InputProfileManager.hint_for_action("ui_down"),
-		InputProfileManager.hint_for_action("ui_cancel"),
-	]
+	_backlog_hint = hint
+	_refresh_backlog_hint()
 	## And the close prompt sits on its own measured height rather than a fixed 24 at a fixed
 	## offset — at 200% the old numbers put its bottom edge exactly on the panel edge, with no
 	## margin left for a font whose metrics differ by a pixel.
@@ -944,6 +943,15 @@ func open_backlog() -> void:
 
 	# Open at the BOTTOM: the line you just missed is the newest one.
 	call_deferred("_scroll_backlog_to_end")
+
+
+func _refresh_backlog_hint() -> void:
+	if not is_instance_valid(_backlog_hint):
+		return
+	_backlog_hint.text = "[%s] Scroll    [%s] Close" % [
+		InputProfileManager.hint_for_action("ui_down"),
+		InputProfileManager.hint_for_action("ui_cancel"),
+	]
 
 
 func _scroll_backlog_to_end() -> void:
@@ -961,6 +969,7 @@ func close_backlog() -> void:
 	_backlog_layer = null
 	_backlog_rows = null
 	_backlog_scroll = null
+	_backlog_hint = null
 	# Resume a line that was still typing when the panel went up.
 	if _is_typing and _typing_timer and is_instance_valid(_typing_timer):
 		_typing_timer.start(_typing_speed)
@@ -1388,6 +1397,8 @@ func _compose_advance_hint() -> void:
 
 ## A line can wait on a press for as long as the player likes: a pad plugged in, pulled or rebound meanwhile re-derives the shown hint.
 func _refresh_hint_for_pad() -> void:
+	# The log can open mid-type. Its controls change even when the advance prompt is hidden.
+	_refresh_backlog_hint()
 	if _advance_hint == null or not is_instance_valid(_advance_hint) or not _advance_hint.visible or _is_typing or _thinking:
 		return
 	_compose_advance_hint()
