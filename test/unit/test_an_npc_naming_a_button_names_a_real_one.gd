@@ -182,7 +182,7 @@ func test_select_really_toggles_autobattle_for_everyone() -> void:
 ## updates CLAUDE.md and Mike's line together instead of leaving a fifth stale citation.
 ## Harmonia's elder is the one NPC in the game that names a non-face button, and she solves the
 ## family problem the way prose can and a caption cannot: she lists every spelling.
-##   "Press F6 — or whatever your pad calls Select. Back. Share. Minus. In MY day it was ONE button!"
+##   "Press F6 — or whatever your pad calls Select. Back. Share. Minus. No Select button? The menu's Auto row does it. In MY day it was ONE button!"
 ## ⛔ @cowir-controller measured 2026-09-11 that non-face names (Start/Plus/Options, Select/Back/
 ## Share/Minus, L/LB/L1) were unguarded on EVERY side — the frozen-caption lists hold FACE letters,
 ## so "Start" is neither a face letter nor derived and survived a batch that fixed "Select" three
@@ -464,3 +464,14 @@ func _speaker_line(src: String, needle: String) -> String:
 		if str(line).contains(needle):
 			return str(line)
 	return ""
+
+
+## 2026-12-29 (cowir-story): a TV remote has no F6 and no Select, so the elder also names the field menu's Auto row.
+func test_the_elder_gives_a_remote_the_menus_auto_row() -> void:
+	var elder := _speaker_line(_read("res://src/maps/villages/HarmoniaVillage.gd"), "whatever your pad calls")
+	assert_string_contains(elder, "the menu's Auto row")
+	var om := _read_code(OVERWORLD_MENU_SRC)
+	assert_true(om.contains('"id": "autobattle_toggle"'), "the field menu still has the row she names")
+	assert_true(om.contains('"Auto: ON" if any_auto_on else "Auto: OFF"'), "and it still reads Auto")
+	assert_true(om.contains('menu_action.emit("autobattle_toggle"'), "and it still switches autobattle for everyone")
+
