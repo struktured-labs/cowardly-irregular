@@ -67,7 +67,7 @@ vec4 sky_behind(vec2 uv, float h_raw) {
 		vec2 cloud_uv = vec2(uv.x * 4.0 + cloud_scroll * 0.1, sky_t * 2.0 + cloud_scroll * 0.02);
 		float clouds = cloud_fbm(cloud_uv);
 		float cloud_mask = smoothstep(0.4, 0.7, clouds) * cloud_density;
-		cloud_mask *= smoothstep(0.0, 0.3, sky_t) * smoothstep(1.0, 0.7, sky_t);
+		cloud_mask *= smoothstep(0.0, 0.3, sky_t) * (1.0 - smoothstep(0.7, 1.0, sky_t));
 		c = mix(c, cloud_color, cloud_mask * 0.6);
 	}
 	float seam = ground_seam();
@@ -101,9 +101,8 @@ void fragment() {
 
 		// Wider edge softness to prevent harsh lines during camera rotation
 		float edge_margin = 0.06;
-		float edge_x = smoothstep(0.0, edge_margin, sx) * smoothstep(1.0, 1.0 - edge_margin, sx);
-		float edge_y = smoothstep(0.0, edge_margin, sy) * smoothstep(1.0, 1.0 - edge_margin, sy);
-		float edge = edge_x * edge_y;
+		float edge_x = smoothstep(0.0, edge_margin, sx) * (1.0 - smoothstep(1.0 - edge_margin, 1.0, sx));
+		float edge_y = smoothstep(0.0, edge_margin, sy) * (1.0 - smoothstep(1.0 - edge_margin, 1.0, sy));
 
 		vec2 sample_uv = clamp(vec2(sx, sy), vec2(0.0), vec2(1.0));
 		vec4 tex = texture(screen_tex, picture.xy + sample_uv * picture.zw);
