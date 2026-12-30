@@ -10,9 +10,10 @@ LIMIT = 6 * GIB
 RESERVE = 8 * GIB
 
 
-def capacity(available, slice_free, engines):
+def capacity(available, slice_free, engines, sibling=False):
     # Reserve the full budget even for a newly launched, still-small process.
-    return max(0, min(2 - engines, (available - RESERVE) // LIMIT, slice_free // LIMIT))
+    budgets = min((available - RESERVE) // LIMIT, slice_free // LIMIT)
+    return max(0, min(2 - engines, budgets - int(sibling)))
 
 
 def require_slot():
@@ -29,7 +30,7 @@ def require_slot():
     sys.exit("Run inside tools/box_hold.sh codex-sq-gate --")
 
 
-def capacity_now(shard):
+def capacity_now(shard, sibling=False):
     require_slot()
     available = next(int(line.split()[1]) * 1024 for line in
                      Path("/proc/meminfo").read_text().splitlines() if line.startswith("MemAvailable:"))
@@ -44,7 +45,7 @@ def capacity_now(shard):
     p = subprocess.run(["pgrep", "-c", "-x", "godot"], env=env, capture_output=True, text=True)
     if p.returncode not in (0, 1):
         raise RuntimeError(p.stderr)
-    return capacity(available, free, int(p.stdout)), env
+    return capacity(available, free, int(p.stdout), sibling), env
 
 
 def launch(argv, shard):
@@ -58,9 +59,16 @@ def launch(argv, shard):
     with open(os.environ["SHARD_LOCK"], "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         subprocess.run(["tools/box_busy.sh"], check=True, stdout=sys.stderr)
-        room, env = capacity_now(shard)
+        # pgrep counts processes, but a freshly started sibling can still grow
+        # to 6 GiB. Reserve its full budget even after preflight, under lock.
+        sibling = any(Path(f"/proc/{int(pid.read_text())}").exists()
+                      for pid in shard.parent.glob("shard_*/engine.pid"))
+        room, env = capacity_now(shard, sibling)
         if not room:
+            if sibling:
+                (shard / "deferred").touch()
             sys.exit("No capacity for another engine")
+        (shard / "engine.pid").write_text(str(os.getpid()))
         os.execve(argv[0], argv, env)
 
 

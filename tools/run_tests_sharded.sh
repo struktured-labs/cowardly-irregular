@@ -11,8 +11,8 @@
 #   tools/run_tests_sharded.sh --plan-only -j 2
 #   tools/run_tests_sharded.sh --selftest
 #
-# SHARD_JOBS or -j selects 1 or 2 shards. SHARD_MAX_CONCURRENT=1 serializes
-# the same partition for a one-engine slot. One remaining engine seat or less than
+# SHARD_JOBS or -j selects 1 or 2 shards, serial by default. Set SHARD_MAX_CONCURRENT=2
+# only in a dedicated two-engine window. One remaining engine seat or less than
 # 20 GiB available forces sequential execution. Below 14 GiB even one is refused.
 # Each shard requires devjob, 6 GiB max, no swap. SHARD_KEEP=1 retains logs on
 # success. --write-timings refreshes estimates from successful JUnit reports.
@@ -24,7 +24,7 @@ cd "$(cd "$(dirname "$0")/.." && pwd)" || exit 3
 ROOT="$PWD"
 
 JOBS="${SHARD_JOBS:-2}"
-MAX_CONCURRENT="${SHARD_MAX_CONCURRENT:-2}"
+MAX_CONCURRENT="${SHARD_MAX_CONCURRENT:-1}"
 case "$MAX_CONCURRENT" in 1|2) ;; *) echo "SHARD_MAX_CONCURRENT must be 1 or 2" >&2; exit 2 ;; esac
 PLAN_ONLY=0
 WRITE_TIMINGS=0
@@ -145,6 +145,15 @@ T0=$(date +%s.%N)
 ) &
 SAMPLER=$!
 
+run_worker() (
+    export SHARD_DIR="$sd"
+    export XDG_DATA_HOME="$sd/xdg"
+    export SHARD_JUNIT="$sd/junit.xml"
+    export PATH="$RUN_DIR/shim:$PATH"
+    DEVJOB_MEM=6G "$HOME/.local/bin/devjob" bash "$RUN_DIR/worker" "${sel[@]}" > "$sd/out.log" 2>&1
+    echo "$?" > "$sd/ec"
+)
+
 declare -a PIDS=()
 started=0
 for lst in "$RUN_DIR"/shard_*.lst; do
@@ -163,19 +172,24 @@ for lst in "$RUN_DIR"/shard_*.lst; do
     echo "No capacity for $i" >&2
     break
   fi
-  (
-    export SHARD_DIR="$sd"
-    export XDG_DATA_HOME="$sd/xdg"
-    export SHARD_JUNIT="$sd/junit.xml"
-    export PATH="$RUN_DIR/shim:$PATH"
-    DEVJOB_MEM=6G "$HOME/.local/bin/devjob" bash "$RUN_DIR/worker" "${sel[@]}" > "$sd/out.log" 2>&1
-    echo "$?" > "$sd/ec"
-  ) &
+  run_worker &
   PIDS+=("$!")
   started=$((started + 1))
 done
 
 for p in "${PIDS[@]}"; do wait "$p"; done
+# A late memory drop can invalidate the preflight while devjob starts.
+# Only retry a shim that deferred BEFORE exec. Never retry an engine failure.
+for marker in "$RUN_DIR"/shard_*/deferred; do
+  [ -f "$marker" ] || continue
+  sd="${marker%/*}"
+  [ ! -e "$sd/engine.pid" ] || continue
+  mapfile -t sel < "$sd.lst" || exit 3
+  echo "Retrying ${sd##*/} sequentially after capacity changed"
+  mv "$sd/out.log" "$sd/deferred.log" || exit 3
+  rm "$marker" "$sd/ec" || exit 3
+  run_worker
+done
 touch "$RUN_DIR/done"
 kill "$SAMPLER" 2>/dev/null || true
 T1=$(date +%s.%N)

@@ -103,9 +103,53 @@ for host, free, engines, expected in [
 ]:
     if capacity(host * GIB, free * GIB, engines) != expected:
         sys.exit(1)
+# Cold sibling after preflight: one engine seat remains but two full
+# budgets must still fit. Falling one byte short must force deferral.
+for host, free, expected in [(20*GIB, 12*GIB, 1), (20*GIB-1, 12*GIB, 0),
+                              (20*GIB, 12*GIB-1, 0)]:
+    if capacity(host, free, 1, sibling=True) != expected:
+        sys.exit(1)
 PYCAP
 then ok "host, slice and engine limits admit two, one or zero"
 else bad "capacity boundary"; fi
+
+if python3 -B - "$T" <<'PYDEFER'
+import os
+from pathlib import Path
+import sys
+from unittest.mock import patch
+sys.path.insert(0, "tools")
+import gut_shard_capacity as guard
+
+root = Path(sys.argv[1])
+first, second = root / "shard_00", root / "shard_01"
+first.mkdir()
+second.mkdir()
+(first / "engine.pid").write_text(str(os.getpid()))
+os.environ["SHARD_LOCK"] = str(root / "launch.lock")
+args = ["unused", "--headless", "--audio-driver", "Dummy"]
+with patch.object(guard.subprocess, "run"), patch.object(guard.os, "execve") as execute, \
+        patch.object(guard, "capacity_now", return_value=(0, {})) as probe:
+    try:
+        guard.launch(args, second)
+    except SystemExit as exc:
+        if str(exc) != "No capacity for another engine":
+            raise
+    probe.assert_called_once_with(second, True)
+    execute.assert_not_called()
+    if not (second / "deferred").exists() or (second / "engine.pid").exists():
+        sys.exit(1)
+    (first / "engine.pid").unlink()
+    (second / "deferred").unlink()
+    probe.return_value = (1, {})
+    guard.launch(args, second)
+    probe.assert_called_with(second, False)
+    execute.assert_called_once_with("unused", args, {})
+    if not (second / "engine.pid").exists() or (second / "deferred").exists():
+        sys.exit(1)
+PYDEFER
+then ok "late memory loss defers only before exec and permits a later serial launch"
+else bad "late capacity deferral"; fi
 
 # 8. plan: pinned files on shard 0, partition complete
 p="$T/plan"; ls test/unit/test_*.gd > "$T/all.txt"
