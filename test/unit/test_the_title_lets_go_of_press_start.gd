@@ -10,14 +10,23 @@ const ART := "res://assets/sprites/ui/title_screen.png"
 const CLEAN := "res://assets/sprites/ui/title_key_art.png"
 
 var _remote_before: bool
+var _devices_before: Variant
+var _hand_before: bool
+var _touch_before: bool
 
 
 func before_each() -> void:
 	_remote_before = KeyLabel.tv_remote
+	_devices_before = RealPads.fake_devices
+	_hand_before = RealPads.remote_in_hand
+	_touch_before = RealPads.touch_pad
 
 
 func after_each() -> void:
 	KeyLabel.tv_remote = _remote_before
+	RealPads.fake_devices = _devices_before
+	RealPads.remote_in_hand = _hand_before
+	RealPads.touch_pad = _touch_before
 
 
 func _img(path: String) -> Image:
@@ -104,3 +113,38 @@ func test_the_painted_words_are_found_on_any_screen_shape() -> void:
 	assert_almost_eq(r.size.x, 209.0 * s, 0.5, "the band scales with the art")
 	assert_almost_eq(r.get_center().x, vp.x / 2.0 + (481.5 - 480.0) * s, 1.5, "centred like the art: the words sit mid-screen")
 	assert_gt(r.position.y, vp.y * 0.8, "near the bottom, where the art paints them")
+
+
+func test_prompt_switches_with_the_device_until_start() -> void:
+	KeyLabel.tv_remote = true
+	RealPads.fake_devices = {0: {"name": "Xbox Wireless Controller", "known": true}}
+	RealPads.remote_in_hand = false
+	RealPads.touch_pad = false
+	var t: Control = await _title()
+	assert_true(t._bg_texture.visible, "a paired pad starts with the painted prompt")
+	RealPads.remote_in_hand = true
+	InputProfileManager.input_device_changed.emit(false)
+	assert_false(t._bg_texture.visible, "picking up the remote removes the painted words")
+	assert_not_null(t._press_start, "the remote gets a prompt without restarting the title")
+	if t._press_start == null:
+		return
+	var label: Label = t._press_start
+	assert_true(label.visible and label.text == "PRESS OK", "the remote names its OK button")
+	RealPads.remote_in_hand = false
+	InputProfileManager.input_device_changed.emit(true)
+	assert_true(t._bg_texture.visible and not label.visible, "the pad gets Start back")
+	assert_false(t._press_tween.is_running(), "the hidden label stops pulsing")
+	assert_eq(t._bg_menu.modulate.a, 0.0, "the clean picture no longer hides Start")
+	RealPads.fake_devices = {}
+	InputProfileManager.input_device_changed.emit(false)
+	assert_true(label.visible and label == t._press_start, "disconnect reuses the remote label")
+	assert_true(t._press_tween.is_running(), "the visible label pulses again")
+	t._transition_to_menu()
+	RealPads.fake_devices = {0: {"name": "Xbox Wireless Controller", "known": true}}
+	InputProfileManager.input_device_changed.emit(true)
+	assert_false(t._bg_texture.visible, "a pad arriving during the fade cannot restore Start")
+	await wait_seconds(0.8)
+	assert_almost_eq(label.modulate.a, 0.0, 0.01, "the pulse stopped and OK faded out")
+	RealPads.fake_devices = {}
+	InputProfileManager.input_device_changed.emit(false)
+	assert_almost_eq(label.modulate.a, 0.0, 0.01, "the menu stays free of prompts")

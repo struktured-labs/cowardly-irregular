@@ -106,12 +106,7 @@ func _build_ui() -> void:
 	_bg_menu.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_bg_menu.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_bg_menu.mouse_filter = MOUSE_FILTER_IGNORE
-	_bg_menu.modulate.a = 1.0 if KeyLabel.remote_only() else 0.0
 	add_child(_bg_menu)
-	# Both pictures have translucent pixels. Even at full modulation the menu art
-	# lets some of the painted letters through if the original is still drawn.
-	if menu_tex and KeyLabel.remote_only():
-		_bg_texture.hide()
 
 	# Subtle vignette darken edges
 	_add_vignette(vp)
@@ -122,10 +117,30 @@ func _build_ui() -> void:
 	# Logo disabled — title_screen.png already has the title baked in
 	_logo = null
 
-	# "PRESS START" is painted into title_screen.png, so there is no label for it. A TV remote has no Start: it sees the
-	# picture without the words and is told what it does have, pulsing where the painted words stood.
-	_press_start = null
-	if KeyLabel.remote_only():
+	_refresh_start_prompt()
+	InputProfileManager.input_device_changed.connect(_refresh_start_prompt.unbind(1))
+	_build_title_menu()
+
+
+## A TV pad can sleep or change hands while the player is still on the title.
+## Re-read the active device. A disconnect does not tell us whether another pad remains.
+func _refresh_start_prompt() -> void:
+	if _phase != Phase.PRESS_START or not is_inside_tree():
+		return
+	var remote := KeyLabel.remote_only()
+	_bg_menu.modulate.a = 1.0 if remote else 0.0
+	# Translucent menu pixels would otherwise show the painted letters underneath.
+	_bg_texture.visible = not remote or _bg_menu.texture == null
+	if _press_start:
+		if _press_start.visible == remote:
+			return
+		_press_start.visible = remote
+		if remote:
+			_press_tween.play()
+		else:
+			_press_tween.pause()
+		return
+	if remote:
 		_press_start = Label.new()
 		_press_start.text = "PRESS OK"
 		_press_start.add_theme_font_override("font", UiFont.display(true))
@@ -142,6 +157,8 @@ func _build_ui() -> void:
 		_press_start.position = Vector2(r.position.x, r.get_center().y - h / 2.0)
 		_start_press_pulse()
 
+
+func _build_title_menu() -> void:
 	# Menu (built hidden, revealed after PRESS START)
 	_menu_container = VBoxContainer.new()
 	_menu_container.add_theme_constant_override("separation", int(round(8 * text_k())))
