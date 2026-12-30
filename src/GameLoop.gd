@@ -7159,7 +7159,8 @@ func _quick_load_with_toast() -> void:
 		return
 	if not SaveSystem.has_method("load_game"):
 		return
-	if BattleManager and BattleManager.is_battle_active():
+	# Victory and defeat stop the turn clock before the results and Game Over screens release the party.
+	if current_state == LoopState.BATTLE or (BattleManager and BattleManager.is_battle_active()):
 		_refuse_quick("Cannot quick-load mid-battle")
 		return
 	if current_state == LoopState.AUTOGRIND:
@@ -7181,8 +7182,7 @@ func _quick_load_with_toast() -> void:
 		_refuse_quick("Save data could not restore party")
 		return
 	Toast.show_success(self, "Loaded slot %d" % slot)
-	# Restart exploration to teleport the player to the saved position. AUTOGRIND returns above,
-	# so the state that skips this is BATTLE after VICTORY/DEFEAT — is_battle_active() is false there.
+	# Restart exploration to teleport the player to the saved position.
 	if current_state == LoopState.EXPLORATION:
 		_start_exploration()
 

@@ -84,3 +84,32 @@ func test_existing_battle_and_autogrind_guards_preserved() -> void:
 		"F3 must still block mid-battle")
 	assert_true(load_body.contains("LoopState.AUTOGRIND"),
 		"F3 must still block during autogrind")
+
+
+## The next gate always stops this probe before any disk access, even with the battle guard removed.
+class QuickLoadProbe extends "res://src/GameLoop.gd":
+	var refusal := ""
+
+	func _refuse_quick(text: String) -> void:
+		refusal = text
+
+	func _in_exploration_transition() -> bool:
+		return true
+
+
+func test_f3_waits_for_the_result_screen_to_leave() -> void:
+	var probe := QuickLoadProbe.new()
+	autofree(probe)
+	var previous = BattleManager.current_state
+	for state in [BattleManager.BattleState.VICTORY, BattleManager.BattleState.DEFEAT, BattleManager.BattleState.INACTIVE]:
+		BattleManager.current_state = state
+		assert_false(BattleManager.is_battle_active(), "the turn clock alone cannot protect the results")
+		probe.current_state = probe.LoopState.BATTLE
+		probe.refusal = ""
+		probe._quick_load_with_toast()
+		assert_string_contains(probe.refusal, "mid-battle")
+	probe.current_state = probe.LoopState.EXPLORATION
+	probe.refusal = ""
+	probe._quick_load_with_toast()
+	BattleManager.current_state = previous
+	assert_string_contains(probe.refusal, "mid-transition")
