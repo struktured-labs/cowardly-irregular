@@ -11,7 +11,8 @@
 #   tools/run_tests_sharded.sh --plan-only -j 2
 #   tools/run_tests_sharded.sh --selftest
 #
-# SHARD_JOBS or -j selects 1 or 2 shards. One remaining engine seat or less than
+# SHARD_JOBS or -j selects 1 or 2 shards. SHARD_MAX_CONCURRENT=1 serializes
+# the same partition for a one-engine slot. One remaining engine seat or less than
 # 20 GiB available forces sequential execution. Below 14 GiB even one is refused.
 # Each shard requires devjob, 6 GiB max, no swap. SHARD_KEEP=1 retains logs on
 # success. --write-timings refreshes estimates from successful JUnit reports.
@@ -23,6 +24,8 @@ cd "$(cd "$(dirname "$0")/.." && pwd)" || exit 3
 ROOT="$PWD"
 
 JOBS="${SHARD_JOBS:-2}"
+MAX_CONCURRENT="${SHARD_MAX_CONCURRENT:-2}"
+case "$MAX_CONCURRENT" in 1|2) ;; *) echo "SHARD_MAX_CONCURRENT must be 1 or 2" >&2; exit 2 ;; esac
 PLAN_ONLY=0
 WRITE_TIMINGS=0
 SELFTEST=0
@@ -150,7 +153,7 @@ for lst in "$RUN_DIR"/shard_*.lst; do
   [ "${#sel[@]}" -gt 0 ] || continue
   sd="$RUN_DIR/shard_$i"; mkdir -p "$sd/xdg" || exit 3
   capacity=$(SHARD_DIR="$sd" python3 tools/gut_shard_capacity.py) || capacity=0
-  if (( ${#PIDS[@]} && capacity < 2 )); then
+  if (( ${#PIDS[@]} && (MAX_CONCURRENT == 1 || capacity < 2) )); then
     echo "Limited capacity, waiting for the previous shard"
     wait "${PIDS[0]}"
     PIDS=()
@@ -184,7 +187,8 @@ RC=$?
 if [ "$RC" -eq 0 ] && [ "$WRITE_TIMINGS" -eq 1 ]; then
   J=()
   for x in "$RUN_DIR"/shard_*/junit.xml; do [ -f "$x" ] && J+=(--junit "$x"); done
-  if [ "${#J[@]}" -eq "$started" ]; then
+  # Every XML file contributes a flag and its path.
+  if (( ${#J[@]} == 2 * started )); then
     python3 tools/gut_shard_plan.py timings "${J[@]}" --previous "$TIMINGS" --out "$TIMINGS" || RC=3
   else
     echo "run_tests_sharded.sh: missing JUnit files; timings not updated" >&2
