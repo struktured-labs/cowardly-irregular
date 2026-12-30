@@ -1053,6 +1053,9 @@ func _boss_monster_id() -> String:
 
 
 func _boss_combatant() -> Node:
+	var lead: Node = _lead_boss()
+	if lead:
+		return lead
 	for enemy in test_enemies:
 		if enemy and is_instance_valid(enemy) and enemy.has_meta("is_boss"):
 			return enemy
@@ -5268,11 +5271,24 @@ func _check_for_boss() -> bool:
 
 func _get_boss_type() -> String:
 	"""Get the monster_type of the boss enemy if any"""
+	var lead: Node = _lead_boss()
+	return str(lead.get_meta("monster_type", "")) if lead else ""
+
+
+## The boss that leads this fight (BattleEnemySpawner.lead_boss_index): its song, its last words, its name. null when no enemy is a boss or miniboss.
+func _lead_boss() -> Node:
+	var live: Array = []
+	var ids: Array = []
+	var flagged: Array = []
 	for enemy in test_enemies:
 		if enemy and is_instance_valid(enemy):
-			if enemy.has_meta("is_miniboss") and enemy.get_meta("is_miniboss"):
-				return enemy.get_meta("monster_type", "")
-	return ""
+			live.append(enemy)
+			ids.append(str(enemy.get_meta("monster_type", "")))
+			flagged.append((enemy.has_meta("is_boss") and bool(enemy.get_meta("is_boss"))) \
+					or (enemy.has_meta("is_miniboss") and bool(enemy.get_meta("is_miniboss"))))
+	var catalog: Dictionary = _enemy_spawner.load_monsters_data() if _enemy_spawner else (EncounterSystem.monster_database if EncounterSystem else {})
+	var i := BattleEnemySpawnerClass.lead_boss_index(ids, flagged, catalog)
+	return live[i] if i >= 0 else null
 
 
 func _get_masterite_type() -> String:
@@ -9455,12 +9471,9 @@ static func beat_line_deadline_ms(line_t0: int, voice_end_ms: int) -> int:
 func _gloat_speaker_name(_is_victory: bool) -> String:
 	"""Best-effort boss display name for the gloat log line. Reads from the live
 	boss combatant if one is still around; falls back to a neutral label."""
-	for enemy in test_enemies:
-		if enemy and is_instance_valid(enemy):
-			if (enemy.has_meta("is_boss") and enemy.get_meta("is_boss")) \
-					or (enemy.has_meta("is_miniboss") and enemy.get_meta("is_miniboss")):
-				if enemy.combatant_name != "":
-					return enemy.combatant_name
+	var lead: Node = _lead_boss()
+	if lead and str(lead.combatant_name) != "":
+		return lead.combatant_name
 	return "The Boss"
 
 
