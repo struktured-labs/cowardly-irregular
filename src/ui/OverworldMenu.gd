@@ -29,6 +29,8 @@ signal party_leader_changed(new_index: int)
 
 ## Menu options (built dynamically in setup to include debug options)
 var _menu_options: Array = []
+var _device_changed := false
+var _remote_rows := false
 
 const BASE_MENU_OPTIONS = [
 	{"id": "quest_log", "label": "Quest Log", "enabled": true},
@@ -175,6 +177,7 @@ func refresh_autobattle_label() -> void:
 func setup(game_party: Array) -> void:
 	"""Initialize menu with party data"""
 	party = game_party
+	_remote_rows = KeyLabel.remote_only()
 	# Build menu options (add debug teleport if enabled)
 	_menu_options = BASE_MENU_OPTIONS.duplicate(true)
 	# Render the autobattle toggle label live based on current state.
@@ -1299,6 +1302,19 @@ func _set_leader(index: int) -> void:
 	party_leader_changed.emit(index)
 
 
+# Rebuilding frees child controls. Wait for the field menu to be active
+# again so a pad going to sleep never destroys an open submenu.
+func _refresh_device_rows() -> void:
+	_device_changed = false
+	if _remote_rows == KeyLabel.remote_only() or _menu_options.is_empty():
+		return
+	var selected_id: String = _menu_options[selected_index]["id"]
+	setup(party)
+	var index: int = _menu_options.map(func(o): return o["id"]).find(selected_id)
+	# A remote-only action disappeared. Return to the first row.
+	selected_index = maxi(0, index)
+
+
 ## Hold-to-repeat. These guards MIRROR _input's — without them a hold would keep stepping
 ## the menu underneath an open submenu or during the fade-in, which _input explicitly refuses.
 func _process(delta: float) -> void:
@@ -1311,6 +1327,9 @@ func _process(delta: float) -> void:
 	# mid-hold stays visible one more frame and the ramped repeat steps a dying node.
 	if not visible or is_queued_for_deletion() or modulate.a < 1.0 or _submenu_open or party.is_empty():
 		_nav_repeat.reset()
+		return
+	if _device_changed:
+		_refresh_device_rows()
 		return
 	var action := _nav_repeat.tick(delta)
 	if action != "":
@@ -1530,6 +1549,7 @@ func _footer_text() -> String:
 
 
 func _refresh_footer() -> void:
+	_device_changed = _remote_rows != KeyLabel.remote_only()
 	if _footer and is_instance_valid(_footer):
 		_footer.text = _footer_text()
 
