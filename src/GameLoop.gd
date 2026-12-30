@@ -5668,6 +5668,7 @@ func _start_exploration(force_battle_teardown: bool = false) -> void:
 		SoundManager.set_night_ambience(night_now and outdoor_scene)
 
 	# Fire the gated story cutscene ON the freshly-built map (see top-of-function note) — director owns state/locks from here; finish path light-resumes via _resume_exploration_after_cutscene.
+	_get_battle_preloader().keep_party(_party_job_ids())
 	if pending_story_cutscene != "":
 		_play_story_cutscene(pending_story_cutscene)
 	else:
@@ -5823,34 +5824,39 @@ func _return_to_exploration(force_battle_teardown: bool = false) -> void:
 		_position_floor = 0
 
 
-func _prewarm_battle_sprites(enemies: Array) -> void:
-	"""Pre-warm BattleAnimator sprite cache during battle transition.
-	This generates and caches sprites while the transition animation plays,
-	so they are ready instantly when BattleScene._create_battle_sprites() runs."""
-	var monster_ids: Array = []
-	for enemy in enemies:
-		if enemy is String:
-			if enemy not in monster_ids:
-				monster_ids.append(enemy)
-		elif enemy is Dictionary:
-			var eid = enemy.get("id", enemy.get("type", ""))
-			if eid != "" and eid not in monster_ids:
-				monster_ids.append(eid)
+## Reads a fight's files on worker threads while its transition plays; on the TV it also keeps the party's strips between fights.
+var _battle_preloader: Node = null
 
-	# Build party job data for pre-warming hero sprites
-	var party_jobs: Array = []
+
+func _get_battle_preloader() -> Node:
+	if _battle_preloader == null or not is_instance_valid(_battle_preloader):
+		_battle_preloader = load("res://src/battle/BattlePreloader.gd").new()
+		_battle_preloader.name = "BattlePreloader"
+		add_child(_battle_preloader)
+	return _battle_preloader
+
+
+## The catalog species of each enemy in an encounter, elites and re-levelled spawns included.
+static func enemy_base_ids(enemies: Array) -> Array:
+	var out: Array = []
+	for enemy in enemies:
+		var id: String = str(enemy.get("type", enemy.get("id", ""))) if enemy is Dictionary else str(enemy)
+		if EncounterSystem != null:
+			id = EncounterSystem.spawn_base_id(id).trim_suffix(str(EncounterSystem.ELITE_SUFFIX))
+		if id != "":
+			out.append(id)
+	return out
+
+
+## The jobs whose sheets the next battle will draw, one entry each.
+func _party_job_ids() -> Array:
+	var out: Array = []
 	for member in party:
 		if is_instance_valid(member):
-			var job_id = "fighter"
-			if member.job:
-				job_id = member.job.get("id", "fighter")
-			var weapon_id = member.equipped_weapon if member.equipped_weapon else ""
-			party_jobs.append({"job_id": job_id, "weapon_id": weapon_id})
-
-	if monster_ids.size() > 0 or party_jobs.size() > 0:
-		print("[PREWARM] Pre-warming sprite cache: %d monsters, %d party members" % [monster_ids.size(), party_jobs.size()])
-		load("res://src/battle/BattleAnimator.gd").prewarm_cache(monster_ids, party_jobs)  # by path: naming the class loads it at boot
-		print("[PREWARM] Sprite cache pre-warm complete")
+			var job_id: String = str(member.job.get("id", "fighter")) if member.job else "fighter"
+			if not out.has(job_id):
+				out.append(job_id)
+	return out
 
 
 ## Mirrors the early returns below, plus the world_transition suppress inside _start_battle_async. MimicChest will not spend itself when this is true.
@@ -5960,15 +5966,27 @@ func _on_exploration_battle_triggered(enemies: Array, terrain: String = "") -> v
 	if BattleTransition:
 		print("[GAMELOOP] Starting battle transition")
 
+		# Every file the battle reads starts loading now, on worker threads, so the animation is not spent waiting to begin.
+		var preloader := _get_battle_preloader()
+		preloader.ready_fight(_party_job_ids(), enemy_base_ids(enemies), _current_terrain, _current_map_id,
+			SoundManager._get_current_world_suffix() if SoundManager else "medieval")
+
 		# Run the transition effect (captures screen, plays animation, ends on black)
-		await BattleTransition.play_battle_transition(enemy_types)
+		BattleTransition.field_covered.connect(_rest_covered_field, CONNECT_ONE_SHOT)
+		await BattleTransition.play_battle_transition(enemy_types, _encounter_place(), _has_boss(enemies))
+		if BattleTransition.field_covered.is_connected(_rest_covered_field):
+			BattleTransition.field_covered.disconnect(_rest_covered_field)
 		print("[GAMELOOP] Battle transition effect complete")
 
 		# hide AFTER the transition captured its screenshot of the scene
 		_hide_exploration_scenes()
 
 		# Load battle scene (uses preloaded resource, always available)
-		await _start_battle_async(enemies, true)
+		await preloader.settled()
+		if not await _start_battle_async(enemies, true):
+			_wake_covered_field()
+		_let_go_of_covered_field()
+		preloader.release_fight()
 		print("[GAMELOOP] Battle started")
 
 		# Reveal the battle scene
@@ -5978,6 +5996,73 @@ func _on_exploration_battle_triggered(enemies: Array, terrain: String = "") -> v
 		# No transition — load battle directly
 		await _start_battle_async(enemies, true)
 
+
+
+## What the transition took off the field's hands, so a dropped encounter can give it back: its CanvasLayers, and its ground with where it lay.
+var _covered_layers: Array[CanvasLayer] = []
+var _covered_ground: Array[Array] = []
+
+
+## The frozen picture hides the field, so it stops drawing (Mode 7 is a CanvasLayer, which hiding the scene never reached) and its ground leaves the tree under the flash.
+func _rest_covered_field() -> void:
+	_covered_layers.clear()
+	_covered_ground.clear()
+	if _exploration_scene == null or not is_instance_valid(_exploration_scene):
+		return
+	for node in _exploration_scene.find_children("*", "CanvasLayer", true, false):
+		if (node as CanvasLayer).visible:
+			(node as CanvasLayer).visible = false
+			_covered_layers.append(node)
+	_exploration_scene.visible = false
+	_exploration_scene.process_mode = Node.PROCESS_MODE_DISABLED
+	for ground in _exploration_scene.find_children("*", "TileMapLayer", true, false):
+		if ground.get_script() == null and ground.get_child_count() == 0:
+			_covered_ground.append([ground, ground.get_parent(), ground.get_index()])
+			ground.get_parent().remove_child(ground)
+
+
+func _wake_covered_field() -> void:
+	for layer in _covered_layers:
+		if is_instance_valid(layer):
+			layer.visible = true
+	_covered_ground.reverse()
+	for entry in _covered_ground:
+		if is_instance_valid(entry[1]):
+			entry[1].add_child(entry[0])
+			entry[1].move_child(entry[0], entry[2])
+	_covered_ground.clear()
+	if _exploration_scene != null and is_instance_valid(_exploration_scene):
+		_exploration_scene.visible = true
+		_exploration_scene.process_mode = Node.PROCESS_MODE_INHERIT
+
+
+## The battle is on, so the ground is not coming back. Out of the tree it is plain memory, and letting go of 14,000 cells is a worker's job.
+func _let_go_of_covered_field() -> void:
+	_covered_layers.clear()
+	for entry in _covered_ground:
+		var ground: Node = entry[0]
+		if not is_instance_valid(ground):
+			continue
+		if OS.has_feature("web"):
+			ground.free()
+		else:
+			WorkerThreadPool.add_task(ground.free, false, "free the field's ground")
+	_covered_ground.clear()
+
+
+## Which look the way into a battle takes: a map with floors is a dungeon, whatever its ground is called.
+func _encounter_place() -> String:
+	var floors: bool = _exploration_scene != null and is_instance_valid(_exploration_scene) and "current_floor" in _exploration_scene
+	return "dungeon" if floors or _current_terrain.contains("cave") or _current_terrain == "dungeon" else "field"
+
+
+## A monsters.json boss or miniboss. A field elite is neither: it keeps the field's look.
+static func _has_boss(enemies: Array) -> bool:
+	for id in enemy_base_ids(enemies):
+		var record: Variant = EncounterSystem.monster_database.get(id, {}) if EncounterSystem else {}
+		if record is Dictionary and (bool(record.get("boss", false)) or bool(record.get("miniboss", false))):
+			return true
+	return false
 
 
 ## True when at least one party member can fight. An encounter (or a chain) never starts against an all-KO party.

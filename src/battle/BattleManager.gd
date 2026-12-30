@@ -434,6 +434,7 @@ const PER_BATTLE_METAS: Array[String] = [
 	"_learned_adaptation", "_learns_element_counts", "_last_ability_against", "_bark_n",
 	"_in_shared_damage_redirect", "_shadow_step_unswung", "_armor_thorns_element", "_robbed",
 	"counter_round", "counters_this_round", "counter_miss_bonus", "_drain_base", "_ult", "_face_signature", "_oath_held", "_oath_due", "_cue_guard", "_cue_cast", "_cue_flank",
+	"_cue_blade_round", "_cue_dipped", "_cue_rhythm",
 	## ⚠️ TRAILING UNDERSCORE = PREFIX, and these two are why the clear cannot be exact-match only:
 	## the boss-bark trackers are COMPOSED (`"_bark_adv_" + face_key`), so removing the literal string
 	## would remove nothing. My own ratchet caught them on its first run, one minute after I wrote it —
@@ -555,6 +556,8 @@ func _ready() -> void:
 		damage_dealt.connect(_douse_ember_brands)
 	if not damage_dealt.is_connected(_speak_to_the_hit):
 		damage_dealt.connect(_speak_to_the_hit)
+	if not healing_done.is_connected(_rearm_the_dip):
+		healing_done.connect(_rearm_the_dip)
 
 
 func set_terrain(terrain: String) -> void:
@@ -634,6 +637,13 @@ func _current_weather() -> String:
 
 
 ## True for a player-side guest (the field companion): present in player_party, not a party member.
+## A hero whose duel has not unlocked them takes auto turns by their own autobattle rules, as the tips say; they fell through to the monster AI (#1251).
+static func waits_for_spotlight(c: Variant) -> bool:
+	if not (is_instance_valid(c) and c is Combatant and "autobattle_locked" in c and c.autobattle_locked):
+		return false
+	return not (GameState and "debug_all_pcs_unlocked" in GameState and GameState.debug_all_pcs_unlocked)
+
+
 static func is_guest(c: Variant) -> bool:
 	return is_instance_valid(c) and c is Combatant and (c as Combatant).is_guest
 
@@ -3127,7 +3137,7 @@ func _process_ai_selection(combatant: Combatant) -> void:
 
 	# Check for per-character autobattle script (players only)
 	var char_id = _get_character_id(combatant)
-	if is_player_controlled and (AutobattleSystem.is_autobattle_enabled(char_id) or is_guest(combatant)):
+	if is_player_controlled and (AutobattleSystem.is_autobattle_enabled(char_id) or is_guest(combatant) or waits_for_spotlight(combatant)):
 		_process_grid_autobattle(combatant)
 		return
 
@@ -3320,6 +3330,7 @@ func _speak_the_opening(boss: Combatant, action: Dictionary) -> void:
 	var cfg := _cadence_config(boss)
 	if cfg.is_empty() or str(action.get("type", "")) != "ability" or str(action.get("ability_id", "")) != str(cfg["signature"]) or not is_battle_active():
 		return  # the charge turn names the same ability: the opening comes after the blow, not during the wind-up
+	boss.set_meta("_cue_rhythm", player_party.any(func(h): return h != null and is_instance_valid(h) and h.is_alive and h.is_defending))
 	if not boss.is_alive or boss.active_buffs.any(func(b): return str(b.get("stat", "")) == "defense" and float(b.get("modifier", 1.0)) > 1.0):
 		return
 	_speak_cue(boss, "after_release")
@@ -3358,6 +3369,7 @@ func _poll_guard_cues() -> void:
 
 ## A foe with a changing weakness answers the cast that just hit it, when the answer differs from its last; the Lockward grants a hit through the opening once per opening.
 func _speak_to_the_hit(target: Combatant, amount: int, _is_crit: bool, element: String, _elemental_mod: float) -> void:
+	_speak_to_the_dip(target, amount)
 	if amount <= 0 or target == null or not is_instance_valid(target) or not (target in enemy_party) or not target.has_meta("monster_type") or not EncounterSystem:
 		return
 	var row: Dictionary = EncounterSystem.monster_database.get(str(target.get_meta("monster_type", "")), {})
@@ -3369,6 +3381,41 @@ func _speak_to_the_hit(target: Combatant, amount: int, _is_crit: bool, element: 
 	elif str(target.get_meta("_cue_guard", "")) == "down" and not bool(target.get_meta("_cue_flank", false)):
 		target.set_meta("_cue_flank", true)
 		_speak_cue(target, "flank_struck")
+
+
+## A hero falls under DIP_AT of max HP: a foe that keeps a "health_dips" line says it, once until that hero is healed past DIP_REARM.
+const DIP_AT := 0.6
+const DIP_REARM := 0.8
+func _speak_to_the_dip(target: Combatant, amount: int) -> void:
+	if amount <= 0 or target == null or not is_instance_valid(target) or not (target in player_party) or not target.is_alive or target.max_hp <= 0:
+		return
+	var share := float(target.current_hp) / target.max_hp
+	if share >= DIP_AT or bool(target.get_meta("_cue_dipped", false)):
+		return
+	for foe in enemy_party:
+		if _speak_cue(foe, "health_dips"):
+			target.set_meta("_cue_dipped", true)
+			return
+
+
+## A healed hero can dip again.
+func _rearm_the_dip(target: Combatant, _amount: int = 0) -> void:
+	if target != null and is_instance_valid(target) and target.max_hp > 0 and float(target.current_hp) / target.max_hp >= DIP_REARM:
+		target.set_meta("_cue_dipped", false)
+
+
+## A foe that wants no steel says so when a hero's blow lands on it, at most once a round; the Knight names a blow struck after a guarded release.
+func _speak_to_the_blade(attacker: Combatant, target: Combatant, amount: int) -> void:
+	if amount <= 0 or not (attacker in player_party) or target == null or not is_instance_valid(target) or not (target in enemy_party):
+		return
+	if bool(target.get_meta("_cue_rhythm", false)):
+		target.set_meta("_cue_rhythm", false)  # guarded the blow, then struck: the rhythm read
+		if _speak_cue(target, "rhythm_read"):
+			return
+	if int(target.get_meta("_cue_blade_round", -1)) == current_round:
+		return
+	if _speak_cue(target, "blade_struck"):
+		target.set_meta("_cue_blade_round", current_round)
 
 
 ## The charge turn: the boss spends it gathering, and says so in its own words when story authored them.
@@ -6520,7 +6567,14 @@ func _maybe_cover_ally(attacker: Combatant, target: Combatant) -> Combatant:
 	_cover_mitigation = clampf(best_coverer._get_passive_meta_effect_sum("cover_damage_reduction"), 0.0, 0.75)
 	battle_log_message.emit("[color=cyan]%s covers %s![/color]" % [best_coverer.combatant_name, target.combatant_name])
 	print("[COVER_ALLY] %s intercepts the hit meant for %s" % [best_coverer.combatant_name, target.combatant_name])
+	_hear_the_step_in()
 	return best_coverer
+
+
+## A blow that lands on somebody else than it was aimed at says why, before it lands.
+func _hear_the_step_in() -> void:
+	if not turbo_mode:
+		SoundManager.play_sequence_beat("beat_steps_in")
 
 
 ## Diamond: the tank takes about one in three single blows meant for another hero. A hero who taunted this foe keeps it.
@@ -6528,6 +6582,8 @@ func _diamond_steps_in(attacker: Combatant, target: Combatant) -> Combatant:
 	if _find_taunter(attacker, player_party) == target:
 		return target
 	var taker = BattleFormation.who_takes(target, player_party, randf()) if BattleFormation.current == BattleFormation.DIAMOND else target
+	if taker != target:
+		_hear_the_step_in()
 	if taker != target and not _diamond_said:
 		_diamond_said = true
 		battle_log_message.emit("[color=cyan]Diamond holds: %s steps in front of %s.[/color]" % [taker.combatant_name, target.combatant_name])
@@ -6909,6 +6965,7 @@ func _land_attack_strike(attacker: Combatant, actual_target: Combatant, roll: Di
 	damage_dealt.emit(actual_target, actual_damage, is_crit, "", 1.0)
 	## Retaliation, not negation: the hit lands in full and then the armour bites back.
 	_retaliate_armor_thorns(attacker, actual_target, actual_damage)
+	_speak_to_the_blade(attacker, actual_target, actual_damage)
 
 	# Track first damage for one-shot detection
 	if actual_target in enemy_party:
@@ -7553,6 +7610,7 @@ func _execute_physical_ability(caster: Combatant, ability: Dictionary, targets: 
 			var hit_damage: int = target.take_damage(damage, false)
 			actual_damage += hit_damage
 			damage_dealt.emit(target, hit_damage, is_crit, "", 1.0)
+			_speak_to_the_blade(caster, target, hit_damage)
 
 			## Tick 421: permadeath enforcement for physical ability path —
 			## permakill_strike from the reaper lands here. Per-hit so a
