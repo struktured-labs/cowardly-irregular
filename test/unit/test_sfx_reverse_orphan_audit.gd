@@ -145,7 +145,7 @@ const KEY_SPACE_DEFINERS: Array[String] = ["sfx_manifest.json", "music_manifest.
 
 func _slurp_dir(root: String, ext: String, skip_file: String = "") -> String:
 	## Concatenate every file under root with the given extension.
-	var out := ""
+	var chunks := PackedStringArray()
 	var dirs: Array[String] = [root]
 	while not dirs.is_empty():
 		var cur: String = dirs.pop_back()
@@ -165,10 +165,10 @@ func _slurp_dir(root: String, ext: String, skip_file: String = "") -> String:
 				## src/ is 22.8% comment and 0 of 338 keys flip when stripped, so this is
 				## preventive today, exactly like KEY_SPACE_DEFINERS above. JSON has no comments,
 				## so only .gd is stripped.
-				out += _code_only(_read(full), "") if ext == ".gd" else _read(full)
+				chunks.append(_code_only(_read(full), "") if ext == ".gd" else _read(full))
 			name = d.get_next()
 		d.list_dir_end()
-	return out
+	return "".join(chunks)
 
 
 func _fallback_targets(sfx: Dictionary) -> Dictionary:
@@ -185,24 +185,32 @@ func _fallback_targets(sfx: Dictionary) -> Dictionary:
 
 
 func _literal_keys(sfx: Dictionary, all_text: String) -> Dictionary:
-	## One scan per corpus: the literal test does not depend on the prefixes, so 17 resolver calls must not repeat it.
+	## Between consecutive equal quotes, every interior field is an exact candidate.
+	## Keep empty fields and shared delimiters (e.g. "a"b"), as String.contains does.
 	var out := {}
-	for key_variant in sfx.keys():
-		var key: String = str(key_variant)
-		if all_text.contains("\"%s\"" % key) or all_text.contains("'%s'" % key):
-			out[key] = true
+	for quote: String in ['"', "'"]:
+		var fields := all_text.split(quote)
+		for i in range(1, fields.size() - 1):
+			if sfx.has(fields[i]):
+				out[fields[i]] = true
+		## A key containing the delimiter spans fields. Preserve the original search there.
+		for key: String in sfx:
+			if key.contains(quote) and all_text.contains(quote + key + quote):
+				out[key] = true
 	return out
 
-## key -> the DYNAMIC_PREFIXES entries that exempt it whenever they are active (guard live in src_text
-## and key begins with the prefix). Rebuilt only when src_text changes.
-var _exempt_index: Dictionary = {}
-var _exempt_index_src: String = ""
-var _exempt_index_ready := false
+
+func test_literal_index_matches_exact_search_across_manifests() -> void:
+	var corpus := "edge\"a\"b\" \'c\' \"\" \"in\\\"side\" \'can\'t\' \"tail"
+	for manifest in [{"a": {}, "edge": {}, "tail": {}}, {"b": {}, "c": {}, "": {}, "in\\\"side": {}, "can't": {}}]:
+		var hits := _literal_keys(manifest, corpus)
+		for key: String in manifest:
+			assert_eq(hits.has(key), corpus.contains('"' + key + '"') or corpus.contains("'" + key + "'"), key)
 
 
+## Build once for this manifest and source corpus. Each probe withholds a different
+## prefix, so index every live match, including overlapping prefixes.
 func _exempting_prefixes(sfx: Dictionary, src_text: String) -> Dictionary:
-	if _exempt_index_ready and _exempt_index_src == src_text:
-		return _exempt_index
 	var live: Array = []
 	for prefix in DYNAMIC_PREFIXES.keys():
 		if src_text.contains(DYNAMIC_PREFIXES[prefix]):
@@ -215,24 +223,28 @@ func _exempting_prefixes(sfx: Dictionary, src_text: String) -> Dictionary:
 			if key.begins_with(prefix):
 				hits.append(prefix)
 		index[key] = hits
-	_exempt_index = index
-	_exempt_index_src = src_text
-	_exempt_index_ready = true
 	return index
 
 
+func test_prefix_index_tracks_changed_keys_in_the_same_corpus() -> void:
+	var manifest := {"voice_first": {}}
+	var corpus: String = DYNAMIC_PREFIXES["voice_"]
+	var first := _exempting_prefixes(manifest, corpus)
+	assert_eq(first.get("voice_first", []), ["voice_"])
+	manifest.erase("voice_first")
+	manifest["voice_next"] = {}
+	var second := _exempting_prefixes(manifest, corpus)
+	assert_false(second.has("voice_first"))
+	assert_eq(second.get("voice_next", []), ["voice_"])
+	assert_eq(_exempting_prefixes(manifest, "").get("voice_next", []), [])
+
+
 func _unreachable(sfx: Dictionary, fallback_targets: Dictionary, literal_keys: Dictionary,
-		src_text: String, active_prefixes: Array) -> Array[String]:
+		exempting: Dictionary, active_prefixes: Array) -> Array[String]:
 	## The resolver, parameterised by WHICH dynamic prefixes are in play. The backward arm
 	## re-runs it with one prefix withheld; sharing the function is the point, because a
 	## second copy would drift and then measure a resolver nobody ships.
 	var out: Array[String] = []
-	## Which prefixes can exempt a key depends only on the key and on whether each guard string
-	## occurs in src_text, never on WHICH prefixes are active. So index, once per src_text, the
-	## prefixes whose guard is live and that each key begins with; each resolver call then only
-	## asks whether one of those prefixes is active. Same verdict as scanning every active prefix
-	## and searching src_text again for every key (the backward arm makes ~17 of these calls).
-	var exempting := _exempting_prefixes(sfx, src_text)
 	var active := {}
 	for prefix in active_prefixes:
 		active[prefix] = true
@@ -277,7 +289,8 @@ func test_no_unreachable_sfx_keys() -> void:
 	## covers every FUTURE variant with no list to maintain.
 	var fallback_targets := _fallback_targets(sfx)
 
-	var unreachable := _unreachable(sfx, fallback_targets, literal_keys, src_text, DYNAMIC_PREFIXES.keys())
+	var exempting := _exempting_prefixes(sfx, src_text)
+	var unreachable := _unreachable(sfx, fallback_targets, literal_keys, exempting, DYNAMIC_PREFIXES.keys())
 
 	assert_eq(unreachable.size(), 0,
 		("UNREACHABLE SFX keys — %d asset(s) nothing can ever play: %s\n" +
@@ -501,7 +514,8 @@ func test_every_dynamic_prefix_exemption_is_load_bearing() -> void:
 	assert_gt(src_text.length(), 100000,
 		"control: src corpus is %d chars — too small to have read src/, so inertness below is an artifact" % src_text.length())
 	assert_gt(sfx.size(), 100, "control: manifest holds %d keys" % sfx.size())
-	var baseline := _unreachable(sfx, fallback_targets, literal_keys, src_text, all_prefixes)
+	var exempting := _exempting_prefixes(sfx, src_text)
+	var baseline := _unreachable(sfx, fallback_targets, literal_keys, exempting, all_prefixes)
 	assert_eq(baseline.size(), 0,
 		"control: the audit is already RED (%s) — this arm's deltas are not interpretable until test_no_unreachable_sfx_keys is green" % [baseline])
 
@@ -509,7 +523,7 @@ func test_every_dynamic_prefix_exemption_is_load_bearing() -> void:
 	## or the delta machinery is broken and the whole table would score green by measuring nothing.
 	var probe := all_prefixes.duplicate()
 	probe.erase("voice_")
-	var probe_delta := _unreachable(sfx, fallback_targets, literal_keys, src_text, probe).size() - baseline.size()
+	var probe_delta := _unreachable(sfx, fallback_targets, literal_keys, exempting, probe).size() - baseline.size()
 	assert_gt(probe_delta, 0,
 		"control: withholding voice_ (30 keys, none literal) exposed %d new unreachable keys — the delta instrument is broken, so every 'load-bearing' verdict below is vacuous" % probe_delta)
 
@@ -517,7 +531,7 @@ func test_every_dynamic_prefix_exemption_is_load_bearing() -> void:
 	for prefix in all_prefixes:
 		var without := all_prefixes.duplicate()
 		without.erase(prefix)
-		if _unreachable(sfx, fallback_targets, literal_keys, src_text, without).size() == baseline.size():
+		if _unreachable(sfx, fallback_targets, literal_keys, exempting, without).size() == baseline.size():
 			inert.append(str(prefix))
 
 	assert_eq(inert.size(), 0,
