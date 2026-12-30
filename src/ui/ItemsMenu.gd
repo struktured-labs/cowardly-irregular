@@ -430,7 +430,7 @@ func _populate_item_details(panel: Control, panel_size: Vector2) -> void:
 
 	var desc_label = Label.new()
 	desc_label.name = "Description"
-	desc_label.text = item_data.get("description", "No description")
+	desc_label.text = _description_of(str(item.get("id", "")), item_data)
 	desc_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	desc_label.add_theme_color_override("font_color", TEXT_COLOR)
 	desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -1051,3 +1051,13 @@ func _close_menu() -> void:
 	SoundManager.play_ui("menu_close")
 	closed.emit()
 	queue_free()
+
+
+## The Fool Card's text says it gains a mark in each world; here is how many it has.
+static func _description_of(item_id: String, item_data: Dictionary) -> String:
+	var said := str(item_data.get("description", "No description"))
+	if item_id == "fool_card" and GameState:
+		var marks := int(GameState.game_constants.get("cutscene_flag_fool_card_marks", 0))
+		if marks > 0:
+			said += " Marks so far: %d." % marks
+	return said

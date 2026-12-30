@@ -414,7 +414,34 @@ func _maybe_play_throne_approach() -> void:
 		# a repeat playtester on the threshold — mark seen and continue.
 		GameState.set_story_flag(THRONE_APPROACH_FLAG)
 		return
+	# After her fall the approach is past: played then, it took the director from her defeat scene and the W1 ending was refused (playtest, 2026-12-29).
+	if _mordaine_is_down():
+		GameState.set_story_flag(THRONE_APPROACH_FLAG)
+		return
+	# The story path's scene goes first; the approach waits its turn instead of being refused, then asks again.
+	for i in APPROACH_WAIT_FRAMES:
+		if not _director_busy(director):
+			break
+		await get_tree().process_frame
+	if not is_inside_tree() or current_floor != total_floors or _director_busy(director) \
+			or GameState.is_story_flag_set(THRONE_APPROACH_FLAG) or _mordaine_is_down():
+		return
 	await director.play_cutscene(THRONE_APPROACH_ID)
+	# A story scene turned away while the approach played gets its turn now, not at the next floor.
+	if is_instance_valid(game_loop) and game_loop.has_method("check_pending_cutscene"):
+		game_loop.check_pending_cutscene()
+
+
+## How long the approach waits for another scene to finish before it gives up until the next arrival.
+const APPROACH_WAIT_FRAMES := 36000
+
+
+func _director_busy(director) -> bool:
+	return is_instance_valid(director) and director.has_method("is_active") and director.is_active()
+
+
+func _mordaine_is_down() -> bool:
+	return GameState.is_story_flag_set("world1_mordaine_defeated")  # reads the boss bridge's cutscene_flag_ key too
 
 
 ## Grandfathered two ways: a save past Mordaine skips it, and a save already ON F4 never

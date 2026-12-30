@@ -3580,6 +3580,10 @@ const _CUTSCENE_COMPLETION_FLAGS := {
 
 
 ## Returns false when the director REFUSED — nothing was committed and the gate is still open.
+## How long the save after a story scene waits for the party to walk again before it gives up.
+const SCENE_END_SAVE_FRAMES := 180
+
+
 func _play_story_cutscene(cutscene_id: String) -> bool:
 	"""Play a story cutscene, then resume exploration."""
 	get_cutscene_director()
@@ -3663,6 +3667,7 @@ func _play_story_cutscene(cutscene_id: String) -> bool:
 		_story_chain_depth = 0
 		_resume_exploration_after_cutscene()
 		_flush_chat_toasts()
+		_save_once_the_scene_is_over()
 	, CONNECT_ONE_SHOT)
 	var trimmed: Dictionary = _trimmed_intro_data(cutscene_id)
 	if trimmed.is_empty():
@@ -5682,6 +5687,16 @@ func _take_pending_spotlight_loss_exit() -> bool:
 		await _game_over_to_title()
 		return true
 	return false
+
+
+## A map's own save is refused while its arrival scene plays (Harmonia's conscription), so the first save came only from the timer; take it when the party walks again.
+func _save_once_the_scene_is_over() -> void:
+	for i in SCENE_END_SAVE_FRAMES:
+		if current_state == LoopState.EXPLORATION:
+			break
+		await get_tree().process_frame
+	if current_state == LoopState.EXPLORATION and SaveSystem and SaveSystem.has_method("auto_save"):
+		SaveSystem.auto_save()
 
 
 func _resume_exploration_after_cutscene() -> void:
