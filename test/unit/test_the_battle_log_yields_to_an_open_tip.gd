@@ -37,6 +37,10 @@ func _scene() -> Node:
 	add_child_autofree(s)
 	await get_tree().process_frame
 	s.set_process(false)  # each arm runs the pass itself
+	var strip := s._log_strip as Control
+	if strip != null:
+		strip.push("Rogue uses Steal!")  # an empty log never lays itself out and sits at (0, 0)
+		strip.refresh()
 	return s
 
 
@@ -56,6 +60,7 @@ func test_an_open_tip_over_the_log_fades_it_and_a_closed_one_gives_it_back() -> 
 	assert_not_null(strip, "SCOPE: the fight has its log strip")
 	if strip == null:
 		return
+	assert_gt(strip.get_global_rect().position.y, 200.0, "SCOPE: the log lies low in the fight, where the strip lays itself out")
 	s._hide_name_plates_under_menus()
 	assert_eq(strip.modulate.a, 1.0, "CONTROL: with nothing over it the log shows")
 	var h := _tip(s, strip.get_global_rect())
@@ -74,6 +79,7 @@ func test_a_tip_elsewhere_leaves_the_log_up() -> void:
 	assert_not_null(strip, "SCOPE: the fight has its log strip")
 	if strip == null:
 		return
+	assert_gt(strip.get_global_rect().position.y, 200.0, "SCOPE: the log lies low in the fight, where the strip lays itself out")
 	var box := strip.get_global_rect()
 	var h := _tip(s, Rect2(Vector2(box.position.x, 8.0), Vector2(box.size.x, 40.0)))
 	assert_false(h.panel_rect().intersects(box), "CONTROL: the tip sits at the top, clear of the log")
