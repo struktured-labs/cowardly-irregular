@@ -4047,6 +4047,7 @@ func _on_slot_loaded(_slot: int) -> void:
 	_current_cave_floor = 1
 	_player_position = Vector2.ZERO
 	_position_floor = 0
+	_position_layout = 0
 	_spawn_point = "default"
 	_pending_facing = -1
 	# current_scene still owns teardown. The story check before it must read the incoming cave's saved floor.
