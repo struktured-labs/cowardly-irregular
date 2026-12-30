@@ -1203,7 +1203,15 @@ func _ensure_enemy_box_visible(scroll, box) -> void:
 	if not (scroll is ScrollContainer) or not (box is Control):
 		return
 	if scroll.is_inside_tree() and box.is_inside_tree():
-		scroll.ensure_control_visible(box)
+		scroll.scroll_vertical = enemy_scroll_for(box, scroll.scroll_vertical, scroll.size.y)
+
+
+## Where the list scrolls to show `box`: unmoved when it is all in view, else with its name as the top line. ensure_control_visible scrolled the least it could, so the foe above showed only its Scan lines, nameless.
+static func enemy_scroll_for(box: Control, at: int, view: float) -> int:
+	var top := box.position.y
+	if top >= at and top + box.size.y <= at + view + 0.5:
+		return at
+	return int(top)
 
 
 func _create_enemy_status_box(idx: int, enemy: Combatant) -> VBoxContainer:

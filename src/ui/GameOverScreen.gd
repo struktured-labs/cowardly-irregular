@@ -7,6 +7,9 @@ class_name GameOverScreen
 ## no save, so Retry was the only row and an unwinnable boss looped forever.
 ## Title + subtitle vary per world (reads GameState.current_world).
 
+## SaveSystem refuses every save while a node of this group is up (#1253).
+const SHOWING_GROUP := "game_over_showing"
+
 signal retry_selected()
 signal continue_selected()
 ## The no-save exit (#406): with no save to Continue from, the second row returns to the title.
@@ -77,6 +80,7 @@ var _has_save: bool = false
 
 func _ready() -> void:
 	layer = 99  # Above everything except transitions
+	add_to_group(SHOWING_GROUP)
 	add_to_group(OverworldMinimap.HUD_GROUP)  # so a leftover tutorial card can sit clear of the title and buttons, and raise above this dimmer
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_ui()

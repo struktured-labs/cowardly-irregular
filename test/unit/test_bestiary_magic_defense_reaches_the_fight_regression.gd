@@ -22,6 +22,8 @@ class SpawnHost:
 
 	func _update_ui() -> void:
 		pass
+	func _panels_soon() -> void:
+		pass
 
 	func _on_enemy_hp_changed(_old_value, _new_value, _enemy_idx) -> void:
 		pass

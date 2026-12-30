@@ -2128,7 +2128,8 @@
       "file": "assets/audio/sfx/victory_slam.ogg",
       "prompt": "Huge close-miked drum hit with a sharp rimshot crack on top, loud and full-bodied, deep resonant thump underneath a bright snapping attack, powerful cinematic percussion hit, strong and forward in the mix",
       "duration_seconds": 0.6,
-      "prompt_influence": 0.7
+      "prompt_influence": 0.7,
+      "repair": "2026-12-28: overtones added by tools/lift_low_cue.py (0.8 -17.5 4) from the take before it: 96% of it lay under 120 Hz, so on a TV every win landed without its drum, 21 dB under its own fanfare; now 10 dB clear, and still under the S-rank slam. Not heard by struktured yet."
     },
     "chain_next": {
       "file": "assets/audio/sfx/chain_next.ogg",
@@ -17351,7 +17352,7 @@
       "description": "Prismatic Construct voiced line (boss_dialogue mage_prismatic_construct.defeat_lines)",
       "file": "assets/audio/sfx/boss_line_prismatic_construct_09.ogg",
       "speaker": "Prismatic Construct",
-      "line": "The Prismatic Construct hums, untouched. 'You cast by habit into the wrong aspect. Watch my color; match it live. Again.'",
+      "line": "The Prismatic Construct hums, barely scratched. 'You cast by habit into the wrong aspect. Watch my color; match it live. Again.'",
       "spoken": "You cast by habit into the wrong aspect. Watch my color; match it live. Again.",
       "source_sha": "8cf1be3bb1dc1cf8",
       "voice": "Chatterbox clone of VCTK p257 (Southern England), reference 0 st, voice_refs/prismatic_construct.wav (CC BY 4.0)",
@@ -17426,31 +17427,31 @@
       "description": "Prismatic Construct voiced line (boss_dialogue mage_prismatic_construct.taunt.punish_mismatch)",
       "file": "assets/audio/sfx/boss_line_prismatic_construct_14.ogg",
       "speaker": "Prismatic Construct",
-      "line": "The Prismatic Construct absorbs the spell untouched. 'Wrong element. I felt nothing. Look at the color BEFORE you cast — RED FIRE, BLUE FROST, GOLD STORM.'",
-      "spoken": "Wrong element. I felt nothing. Look at the color before you cast, red fire, blue frost, gold storm.",
-      "source_sha": "f84dab9ab0e0d372",
+      "line": "The spell lands, but the Prismatic Construct barely flinches. 'Wrong element. You only scratched me. Look at the color BEFORE you cast: RED FIRE, BLUE FROST, GOLD STORM.'",
+      "spoken": "Wrong element. You only scratched me. Look at the color before you cast: red fire, blue frost, gold storm.",
+      "source_sha": "813302c9ed0b3ab7",
       "voice": "Chatterbox clone of VCTK p257 (Southern England), reference 0 st, voice_refs/prismatic_construct.wav (CC BY 4.0)",
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.4 cfg 0.5",
       "seed": 42,
-      "whisper_heard": "Wrong element. I felt nothing. Look at the colour before you cast. Red fire, blue frost, gold storm.",
-      "whisper_score": 1.0,
-      "gain_db": 0.3
+      "whisper_heard": "Wrong element. You only scratched me. Look at the colour before you cast. Red fire, blue frost, gold storm.",
+      "whisper_score": 0.995,
+      "gain_db": 3.7
     },
     "boss_line_prismatic_construct_15": {
       "description": "Prismatic Construct voiced line (boss_dialogue mage_prismatic_construct.taunt.punish_mismatch)",
       "file": "assets/audio/sfx/boss_line_prismatic_construct_15.ogg",
       "speaker": "Prismatic Construct",
-      "line": "Habit is not strategy. The element you memorized is the one I am immune to this turn. Check the color.",
-      "spoken": "Habit is not strategy. The element you memorized is the one I am immune to this turn. Check the color.",
-      "source_sha": "88f3b7c870c96e3d",
+      "line": "Habit is not strategy. The element you memorized only scratches me this turn. Check the color.",
+      "spoken": "Habit is not strategy. The element you memorized only scratches me this turn. Check the color.",
+      "source_sha": "8837bc7adc1b5b9f",
       "voice": "Chatterbox clone of VCTK p257 (Southern England), reference 0 st, voice_refs/prismatic_construct.wav (CC BY 4.0)",
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.4 cfg 0.5",
       "seed": 42,
-      "whisper_heard": "Habit is not strategy. The element you memorised is the one I am immune to this turn. Check the colour.",
-      "whisper_score": 0.95,
-      "gain_db": 0.4
+      "whisper_heard": "Habit is not strategy. The element you memorized only scratches me this turn. Check the color.",
+      "whisper_score": 1.0,
+      "gain_db": 3.9
     },
     "boss_line_prismatic_construct_16": {
       "description": "Prismatic Construct voiced line (boss_dialogue mage_prismatic_construct.taunt.reward_read)",
@@ -29484,6 +29485,12 @@
       "prompt": "A boss raising a two-round ward against fire, ice or lightning (battle #1225): three glass plates lock shut, low to high, over a hum. One cue for all three; the log line and badge name the element. numpy synthesis, deterministic per seed; not heard by struktured yet.",
       "duration_seconds": 0.8,
       "source": "tools/gen_sequence_beats.py beat_boss_ward_rise"
+    },
+    "beat_steps_in": {
+      "file": "assets/audio/sfx/beat_steps_in.ogg",
+      "prompt": "Somebody takes a blow meant for a friend (the cover passive, and the Diamond formation from .944): one quick boot, then plate and shield set, done before the hit lands. Every time, because the log names Diamond only once a fight. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 0.29,
+      "source": "tools/gen_sequence_beats.py beat_steps_in"
     },
     "beat_prism_fire": {
       "file": "assets/audio/sfx/beat_prism_fire.ogg",
