@@ -132,12 +132,12 @@ static func boss_track(monster_ids: Array, world_suffix: String) -> String:
 	var catalog: Dictionary = EncounterSystem.monster_database if EncounterSystem else {}
 	var flagged: Array = []
 	for id in monster_ids:
-		var row: Variant = catalog.get(str(id), {})
+		var row: Variant = catalog.get(EncounterSystem.spawn_base_id(str(id)), {})
 		flagged.append(row is Dictionary and (bool(row.get("boss", false)) or bool(row.get("miniboss", false))))
 	var lead := BattleEnemySpawner.lead_boss_index(monster_ids, flagged, catalog)
 	if lead < 0:
 		return ""
-	var id := str(monster_ids[lead])
+	var id := EncounterSystem.spawn_base_id(str(monster_ids[lead]))
 	var rec: Dictionary = catalog.get(id, {})
 	var declared := str(rec.get("music_track", ""))
 	if declared != "":

@@ -82,6 +82,11 @@ func test_every_f3_draw_with_him_plays_his_song() -> void:
 	assert_eq(his_song, with_him, "every fight he is in plays his song")
 
 
+func test_the_preload_reads_a_floor_levelled_id_as_its_species() -> void:
+	assert_eq(Preloader.boss_track(["shadow_knight@L22", "meta_knight@L23"], "medieval"), "boss_meta_knight")
+	assert_eq(Preloader.boss_track(["shadow_knight@L22"], "medieval"), "battle_dark_knight", "CONTROL: a levelled miniboss still brings its own song")
+
+
 func _enemy(id: String, shown: String) -> Combatant:
 	var e := Combatant.new()
 	e.combatant_name = shown
