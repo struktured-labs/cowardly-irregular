@@ -54,9 +54,14 @@ func _scan_src(dir: String) -> void:
 		_scan_src(dir + "/" + d)
 
 
-## The flags a source file WRITES, never ones it only reads: set_story_flag("x"|CONST), d["x"] = …, d["cutscene_flag_" + CONST] = …, GameLoop's completion map.
-static func src_writes(src: String) -> Dictionary:
+## The flags a source file WRITES (comment lines skipped), never ones it only reads: set_story_flag("x"|CONST), d["x"] = …, d["cutscene_flag_" + CONST] = …, GameLoop's completion map.
+static func src_writes(text: String) -> Dictionary:
 	var out := {}
+	var kept := PackedStringArray()
+	for line in text.split("\n"):
+		if not line.strip_edges().begins_with("#"):
+			kept.append(line)
+	var src := "\n".join(kept)
 	var consts := {}
 	for m in RegEx.create_from_string('const\\s+([A-Z_][A-Z0-9_]*)\\s*:?=\\s*"([A-Za-z0-9_]+)"').search_all(src):
 		consts[m.get_string(1)] = m.get_string(2)
@@ -99,8 +104,8 @@ func test_the_resolver_knows_its_known_answers_and_refuses_an_invented_flag() ->
 
 
 func test_a_flag_src_only_reads_is_not_a_writer() -> void:
-	var reads := src_writes('if GameState.is_story_flag_set("only_read"):\n\tvar a = flags.get("only_read", false)\n\tif d["only_read"] == true:\n\t\tpass\n# set_story_flag only_read\n')
-	assert_false(reads.has("only_read"), "a read, a comparison or a comment is not a write")
+	var reads := src_writes('if GameState.is_story_flag_set("only_read"):\n\tvar a = flags.get("only_read", false)\n\tif d["only_read"] == true:\n\t\tpass\n# set_story_flag only_read\n# GameState.set_story_flag("only_read")\n\t## d["only_read"] = true\n')
+	assert_false(reads.has("only_read"), "a read, a comparison or a commented-out write is not a write")
 	var writes := src_writes('const F := "w"\nGameState.set_story_flag(F)\ngc["cutscene_flag_" + F] = true\nGameState.set_story_flag("lit")\nd["dict"] = true\n')
 	for f in ["w", "cutscene_flag_w", "lit", "dict"]:
 		assert_true(writes.has(f), "CONTROL: the write form for '%s' is read as a write" % f)
