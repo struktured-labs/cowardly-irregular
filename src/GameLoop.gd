@@ -5556,7 +5556,7 @@ func _start_exploration(force_battle_teardown: bool = false) -> void:
 		"suburban_underground":
 			exploration_scene = _create_dragon_cave_from_script(_map_resource("SuburbanUndergroundScript"))
 		"castle_harmonia":
-			exploration_scene = _create_dragon_cave_from_script(_map_resource("CastleHarmoniaScript"))
+			exploration_scene = _create_castle_scene()
 		"steampunk_mechanism":
 			exploration_scene = _create_dragon_cave_from_script(_map_resource("SteampunkMechanismScript"))
 		"vertex_apex":
@@ -7452,6 +7452,20 @@ func _create_dragon_cave(script_path: String) -> Node:
 		return cave_scene
 	push_warning("%s not found, falling back to overworld" % script_path)
 	return _map_resource("OverworldSceneRes").instantiate()
+
+
+func _create_castle_scene() -> Node:
+	var castle := _create_dragon_cave_from_script(_map_resource("CastleHarmoniaScript"))
+	# A pending story scene suppresses every encounter roll. Run the floor check
+	# on the stairs, before the party walks past Mordaine and the king to the Warden.
+	castle.floor_changed.connect(_on_castle_floor_changed.bind(castle.total_floors))
+	return castle
+
+
+func _on_castle_floor_changed(new_floor: int, throne_floor: int) -> void:
+	# The throne room owns its own arrival scene.
+	if new_floor < throne_floor:
+		_on_cave_floor_changed(new_floor)
 
 
 func _create_dragon_cave_from_script(script_res: GDScript) -> Node:
