@@ -4652,6 +4652,11 @@ static func restore_party_inventories(snapshot: Array) -> void:
 			m.inventory = (e.get("inventory") as Dictionary).duplicate(true)
 
 
+## Both loss menus must offer the same slots Continue can actually pick (#1374).
+static func can_continue_after_loss(saves: Node) -> bool:
+	return saves != null and saves.get_most_recent_slot() >= 0
+
+
 ## After a spotlight loss: Retry the duel, or leave. Never auto-retries.
 ## Returns "retry" | "continue" | "title". Continue is "Return to last save" on the screen.
 func offer_spotlight_loss_choice() -> String:
@@ -4660,7 +4665,7 @@ func offer_spotlight_loss_choice() -> String:
 		game_over.retry_against = _encounter_label(_last_battle_enemies)
 	game_over.second_row_when_save = "Return to last save"
 	add_child(game_over)
-	var has_save: bool = SaveSystem != null and SaveSystem.has_method("has_save") and SaveSystem.has_save()
+	var has_save: bool = can_continue_after_loss(SaveSystem)
 	var choice_made: Array[bool] = [false]
 	var choice: Array[String] = [""]
 	game_over.retry_selected.connect(func():
@@ -5291,8 +5296,7 @@ func _show_game_over_screen() -> void:
 	_game_over_retry_against = ""
 	add_child(game_over)
 
-	# Check if a save exists
-	var has_save = SaveSystem != null and SaveSystem.has_method("has_save") and SaveSystem.has_save()
+	var has_save := can_continue_after_loss(SaveSystem)
 
 	# Array-wrapped flags because GDScript lambdas capture primitives by VALUE.
 	var choice_made: Array[bool] = [false]
@@ -5382,7 +5386,7 @@ func _continue_from_most_recent_save() -> void:
 		## player clicks Continue expecting to resume, gets a brand-new party with no
 		## explanation, and assumes their progress is gone." That repair reached the TITLE
 		## screen's Continue and not this one — and this one is worse. The game-over screen
-		## only OFFERS Continue when has_save() is true, so the player picked it knowing a
+		## only OFFERS Continue when a slot was resumable, so the player picked it knowing a
 		## save exists, having just been wiped, and landed in a fresh game with no sentence
 		## anywhere saying the save is still on disk.
 		var why: String = "no save to continue from" if slot < 0 \
