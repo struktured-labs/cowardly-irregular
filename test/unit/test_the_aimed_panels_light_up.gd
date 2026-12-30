@@ -222,6 +222,15 @@ func test_the_arrowhead_keeps_off_the_first_line() -> void:
 			assert_between(p.y, 0.0, box.y, "beside its own hero")
 
 
+func test_a_tall_scanned_target_keeps_its_arrow_in_the_enemy_list() -> void:
+	var report := Vector2(185, 510)
+	var view := 180.0
+	assert_gt(report.y * 0.6, view, "control: the usual anchor would be clipped")
+	for point in UIManager._aim_arrow(report, 16.0, false, view):
+		assert_between(point.y, 36.0, view, "below the name and above turn order")
+	assert_eq(UIManager._aim_arrow(report, 16.0, true, view), UIManager._aim_arrow(report, 16.0, true))
+
+
 ## The panel itself, read back from what it drew.
 func test_only_the_aimed_panel_is_drawn_on() -> void:
 	var ui = UIManager.new(_scene)
