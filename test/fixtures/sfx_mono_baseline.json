@@ -1,0 +1,1049 @@
+{
+  "_note": "written by tools/mono_safe_cue.py --write; test_a_cue_survives_a_mono_speaker pins these hashes",
+  "loss_max_db": 3.5,
+  "cues": {
+    "ability_analyze_code": {
+      "file": "assets/audio/sfx/ability_analyze_code.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "5c498432329ae690d204ca670699e22235056abdca9ab0abeb4913cfd7cd5684"
+    },
+    "ability_bypass_puzzle": {
+      "file": "assets/audio/sfx/ability_bypass_puzzle.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "0f02a75d5cfb037f18ec604d174a76b672f10e7171a67d25c54cb1890589dd64"
+    },
+    "ability_constant_modification": {
+      "file": "assets/audio/sfx/ability_constant_modification.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "601b1b08447dba6c7411b591bdd178a3c5f8c5836dd943b5611c2d949c52e7fa"
+    },
+    "ability_heal_v2": {
+      "file": "assets/audio/sfx/ability_heal_v2.ogg",
+      "mono_loss_db": 2.5,
+      "sha256": "5b80ebc201c138367425a6d101e8b62d0648bf0f46084e3cec4abbea6bc94f17"
+    },
+    "ability_heal_v3": {
+      "file": "assets/audio/sfx/ability_heal_v3.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "99f8bd2e59af831af4a402db0027ff8d14cab910ca3cbf069a6a7adf5edc3b72"
+    },
+    "ability_holy": {
+      "file": "assets/audio/sfx/ability_holy.ogg",
+      "mono_loss_db": 2.5,
+      "sha256": "91ae3a71b5132f5b4c1f4867967c5f8c13fc28fcf40d4699eb4ff32df2b56452"
+    },
+    "ability_mind_swap": {
+      "file": "assets/audio/sfx/ability_mind_swap.ogg",
+      "mono_loss_db": 1.8,
+      "sha256": "857e09a69d97e76ea20ed2b615e5ff456c2beabf0b621fa07bf7109e9ab8f736"
+    },
+    "ability_permakill": {
+      "file": "assets/audio/sfx/ability_permakill.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "8589c702c01644e645c19f8c8d7fd5b7cd1cb37c28976a9ea855e36558bec4ec"
+    },
+    "ability_physical": {
+      "file": "assets/audio/sfx/ability_physical.ogg",
+      "mono_loss_db": 0.3,
+      "sha256": "14f6c621a203b2c5021b5874326cc72993bf97257bd5eb1a05e80d5913e645a7"
+    },
+    "acrobatic_leap": {
+      "file": "assets/audio/sfx/acrobatic_leap.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "eedd23f77cdf42269ef758f3cb0f009fa960bf7304ba7b1ce07832541086d942"
+    },
+    "advance_bard_1": {
+      "file": "assets/audio/sfx/advance_bard_1.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "98f5c939d3860f9b6870561e83fef7e11b45184c87a06f139fc0333646928c41"
+    },
+    "advance_bard_2": {
+      "file": "assets/audio/sfx/advance_bard_2.ogg",
+      "mono_loss_db": 1.6,
+      "sha256": "a9a7f59a48c4d17e7bed18e4c211a1fc566f0195da29c9fbc0356dcbf5cbe1f8"
+    },
+    "advance_bard_3": {
+      "file": "assets/audio/sfx/advance_bard_3.ogg",
+      "mono_loss_db": 1.6,
+      "sha256": "1fcb88406a4aead407cbfa5c7ef53bb075b238c613bda20e12f50796aef93d72"
+    },
+    "advance_cleric_1": {
+      "file": "assets/audio/sfx/advance_cleric_1.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "885dc7deb0ad165eb3e2b1615a8163785d209948a83ffba4e4c7ef777629d046"
+    },
+    "advance_cleric_2": {
+      "file": "assets/audio/sfx/advance_cleric_2.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "2fc0b68b1bd27ac4580eab7292f378f378bb5fa7804e0cc59947a148c1beced1"
+    },
+    "advance_cleric_3": {
+      "file": "assets/audio/sfx/advance_cleric_3.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "514c91b1b76146a6427c474ef376c9e81d206f6f85c68eac7d2b86285dfdf6b5"
+    },
+    "advance_fighter_1": {
+      "file": "assets/audio/sfx/advance_fighter_1.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "70f6af7ee76c3ff1cebc051662235f50fce68e3c461debc04538cefe0eec7f1b"
+    },
+    "advance_fighter_2": {
+      "file": "assets/audio/sfx/advance_fighter_2.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "6223a8cc477189d81d5deba71efe1f9deed66e64f23af8e42f6bc0afaaa95c7b"
+    },
+    "advance_fighter_3": {
+      "file": "assets/audio/sfx/advance_fighter_3.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "03c54ada731d50b6a6c29eac8f5b6501837a3f719e0715ef6256bf8d5e1cb2c4"
+    },
+    "advance_mage_1": {
+      "file": "assets/audio/sfx/advance_mage_1.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "4e664cfef7d1cbaeee62c7c6e280175fe49b1366650d868c87af0859cc3b94de"
+    },
+    "advance_mage_2": {
+      "file": "assets/audio/sfx/advance_mage_2.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "7cfd9d58d064840b7c609e2fe1858c53690ee8be882ecbe0baa921c91187b2b6"
+    },
+    "advance_mage_3": {
+      "file": "assets/audio/sfx/advance_mage_3.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "d12a87b5578ace48c71ade6f4d2939201a0ef2d4057251ef4e3a78126d71e6a5"
+    },
+    "advance_rogue_1": {
+      "file": "assets/audio/sfx/advance_rogue_1.ogg",
+      "mono_loss_db": 5.9,
+      "sha256": "04999b6837eb5ac95ddc28d80137d9f8be45739cbd460568341b81cdd62937f4",
+      "on_purpose": "the Rogue's falling Advance ladder, which struktured likes as it is; mono loss 5.9 dB, his call"
+    },
+    "advance_rogue_2": {
+      "file": "assets/audio/sfx/advance_rogue_2.ogg",
+      "mono_loss_db": 4.3,
+      "sha256": "eeaf3139cee3bde216f02d6ca17faf57034c11c723cf704ee40e256fc6eeeac4",
+      "on_purpose": "the same ladder; mono loss 4.3 dB, his call"
+    },
+    "advance_rogue_3": {
+      "file": "assets/audio/sfx/advance_rogue_3.ogg",
+      "mono_loss_db": 0.2,
+      "sha256": "b9cb2efd42cbf6b082b2e4c29bf8aa62e68ef57055978e37b20f8b0960e9b8a1"
+    },
+    "advance_undo": {
+      "file": "assets/audio/sfx/advance_undo.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "4102133c5177532b026509e72f272d6f9cada75787f6406329bab48ae18d53a8"
+    },
+    "ambient_chapel": {
+      "file": "assets/audio/sfx/ambient_chapel.ogg",
+      "mono_loss_db": 0.8,
+      "sha256": "b79d3794ff266ac191279aafb755261d233f1d0de711c867d1c56231f7365c78"
+    },
+    "ambient_forge": {
+      "file": "assets/audio/sfx/ambient_forge.ogg",
+      "mono_loss_db": 0.5,
+      "sha256": "ffa1368c68ed24dab9bcc958afec762a599c544300194a1bc1bf0149b866631f"
+    },
+    "ambient_library": {
+      "file": "assets/audio/sfx/ambient_library.ogg",
+      "mono_loss_db": 1.4,
+      "sha256": "43db6055db061f38e23d5785b7b86f28a50a521900ab7231bce6dc72bc509e66"
+    },
+    "ambient_office": {
+      "file": "assets/audio/sfx/ambient_office.ogg",
+      "mono_loss_db": 0.6,
+      "sha256": "c041f72c6ae8a0f6be5c2864b8df5f6efff318ae324109979763df555f1c2f0c"
+    },
+    "ambient_scriptorium": {
+      "file": "assets/audio/sfx/ambient_scriptorium.ogg",
+      "mono_loss_db": 3.5,
+      "sha256": "c73696fea4f09639c693b7b8b6d0fb15bccc1c4ccf4ed299a8970319c53f900e"
+    },
+    "anvil_strike": {
+      "file": "assets/audio/sfx/anvil_strike.ogg",
+      "mono_loss_db": 2.4,
+      "sha256": "2cefc611f9dd925094b4dac3ce34481d4d088fcb976ef0b27ce5ffcb870dceac"
+    },
+    "armor_clank": {
+      "file": "assets/audio/sfx/armor_clank.ogg",
+      "mono_loss_db": 1.4,
+      "sha256": "aa845f20224b8c30e44467a8f9bc1cab96ec42e86d3f00c68671506d3cc4a4f0"
+    },
+    "attack_hit": {
+      "file": "assets/audio/sfx/attack_hit.ogg",
+      "mono_loss_db": 1.0,
+      "sha256": "7ddde3b3c9c35388b1d3a8b8a8c400ec66772b7ce20ea131f052ada67be7d472"
+    },
+    "attack_hit_axe": {
+      "file": "assets/audio/sfx/attack_hit_axe.ogg",
+      "mono_loss_db": 1.2,
+      "sha256": "cfd9795a12d0146a0982a936aa7faf2b17dbffae0d9016e2c605b66943cb84d3"
+    },
+    "attack_hit_dagger": {
+      "file": "assets/audio/sfx/attack_hit_dagger.ogg",
+      "mono_loss_db": 0.3,
+      "sha256": "348e3ae5d035cd2a2830585c9dcc4963524b62cf2b186ee88afa274a8bcd5f25"
+    },
+    "attack_hit_piano_scythe": {
+      "file": "assets/audio/sfx/attack_hit_piano_scythe.ogg",
+      "mono_loss_db": 2.0,
+      "sha256": "9b824719d7248ec183b8808927c3c2e7196528ea8871bd519c4eed8306dfbb25"
+    },
+    "attack_hit_staff_crit": {
+      "file": "assets/audio/sfx/attack_hit_staff_crit.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "27831eb289cf5374548747f8cd5f2a7b63f2a77b47348a3e0d371695c14c4110"
+    },
+    "attack_hit_sword": {
+      "file": "assets/audio/sfx/attack_hit_sword.ogg",
+      "mono_loss_db": 1.0,
+      "sha256": "7ddde3b3c9c35388b1d3a8b8a8c400ec66772b7ce20ea131f052ada67be7d472"
+    },
+    "attack_hit_sword_crit": {
+      "file": "assets/audio/sfx/attack_hit_sword_crit.ogg",
+      "mono_loss_db": 0.8,
+      "sha256": "c77977822209567e21ff53d70e24b0b0e949af7f538e8730b04ddf8af4294348"
+    },
+    "attack_miss": {
+      "file": "assets/audio/sfx/attack_miss.ogg",
+      "mono_loss_db": 2.1,
+      "sha256": "876d04e30c1c3b9fac21447252ce99c4486f7ae8758a81686441e8e0382e41a0"
+    },
+    "autobattle_close": {
+      "file": "assets/audio/sfx/autobattle_close.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "0185b026fb46b70ed3205e00795421c407cc2a736c1266d34d81b8fa5590eaae"
+    },
+    "autobattle_off": {
+      "file": "assets/audio/sfx/autobattle_off.ogg",
+      "mono_loss_db": 0.5,
+      "sha256": "da2c914c8e22947136c52ca5b779ae6c41f5018f43354b7ded5c5ef058d5c901"
+    },
+    "autogrind_stop_sting": {
+      "file": "assets/audio/sfx/autogrind_stop_sting.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "7843124cbf7a13f0fc67ada3754a6aacd9b0da8e5d847d40c1b0ad98b48c14d4"
+    },
+    "bell_shift": {
+      "file": "assets/audio/sfx/bell_shift.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "72e3404a142041b49d9133be2ca615318bb8059b539580c4ce0be628a684b50d"
+    },
+    "bicycle_bell": {
+      "file": "assets/audio/sfx/bicycle_bell.ogg",
+      "mono_loss_db": 2.0,
+      "sha256": "576e92af230365d37ca39e8082396acb3d74f77b84d437a871c2407e9f485f45"
+    },
+    "boss_signature_card": {
+      "file": "assets/audio/sfx/boss_signature_card.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "51b0daf77972289f2cd3c72e32e504cd439736e08abb802e4a2ec348b79cb41c"
+    },
+    "boss_spawn": {
+      "file": "assets/audio/sfx/boss_spawn.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "cba5de751967b890a6f7a5800ab38403a378be6f7b0f02d1844ed712ca3784d4"
+    },
+    "buff": {
+      "file": "assets/audio/sfx/buff.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "50fb7d0067e37ca20a1fa2ecd3699330082f169a8bfe0cb8ca9e2a4db77b7a2f"
+    },
+    "calibrant_true_name": {
+      "file": "assets/audio/sfx/calibrant_true_name.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "cdf1879be09cf1e100ac3316bb141bdba8039650be38a1e0e62c72768b905dde"
+    },
+    "cave_whispers": {
+      "file": "assets/audio/sfx/cave_whispers.ogg",
+      "mono_loss_db": 1.3,
+      "sha256": "a22b3637618917d859548c34d6eae8d7703956d084ba7d1029a3c25a3fe0f2fb"
+    },
+    "chain_next": {
+      "file": "assets/audio/sfx/chain_next.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "eaffcc26af2107cf05d63668d719fdae1f5a9e30b342c8fbb22023bd365c181f"
+    },
+    "chalk_tap": {
+      "file": "assets/audio/sfx/chalk_tap.ogg",
+      "mono_loss_db": 1.8,
+      "sha256": "99a828d33c4e4a0bbde60648cada5326513b89efcf81ce979766195f751d8a2e"
+    },
+    "chest_open": {
+      "file": "assets/audio/sfx/chest_open.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "a9ddd2931dbdfaef08d4426ab60b96013a602c8e5e5978674a67df7a7f288b8b"
+    },
+    "chicken_caught": {
+      "file": "assets/audio/sfx/chicken_caught.ogg",
+      "mono_loss_db": 1.4,
+      "sha256": "84a9272eda63a3f3ae9080d0e26f25d968df813e2605e0cefee0017c5f53b96d"
+    },
+    "chicken_cluck": {
+      "file": "assets/audio/sfx/chicken_cluck.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "6533a8fc2f917bcce9c991a344691a315fff841c22d082c05731a2eb597e2405"
+    },
+    "clock_chime": {
+      "file": "assets/audio/sfx/clock_chime.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "7a79ad2a1335bf2682a58bb2d57cbf7be468079e581f4f2791400b31cae9f0a5"
+    },
+    "corruption_ap_flicker": {
+      "file": "assets/audio/sfx/corruption_ap_flicker.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "e48a482c803451d4fdcd15a24b947803395fb036473293be645e134c5ef09508"
+    },
+    "corruption_gain_ability_corruption": {
+      "file": "assets/audio/sfx/corruption_gain_ability_corruption.ogg",
+      "mono_loss_db": 0.2,
+      "sha256": "7aadc05625a2cedd3aac58749c5583c51eb4653e92002c1cb2b0ce00e716bc2f"
+    },
+    "corruption_gain_bp_instability": {
+      "file": "assets/audio/sfx/corruption_gain_bp_instability.ogg",
+      "mono_loss_db": 2.8,
+      "sha256": "710e1f8098943d2c6e4cd719aa062cfa51525e3b733896cdfe52a4a833f8135e"
+    },
+    "corruption_gain_encounter_surge": {
+      "file": "assets/audio/sfx/corruption_gain_encounter_surge.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "29045beb4df2eaf2580bd9a140bff503b672ba46c486354ce8c9fefcdaa8a67d"
+    },
+    "corruption_gain_stat_drain": {
+      "file": "assets/audio/sfx/corruption_gain_stat_drain.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "853456ce496b2016c6b44222dbc37ef4ea96f1aeef69f45bdc2f7c4630df0db3"
+    },
+    "corruption_gain_visual_glitch": {
+      "file": "assets/audio/sfx/corruption_gain_visual_glitch.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "24e11f9f3dc9ce1364ea1dee8f4e584ed9423fbb372a78239bfd5e4f00968d6a"
+    },
+    "critical_hit": {
+      "file": "assets/audio/sfx/critical_hit.ogg",
+      "mono_loss_db": 0.8,
+      "sha256": "c77977822209567e21ff53d70e24b0b0e949af7f538e8730b04ddf8af4294348"
+    },
+    "damage_taken": {
+      "file": "assets/audio/sfx/damage_taken.ogg",
+      "mono_loss_db": 2.8,
+      "sha256": "c71357b3d21f3854dbb7d2558cc0fdbefce1d3e89bd7e9243f36d50a0666e3c4"
+    },
+    "data_hum": {
+      "file": "assets/audio/sfx/data_hum.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "88a0415de779078b041b5c397d6f196fe5c6e04d9321e6b08304a165e0697f11"
+    },
+    "debuff": {
+      "file": "assets/audio/sfx/debuff.ogg",
+      "mono_loss_db": 3.0,
+      "sha256": "575a939b2ceb946afb292e73ad487a32bf1903292777957e542b44a9fc583027"
+    },
+    "defeat": {
+      "file": "assets/audio/sfx/defeat.ogg",
+      "mono_loss_db": 1.8,
+      "sha256": "c75a55aaa77a9cd6df5109d0583dd03048d6bdb0767af3b9b3b62c067d4cf587"
+    },
+    "defer": {
+      "file": "assets/audio/sfx/defer.ogg",
+      "mono_loss_db": 1.0,
+      "sha256": "1e54ae4bc3e4fcb0a0b3f6972d51e8266120ce7b00bdca34cec222a0b64a1ed7"
+    },
+    "digital_synthesize": {
+      "file": "assets/audio/sfx/digital_synthesize.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "9b3cd9ef8101868cbdfd6fb9fd8b0f4832fd3d15420eca6eaf74e2d9ffb9dd73"
+    },
+    "elite_notice": {
+      "file": "assets/audio/sfx/elite_notice.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "3cd784d295c5e64f8c37e86072482bf4427983bc11b0657dc5cad607b1ceacc6"
+    },
+    "exp_bar_tick_ramp_hi": {
+      "file": "assets/audio/sfx/exp_bar_tick_ramp_hi.ogg",
+      "mono_loss_db": 0.7,
+      "sha256": "b7dfc68d2fd08cdfcc50ce35b14be92e06f22ab2e7081ff36c1d1df047e21b92"
+    },
+    "exp_bar_tick_ramp_lo": {
+      "file": "assets/audio/sfx/exp_bar_tick_ramp_lo.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "d3be79b758fd5ebac3cb73c744028d41c70540173ea77bcc3de651f291e43f5b"
+    },
+    "exp_bar_tick_ramp_mid": {
+      "file": "assets/audio/sfx/exp_bar_tick_ramp_mid.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "639a177a50ad1ba5c4418f63b5e4de7a198f854bec7207a0c6b59442fe12fc44"
+    },
+    "footstep_grass": {
+      "file": "assets/audio/sfx/footstep_grass.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "c568a6c7cb9d6c087f80486bdec2c3afd07f38fc8417b98a5050db94f6d41d86"
+    },
+    "footstep_grass_v2": {
+      "file": "assets/audio/sfx/footstep_grass_v2.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "d9706e2eda90455282916aee7a42e70bcc6fbed0658b4980205fcb73915c3fbb"
+    },
+    "footstep_grass_v3": {
+      "file": "assets/audio/sfx/footstep_grass_v3.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "b78d1af9a4344f58ecd6bc4bafd1c3b2d40a8fd34dc3814f5d602d0e6196df5c"
+    },
+    "footstep_metal": {
+      "file": "assets/audio/sfx/footstep_metal.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "233ba77978b59e1399c8cb9f7248bf8b9365b27bbe91d06d0d61f17c77502e1d"
+    },
+    "footstep_metal_v2": {
+      "file": "assets/audio/sfx/footstep_metal_v2.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "ea3525abece0ae1fa730b35de2f6f9f82e1ef925412970390b459ad777142a90"
+    },
+    "footstep_metal_v3": {
+      "file": "assets/audio/sfx/footstep_metal_v3.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "c33bedb1b4b8b21299b7e10ea5084e168bd807c3923805738a59c2bfafd704a6"
+    },
+    "footstep_sand": {
+      "file": "assets/audio/sfx/footstep_sand.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "71d1c123758d9051d8ae1e3edc00fbba3b4c771e718357fb35c3bf6bafbe13ec"
+    },
+    "footstep_sand_v2": {
+      "file": "assets/audio/sfx/footstep_sand_v2.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "06f972c24e6c2081e251c7b50e37e71e2cd0036dadd7b15f084d1a4f4f75c897"
+    },
+    "footstep_sand_v3": {
+      "file": "assets/audio/sfx/footstep_sand_v3.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "c8b1db64034517cb376e82f1989bda4ee31378e81df82093b9eed77d95e8a7ff"
+    },
+    "footstep_snow": {
+      "file": "assets/audio/sfx/footstep_snow.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "bf5404e75a95b49cfd7b0aad1e33174942b7987a6170810aed1a52405c36c0d4"
+    },
+    "footstep_snow_v2": {
+      "file": "assets/audio/sfx/footstep_snow_v2.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "b8ccddbf6c9de2b0a83ea993a1aa9086c95e79a632c2469ae868ad1729665e7b"
+    },
+    "footstep_snow_v3": {
+      "file": "assets/audio/sfx/footstep_snow_v3.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "d3759da3a68add12c6164b2c5c8479df5526ea0b2bd9f8124cd4e2314846c9a9"
+    },
+    "footstep_stone": {
+      "file": "assets/audio/sfx/footstep_stone.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "88234e6e9b86dd853fa0225c291f249ae4fef2a37bf9c408d44dd7cab2a96db7"
+    },
+    "footstep_stone_v2": {
+      "file": "assets/audio/sfx/footstep_stone_v2.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "5baa07d88bf9f0630f47e3f83555da5c72872f84da7c1f584822c1ffa4d924a5"
+    },
+    "footstep_stone_v3": {
+      "file": "assets/audio/sfx/footstep_stone_v3.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "b5c4d7a704cb00f2d53d15692bd3d923deec85d8f77c4b1ef7d67c43f2004ece"
+    },
+    "footstep_wood": {
+      "file": "assets/audio/sfx/footstep_wood.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "577c49d2fd9e216d87c9bb001eb057563c4f2f582752c82e23207e40b262afce"
+    },
+    "footstep_wood_v2": {
+      "file": "assets/audio/sfx/footstep_wood_v2.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "53123b51c750aa08ae1b31a2c657505a8ef9bbd949a977bb6390867e565b50a9"
+    },
+    "footstep_wood_v3": {
+      "file": "assets/audio/sfx/footstep_wood_v3.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "614ede831ca0d7e9c861d9c41fb261ba965016bf736aa07bff53fd6179617944"
+    },
+    "goblin_fanfare": {
+      "file": "assets/audio/sfx/goblin_fanfare.ogg",
+      "mono_loss_db": 0.2,
+      "sha256": "faa8a65f2c039706ac45e591f3740c581fd05cafb3b810f188c1bbcfc288a650"
+    },
+    "heal": {
+      "file": "assets/audio/sfx/heal_v4.ogg",
+      "mono_loss_db": 1.9,
+      "sha256": "5559e1a8bdd73c6cade60a189cdd6a7ff709c668ced63b4a8c08171210fad5cb"
+    },
+    "heal_v2": {
+      "file": "assets/audio/sfx/heal_v2.ogg",
+      "mono_loss_db": 1.9,
+      "sha256": "213a77b36d1a4ac7ffd5b28c528381376719f9a81e1fc42b2d89ece13bf6ec1b"
+    },
+    "heal_v3": {
+      "file": "assets/audio/sfx/heal_v3.ogg",
+      "mono_loss_db": 6.3,
+      "sha256": "9afcd3a472e13c5c267df5e4f18337b3e4b5db4a252f538acf1696e4b5f11193",
+      "on_purpose": "in the heal family, whose level spread is an open decision with struktured (WIDE_PENDING in test_a_variant_varies_texture_not_level); made mono-safe alone it stood 5.4 LU over its siblings in mono; mono loss 6.3 dB, his call"
+    },
+    "heartbeat": {
+      "file": "assets/audio/sfx/heartbeat.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "712d46ec139e440976f257f8b92ea85b802285c940121286392ad5989c607f78"
+    },
+    "injury_sting": {
+      "file": "assets/audio/sfx/injury_sting.ogg",
+      "mono_loss_db": 1.7,
+      "sha256": "6e7202bdcd640b303293a7d2d9b9b895340b98a7968a8113656bfcdb0dabba48"
+    },
+    "intercom_click": {
+      "file": "assets/audio/sfx/intercom_click.ogg",
+      "mono_loss_db": 2.0,
+      "sha256": "117ac3e7f2b1040c3173b10cd4ab7a533ec72db92f4222d3eccf8ec70eac2ac3"
+    },
+    "item_obtain": {
+      "file": "assets/audio/sfx/item_obtain.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "dfd1a65670713c68a4cad67a773ef316c13b34deb6b05b6a82e26df6ba48eef2"
+    },
+    "ledger_close": {
+      "file": "assets/audio/sfx/ledger_close.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "032fc24bb6fc8e7c7add651c5cfb3caf6b9d0d3697a9e4b3d954af84c30db1af"
+    },
+    "letterbox_in": {
+      "file": "assets/audio/sfx/letterbox_in.ogg",
+      "mono_loss_db": 1.8,
+      "sha256": "4fdd9d54738fa6d49e7155c2e9393650386d898489b8f249314c4a0c9781107c"
+    },
+    "letterbox_out": {
+      "file": "assets/audio/sfx/letterbox_out.ogg",
+      "mono_loss_db": 0.6,
+      "sha256": "cbb9bf2265bcef3fb4eadd32ca415dc8aee4361297c7e71eb1c219cc296d2733"
+    },
+    "level_up": {
+      "file": "assets/audio/sfx/level_up.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "acae135346f2c4de82f42ae1faae9b61a9ed4e3cc2c96f97c9d59956c7038f43"
+    },
+    "levelup_flourish": {
+      "file": "assets/audio/sfx/levelup_flourish.ogg",
+      "mono_loss_db": 3.3,
+      "sha256": "8b26980f7c348ea2ca389ba3cb523035e1337e62f14aa6a7f9d3aabcc617f21f"
+    },
+    "loot_pop": {
+      "file": "assets/audio/sfx/loot_pop.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "25054c29d3ba3f0f54b271c841502b98d7a5f32a3208b6679a217c427eb27c1a"
+    },
+    "lute_strum": {
+      "file": "assets/audio/sfx/lute_strum.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "abd7c1b5808714bd603a9dbc1162af5976fb47ddbae24b3cafe401e19aa1a3f2"
+    },
+    "magic_surge": {
+      "file": "assets/audio/sfx/magic_surge.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "9ee01e77366f07cedccc444d346126324849e858f5e7e8af5bfd37bdd4d71339"
+    },
+    "menu_close": {
+      "file": "assets/audio/sfx/menu_close.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "d93654c83fde7b7cb079ad843a3a479a0488dd8673f20d419b74d1bd72e190ef"
+    },
+    "menu_error": {
+      "file": "assets/audio/sfx/menu_error.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "de7d8dd3a5295f84d9a5524552a1b63aa4ab6fc65dfa8ca7a6949cf23156a6c7"
+    },
+    "menu_open": {
+      "file": "assets/audio/sfx/menu_open.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "897b98a5f05f691ff20d0bee9821ac309a1afc8dbd0fbf5b7c328adb1abada28"
+    },
+    "monster_afraid": {
+      "file": "assets/audio/sfx/monster_afraid.ogg",
+      "mono_loss_db": 0.2,
+      "sha256": "a461d0c83acc72acad0aea8eadd484127afa55b0ccf62b97ca595e94dc0be007"
+    },
+    "monster_lost_you": {
+      "file": "assets/audio/sfx/monster_lost_you.ogg",
+      "mono_loss_db": 0.2,
+      "sha256": "c7103f2bf8442d0d8497664a7e172d8c668a6732a2e4a87b1deb0c2ed8aced76"
+    },
+    "monster_spotted": {
+      "file": "assets/audio/sfx/monster_spotted.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "b09e65f4080881166c8cfa15842f5d6d274c0e25ad1c5bf8c6fab3f7b720c201"
+    },
+    "night_crickets_wind": {
+      "file": "assets/audio/sfx/night_crickets_wind.ogg",
+      "mono_loss_db": 1.4,
+      "sha256": "37b1f9d46089bc0fc069d0b9f88054b3e462781d9838c2b4b8a9a7146037f1a5"
+    },
+    "paper_shuffle": {
+      "file": "assets/audio/sfx/paper_shuffle.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "54f44f1066c94cc9044586092aaee9b15f2f5306b4cb453d827b11243ea3abcd"
+    },
+    "phase_execute": {
+      "file": "assets/audio/sfx/phase_execute.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "51d44b7a83b12451219f5ccd892bf357fcc7d61c07be69c4a83b6570aea7e338"
+    },
+    "phase_select": {
+      "file": "assets/audio/sfx/phase_select.ogg",
+      "mono_loss_db": 1.7,
+      "sha256": "8724bbd2c0a95f81cd72c53563d3cdd967344166de65e33876da676940f1e27c"
+    },
+    "player_turn": {
+      "file": "assets/audio/sfx/player_turn.ogg",
+      "mono_loss_db": 0.3,
+      "sha256": "b7929a72523f4393f4442ace2e15e05786231bb03d350eab1b7056a80515bc4d"
+    },
+    "portal_enter": {
+      "file": "assets/audio/sfx/portal_enter.ogg",
+      "mono_loss_db": 1.5,
+      "sha256": "d4eebe6886bed3a2dc044dac27430ad75f55b9ca3d5cfa79bc47a1215552b64c"
+    },
+    "quest_accept": {
+      "file": "assets/audio/sfx/quest_accept.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "de6708d457a9474c8fd9baa1f3b8cbfc5fde4f565028f0a4b63b5ca5c456c080"
+    },
+    "quest_complete": {
+      "file": "assets/audio/sfx/quest_complete.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "1faf83356a833bd64abe96cf8920cdcfbaf303c1f0ab971a5c585b36ff6e40cd"
+    },
+    "quest_progress": {
+      "file": "assets/audio/sfx/quest_progress.ogg",
+      "mono_loss_db": 2.9,
+      "sha256": "9a05db61f3e712d65824b04b4145d8b8bcbcde145a77a5abb887e2a5dcaeafbd"
+    },
+    "rat_king_squeak": {
+      "file": "assets/audio/sfx/rat_king_squeak.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "5f70cbd382d46402a645ce873ee95a70495c4bfc12285ca220c2be0d981d1dc1"
+    },
+    "reality_glitch": {
+      "file": "assets/audio/sfx/reality_glitch.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "81d1c66f00a5ab679bf148aede078008c418805f6af2f06a998760a9961f519e"
+    },
+    "repeat_turn": {
+      "file": "assets/audio/sfx/repeat_turn.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "73d53911eb7d547a3ad45c652320b6d9b1d5475c81f21858ba9cbc8d66b0cc44"
+    },
+    "repel_wears_off": {
+      "file": "assets/audio/sfx/repel_wears_off.ogg",
+      "mono_loss_db": 0.2,
+      "sha256": "f87869adb718f8df435acc73a8e5f63f1e65a3ff823acc862032ec680160e85a"
+    },
+    "resist_deflect": {
+      "file": "assets/audio/sfx/resist_deflect.ogg",
+      "mono_loss_db": 3.1,
+      "sha256": "d9807b43ece1958a59208f816b8442091e47e39c07dc0184456c128d3b35561b"
+    },
+    "respawn_chime": {
+      "file": "assets/audio/sfx/respawn_chime.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "ace879b34a2881da0c1ec8930133a76719c923260207ba384e63f7e71eb7dfce"
+    },
+    "rooftop_drop": {
+      "file": "assets/audio/sfx/rooftop_drop.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "885f1e4933655255bbae8d731ec9054772c3cc1510be65d012a603077e47b63b"
+    },
+    "save_crystal_activate": {
+      "file": "assets/audio/sfx/save_crystal_activate.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "bacdf2985314a9e530cd6fced908c3f1adce35982946ea6ede3a631f60036dcc"
+    },
+    "screen_flash": {
+      "file": "assets/audio/sfx/screen_flash.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "150c32e524b9c8eac8c2b93c91514c8215d80cef68baaeabed0902f1e99158cb"
+    },
+    "screen_shake": {
+      "file": "assets/audio/sfx/screen_shake.ogg",
+      "mono_loss_db": 0.3,
+      "sha256": "05a44695f875bc5f7c78fbe29f4f1e92eaf847c8b6b3d14da1d9fdb8aa02abc8"
+    },
+    "secret_found": {
+      "file": "assets/audio/sfx/secret_found.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "f8b4b42026950b6e2c3aadabf354176a57a152790f111a1e7c9ddc089cbad49b"
+    },
+    "soft_chime": {
+      "file": "assets/audio/sfx/soft_chime.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "d20374dd78a8f7d4326d5adeb26a6649a4a6e67745abfb007daa09f313f487c2"
+    },
+    "speed_change": {
+      "file": "assets/audio/sfx/speed_change.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "a6e136a65430eeb0419442a6500d6bbd9ddf05cc8eee4cce5c0e7096de16fc6e"
+    },
+    "spotlight_bard_signature": {
+      "file": "assets/audio/sfx/spotlight_bard_signature.ogg",
+      "mono_loss_db": 0.7,
+      "sha256": "b1ca6423091c4c2cb33cc1d20bb3cd7c1a7b13f57ae11c22cc789d0f8f15b3ed"
+    },
+    "spotlight_bard_victory": {
+      "file": "assets/audio/sfx/spotlight_bard_victory.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "7f962f44cd994fe0dd07378b6dc74389c7f6bb1d6d21abbc246f6c5e40b11fda"
+    },
+    "spotlight_cleric_signature": {
+      "file": "assets/audio/sfx/spotlight_cleric_signature.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "620b5c514dbf053dcd6edc62bf28c1795013235a2fff29d427bf8f57cbb1028b"
+    },
+    "spotlight_cleric_victory": {
+      "file": "assets/audio/sfx/spotlight_cleric_victory.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "b985d35989514de527fb7590285f05cce17c605d0f9b0212c67eaad849004af3"
+    },
+    "spotlight_fighter_signature": {
+      "file": "assets/audio/sfx/spotlight_fighter_signature.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "89c56905c82e8cce15cd7f4dfba0c2a2b95046442c9caad5bfd1b731e6286d06"
+    },
+    "spotlight_fighter_victory": {
+      "file": "assets/audio/sfx/spotlight_fighter_victory.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "02170306caf657d996425fc33b483071d9c0e11f594e808f0c23fd2ae40d7b7d"
+    },
+    "spotlight_mage_signature": {
+      "file": "assets/audio/sfx/spotlight_mage_signature.ogg",
+      "mono_loss_db": 2.0,
+      "sha256": "b19ec4c94cda0a7d577f9d031e7544a062e2a1efa54956630cf0a905070ffcb6"
+    },
+    "spotlight_mage_victory": {
+      "file": "assets/audio/sfx/spotlight_mage_victory.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "9fadd745305c3bcda9710b702427e5501aecc14135765bc7accbe2785f469af5"
+    },
+    "spotlight_rogue_signature": {
+      "file": "assets/audio/sfx/spotlight_rogue_signature.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "0ea5bd13f026f026d8cebeb7171d90eab2114a96c5d6150529e1a5a16e7c9fe6"
+    },
+    "spotlight_rogue_victory": {
+      "file": "assets/audio/sfx/spotlight_rogue_victory.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "9195749f718758710c5b38d68578b332de4ebd71bc9ed4a2bb8561da9a489995"
+    },
+    "sprint_start": {
+      "file": "assets/audio/sfx/sprint_start.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "17acd051bf7f8215257329851189ee2b4786fa227a05f52223db50d98e2770ea"
+    },
+    "static_burst": {
+      "file": "assets/audio/sfx/static_burst.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "ae5520056882082bd40bd5ffb1a327414177c04de61c4f34b739698f92148f8b"
+    },
+    "status_confuse": {
+      "file": "assets/audio/sfx/status_confuse.ogg",
+      "mono_loss_db": 2.5,
+      "sha256": "66ea9f161939dd766d6793ecb5db5af1e9e503b4437fd0b8a5629187d33bcf91"
+    },
+    "status_curse": {
+      "file": "assets/audio/sfx/status_curse.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "e7210b433f56c4f383a0ea3623bf39524405822fb0b44562bef49410b0ec842e"
+    },
+    "status_doom": {
+      "file": "assets/audio/sfx/status_doom.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "b45775bcf4fa32de4ddaee2d46285493c1907caccb8e48f1f4c559934eddc93b"
+    },
+    "status_pacify": {
+      "file": "assets/audio/sfx/status_pacify.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "eb4127113e28977fffe539fa88a49ebe73e8387ab4be15ea90f66eecc7733238"
+    },
+    "status_paralyze": {
+      "file": "assets/audio/sfx/status_paralyze.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "c7cfcaa6a38273bfe50e45d12860a0b541d27cc37d3e172723ce3c66e31edfad"
+    },
+    "status_poison": {
+      "file": "assets/audio/sfx/status_poison.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "2c1a6f1e413cd67f39fccd2d09fa55f67d13a2e3d2c2acafb2c89af4e3da4a89"
+    },
+    "status_silence": {
+      "file": "assets/audio/sfx/status_silence.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "3845ded63e82740bc26f61f95b91e6685c37fc371904cc582fef3676e033a09a"
+    },
+    "status_sleep": {
+      "file": "assets/audio/sfx/status_sleep.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "d2059b2a4686d265f84947fc0db31541a64f87a6c823a9535acff50bddc54d42"
+    },
+    "steam_hiss": {
+      "file": "assets/audio/sfx/steam_hiss.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "626e4e5f906d9ebdca5fd364e19dfddf79400b25677b8f4cb24e774d80d87014"
+    },
+    "surprised_chime": {
+      "file": "assets/audio/sfx/surprised_chime.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "9a36a4e9aa4a9530a98235304d26d744554aa32902e3c660fda6bf6dfd5fe93b"
+    },
+    "sword_draw_heavy": {
+      "file": "assets/audio/sfx/sword_draw_heavy.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "83ef3ca57b351c183d41066aef540bc9d9ad52bbba1ef88a7dfc447631da4170"
+    },
+    "sword_on_stone": {
+      "file": "assets/audio/sfx/sword_on_stone.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "8c0dcd9332451011e5d30347c1e4a9e9036cdf97e5ef35be787c5f9fa5a340ba"
+    },
+    "throne_room_doors": {
+      "file": "assets/audio/sfx/throne_room_doors.ogg",
+      "mono_loss_db": 1.8,
+      "sha256": "ca73c42da122c57dd68e82bbc0924f1f1e9fcc1227b591735f4d64da696d435b"
+    },
+    "tier_zoom_in": {
+      "file": "assets/audio/sfx/tier_zoom_in.ogg",
+      "mono_loss_db": 0.7,
+      "sha256": "d41122567f008a74a77764a56f2c828b41ac30840b10b2675719c5ec0c9ed8d4"
+    },
+    "tier_zoom_out": {
+      "file": "assets/audio/sfx/tier_zoom_out.ogg",
+      "mono_loss_db": 1.3,
+      "sha256": "c0b8ccc76a2824da96b450daa4efe02e1f68db2d5a97a84ab5021cd91857d18d"
+    },
+    "victory": {
+      "file": "assets/audio/sfx/victory.ogg",
+      "mono_loss_db": 0.6,
+      "sha256": "f43aa2bfbab3d7222bd650dbb155003a28fbef1ac68be33fa7b74b843631d768"
+    },
+    "victory_slam": {
+      "file": "assets/audio/sfx/victory_slam.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "41fe8064bc8dff2e28fd8ea4830c84af3ccb4b596134067be06b999a70a45e73"
+    },
+    "victory_slam_s": {
+      "file": "assets/audio/sfx/victory_slam_s.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "94d6a07fb7a51afa825009c7ee61403773ef20c443bd1e3630e493282aa07635"
+    },
+    "voice_blip_bard": {
+      "file": "assets/audio/sfx/voice_blip_bard.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "6b65f6b7a0b862c0ae50f9dce18256c2d04f187db5e0a6208859ed59727e1543"
+    },
+    "voice_blip_cleric": {
+      "file": "assets/audio/sfx/voice_blip_cleric.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "570fe8835dfda5d7fecfdcaf5d4b0275d19b635a8e73f19b92d0e41104fafc7a"
+    },
+    "voice_blip_default": {
+      "file": "assets/audio/sfx/voice_blip_default.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "07abb372bcedfa2d7026942aaf25150c06b7d0b08a26923c88e77013c2f8e0c5"
+    },
+    "voice_blip_fighter": {
+      "file": "assets/audio/sfx/voice_blip_fighter.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "fbf9d47b6abe9a4461386f726042fa5fcf481ec37305eb82748635fb13a9027f"
+    },
+    "voice_blip_mage": {
+      "file": "assets/audio/sfx/voice_blip_mage.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "f427c02c77e1988bfbadd0a64abe9920f93ff864aa2ab899ee34782e9f79fba8"
+    },
+    "voice_blip_rogue": {
+      "file": "assets/audio/sfx/voice_blip_rogue.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "a1c6b4b23aa412ddf158912c455e90983f1b1635bbbc4a94f2dad343cc1b4aa8"
+    },
+    "w2_ability_dark": {
+      "file": "assets/audio/sfx/w2_ability_dark.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "4a3bb2f6fcafdd5deec3db8638ad13d28adbdac6295847a66329816896f014a5"
+    },
+    "w2_ability_fire": {
+      "file": "assets/audio/sfx/w2_ability_fire.ogg",
+      "mono_loss_db": 0.9,
+      "sha256": "326a872b0d38687075dfb07a549d976ef9e1d974243b505e03bde4708a9521b3"
+    },
+    "w2_ability_holy": {
+      "file": "assets/audio/sfx/w2_ability_holy.ogg",
+      "mono_loss_db": 2.8,
+      "sha256": "d07d6e19a10c2bb556fdda01f744aa6b3c9df3800cc76a0fc80a7ca5f0ae2597"
+    },
+    "w2_ability_ice": {
+      "file": "assets/audio/sfx/w2_ability_ice.ogg",
+      "mono_loss_db": 1.5,
+      "sha256": "c96cacb3ffcb76b17e04fa5ccc175c6d984c6850d8c637f0ed0568653e3f4ceb"
+    },
+    "w2_ability_lightning": {
+      "file": "assets/audio/sfx/w2_ability_lightning.ogg",
+      "mono_loss_db": 0.7,
+      "sha256": "579c5b222582211dfbd7d7c1de715f4688f65da7faf86b2b05ff2fa423e423aa"
+    },
+    "w2_ability_physical": {
+      "file": "assets/audio/sfx/w2_ability_physical.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "2b478b1dc22251aa31777e64ec16f39a319144fde0a88160e373129fdf23a170"
+    },
+    "w3_ability_dark": {
+      "file": "assets/audio/sfx/w3_ability_dark.ogg",
+      "mono_loss_db": 1.1,
+      "sha256": "b2b0896a43e71584f79c7937600b8c37e7a2f6a85ef72a559c06af1113c3d79f"
+    },
+    "w3_ability_fire": {
+      "file": "assets/audio/sfx/w3_ability_fire.ogg",
+      "mono_loss_db": 1.4,
+      "sha256": "ca7ddc2b47dca7dd80f43b7a04d675f9c4835bcc9f378bd4d67085077cb63b5f"
+    },
+    "w3_ability_holy": {
+      "file": "assets/audio/sfx/w3_ability_holy.ogg",
+      "mono_loss_db": 1.4,
+      "sha256": "bdb184cb71d616740120a0c7cf004347194ef05b8b0c06b75d3e390fc809cc61"
+    },
+    "w3_ability_ice": {
+      "file": "assets/audio/sfx/w3_ability_ice.ogg",
+      "mono_loss_db": 3.1,
+      "sha256": "223e94afa259e14b21d3e2f826d0ec1f5aaeca29adcf139caab17d0c84374d81"
+    },
+    "w3_ability_lightning": {
+      "file": "assets/audio/sfx/w3_ability_lightning.ogg",
+      "mono_loss_db": 1.3,
+      "sha256": "8739c3e5955c11423dd57bfc965a27681b6b48059898fa4b00898af9af124b48"
+    },
+    "w3_ability_physical": {
+      "file": "assets/audio/sfx/w3_ability_physical.ogg",
+      "mono_loss_db": 0.2,
+      "sha256": "78a5909c2a1e34c50ab60b439b26450defacf36eabc826726e55a554ae2d3d9a"
+    },
+    "w4_ability_dark": {
+      "file": "assets/audio/sfx/w4_ability_dark.ogg",
+      "mono_loss_db": 0.4,
+      "sha256": "9e765bda20379ea1e89862a26d764e0260cee67aae0b4e45c55e9f01e4484621"
+    },
+    "w4_ability_fire": {
+      "file": "assets/audio/sfx/w4_ability_fire.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "1809e9443da4476951a6f5af8cfec12aa1f14fa6792221b8ebd18c8f9970a4ed"
+    },
+    "w4_ability_heal": {
+      "file": "assets/audio/sfx/w4_ability_heal.ogg",
+      "mono_loss_db": 0.7,
+      "sha256": "7cfa550d8c03c6c365ce449ad05b1dcd3163c16b5cfd9f6f9d030066ef5c9bfe"
+    },
+    "w4_ability_holy": {
+      "file": "assets/audio/sfx/w4_ability_holy.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "1c0b5c4dd77ec616b0c2ee19cb4476b4ec78c753f34ebf31c631fee01ef9ab6c"
+    },
+    "w4_ability_ice": {
+      "file": "assets/audio/sfx/w4_ability_ice.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "029661f2baba8b8217d6337909b81a70181c4a7d24eb22bebe4320913ddbaf8c"
+    },
+    "w4_ability_lightning": {
+      "file": "assets/audio/sfx/w4_ability_lightning.ogg",
+      "mono_loss_db": 0.4,
+      "sha256": "c1fea5fb5d811b0a4de8018e30021433bfea380471bbc1e28d525e2d5450b0b8"
+    },
+    "w4_ability_physical": {
+      "file": "assets/audio/sfx/w4_ability_physical.ogg",
+      "mono_loss_db": 0.4,
+      "sha256": "cf92a04a9f827ef169cf7233bb1235d45ddb84323ac7c0bdf9500e807cbeb4e5"
+    },
+    "w4_enemy_death": {
+      "file": "assets/audio/sfx/w4_enemy_death.ogg",
+      "mono_loss_db": 1.4,
+      "sha256": "666286150519adc894fa76b928eaf1d4044159e7e09f8bbf39572ccfdd1e94b6"
+    },
+    "w5_ability_dark": {
+      "file": "assets/audio/sfx/w5_ability_dark.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "deda4fe14072eaa64a083649df42821e7b851bcbc5be6f2e971f0b23b3cf4763"
+    },
+    "w5_ability_fire": {
+      "file": "assets/audio/sfx/w5_ability_fire.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "972cd2d4ede869e2229227237800837ab25099a0e19aaf53641713e017e7ed6d"
+    },
+    "w5_ability_heal": {
+      "file": "assets/audio/sfx/w5_ability_heal.ogg",
+      "mono_loss_db": 0.2,
+      "sha256": "15bc0a31519569d134fab8e95d7ba933211fc94e8b4f33cf01c00a174cf150d0"
+    },
+    "w5_ability_holy": {
+      "file": "assets/audio/sfx/w5_ability_holy.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "d58c2181eb4bf88b172936b8e4d73703f89f4be624668c8e8934888a853eabbc"
+    },
+    "w5_ability_ice": {
+      "file": "assets/audio/sfx/w5_ability_ice.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "ecbbdb429d191cb6ed0bc73cc895b02559bd45272812dc807cc97b29167e9cf3"
+    },
+    "w5_ability_lightning": {
+      "file": "assets/audio/sfx/w5_ability_lightning.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "7e19c4e9c48a448e2be94e5f6df98bdc7bfae4b4dfdada03b09d289f5959d70a"
+    },
+    "w5_ability_physical": {
+      "file": "assets/audio/sfx/w5_ability_physical.ogg",
+      "mono_loss_db": 0.2,
+      "sha256": "bb38f961d632c355621f911072ea3fd0d96359a802bfc2487e8ddcad52c0041d"
+    },
+    "w6_ability_dark": {
+      "file": "assets/audio/sfx/w6_ability_dark.ogg",
+      "mono_loss_db": 2.1,
+      "sha256": "cedfe9a5695ebaeb3113716ea865ff9ac7d0f73e12c9cb39d5dc26837267a5b8"
+    },
+    "w6_ability_fire": {
+      "file": "assets/audio/sfx/w6_ability_fire.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "2942b2f70a67482369b9102e5fe1845621892c4441d1baa6e79fef51df9e8353"
+    },
+    "w6_ability_heal": {
+      "file": "assets/audio/sfx/w6_ability_heal.ogg",
+      "mono_loss_db": 0.4,
+      "sha256": "220681b9c5f676070e4f3dd2b39c6b56e483a769c806f38776d78fc7c6403a9d"
+    },
+    "w6_ability_holy": {
+      "file": "assets/audio/sfx/w6_ability_holy.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "d8f696a3defe9fb661e433e7035e8b93a8824255fa84472becd6a08f9225e425"
+    },
+    "w6_ability_ice": {
+      "file": "assets/audio/sfx/w6_ability_ice.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "be167140bc2751c0c2ed5dd180f0270c5588aadb4564de46660e0daa8517165e"
+    },
+    "w6_ability_lightning": {
+      "file": "assets/audio/sfx/w6_ability_lightning.ogg",
+      "mono_loss_db": 2.7,
+      "sha256": "d1481025f643bf2d034f20c5151ee27621380814d86c5d6e9bec044eb4415cb2"
+    },
+    "w6_ability_physical": {
+      "file": "assets/audio/sfx/w6_ability_physical.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "206f2b0656c6f849801d8996eefa1b13f9efec2236b6747c9f993918a78dbd82"
+    },
+    "weather_storm_bed": {
+      "file": "assets/audio/sfx/weather_storm_bed.ogg",
+      "mono_loss_db": 0.1,
+      "sha256": "656f77f8a4f3aefb871d66494a3796fb368229a0d61c900e45cc7698004cfc78"
+    },
+    "weather_thunder_distant": {
+      "file": "assets/audio/sfx/weather_thunder_distant.ogg",
+      "mono_loss_db": 0.0,
+      "sha256": "7ff422d64bec3b3d2f2ea42e2eda05b55c701867303951ad9257f0f1d750c8ff"
+    }
+  }
+}
