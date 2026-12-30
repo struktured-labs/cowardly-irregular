@@ -27,7 +27,7 @@ func _said() -> String:
 
 func test_a_new_game_sees_its_goal_and_no_further() -> void:
 	var said := _said()
-	assert_string_contains(said, "► Speak with Elder Theron in Harmonia", "CONTROL: the first goal is named")
+	assert_string_contains(said, "►  Speak with Elder Theron in Harmonia", "CONTROL: the first goal is named")
 	assert_false(said.contains("Stand with the Cleric at the village well"), "the goal after it is not")
 	assert_false(said.contains("Slay Pyrroth"), "nor a dragon an hour away")
 	assert_eq(said.count(QuestLog.LATER_GOALS_TEXT), 1, "one line says there is more, once")
@@ -44,4 +44,4 @@ func test_a_reached_goal_appears() -> void:
 	GameState.story_flags["talked_to_theron"] = true
 	var said := _said()
 	assert_string_contains(said, "✓  Speak with Elder Theron in Harmonia")
-	assert_string_contains(said, "► Stand with the Cleric at the village well", "the next goal shows once it is the active one")
+	assert_string_contains(said, "►  Stand with the Cleric at the village well", "the next goal shows once it is the active one")

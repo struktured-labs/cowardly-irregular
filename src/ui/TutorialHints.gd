@@ -16,7 +16,7 @@ const HINTS = {
 	"autobattle_intro": {
 		"title": "Autobattle System",
 		"remote_body": "In battle, Auto in the menu plays one turn by that character's rules, and Trust keeps it going. In the field, Menu → Auto Rules is where you write them. Design rules — if HP is low, heal. If enemy is weak to fire, cast fire. Let the system fight for you. Not laziness. Enlightenment.",
-		"body": "F5 opens the Autobattle Editor anywhere. On a pad, press {menu_pad} in battle while Auto is off (with Auto on, it turns Auto off), or in the field choose Menu → Auto Rules. Design rules — if HP is low, heal. If enemy is weak to fire, cast fire. Let the system fight for you. Not laziness. Enlightenment.",
+		"body": "F5 opens the Autobattle Editor anywhere. In battle, press {menu_pad} on a pad while Auto is off (with Auto on, it turns Auto off); in the field, Menu → Auto Rules. Design rules — if HP is low, heal. If enemy is weak to fire, cast fire. Let the system fight for you. Not laziness. Enlightenment.",
 	},
 	"autobattle_toggle": {
 		"title": "Toggle Autobattle",
