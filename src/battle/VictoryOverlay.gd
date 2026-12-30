@@ -1036,7 +1036,6 @@ func _make_card(cr: Dictionary) -> PanelContainer:
 		lv.add_theme_constant_override("outline_size", 4)
 		lv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		lv.custom_minimum_size.x = float(TextScale.scaled(40))
-		lv.pivot_offset = Vector2(16, 8)
 		lv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		lv.visible = not _compact
 		bar_row.add_child(lv)
@@ -1222,6 +1221,7 @@ func _animate_card_content(card: PanelContainer, cr: Dictionary, idx: int, delay
 	var meter: PixelExpMeter = card.find_child("BarFill", true, false) as PixelExpMeter
 	var lv: Label = card.find_child("LvChip", true, false)
 	var gains: Label = card.find_child("GainsLine", true, false)
+	var chip_color := lv.get_theme_color("font_color") if lv else Color.WHITE
 
 	var plan := exp_fill_plan(cr)
 	meter.ratio = float(plan["start"])
@@ -1243,7 +1243,7 @@ func _animate_card_content(card: PanelContainer, cr: Dictionary, idx: int, delay
 			meter.head_glint = false
 		if is_instance_valid(lv):
 			lv.text = final_lv
-			lv.scale = Vector2.ONE
+			lv.add_theme_color_override("font_color", chip_color)
 		if is_instance_valid(top):
 			top.text = final_top
 		if is_instance_valid(gains) and gains_text != "":
@@ -1296,9 +1296,11 @@ func _animate_card_content(card: PanelContainer, cr: Dictionary, idx: int, delay
 					fl.tween_property(meter, "flash", 0.0, FULL_HOLD)
 				if is_instance_valid(lv):
 					lv.text = "LV %d" % reached
-					var pop := _track(create_tween().set_ignore_time_scale(true))
-					pop.tween_property(lv, "scale", Vector2(1.45, 1.45), 0.08)
-					pop.tween_property(lv, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+					## Keep the glyphs inside the six-pixel gap to the meter, even at 200%.
+					if alive and lv.visible:
+						var glint := _track(create_tween().set_ignore_time_scale(true))
+						glint.tween_property(lv, "theme_override_colors/font_color", Color.WHITE, 0.08)
+						glint.tween_property(lv, "theme_override_colors/font_color", chip_color, 0.18)
 				if alive:
 					_level_up_flare(card, meter, idx, first)
 				if is_instance_valid(gains) and gains_text != "":
