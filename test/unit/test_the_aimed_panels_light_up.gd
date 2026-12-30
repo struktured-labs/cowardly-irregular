@@ -185,6 +185,27 @@ func test_the_rows_that_pick_nobody_or_need_no_list() -> void:
 	assert_eq(_commands.aims_of({"id": "ability_firaga", "data": {"ability_id": "firaga"}}).size(), 3, "a spell that always hits everyone lights everyone")
 
 
+func test_items_without_a_picker_light_the_living_recipients() -> void:
+	_scene.test_enemies[1].is_alive = false
+	_scene.party_members[0].is_alive = false
+	var potion: Array = _commands.aims_of({"data": {"item_id": "mega_potion"}})
+	var wind: Array = _commands.aims_of({"data": {"item_id": "arctic_wind"}})
+	assert_eq(potion.map(func(a): return a["who"]), [_scene.party_members[1]])
+	assert_eq(wind.map(func(a): return a["who"]), [_scene.test_enemies[0], _scene.test_enemies[2]])
+
+
+func test_channel_lights_only_the_acting_hero() -> void:
+	var saved := BattleManager.current_combatant
+	BattleManager.current_combatant = _scene.party_members[1]
+	var row := {"data": {"ability_id": "channel"}}
+	var aims: Array = _commands.aims_of(row)
+	BattleManager.current_combatant = _scene.test_enemies[0]
+	var missing: Array = _commands.aims_of(row)
+	BattleManager.current_combatant = saved
+	assert_eq(aims.map(func(a): return a["who"]), [_scene.party_members[1]])
+	assert_eq(missing, [])
+
+
 ## At 200% it stood in the top corner, on "AP: +0" (cowir-main's look at the pictures, 2026-12-26).
 func test_the_arrowhead_keeps_off_the_first_line() -> void:
 	## A foe's panel at 100, 150 and 200%, read off the pictures. The first line's height is its font's.
