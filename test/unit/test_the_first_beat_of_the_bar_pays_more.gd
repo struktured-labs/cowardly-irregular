@@ -27,6 +27,7 @@ func test_the_other_beats_of_the_bar_pay_a_plain_beat() -> void:
 
 ## Outside its clear stretches (test_the_downbeat_pays_where_it_is_clear) a song with no sure bar never claims one.
 func test_a_song_with_no_clear_bar_never_claims_one() -> void:
+	var judged := 0
 	for stem in UNSURE:
 		var row: Dictionary = MusicRhythm.tracks()[stem]
 		var kinds := {}
@@ -35,8 +36,12 @@ func test_a_song_with_no_clear_bar_never_claims_one() -> void:
 			if MusicRhythm._stretch_phase(row, t + 0.2) < 0.0 and MusicRhythm._stretch_phase(row, t - 0.2) < 0.0:
 				kinds[_kind(stem, t)] = true
 			t += 0.01
+		if kinds.is_empty():
+			continue  ## clear stretches cover the whole song (boss_medieval), so no part of it is unsure
+		judged += 1
 		assert_true(kinds.has("beat"), "CONTROL: %s still pays its beats" % stem)
 		assert_false(kinds.has("downbeat"), "%s: nobody can say where its bar starts" % stem)
+	assert_gte(judged, 3, "CONTROL: most unsure songs still have an unsure stretch to judge")
 
 
 func test_most_world_1_fights_can_pay_a_downbeat() -> void:

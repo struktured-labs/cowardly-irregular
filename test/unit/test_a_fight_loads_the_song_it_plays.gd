@@ -45,10 +45,10 @@ func test_a_boss_without_a_song_reads_the_worlds_boss_bed() -> void:
 		"CONTROL: a Masterite with its own song in that world reads it")
 
 
-func test_a_boss_outnumbered_by_its_guards_still_brings_its_song() -> void:
-	## Castle Harmonia floor 3: two shadow knights and the Meta Knight.
-	assert_eq(_bed(["shadow_knight", "shadow_knight", "meta_knight"]), "boss_meta_knight.ogg")
-	assert_eq(_bed(["shadow_knight", "shadow_knight"]), "battle_dark_knight.ogg", "CONTROL: without the boss, the commonest monster")
+func test_the_first_boss_in_line_brings_its_song() -> void:
+	## Castle Harmonia floor 3 draws 1-3 from shadow knights (miniboss) and the Meta Knight (boss); BattleScene plays the FIRST one's song.
+	assert_eq(_bed(["meta_knight", "shadow_knight", "shadow_knight"]), "boss_meta_knight.ogg")
+	assert_eq(_bed(["shadow_knight", "meta_knight"]), "battle_dark_knight.ogg", "the game plays the first boss-or-miniboss in line, and so must the preload")
 
 
 func test_a_muse_song_reads_its_lifted_copy_too() -> void:
