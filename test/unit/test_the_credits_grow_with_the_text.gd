@@ -381,8 +381,10 @@ func test_every_line_a_player_reads_draws_at_the_large_step_at_one_hundred_perce
 	## The pixel face snaps: a size draws round(size / 9) x its glyphs (UiFont.scale_for). The row table built the
 	## licence lines, the pipelines and the artist's credit at 12 and 13, which drew at 1x, about 7 px tall, at 100%.
 	## CONTROL first, so this arm judges the face the game really draws with and not a constant.
-	assert_eq(UiFont.scale_for(13), 1, "CONTROL: 13 draws at the small step (else this arm proves nothing)")
-	assert_eq(UiFont.scale_for(14), 2, "CONTROL: 14 draws at the large step")
+	## Derived from the face, not 13/14 (codex-sq-review 2026-12-30: at COWIR_UIFONT_NOMINAL=10 the 2x step starts at 15).
+	var step: int = UiFont.body_px()
+	assert_eq(UiFont.scale_for(step - 1), 1, "CONTROL: %d draws at the small step on this face (else this arm proves nothing)" % (step - 1))
+	assert_eq(UiFont.scale_for(step), 2, "CONTROL: %d draws at the large step on this face" % step)
 	await _build_at(1.0, 1)
 	var read := 0
 	for l in _rows():
@@ -391,6 +393,6 @@ func test_every_line_a_player_reads_draws_at_the_large_step_at_one_hundred_perce
 			continue
 		read += 1
 		var fs: int = lab.get_theme_font_size("font_size")
-		assert_gte(fs, CreditsScript.READ_SIZE, "'%s' is built at %d, under the readable %d" % [lab.text.substr(0, 32), fs, CreditsScript.READ_SIZE])
+		assert_gte(fs, step, "'%s' is built at %d, under this face's readable %d" % [lab.text.substr(0, 32), fs, step])
 		assert_gte(UiFont.scale_for(fs), 2, "'%s' draws at %dx at 100%%" % [lab.text.substr(0, 32), UiFont.scale_for(fs)])
 	assert_gt(read, 10, "the real roll was built (%d read lines)" % read)

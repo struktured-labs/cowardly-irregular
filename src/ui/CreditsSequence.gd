@@ -140,7 +140,12 @@ func _populate_credit_lines(parent: Control, width: float) -> void:
 		var lbl := Label.new()
 		lbl.text = row.text
 		lbl.position = Vector2(margin, y)
-		lbl.add_theme_font_size_override("font_size", TextScale.scaled(int(row.size.x)))
+		## A row with words never asks for less than the face's 2x step (UiFont.body_px: 14 at nominal 9, 15 at 10), so
+		## READ_SIZE in the table is the authored size and this floor keeps it readable whatever the face's nominal.
+		var base_px: int = int(row.size.x)
+		if lbl.text.strip_edges() != "":
+			base_px = maxi(base_px, UiFont.body_px())
+		lbl.add_theme_font_size_override("font_size", TextScale.scaled(base_px))
 		lbl.add_theme_color_override("font_color", row.color)
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lbl.clip_text = false
