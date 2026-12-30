@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Which sound cues does a TV or laptop speaker lose? Prints how many dB each one drops when nothing under 250 Hz is played.
 
-    python3 tools/small_speaker_audit.py [--worst N] [--over DB] [KEY ...]
+    python3 tools/small_speaker_audit.py [--worst N] [--over DB] [--lines] [KEY ...]
     python3 tools/small_speaker_audit.py --selftest
 
 A cue that drops more than LOST_DB is felt on big speakers and missing on small ones: poison, fear, the all-out attack and the
 limit break shipped that way for months (2026-12-28), because every level check measured the whole band. tools/lift_low_cue.py
 gives such a cue its own overtones. Being on the list is a question, not a fault: a layer that plays under another sound may
 stay bass (ON_PURPOSE names those, with the reason). Exits 1 when a cue that is not on that list drops more than --over.
---selftest opens no file, runs no subprocess and writes nothing. Recorded lines (they carry a `line`) are skipped.
+--selftest opens no file, runs no subprocess and writes nothing. Recorded lines (they carry a `line`) are skipped unless
+--lines is given: on 2026-12-29 every speaker's lines lost 1 dB or less, the deep, pitched-down bosses included.
 """
 import argparse
 import json
@@ -23,7 +24,6 @@ SR = 44100
 CUT_HZ = 250.0
 LOST_DB = 15.0
 ON_PURPOSE = {
-    "victory_slam": "a drum inside the victory music, never alone; judge it there",
     "thump_med": "nothing plays the thump_* family yet; it is meant as body under another hit",
 }
 
@@ -81,6 +81,7 @@ def main(argv):
     p.add_argument("--worst", type=int, default=25)
     p.add_argument("--over", type=float, default=LOST_DB)
     p.add_argument("--selftest", action="store_true")
+    p.add_argument("--lines", action="store_true", help="also measure recorded dialogue lines")
     a = p.parse_args(argv)
     if a.selftest:
         return selftest()
@@ -90,7 +91,7 @@ def main(argv):
         raise SystemExit("not in the sfx manifest: " + ", ".join(unknown))
     rows = []
     for k, e in sfx.items():
-        if (a.keys and k not in a.keys) or e.get("line") or not e.get("file"):
+        if (a.keys and k not in a.keys) or (e.get("line") and not a.lines) or not e.get("file"):
             continue
         rows.append((lost_db(read(REPO / e["file"])), k))
     rows.sort(reverse=True)

@@ -110,7 +110,8 @@ func test_every_reader_of_the_screen_leaves_the_bars_out() -> void:
 				cropped += 1
 			else:
 				raw[path] = int(raw.get(path, 0)) + 1
-	assert_gt(cropped, 1, "CONTROL: the battle transition and the cutscene backdrop are found")
+	assert_gt(cropped, 0, "CONTROL: the cutscene backdrop is found")
+	assert_string_contains(FileAccess.get_file_as_string("res://src/transitions/BattleTransition.gd"), "VirtualGamepadClass.picture_uv", "the battle transition copies the screen on the GPU, and crops the bars there")
 	assert_eq(raw, READS_THE_BARS_ON_PURPOSE, "a new one needs VirtualGamepadClass.crop_to_picture, or a line above saying why not")
 
 

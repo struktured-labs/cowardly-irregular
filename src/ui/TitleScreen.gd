@@ -22,6 +22,9 @@ var _menu_container: VBoxContainer = null
 
 ## UI refs
 var _bg_texture: TextureRect = null
+## The same picture without the painted "PRESS START": it fades in under the menu, whose sixth row (a save adds
+## CONTINUE) reached the words; and a TV remote, which has no Start, sees it from the first frame.
+var _bg_menu: TextureRect = null
 var _logo: TextureRect = null
 var _press_start: Label = null
 var _press_tween: Tween = null
@@ -31,6 +34,11 @@ var _help_overlay: Control = null
 
 ## Colors
 const MENU_COLOR := Color(0.95, 0.95, 1.0)
+const MENU_BG_PATH := "res://assets/sprites/ui/title_screen_menu.png"
+## Where "PRESS START" is painted in the 960x540 title art (measured 2026-12-29); title_screen_menu.png is the art
+## with exactly this band taken from title_key_art.png.
+const PAINTED_PRESS_START := Rect2(377, 465, 209, 23)
+const PRESS_COLOR := Color(0.96, 0.96, 0.72)
 const MENU_SELECTED := Color(1.0, 0.95, 0.5)
 const MENU_DISABLED := Color(0.4, 0.4, 0.5)
 const CURSOR_COLOR := Color(1.0, 0.9, 0.3)
@@ -90,6 +98,16 @@ func _build_ui() -> void:
 	_bg_texture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_bg_texture.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_bg_texture)
+	_bg_menu = TextureRect.new()
+	var menu_tex := load(MENU_BG_PATH) as Texture2D
+	if menu_tex:
+		_bg_menu.texture = menu_tex
+	_bg_menu.set_anchors_preset(PRESET_FULL_RECT)
+	_bg_menu.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_bg_menu.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_bg_menu.mouse_filter = MOUSE_FILTER_IGNORE
+	_bg_menu.modulate.a = 1.0 if KeyLabel.remote_only() else 0.0
+	add_child(_bg_menu)
 
 	# Subtle vignette darken edges
 	_add_vignette(vp)
@@ -100,8 +118,25 @@ func _build_ui() -> void:
 	# Logo disabled — title_screen.png already has the title baked in
 	_logo = null
 
-	# "PRESS START" disabled — already baked into title_screen.png
+	# "PRESS START" is painted into title_screen.png, so there is no label for it. A TV remote has no Start: it sees the
+	# picture without the words and is told what it does have, pulsing where the painted words stood.
 	_press_start = null
+	if KeyLabel.remote_only():
+		_press_start = Label.new()
+		_press_start.text = "PRESS OK"
+		_press_start.add_theme_font_override("font", UiFont.display(true))
+		_press_start.add_theme_color_override("font_color", PRESS_COLOR)
+		_press_start.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_press_start.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_press_start.mouse_filter = MOUSE_FILTER_IGNORE
+		var r := painted_press_start_on_screen()
+		_press_start.add_theme_font_size_override("font_size", maxi(12, int(round(r.size.y))))
+		add_child(_press_start)
+		## Centred on the band by the label's own height: a font this size is a little taller than the painted words.
+		var h: float = _press_start.get_combined_minimum_size().y
+		_press_start.size = Vector2(r.size.x, h)
+		_press_start.position = Vector2(r.position.x, r.get_center().y - h / 2.0)
+		_start_press_pulse()
 
 	# Menu (built hidden, revealed after PRESS START)
 	_menu_container = VBoxContainer.new()
@@ -325,6 +360,9 @@ func _transition_to_menu() -> void:
 	if _press_start:
 		var fade_out := create_tween()
 		fade_out.tween_property(_press_start, "modulate:a", 0.0, 0.3)
+	# The words leave with the press; the menu comes up over the picture without them
+	if _bg_menu:
+		create_tween().tween_property(_bg_menu, "modulate:a", 1.0, 0.3)
 	# Fade in menu
 	var fade_in := create_tween()
 	fade_in.tween_property(_menu_container, "modulate:a", 1.0, 0.5).set_delay(0.2)
@@ -560,6 +598,17 @@ func _on_text_size_changed(_scale: float) -> void:
 	selected_index = clampi(keep, 0, maxi(0, menu_items.size() - 1))
 	_update_selection()
 	_size_version_label()
+
+
+## The painted "PRESS START" on screen: the art is drawn KEEP_ASPECT_COVERED, so scaled by the larger factor and centred.
+func painted_press_start_on_screen() -> Rect2:
+	var vp := _vp_size()
+	var tex := Vector2(960, 540)
+	if _bg_texture and _bg_texture.texture:
+		tex = _bg_texture.texture.get_size()
+	var s := maxf(vp.x / tex.x, vp.y / tex.y)
+	var off := (vp - tex * s) / 2.0
+	return Rect2(off + PAINTED_PRESS_START.position * s, PAINTED_PRESS_START.size * s)
 
 
 func _vp_size() -> Vector2:
