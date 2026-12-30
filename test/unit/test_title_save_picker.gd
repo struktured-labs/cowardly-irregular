@@ -101,3 +101,25 @@ func test_picker_skips_unusable_files_and_keeps_manual_and_special_saves() -> vo
 			shown.append(item.slot)
 	assert_eq(shown, [2, SaveSystem.AUTO_SAVE_SLOT, SaveSystem.QUICK_SAVE_SLOT] as Array[int])
 	assert_eq(t.menu_items.back().id, "load_back")
+
+
+func test_opening_the_picker_highlights_the_slot_confirm_will_load() -> void:
+	var t := _title()
+	var saves := PickerSaves.new()
+	autofree(saves)
+	for slot in [0, 1]:
+		saves.files[slot] = {"metadata": {"save_time": 1}, "party": [{"name": "Mage"}]}
+	t.selected_index = 1  # LOAD GAME on the main menu
+	t._cursor_blink = true
+	t._build_load_menu(saves)
+	await get_tree().process_frame
+	var first: Node = t._menu_container.get_child(0)
+	var second: Node = t._menu_container.get_child(1)
+	assert_eq(first.get_node("Label").get_theme_color("font_color"), TitleScreenScript.MENU_SELECTED)
+	assert_eq(second.get_node("Label").get_theme_color("font_color"), TitleScreenScript.MENU_COLOR)
+	assert_true(first.get_node("Cursor").visible)
+	assert_false(second.get_node("Cursor").visible)
+	var got: Array[int] = []
+	t.load_selected.connect(func(slot): got.append(int(slot)))
+	t._select_item()
+	assert_eq(got, [0] as Array[int], "Confirm must load the highlighted first row")
