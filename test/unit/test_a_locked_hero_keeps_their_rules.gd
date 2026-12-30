@@ -63,6 +63,13 @@ func test_a_locked_hero_with_autobattle_off_runs_their_rules() -> void:
 	assert_true(_ran_rules(_hero("Cleric", "cleric", true), _hero("Fighter", "fighter", false)), "the tip's promise: their own rules")
 
 
+func test_a_trusted_unlocked_hero_runs_their_rules_without_enabling_auto() -> void:
+	var hero := _hero("Cleric", "cleric", false)
+	hero.player_trust = true
+	assert_true(_ran_rules(hero, _hero("Fighter", "fighter", false)), "Trust uses the same rules as Auto")
+	assert_false(AutobattleSystem.is_autobattle_enabled(BattleManager._get_character_id(hero)), "Auto stays off")
+
+
 func test_an_unlocked_hero_is_not_routed_here() -> void:
 	assert_false(BattleManager.waits_for_spotlight(_hero("Cleric", "cleric", false)), "CONTROL: an unlocked hero chooses for themself")
 	assert_false(_ran_rules(_hero("Cleric", "cleric", false), _hero("Fighter", "fighter", false)), "CONTROL: and this path does not run rules for them")

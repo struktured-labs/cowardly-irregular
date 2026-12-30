@@ -3143,7 +3143,9 @@ func _process_ai_selection(combatant: Combatant) -> void:
 
 	# Check for per-character autobattle script (players only)
 	var char_id = _get_character_id(combatant)
-	if is_player_controlled and (AutobattleSystem.is_autobattle_enabled(char_id) or is_guest(combatant) or waits_for_spotlight(combatant)):
+	# Trust delegates this turn without switching on the persistent Auto toggle.
+	if is_player_controlled and (AutobattleSystem.is_autobattle_enabled(char_id) \
+			or is_guest(combatant) or waits_for_spotlight(combatant) or combatant.player_trust):
 		_process_grid_autobattle(combatant)
 		return
 
