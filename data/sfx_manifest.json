@@ -665,7 +665,8 @@
       "file": "assets/audio/sfx/attack_hit_axe.ogg",
       "prompt": "Heavy axe cleave impact, dense wood-splitting CHUNK with a deep thud and quick splintering crackle, satisfying chop with brief mid-low body and quick decay, NO metallic ring NO extreme bass",
       "duration_seconds": 0.5,
-      "prompt_influence": 0.8
+      "prompt_influence": 0.8,
+      "repair": "2026-12-29: made safe for a mono phone or TV speaker by tools/mono_safe_cue.py from the take before it: summed to mono it lost 6.2 dB, now 1.2; stereo loudness +0.1 dB. Not heard by struktured yet."
     },
     "attack_hit_axe_crit": {
       "file": "assets/audio/sfx/attack_hit_axe_crit.ogg",
@@ -976,7 +977,8 @@
       "file": "assets/audio/sfx/defeat.ogg",
       "prompt": "Sad piano descending, somber game over melody, melancholic and fading to silence",
       "duration_seconds": 3.0,
-      "prompt_influence": 0.5
+      "prompt_influence": 0.5,
+      "repair": "2026-12-29: made safe for a mono phone or TV speaker by tools/mono_safe_cue.py from the take before it: summed to mono it lost 4.4 dB, now 1.8; stereo loudness -0.2 dB. Not heard by struktured yet."
     },
     "defer": {
       "file": "assets/audio/sfx/defer.ogg",
@@ -1061,7 +1063,8 @@
       "prompt": "One single instantaneous high-pitched bright digital click, immediate sharp attack with absolutely no build-up or rise, over instantly, followed by complete silence",
       "duration_seconds": 0.5,
       "prompt_influence": 0.6,
-      "_trim_seconds": 0.12
+      "_trim_seconds": 0.12,
+      "repair": "2026-12-29: made safe for a mono phone or TV speaker by tools/mono_safe_cue.py from the take before it: summed to mono it lost 7.9 dB, now 0.8; stereo loudness -1.3 dB. Not heard by struktured yet."
     },
     "exp_bar_tick_ramp_lo": {
       "file": "assets/audio/sfx/exp_bar_tick_ramp_lo.ogg",
@@ -1545,7 +1548,7 @@
       "prompt": "Clear bell ding, single clean notification chime, present and noticeable, like a service bell tap",
       "duration_seconds": 0.5,
       "prompt_influence": 0.6,
-      "repair": "POLISH PASS 2026-11-01 (struktured approved the listening list; a fresh render remains the real fix): levelled to -16 LUFS. Measured before: very hot master (-8.2 LUFS)."
+      "repair": "POLISH PASS 2026-11-01 (struktured approved the listening list; a fresh render remains the real fix): levelled to -16 LUFS. Measured before: very hot master (-8.2 LUFS). 2026-12-29: made safe for a mono phone or TV speaker by tools/mono_safe_cue.py from the take before it: summed to mono it lost 4.9 dB, now 1.7; stereo loudness +0.1 dB. Not heard by struktured yet."
     },
     "trust_window_open": {
       "file": "assets/audio/sfx/trust_window_open.ogg",
@@ -2458,7 +2461,7 @@
       "prompt": "Garden sprinkler system bursting on, pressurized water spray freezing in air, suburban lawn irrigation gone icy",
       "duration_seconds": 1.2,
       "prompt_influence": 0.7,
-      "repair": "POLISH PASS 2026-11-01 (struktured approved the listening list; a fresh render remains the real fix): levelled to -16 LUFS. Measured before: very hot master (-8.5 LUFS)."
+      "repair": "POLISH PASS 2026-11-01 (struktured approved the listening list; a fresh render remains the real fix): levelled to -16 LUFS. Measured before: very hot master (-8.5 LUFS). 2026-12-29: made safe for a mono phone or TV speaker by tools/mono_safe_cue.py from the take before it: summed to mono it lost 4.2 dB, now 1.5; stereo loudness -0.3 dB. Not heard by struktured yet."
     },
     "w2_ability_lightning": {
       "file": "assets/audio/sfx/w2_ability_lightning.ogg",
@@ -2513,7 +2516,7 @@
       "prompt": "Tesla coil arcing with buzzing electricity, steampunk generator spark discharge, crackling copper coil energy",
       "duration_seconds": 1.2,
       "prompt_influence": 0.7,
-      "repair": "POLISH PASS 2026-11-01 (struktured approved the listening list; a fresh render remains the real fix): levelled to -16 LUFS. Measured before: very hot master (-8.6 LUFS)."
+      "repair": "POLISH PASS 2026-11-01 (struktured approved the listening list; a fresh render remains the real fix): levelled to -16 LUFS. Measured before: very hot master (-8.6 LUFS). 2026-12-29: made safe for a mono phone or TV speaker by tools/mono_safe_cue.py from the take before it: summed to mono it lost 3.6 dB, now 1.3; stereo loudness -0.3 dB. Not heard by struktured yet."
     },
     "w3_ability_physical": {
       "file": "assets/audio/sfx/w3_ability_physical.ogg",
@@ -2641,7 +2644,7 @@
       "prompt": "Two tones converging to unison — becoming whole",
       "duration_seconds": 1.5,
       "prompt_influence": 0.8,
-      "repair": "POLISH PASS 2026-11-01 (struktured approved the listening list; a fresh render remains the real fix): levelled to -16 LUFS. Measured before: very hot master (-2.6 LUFS)."
+      "repair": "POLISH PASS 2026-11-01 (struktured approved the listening list; a fresh render remains the real fix): levelled to -16 LUFS. Measured before: very hot master (-2.6 LUFS). 2026-12-29: made safe for a mono phone or TV speaker by tools/mono_safe_cue.py from the take before it: summed to mono it lost 9.8 dB, now 0.4; stereo loudness +0.1 dB. Not heard by struktured yet."
     },
     "w6_ability_holy": {
       "file": "assets/audio/sfx/w6_ability_holy.ogg",
