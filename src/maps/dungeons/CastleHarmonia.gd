@@ -41,6 +41,8 @@ func _init() -> void:
 	boss_cutscene_id = "world1_mordaine_intro"
 	boss_flag_key = "world1_mordaine_defeated"
 	total_floors = 4
+	## F3's crystal stands before the Warden, so a loss to Mordaine sent you back through him; one on F4 saves past him.
+	extra_save_floors = [4]
 	overworld_exit_spawn = "castle_entrance"
 
 	unlock_world = 2

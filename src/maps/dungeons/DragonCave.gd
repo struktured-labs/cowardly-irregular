@@ -677,7 +677,8 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 	# Save crystal on entry floor (floor 1) and penultimate floor (rest before boss)
 	if floor_num == 1 or floor_num == total_floors - 1 or floor_num in extra_save_floors:
 		var save_pt = SavePoint.new()
-		var anchor = "stairs_up" if floor_num == 1 else "stairs_up"
+		## A boss floor has no stair up: there the crystal stands by the stair you arrived on.
+		var anchor = "stairs_up" if spawn_points.has("stairs_up") else "stairs_down"
 		var pos = spawn_points.get(anchor, Vector2(6 * TILE_SIZE, 6 * TILE_SIZE))
 		# A fixed two-tiles-left landed in a wall or the map border in 7 maze floors, some the rest stop before a boss.
 		save_pt.position = _save_crystal_position(_cell_of(pos) + Vector2i(-2, 0), floor_num)
