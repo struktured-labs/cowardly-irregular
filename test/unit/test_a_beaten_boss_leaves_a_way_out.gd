@@ -9,10 +9,16 @@ const CAVES := ["WhisperingCave", "FireDragonCave", "IceDragonCave", "LightningD
 
 var _saved: Dictionary = {}
 var _party: Array[Dictionary] = []
+var _music_world := ""
+var _music_area := ""
+var _world := 0
 
 
 func before_each() -> void:
 	_saved = GameState.game_constants.duplicate(true)
+	_music_world = SoundManager._current_world_suffix  # a cave's _ready plays its area music, which sets the world the next "boss" resolves to
+	_music_area = SoundManager._current_area
+	_world = GameState.current_world
 	_party = GameState.player_party
 	var somebody: Array[Dictionary] = [{"name": "Hero"}]
 	GameState.player_party = somebody  # DragonCave reads a beaten boss only for a party
@@ -21,6 +27,9 @@ func before_each() -> void:
 func after_each() -> void:
 	GameState.game_constants = _saved
 	GameState.player_party = _party
+	SoundManager._current_world_suffix = _music_world
+	SoundManager._current_area = _music_area
+	GameState.current_world = _world
 
 
 func _boss_floor(stem: String, beaten: bool) -> Node2D:
