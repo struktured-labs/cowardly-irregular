@@ -2,24 +2,16 @@ extends GutTest
 
 ## With only a TV remote the Controls screen's footer named a gamepad's A/B, the keyboard's X/Z and a mouse: none of them in the player's hand.
 
-var _was: bool
-var _remote_was_in_hand: bool
-var _proven: Dictionary
+const RemoteInputState := preload("res://test/unit/helpers/remote_input_state.gd")
+var _input_state: RemoteInputState
 
 
 func before_each() -> void:
-	_proven = RealPads._proven.duplicate()
-	_remote_was_in_hand = RealPads.remote_in_hand
-	RealPads.remote_in_hand = false
-	_was = KeyLabel.tv_remote
-	RealPads.fake_devices = {}
+	_input_state = RemoteInputState.new()
 
 
 func after_each() -> void:
-	RealPads._proven = _proven
-	RealPads.remote_in_hand = _remote_was_in_hand
-	KeyLabel.tv_remote = _was
-	RealPads.fake_devices = null
+	_input_state.restore()
 
 
 func _footer(tv: bool) -> String:

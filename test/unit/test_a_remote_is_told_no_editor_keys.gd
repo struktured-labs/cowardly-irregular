@@ -9,17 +9,16 @@ const SPEC := {"title": "More Actions", "kind": "more_actions", "selected": 2, "
 	{"id": "copy_code", "label": "Copy share code               (Shift+E)"},
 	{"id": "compose", "label": "Compose rules with AI         (K)"}]}
 
-var _was: bool
+const RemoteInputState := preload("res://test/unit/helpers/remote_input_state.gd")
+var _input_state: RemoteInputState
 
 
 func before_each() -> void:
-	_was = KeyLabel.tv_remote
-	RealPads.fake_devices = {}
+	_input_state = RemoteInputState.new()
 
 
 func after_each() -> void:
-	KeyLabel.tv_remote = _was
-	RealPads.fake_devices = null
+	_input_state.restore()
 
 
 func _labels(tv: bool) -> Array:

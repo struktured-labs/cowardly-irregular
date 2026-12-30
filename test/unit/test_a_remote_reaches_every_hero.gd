@@ -3,20 +3,18 @@ extends GutTest
 ## The field menu's shoulders pick whose Equipment, Jobs, Status, Abilities and Auto Rules open. A TV remote has none, so it
 ## reached the first hero's only, and it could not take a piece of gear off: that is a pad's west face or the A key.
 
-var _was: bool
+const RemoteInputState := preload("res://test/unit/helpers/remote_input_state.gd")
+var _input_state: RemoteInputState
 
 
 func before_each() -> void:
-	_was = KeyLabel.tv_remote
+	_input_state = RemoteInputState.new()
 	KeyLabel.tv_remote = true
-	RealPads.fake_devices = {}
-	RealPads.remote_in_hand = false
 	MenuNav._h_axis_held = false
 
 
 func after_each() -> void:
-	KeyLabel.tv_remote = _was
-	RealPads.fake_devices = null
+	_input_state.restore()
 	InputLockManager.pop_all()
 
 

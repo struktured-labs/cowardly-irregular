@@ -7,17 +7,16 @@ const SCREENS := ["res://src/ui/ItemsMenu.gd", "res://src/ui/QuestLog.gd", "res:
 	"res://src/ui/FastTravelMenu.gd", "res://src/ui/TeleportMenu.gd", "res://src/ui/JukeboxMenu.gd"]
 const PAGES := "MenuPaging.page_delta(event) + MenuPaging.remote_page(event)"
 
-var _was: bool
+const RemoteInputState := preload("res://test/unit/helpers/remote_input_state.gd")
+var _input_state: RemoteInputState
 
 
 func before_each() -> void:
-	_was = KeyLabel.tv_remote
-	RealPads.fake_devices = {}
+	_input_state = RemoteInputState.new()
 
 
 func after_each() -> void:
-	KeyLabel.tv_remote = _was
-	RealPads.fake_devices = null
+	_input_state.restore()
 
 
 func _key(k: Key) -> InputEventKey:

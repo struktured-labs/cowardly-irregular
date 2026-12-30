@@ -4,19 +4,18 @@ extends GutTest
 
 const JUKEBOX := "res://src/ui/JukeboxMenu.gd"
 
-var _was: bool
+const RemoteInputState := preload("res://test/unit/helpers/remote_input_state.gd")
+var _input_state: RemoteInputState
 var _jb_last: int
 
 
 func before_each() -> void:
-	_was = KeyLabel.tv_remote
+	_input_state = RemoteInputState.new()
 	_jb_last = (load(JUKEBOX) as GDScript).get("_last_selected")
-	RealPads.fake_devices = {}
 
 
 func after_each() -> void:
-	KeyLabel.tv_remote = _was
-	RealPads.fake_devices = null
+	_input_state.restore()
 	(load(JUKEBOX) as GDScript).set("_last_selected", _jb_last)
 
 
