@@ -32,7 +32,6 @@ const BASE_COST: int = 50
 const COST_PER_TIER: int = 100
 
 const ROW_HEIGHT: int = 28
-const ROW_FONT_SIZE: int = 13
 const BG_COLOR = Color(0.05, 0.05, 0.10, 0.95)
 const PANEL_COLOR = Color(0.10, 0.10, 0.15)
 const SELECTED_COLOR = Color(0.20, 0.30, 0.50)
@@ -126,7 +125,7 @@ func _line_h(base: int) -> float:
 
 
 func _row_h() -> int:
-	return int(maxf(float(ROW_HEIGHT), _line_h(ROW_FONT_SIZE) + 6.0))
+	return int(maxf(float(ROW_HEIGHT), _line_h(read_size()) + 6.0))
 
 
 ## The right-hand cost column, measured from THE COSTS THIS MENU IS SHOWING. 100 is the authored
@@ -138,7 +137,7 @@ func _cost_col_w() -> float:
 	var fnt: Font = get_theme_font("font", "Label")
 	if fnt == null:
 		return 100.0
-	var px: int = TextScale.scaled(ROW_FONT_SIZE)
+	var px: int = TextScale.scaled(read_size())
 	var w: float = 0.0
 	for row in _rows:
 		w = maxf(w, fnt.get_string_size("%d G" % int((row as Dictionary).get("cost", 0)),
@@ -167,7 +166,7 @@ func _panel_w_frac() -> float:
 	var name_w: float = 0.0
 	for row in _rows:
 		name_w = maxf(name_w, fnt.get_string_size(str((row as Dictionary).get("label", "")),
-			HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(ROW_FONT_SIZE)).x)
+			HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(read_size())).x)
 	# name column + name width + an 8 px margin + the cost column and its 10 px inset + the list's 32 px of panel padding.
 	var needed: float = _name_x() + name_w + 8.0 + _cost_col_w() + 10.0 + 32.0
 	return clampf(needed / size.x, 0.52, 0.96)
@@ -272,14 +271,14 @@ func _build_ui() -> void:
 		var cursor = Label.new()
 		cursor.text = "  "
 		cursor.position = Vector2(4, 3)
-		cursor.add_theme_font_size_override("font_size", TextScale.scaled(ROW_FONT_SIZE))
+		cursor.add_theme_font_size_override("font_size", TextScale.scaled(read_size()))
 		cursor.add_theme_color_override("font_color", Color.YELLOW)
 		item.add_child(cursor)
 
 		var name_label = Label.new()
 		name_label.text = row["label"]
 		name_label.position = Vector2(_name_x(), 3)
-		name_label.add_theme_font_size_override("font_size", TextScale.scaled(ROW_FONT_SIZE))
+		name_label.add_theme_font_size_override("font_size", TextScale.scaled(read_size()))
 		name_label.add_theme_color_override("font_color",
 			TEXT_COLOR if row["affordable"] else DISABLED_COLOR)
 		item.add_child(name_label)
@@ -289,7 +288,7 @@ func _build_ui() -> void:
 		cost_label.position = Vector2(item.size.x - _cost_col_w() - 10.0, 3)
 		cost_label.size = Vector2(_cost_col_w(), _row_h() - 6)
 		cost_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		cost_label.add_theme_font_size_override("font_size", TextScale.scaled(ROW_FONT_SIZE))
+		cost_label.add_theme_font_size_override("font_size", TextScale.scaled(read_size()))
 		cost_label.add_theme_color_override("font_color",
 			GOLD_COLOR if row["affordable"] else DISABLED_COLOR)
 		item.add_child(cost_label)
@@ -404,3 +403,8 @@ func _close() -> void:
 		SoundManager.play_ui("menu_cancel")
 	closed.emit()
 	queue_free()
+
+
+## 14, or the pixel face's smallest 2x size if larger, so a face change cannot leave this text at its small step.
+static func read_size() -> int:
+	return maxi(14, UiFont.body_px())
