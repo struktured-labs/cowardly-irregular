@@ -129,6 +129,7 @@ var _menu_window: Control = null
 var _menu_more_up: Button = null
 var _menu_more_down: Button = null
 var _built_touch_target := 0
+var _footer_needs_room := false
 const INFO_FONT_SIZE := 14
 const HEAL_READOUT_COLOR := Color(0.55, 1.0, 0.55)
 const INFO_FX_FONT_SIZE := 14
@@ -243,17 +244,23 @@ func _build_ui() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
-	# Party panel (left side - 45% of screen). Height used to be viewport-80, which left a
-	# 32 px dead band above the footer (at y-32) while five cards overflowed the 640 px panel
-	# at 720p. End 8 px above the footer instead (viewport-56) so the packer has 24 px more.
-	var party_panel_size = Vector2(viewport_size.x * 0.45 - 24, viewport_size.y - PARTY_FOOTER_RESERVE)
+	# Reserve the longer two-column caption before choosing a layout. A
+	# 36 px line already ran off the old fixed 32 px footer at 200%.
+	_footer = Label.new()
+	_footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	_footer.add_theme_color_override("font_color", SUBTITLE_COLOR)
+	_footer.text = _footer_text(true)
+	add_child(_footer)
+	_place_footer(viewport_size)
+	var reserve := maxf(PARTY_FOOTER_RESERVE, viewport_size.y - _footer.position.y + 20.0)
+	var party_panel_size = Vector2(viewport_size.x * 0.45 - 24, viewport_size.y - reserve)
 	var party_panel = _create_party_panel(party_panel_size)
 	party_panel.position = Vector2(16, 16)
 	party_panel.size = party_panel_size
 	add_child(party_panel)
 
 	# Menu options (right side - 55% of screen)
-	var menu_panel_size = Vector2(viewport_size.x * 0.55 - 24, viewport_size.y - PARTY_FOOTER_RESERVE)
+	var menu_panel_size = Vector2(viewport_size.x * 0.55 - 24, viewport_size.y - reserve)
 	var menu_panel = _create_menu_panel(menu_panel_size)
 	menu_panel.position = Vector2(viewport_size.x * 0.45 + 8, 16)
 	menu_panel.size = menu_panel_size
@@ -264,19 +271,14 @@ func _build_ui() -> void:
 	MenuMouseHelper.add_right_click_cancel(bg, _close_menu)
 
 	# Footer help text
-	var footer = Label.new()
-	_footer = footer
-	footer.text = _footer_text()
+	_footer.text = _footer_text()
+	_place_footer(viewport_size)
 	# Built once; this screen opens ControlsMenu as a child and stayed frozen behind it.
 	if not InputProfileManager.bindings_changed.is_connected(_refresh_footer):
 		InputProfileManager.bindings_changed.connect(_refresh_footer)
 	# …and a pad LEAVING changes the caption without changing a binding, so both signals refresh it.
 	if not InputProfileManager.input_device_changed.is_connected(_refresh_footer.unbind(1)):
 		InputProfileManager.input_device_changed.connect(_refresh_footer.unbind(1))
-	footer.position = Vector2(16, viewport_size.y - 32)
-	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	footer.add_theme_color_override("font_color", DISABLED_COLOR)
-	add_child(footer)
 
 	# Cache node references for fast updates
 	for item in _menu_labels:
@@ -285,6 +287,7 @@ func _build_ui() -> void:
 	for card in _party_panels:
 		_card_bg_refs.append(card.get_node("Background"))
 
+	_footer_needs_room = false
 	_built_touch_target = TextScale.touch_target_px
 	_ui_built = true
 	_update_selection()
@@ -894,14 +897,14 @@ func _create_menu_panel(panel_size: Vector2) -> Control:
 	play_time.text = "Play Time: %s" % _format_play_time()
 	play_time.position = Vector2(8, info_y)
 	play_time.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	play_time.add_theme_color_override("font_color", DISABLED_COLOR)
+	play_time.add_theme_color_override("font_color", SUBTITLE_COLOR)
 	panel.add_child(play_time)
 
 	var location = Label.new()
 	location.text = "Location: Overworld"
 	location.position = Vector2(8, info_y + step)
 	location.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	location.add_theme_color_override("font_color", DISABLED_COLOR)
+	location.add_theme_color_override("font_color", SUBTITLE_COLOR)
 	panel.add_child(location)
 
 	# Corruption readout (2026-07-02): outside autogrind UI the player
@@ -1340,7 +1343,8 @@ func _process(delta: float) -> void:
 		_advance_axis_held = false
 	# Rotation changes how many picture pixels fit under a finger. Rebuilding
 	# while a submenu owns the screen would also free that submenu.
-	if _ui_built and visible and not _submenu_open and not is_queued_for_deletion() and _built_touch_target != TextScale.touch_target_px:
+	var relayout := _footer_needs_room or _built_touch_target != TextScale.touch_target_px
+	if relayout and _ui_built and visible and not _submenu_open and not is_queued_for_deletion():
 		_ui_built = false
 		_build_ui()
 	# is_queued_for_deletion too: none of these hide before queue_free(), so a menu closed
@@ -1556,23 +1560,29 @@ func _open_cutscene_gallery() -> void:
 ## ⛔ FOUR DERIVED CAPTIONS, BUILT ONCE. Character cycling binds battle_defer/battle_advance, so a
 ## profile cycle moves the shoulders too — this is not only the face-convention case. ControlsMenu
 ## opens as a child of this screen, so every one of them could go stale while the player watched.
-func _footer_text() -> String:
+func _footer_text(reserve_columns: bool = false) -> String:
 	if RealPads.touch_only():
 		return "Tap to open    %s: Close    %s/%s: Character" % [
 			InputProfileManager.hint_for_action("ui_cancel"),
 			InputProfileManager.hint_for_action("battle_defer"),
 			InputProfileManager.hint_for_action("battle_advance")]
 	## ←→ is named only when there is a second column for it to reach.
-	return KeyLabel.on_tv(("↑↓: Select" if _menu_cols <= 1 else "↑↓←→: Select") + "  %s/Click: Confirm  %s/RClick: Close  %s/%s: Character" % [
+	return KeyLabel.on_tv(("↑↓: Select" if not reserve_columns and _menu_cols <= 1 else "↑↓←→: Select") + "  %s/Click: Confirm  %s/RClick: Close  %s/%s: Character" % [
 		InputProfileManager.hint_for_action("ui_accept"),
 		InputProfileManager.hint_for_action("ui_cancel"),
 		InputProfileManager.hint_for_action("battle_defer"),
 		InputProfileManager.hint_for_action("battle_advance")])
 
 
+func _place_footer(bounds: Vector2) -> void:
+	MenuChrome.fit_footer_text(_footer, Rect2(16, bounds.y - 32.0, bounds.x - 32.0, 28.0))
+
+
 func _refresh_footer() -> void:
 	if _footer and is_instance_valid(_footer):
 		_footer.text = _footer_text()
+		_place_footer(get_viewport().get_visible_rect().size)
+		_footer_needs_room = is_instance_valid(_menu_panel) and _footer.position.y < _menu_panel.get_rect().end.y + 4.0
 
 
 func _open_controls() -> void:

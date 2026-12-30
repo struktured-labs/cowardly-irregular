@@ -253,3 +253,16 @@ func test_phone_rotation_waits_for_the_open_submenu() -> void:
 	m._process(0.0)
 	assert_eq(m._menu_labels[4].size.y, 145.0)
 	assert_eq(m.selected_index, 4)
+
+
+func test_field_footer_fits_below_the_panels_at_every_reading_size() -> void:
+	for s in _presets():
+		var m := await _field_menu(s)
+		var footer := m._footer as Label
+		var rect := footer.get_global_rect()
+		assert_gte(rect.position.y, m._menu_panel.get_global_rect().end.y + 4.0, "field panel @%s" % s)
+		assert_lte(rect.end.y, 720.0, "bottom @%s" % s)
+		assert_lte(rect.end.x, 1280.0, "right edge @%s" % s)
+		assert_gte(rect.size.y, footer.get_minimum_size().y)
+		assert_false(footer.clip_text)
+		assert_eq(footer.get_theme_color("font_color"), m.SUBTITLE_COLOR)
