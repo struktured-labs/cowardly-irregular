@@ -9600,7 +9600,7 @@ func _spawn_quip_bubble(sprite: Node2D, speaker_name: String, line: String, bord
 	var prefer_right: bool = anchor.x < vp_w * 0.5
 	# The top party slot's head is above the old 48px clamp, and clamped bubbles covered the SELECT banner (store capture v3.33.345) — ceiling is the banner's real bottom.
 	var ceiling: float = bubble_ceiling_y()
-	var bubble := BattleSpeechBubble.spawn(self, anchor, speaker_name, line, border_color, hold_time, audio_key, prefer_right, half_w, ceiling, _bubble_keep_out_rects, voice_stream)
+	var bubble := BattleSpeechBubble.spawn(self, anchor, speaker_name, line, border_color, hold_time, audio_key, prefer_right, half_w, ceiling, _bubble_keep_out_with_tips, voice_stream)
 	if bubble != null:
 		bubble.watch_ceiling(bubble_ceiling_y)
 
@@ -9634,6 +9634,8 @@ func menu_floor_y() -> float:
 func _hide_name_plates_under_menus() -> void:
 	var covers := _bubble_and_log_rects()
 	var menus: Array = _bubble_keep_out_rects()
+	## A tip's face is 92% opaque, so "Rogue uses Steal!" read through its sentences (cowir-music late_tip_200.png).
+	menus.append_array(_open_hint_rects())
 	if _log_strip != null and is_instance_valid(_log_strip):
 		_log_strip.yield_to(menus + covers)
 	_fade_round_banner_under(menus)
@@ -9664,6 +9666,19 @@ func _hide_name_plates_under_menus() -> void:
 				plate.self_modulate.a = a
 
 
+
+## The panels of the tutorial hints open on this screen now.
+func _open_hint_rects() -> Array:
+	var out: Array = []
+	if not is_inside_tree():
+		return out
+	for h in get_tree().get_nodes_in_group(Toast.HINT_GROUP):
+		if h is CanvasLayer and (h as CanvasLayer).visible and h.has_method("panel_rect") and h.get_viewport() == get_viewport():
+			var r: Rect2 = h.panel_rect()
+			if r.has_area():
+				out.append(r)
+	return out
+
 ## At 150/200% text the menu lies over "Round 1 - SELECT: Rogue (AP: +1)" and both texts mixed; the menu and turn order say the same.
 ## Faded, not hidden: the menus, bubbles and captions place themselves by this banner's box, which must not come and go.
 const BANNER_TOUCH_PX := 6.0  # a submenu slides in from 10 px above its place, 4 px under the banner; that brush must not blink it
@@ -9682,6 +9697,13 @@ func _fade_round_banner_under(menus: Array) -> void:
 			covered = true
 			break
 	banner.modulate.a = 0.0 if covered else 1.0
+
+
+## A bubble also steps clear of an open tutorial tip, or waits for it: the Boss Fight tip hid the Rat King's round-1 bark (playtest 2026-12-29).
+func _bubble_keep_out_with_tips() -> Array:
+	var out: Array = _bubble_keep_out_rects()
+	out.append_array(_open_hint_rects())
+	return out
 
 
 func _bubble_keep_out_rects() -> Array:

@@ -83,7 +83,7 @@ func test_nothing_names_the_castle_before_the_reveal() -> void:
 		assert_false(GameState.castle_harmonia_revealed(), "not revealed with %s" % str(flags))
 		assert_false(_strip().to_lower().contains("castle"), "goal strip with %s: %s" % [str(flags), _strip()])
 		var text := _log_text().to_lower()
-		assert_true(text.contains("rat king"), "CONTROL: the log was built")
+		assert_true(text.contains("chapter 1"), "CONTROL: the log was built")
 		for word in ["castle", "mordaine", "chancellor"]:
 			assert_false(text.contains(word), "quest log says '%s' with %s" % [word, str(flags)])
 		var labels := _minimap_labels()
@@ -97,7 +97,7 @@ func test_after_the_reveal_everything_names_it() -> void:
 	assert_eq(_strip(), "> Break the dragon seals. Next: Pyrroth, by Ironhaven", "the strip moves on to the seals")
 	var text := _log_text()
 	assert_true(text.contains("✓  The castle appears on the ridge"), "the log ticks the reveal")
-	assert_true(text.contains("Confront Chancellor Mordaine in Castle Harmonia"), "and lists what lies ahead")
+	assert_true(text.contains(LogScript.LATER_GOALS_TEXT), "and says more lies ahead, each goal named once reached (#1256)")
 	assert_eq(_minimap_labels().count("Castle"), 2, "the minimap draws the castle and its legend row")
 
 

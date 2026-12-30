@@ -58,7 +58,16 @@ static func confirm_key() -> String:
 
 
 static func advance_hint_text(device_name: String = "") -> String:
-	return "%s / %sClick ▶" % [confirm_key(), confirm_pad_segment(device_name)]
+	return advance_words(device_name, "▶")
+
+
+## How to go on, per device: a TV has no mouse, and a remote names its OK (it has no X key and no pad cap). The desktop form is unchanged.
+static func advance_words(device_name: String, tail: String) -> String:
+	if KeyLabel.remote_only():
+		return "%s %s" % [KeyLabel.REMOTE_NAMES[KEY_ENTER], tail]
+	if KeyLabel.tv_remote:
+		return "%s %s" % [confirm_glyph(device_name), tail]
+	return "%s / %sClick %s" % [confirm_key(), confirm_pad_segment(device_name), tail]
 var _typing_speed: float = 0.03
 var _current_text: String = ""
 var _displayed_chars: int = 0
