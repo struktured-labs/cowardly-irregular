@@ -410,7 +410,21 @@ func _draw_face() -> void:
 		var faint := 1.0 if held or not Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size).intersects(Rect2(base - Vector2.ONE * reach, Vector2.ONE * reach * 2.0)) else 0.6
 		_face.draw_circle(base, reach, Color(0.16, 0.18, 0.28, 0.5 * faint))
 		_face.draw_arc(base, reach, 0.0, TAU, 48, Color(1, 1, 1, 0.45 * faint), maxf(1.5, reach * 0.03), true)
-		_face.draw_circle(base + _stick_vector() * reach * 0.62, reach * 0.44, Color(0.82, 0.84, 0.92, 0.9 if held else 0.55 * faint))
+		if _context.begins_with("field"):
+			_face.draw_circle(base + _stick_vector() * reach * 0.62, reach * 0.44, Color(0.82, 0.84, 0.92, 0.9 if held else 0.55 * faint))
+		else:
+			_draw_dpad(base, reach)
+
+
+func _draw_dpad(base: Vector2, reach: float) -> void:
+	for direction: Vector2 in [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]:
+		var active := step_for(direction) == _stick_step
+		var center := base + direction * reach * 0.66
+		var wing := direction.orthogonal() * reach * 0.16
+		var back := center - direction * reach * 0.10
+		var tip := center + direction * reach * 0.14
+		_face.draw_circle(center, reach * 0.30, Color("abeed6") if active else Color("26314d"))
+		_face.draw_colored_polygon(PackedVector2Array([back - wing, tip, back + wing]), COVER if active else Color.WHITE)
 
 
 ## `text` centred on `at`, as big as `height` allows inside `width`.
@@ -452,7 +466,8 @@ func _handle_touch(event: InputEvent, raw: Vector2) -> void:
 			_press_action(action)
 		elif _stick_finger == -1 and _stick_takes(event.position):
 			_stick_finger = event.index
-			_stick_from = event.position
+			# A field drag starts under the thumb. A menu arrow also accepts a tap.
+			_stick_from = event.position if _context.begins_with("field") else _stick_home
 			_move_the_stick(event.position)
 		elif _mouse_finger == -1:
 			_mouse_finger = event.index

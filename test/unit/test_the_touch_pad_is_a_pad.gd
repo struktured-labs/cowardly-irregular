@@ -132,3 +132,24 @@ func test_a_real_key_or_pad_puts_it_away_and_a_finger_brings_it_back() -> void:
 	_sent = []
 	_finger(Vector2(640, 300), false)
 	assert_eq(_sent.filter(func(e): return e is InputEventMouseButton and not e.pressed).size(), 1, "and that finger's lift is not lost")
+
+
+func test_a_menu_arrow_takes_one_tap_without_a_drag() -> void:
+	var home: Vector2 = _pad._stick_home
+	var reach: float = TouchLayout.STICK_RADIUS * _pad._scale
+	for direction: Vector2 in [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]:
+		var at := home + direction * reach * 0.66
+		_sent.clear()
+		_finger(at, true)
+		_finger(at, false)
+		var events := _sent.filter(func(e): return e is InputEventJoypadButton)
+		assert_eq(events.size(), 2, "one press and one release for %s" % direction)
+		if events.size() == 2:
+			assert_eq(events[0].button_index, VG.DPAD[VG.step_for(direction)])
+			assert_true(events[0].pressed)
+			assert_eq(events[1].button_index, events[0].button_index)
+			assert_false(events[1].pressed)
+	_sent.clear()
+	_finger(home, true)
+	_finger(home, false)
+	assert_false(_sent.any(func(e): return e is InputEventJoypadButton), "centre stays neutral")
