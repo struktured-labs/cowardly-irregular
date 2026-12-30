@@ -502,6 +502,8 @@ func _ready() -> void:
 	# Check for existing save to determine if this is first launch
 	_first_launch = not _save_exists()
 
+	_watch_slot_loads(SaveSystem)
+
 	# Toast on any save (manual or auto)
 	if SaveSystem and SaveSystem.has_signal("save_completed"):
 		if not SaveSystem.save_completed.is_connected(_on_any_save_completed):
@@ -4033,6 +4035,22 @@ func _retire_secondary_unlock_beat_for_old_saves() -> void:
 	var gc: Dictionary = GameState.game_constants
 	if gc.get("cutscene_flag_chapter4_complete", false) and not gc.get("cutscene_flag_world1_mordaine_secondary_unlock_complete", false):
 		gc["cutscene_flag_world1_mordaine_secondary_unlock_complete"] = true
+
+
+func _watch_slot_loads(saves: Node) -> void:
+	if saves and not saves.load_completed.is_connected(_on_slot_loaded):
+		saves.load_completed.connect(_on_slot_loaded)
+
+
+## A file load replaces the map. A battle return or Temporal Shield rewind keeps the fight's floor and tile.
+func _on_slot_loaded(_slot: int) -> void:
+	_current_cave_floor = 1
+	_player_position = Vector2.ZERO
+	_position_floor = 0
+	_spawn_point = "default"
+	_pending_facing = -1
+	# current_scene still owns teardown. The story check before it must read the incoming cave's saved floor.
+	_exploration_scene = null
 
 
 func _restore_party_from_save_data() -> bool:
