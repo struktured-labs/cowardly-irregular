@@ -255,6 +255,9 @@ static func _get_dot_type(key: String) -> String:
 		return "dragon"
 	if "cave" in key or key in DUNGEON_DOOR_KEYS:
 		return "cave"
+	## A marker NAMED Portal is drawn as one; from_industrial read "Portal" in village green.
+	if SHORT_NAMES.get(key, "") == "Portal":
+		return "portal"
 	if "village" in key or "entrance" in key:
 		return "village"
 	if "portal" in key:

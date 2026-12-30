@@ -59,3 +59,12 @@ func test_every_row_sits_on_the_dark_backing_at_every_text_size() -> void:
 			assert_true(back.encloses(r.grow(-1.0)), "@%s '%s' %s sits on the backing %s" % [s, l.text, r, back])
 		assert_true(back.end.x <= 1280.0, "@%s the backing stays on screen" % s)
 		assert_eq(Rect2(mm._legend_rect.position, mm._legend_rect.size), back, "@%s the HUD keep-out matches the backing" % s)
+
+
+func test_a_marker_named_portal_is_drawn_as_one() -> void:
+	assert_eq(OverworldMinimap._get_dot_type("from_industrial"), "portal", "World 2's way on is named Portal, so it is drawn purple")
+	assert_eq(OverworldMinimap._get_dot_type("steampunk_portal"), "portal", "CONTROL: the keyed portal still is")
+	assert_eq(OverworldMinimap._get_dot_type("maple_heights_entrance"), "village", "CONTROL: a village still is")
+	for key in OverworldMinimap.SHORT_NAMES:
+		if OverworldMinimap.SHORT_NAMES[key] == "Portal":
+			assert_eq(OverworldMinimap._get_dot_type(key), "portal", "every marker named Portal: %s" % key)
