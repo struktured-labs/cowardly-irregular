@@ -16,8 +16,6 @@ const ACTIVE_COLOR = Color(0.95, 0.9, 0.5)
 const COMPLETE_COLOR = Color(0.45, 0.8, 0.45)
 const LOCKED_COLOR = Color(0.35, 0.35, 0.4)
 const LATER_GOALS_TEXT := "More lies ahead."
-## The pixel face snaps (UiFont): under 14 a row draws 1x, about 7 px, too small to read at 100%. Every read row uses this.
-const READ_SIZE := 14
 const TEXT_COLOR = Color(0.9, 0.9, 0.9)
 
 ## World chapters with objective progression
@@ -248,7 +246,7 @@ func _build_ui() -> void:
 	var footer_h := maxf(20.0, _glyph_px(14))
 	var footer_y: float = float(vp_size.y) - 8.0 - footer_h
 	var content_bottom: float = footer_y - 16.0
-	var arrow_px: int = TextScale.scaled(READ_SIZE)
+	var arrow_px: int = TextScale.scaled(read_size())
 	var arrow_size: Vector2 = _label_font().get_string_size(ARROW_UP, HORIZONTAL_ALIGNMENT_LEFT, -1, arrow_px)
 	var arrow_x: float = vp_size.x - 80.0
 	var line_height: float = maxf(20.0, _glyph_px(15))
@@ -388,7 +386,7 @@ func _build_quest_lines() -> Array:
 					lines.append({
 						"text": "  ✓  " + obj["text"],
 						"indent": 40.0,
-						"size": READ_SIZE,
+						"size": read_size(),
 						"color": COMPLETE_COLOR,
 					})
 				elif not found_active:
@@ -397,7 +395,7 @@ func _build_quest_lines() -> Array:
 					lines.append({
 						"text": "  ►  " + obj["text"],
 						"indent": 40.0,
-						"size": READ_SIZE,
+						"size": read_size(),
 						"color": ACTIVE_COLOR,
 					})
 				else:
@@ -407,7 +405,7 @@ func _build_quest_lines() -> Array:
 						lines.append({
 							"text": "  ·  " + LATER_GOALS_TEXT,
 							"indent": 40.0,
-							"size": READ_SIZE,
+							"size": read_size(),
 							"color": LOCKED_COLOR,
 						})
 
@@ -417,7 +415,7 @@ func _build_quest_lines() -> Array:
 				lines.append({
 					"text": "  — Optional —",
 					"indent": 40.0,
-					"size": READ_SIZE,
+					"size": read_size(),
 					"color": LOCKED_COLOR,
 				})
 				for opt in optionals:
@@ -425,7 +423,7 @@ func _build_quest_lines() -> Array:
 					lines.append({
 						"text": ("  ✓  " if opt_done else "  ◇  ") + opt["text"],
 						"indent": 40.0,
-						"size": READ_SIZE,
+						"size": read_size(),
 						"color": COMPLETE_COLOR if opt_done else TEXT_COLOR,
 					})
 
@@ -450,6 +448,11 @@ func _build_quest_lines() -> Array:
 ## canonical review spot. Undiscovered quests stay hidden (spoiler-
 ## safe: only "active" and "complete" states render).
 ## A world not yet entered keeps its name: "Chapter 2 — The Mundane Sprawl" reads "Chapter 2 — ???".
+## The pixel face snaps (UiFont): below body_px() a row draws 1x, about 7 px, too small to read at 100%. Every read row uses this.
+static func read_size() -> int:
+	return maxi(14, UiFont.body_px())
+
+
 static func locked_chapter_title(title: String) -> String:
 	var dash := title.find(" — ")
 	return (title.substr(0, dash) if dash >= 0 else title) + " — ???"
@@ -464,14 +467,14 @@ func _build_side_quest_lines() -> Array:
 	var complete: Array = qs.get_by_state("complete")
 	lines.append({"text": "SIDE QUESTS", "indent": 24.0, "size": 15, "color": HEADER_COLOR})
 	if active.is_empty() and complete.is_empty():
-		lines.append({"text": "  ·  None discovered yet.", "indent": 40.0, "size": READ_SIZE, "color": LOCKED_COLOR})
+		lines.append({"text": "  ·  None discovered yet.", "indent": 40.0, "size": read_size(), "color": LOCKED_COLOR})
 		lines.append({"text": "", "indent": 0.0, "size": 10, "color": LOCKED_COLOR})
 		return lines
 	for qid in active:
 		var q: Dictionary = qs.get_quest(qid)
 		var objectives: Array = q.get("objectives", [])
 		var idx: int = qs.get_objective_index(qid)
-		lines.append({"text": "  ►  " + str(q.get("title", qid)), "indent": 32.0, "size": READ_SIZE, "color": ACTIVE_COLOR})
+		lines.append({"text": "  ►  " + str(q.get("title", qid)), "indent": 32.0, "size": read_size(), "color": ACTIVE_COLOR})
 		if idx < objectives.size():
 			var desc: String = str(objectives[idx].get("description", ""))
 			if qs.has_method("fetch_progress"):
@@ -480,13 +483,13 @@ func _build_side_quest_lines() -> Array:
 					desc += "  [%d/%d]" % [fp.x, fp.y]
 			# Roundup tally is saved flags, not a fetch. Prefix it so clip_text cannot eat the count.
 			desc = QuestChicken.annotate_objective(desc, objectives[idx])
-			lines.append({"text": "      (%d/%d) %s" % [idx + 1, objectives.size(), desc], "indent": 48.0, "size": READ_SIZE, "color": TEXT_COLOR})
+			lines.append({"text": "      (%d/%d) %s" % [idx + 1, objectives.size(), desc], "indent": 48.0, "size": read_size(), "color": TEXT_COLOR})
 		var giver_name: String = str(q.get("giver", {}).get("display_name", ""))
 		if giver_name != "":
-			lines.append({"text": "      from " + giver_name, "indent": 48.0, "size": READ_SIZE, "color": LOCKED_COLOR})
+			lines.append({"text": "      from " + giver_name, "indent": 48.0, "size": read_size(), "color": LOCKED_COLOR})
 	for qid in complete:
 		var q: Dictionary = qs.get_quest(qid)
-		lines.append({"text": "  ✓  " + str(q.get("title", qid)), "indent": 32.0, "size": READ_SIZE, "color": COMPLETE_COLOR})
+		lines.append({"text": "  ✓  " + str(q.get("title", qid)), "indent": 32.0, "size": read_size(), "color": COMPLETE_COLOR})
 	lines.append({"text": "", "indent": 0.0, "size": 10, "color": LOCKED_COLOR})
 	return lines
 
