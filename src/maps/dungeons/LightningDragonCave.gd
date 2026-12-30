@@ -10,6 +10,7 @@ func _init() -> void:
 	cave_name = "Stormspire Cavern"
 	cave_id = "lightning_dragon_cave"
 	boss_id = "lightning_dragon"
+	boss_sign_name = "Voltharion"
 	boss_flag_key = "lightning_dragon_defeated"
 	boss_cutscene_id = "world1_voltharion_intro"
 	total_floors = 5
@@ -161,7 +162,7 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 	for entry in (_LORE.get(floor_num, []) as Array):
 		var sign := Signpost.new()
 		sign.sign_text = str(entry["text"])
-		sign.position = _sign_position(Vector2i(entry["pos"] as Vector2), floor_num)
+		sign.position = _signpost_position(Vector2i(entry["pos"] as Vector2), floor_num)
 		transitions.add_child(sign)
 
 

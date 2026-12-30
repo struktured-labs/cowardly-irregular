@@ -413,7 +413,8 @@
         736,
         -60
       ],
-      "duration": 1.4
+      "duration": 1.4,
+      "past_the_edge": true
     },
     {
       "type": "narration",
