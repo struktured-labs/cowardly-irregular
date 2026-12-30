@@ -51,6 +51,7 @@ class QuietLoop extends "res://src/GameLoop.gd":
 ## Stands where the controller looks the loop up (/root/GameLoop) and answers with the real gate.
 class LoopSeat extends Node:
 	var loop: Node = null
+	var party: Array = []  ## EncounterSystem's hero-mimic roll reads GameLoop.party
 	func _get_pending_story_cutscene() -> String:
 		return loop._get_pending_story_cutscene()
 

@@ -891,7 +891,8 @@ func _create_menu_panel(panel_size: Vector2) -> Control:
 	## A long place name at a large Text Size ends in "…" at the panel's edge rather than past its border.
 	location.clip_text = true
 	location.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	location.size.x = panel_size.x - 16.0
+	location.anchor_right = 1.0  # the line follows its panel's width, which is set after it is built
+	location.offset_right = -8.0
 	location.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	location.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(location)

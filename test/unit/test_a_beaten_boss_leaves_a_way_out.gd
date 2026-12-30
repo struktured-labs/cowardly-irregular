@@ -134,11 +134,16 @@ func test_confirm_takes_it_from_every_floor_cell_around() -> void:
 
 ## The stair up to a beaten boss's floor still warned "Boss floor ahead"; it says where the way out is instead.
 func test_the_floor_below_stops_warning_of_a_boss_that_is_gone() -> void:
+	var judged := 0
 	for stem in CAVES:
 		if stem == "WhisperingCave":
 			continue  # its stairs carry no such sign
 		for beaten in [false, true]:
 			var cave := _boss_floor(stem, beaten)
+			var below: Array = cave.floor_layouts.get(cave.total_floors - 1, [])
+			if not "".join(PackedStringArray(below)).contains("U"):
+				continue  # the Warren's floor 3 has no stair up: you go down to go up, by portal
+			judged += 1
 			cave.current_floor = cave.total_floors - 1
 			cave.tile_map.clear()
 			cave._generate_map_for_floor(cave.current_floor)
@@ -156,6 +161,7 @@ func test_the_floor_below_stops_warning_of_a_boss_that_is_gone() -> void:
 			else:
 				var warns: String = "▲ %s ⚠" % cave.boss_sign_name if cave.boss_sign_name != "" else "▲ Boss floor ahead ⚠"
 				assert_eq(says[0], warns, "%s: CONTROL: the warning while the boss stands" % stem)
+	assert_gt(judged, 15, "CONTROL: the stair below the boss was read in most dungeons, beaten and not (%d)" % judged)
 
 
 
