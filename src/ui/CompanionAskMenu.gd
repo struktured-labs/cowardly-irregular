@@ -115,7 +115,7 @@ func _build_ui() -> void:
 
 	for i in _topics.size():
 		var row := Label.new()
-		row.add_theme_font_size_override("font_size", TextScale.scaled(ROW_FONT))
+		row.add_theme_font_size_override("font_size", TextScale.scaled(read_px(ROW_FONT)))
 		row.position = Vector2(k(PAD), k(44) + row_h * float(i))
 		row.mouse_filter = Control.MOUSE_FILTER_STOP
 		row.mouse_entered.connect(_on_row_hover.bind(i))
@@ -138,20 +138,20 @@ func _build_ui() -> void:
 
 	_name_label = Label.new()
 	_name_label.text = CompanionData.DISPLAY_NAME
-	_name_label.add_theme_font_size_override("font_size", TextScale.scaled(NAME_FONT))
+	_name_label.add_theme_font_size_override("font_size", TextScale.scaled(read_px(NAME_FONT)))
 	_name_label.add_theme_color_override("font_color", NAME_COLOR)
 	_name_label.position = Vector2(_text_left(), k(PAD) - 2.0)
 	_box.add_child(_name_label)
 
 	_answer = Label.new()
 	_answer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_answer.add_theme_font_size_override("font_size", TextScale.scaled(ANSWER_FONT))
+	_answer.add_theme_font_size_override("font_size", TextScale.scaled(read_px(ANSWER_FONT)))
 	_answer.add_theme_color_override("font_color", TEXT_COLOR)
 	_box.add_child(_answer)
 
 	_hint = Label.new()
 	_set_hint_text(_hint)
-	_hint.add_theme_font_size_override("font_size", TextScale.scaled(HINT_FONT))
+	_hint.add_theme_font_size_override("font_size", TextScale.scaled(read_px(HINT_FONT)))
 	_hint.add_theme_color_override("font_color", HINT_COLOR)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_box.add_child(_hint)
@@ -190,6 +190,11 @@ func _build_portrait() -> Control:
 	return frame
 
 
+## A size a player reads: never under the face's body step, so a nominal change cannot leave it at 1x.
+static func read_px(base: int) -> int:
+	return maxi(base, UiFont.body_px())
+
+
 func _text_left() -> float:
 	return k(PAD) * 2.0 + k(PORTRAIT_PX)
 
@@ -203,7 +208,7 @@ func _show_text(text: String) -> void:
 	var hint_h := _hint.get_minimum_size().y
 	var font: Font = _answer.get_theme_font("font")
 	var text_h: float = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, text_w,
-		TextScale.scaled(ANSWER_FONT), -1, WorldToast.BREAK_FLAGS).y
+		TextScale.scaled(read_px(ANSWER_FONT)), -1, WorldToast.BREAK_FLAGS).y
 	_answer.position = Vector2(_text_left(), k(PAD) + name_h)
 	_answer.size = Vector2(text_w, text_h)
 	var box_h := maxf(maxf(k(BOX_MIN_H), k(PORTRAIT_PX) + 2.0 * k(PAD)), k(PAD) + name_h + text_h + hint_h + k(PAD))

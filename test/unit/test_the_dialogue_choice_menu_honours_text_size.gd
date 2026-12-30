@@ -106,7 +106,7 @@ func test_the_choices_and_the_hint_grow_with_the_text_size() -> void:
 		hint_px[scale] = m._hint_label.get_theme_font_size("font_size")
 		gut.p("scale %.2f  row font %d  hint font %d  panel %s" % [scale, row_px[scale], hint_px[scale], str(m._panel.size)])
 	assert_eq(int(row_px[1.0]), DialogueChoiceMenu.ROW_FONT_SIZE, "100%% must draw the shipped row size")
-	assert_eq(int(hint_px[1.0]), DialogueChoiceMenu.HINT_FONT_SIZE, "100%% must draw the shipped hint size")
+	assert_eq(int(hint_px[1.0]), DialogueChoiceMenu.hint_px(), "100%% must draw the shipped hint size")
 	var prev_r: int = 0
 	var prev_h: int = 0
 	for scale in PRESETS:
@@ -240,8 +240,8 @@ func test_the_hint_is_drawn_at_the_text_size_at_every_preset() -> void:
 	for scale in PRESETS:
 		var m = await _menu(scale)
 		_set_scale(scale)
-		assert_eq(m._hint_label.get_theme_font_size("font_size"), TextScale.scaled(DialogueChoiceMenu.HINT_FONT_SIZE),
-			"at %.2fx the hint draws at %d where the setting asks for %d" % [scale, m._hint_label.get_theme_font_size("font_size"), TextScale.scaled(DialogueChoiceMenu.HINT_FONT_SIZE)])
+		assert_eq(m._hint_label.get_theme_font_size("font_size"), TextScale.scaled(DialogueChoiceMenu.hint_px()),
+			"at %.2fx the hint draws at %d where the setting asks for %d" % [scale, m._hint_label.get_theme_font_size("font_size"), TextScale.scaled(DialogueChoiceMenu.hint_px())])
 
 
 ## The pixel face snaps to whole steps: 13 px draws at 1x (~7 px tall) and 14 at 2x, so a hint read at 100% must ask for the body step.
@@ -266,7 +266,7 @@ func test_a_narrow_screen_wraps_the_hint_and_grows_the_panel() -> void:
 		m._build_ui()
 		await _settle()
 		var h: Label = m._hint_label
-		var px: int = TextScale.scaled(DialogueChoiceMenu.HINT_FONT_SIZE)
+		var px: int = TextScale.scaled(DialogueChoiceMenu.hint_px())
 		var room: float = float(m._panel_w - DialogueChoiceMenu.PADDING_SIDE * 2)
 		assert_gt(_ink(str(h.text), px), room, "CONTROL: at %.2fx the hint is wider than a 360px screen's panel, so it must wrap" % scale)
 		assert_eq(h.get_theme_font_size("font_size"), px, "at %.2fx a narrow screen shrank the hint instead of wrapping it" % scale)

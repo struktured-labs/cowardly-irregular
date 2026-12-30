@@ -91,8 +91,13 @@ static func row_h() -> int:
 	return maxi(ROW_H, TextScale.scaled(ROW_FONT_SIZE) + ROW_H - ROW_FONT_SIZE)
 
 
+## The hint's base size: never under the face's body step, so a nominal change cannot leave it at 1x.
+static func hint_px() -> int:
+	return maxi(HINT_FONT_SIZE, UiFont.body_px())
+
+
 static func hint_h() -> int:
-	return maxi(HINT_ROW_H, TextScale.scaled(HINT_FONT_SIZE) + HINT_ROW_H - HINT_FONT_SIZE)
+	return maxi(HINT_ROW_H, TextScale.scaled(hint_px()) + HINT_ROW_H - hint_px())
 
 
 ## The panel widens with the text, because the rows ellipsis-trim to their box: in a fixed box, bigger
@@ -295,7 +300,7 @@ func _build_ui() -> void:
 	var hint_y: int = PADDING_TOP + _choices.size() * row_h() + HINT_GAP_TOP
 	_hint_label = Label.new()
 	_hint_label.text = hint_text(cancellable)  # resolved per present(): a pad plugged in mid-scene changes the cap
-	_hint_label.add_theme_font_size_override("font_size", TextScale.scaled(HINT_FONT_SIZE))
+	_hint_label.add_theme_font_size_override("font_size", TextScale.scaled(hint_px()))
 	var hint_box_h: int = _hint_box_h(_hint_label.text)
 	var panel_h: int = hint_y + hint_box_h + HINT_GAP_BOTTOM
 
@@ -373,7 +378,7 @@ func _build_ui() -> void:
 
 ## The hint row's height: one shipped row, plus a line for each extra line the hint wraps to in the panel's room.
 func _hint_box_h(text: String) -> int:
-	var px: int = TextScale.scaled(HINT_FONT_SIZE)
+	var px: int = TextScale.scaled(hint_px())
 	var room: float = float(_panel_w - PADDING_SIDE * 2)
 	var font: Font = UiFont.of(_hint_label)
 	var line_h: float = font.get_height(px)

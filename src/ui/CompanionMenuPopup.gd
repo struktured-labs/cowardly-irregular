@@ -191,8 +191,8 @@ func present(line: String, bounds: Rect2, keep_out: Array) -> bool:
 
 ## Sizes for one body font: the bubble as tall as the wrapped line needs, the figure beside it.
 func _layout(line: String, base: int, font: Font) -> Dictionary:
-	var fs: int = TextScale.scaled(base)
-	var name_fs: int = TextScale.scaled(NAME_FONT)
+	var fs: int = TextScale.scaled(CompanionAskMenu.read_px(base))
+	var name_fs: int = TextScale.scaled(CompanionAskMenu.read_px(NAME_FONT))
 	var pad := k(PAD)
 	var bubble_w := k(BUBBLE_W)
 	var text_w := bubble_w - 2.0 * pad
@@ -246,7 +246,7 @@ func _build_card(plan: Dictionary) -> void:
 	_name_label = Label.new()
 	_name_label.name = "Speaker"
 	_name_label.text = CompanionData.DISPLAY_NAME
-	_name_label.add_theme_font_size_override("font_size", TextScale.scaled(NAME_FONT))
+	_name_label.add_theme_font_size_override("font_size", TextScale.scaled(CompanionAskMenu.read_px(NAME_FONT)))
 	_name_label.add_theme_color_override("font_color", CompanionAskMenu.NAME_COLOR)
 	_name_label.position = Vector2(pad, pad - 2.0)
 	_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
