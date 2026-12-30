@@ -9593,6 +9593,19 @@ func _spawn_quip_bubble(sprite: Node2D, speaker_name: String, line: String, bord
 		bubble.watch_ceiling(bubble_ceiling_y)
 
 
+func _bubble_and_log_rects() -> Array:
+	var covers: Array = []
+	## Plates draw above the UI, so an open full log had SLIME and BAT written across its lines.
+	if _log_overlay != null and is_instance_valid(_log_overlay) and not _log_overlay.is_queued_for_deletion():
+		covers.append(_log_overlay.get_global_rect())
+	for child in get_children():
+		if child is BattleSpeechBubble and not child.is_queued_for_deletion():
+			var drawn: Rect2 = (child as BattleSpeechBubble).drawn_rect()
+			if drawn.has_area():
+				covers.append(drawn)
+	return covers
+
+
 ## Screen rects a bubble must slide past: the open command menu, its submenus and tooltip (siblings under this scene, not children).
 ## The lowest y a battle menu may reach: just above the hint bar when it shows, else the screen's bottom margin.
 func menu_floor_y() -> float:
@@ -9607,20 +9620,14 @@ func menu_floor_y() -> float:
 ## A name tag under an open menu reads through its translucent face as a stray word on a row (200% frame, cowir-main 26666).
 ## A drawn speech bubble hides one the same way: a plate sits where the next speaker down puts its bubble (cowir-adhoc 200%).
 func _hide_name_plates_under_menus() -> void:
+	var covers := _bubble_and_log_rects()
 	var menus: Array = _bubble_keep_out_rects()
 	## A tip's face is 92% opaque, so "Rogue uses Steal!" read through its sentences (cowir-music late_tip_200.png).
 	menus.append_array(_open_hint_rects())
 	if _log_strip != null and is_instance_valid(_log_strip):
-		_log_strip.yield_to(menus)
+		_log_strip.yield_to(menus + covers)
 	_fade_round_banner_under(menus)
-	## Plates draw above the UI, so an open full log had SLIME and BAT written across its lines.
-	if _log_overlay != null and is_instance_valid(_log_overlay) and not _log_overlay.is_queued_for_deletion():
-		menus.append(_log_overlay.get_global_rect())
-	for child in get_children():
-		if child is BattleSpeechBubble and not child.is_queued_for_deletion():
-			var drawn: Rect2 = (child as BattleSpeechBubble).drawn_rect()
-			if drawn.has_area():
-				menus.append(drawn)
+	menus.append_array(covers)
 	for group in [enemy_sprite_nodes, party_sprite_nodes]:
 		for sprite in group:
 			if not is_instance_valid(sprite):
