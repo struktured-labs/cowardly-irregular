@@ -1927,6 +1927,8 @@ func _on_autosave_timer_timeout() -> void:
 	if ss != null and ss.has_method("_game_over_is_showing") and ss._game_over_is_showing():
 		return  # a lost duel's Game Over: the bypass save would keep the dead duelist (#1253)
 	if ss != null and ss.has_method("force_quick_save"):
+		if ss._game_over_is_showing():  # force_quick_save skips every other gate
+			return
 		ss.force_quick_save()
 		print("[AUTOSAVE] Periodic quicksave fired (autosave passive)")
 

@@ -399,6 +399,12 @@ func _party_is_absent() -> bool:
 	return (GameState.player_party as Array).is_empty()
 
 
+## A lost duel leaves four healthy heroes, so _party_is_wiped lets it through: the timed autosave then replaced the save
+## that "Return to last save" was about to load with one holding the dead duelist (#1253).
+func _game_over_is_showing() -> bool:
+	return is_inside_tree() and get_tree().get_first_node_in_group(GameOverScreen.SHOWING_GROUP) != null
+
+
 func _party_is_wiped() -> bool:
 	if not (GameState and "player_party" in GameState) or GameState.player_party.is_empty():
 		return false
