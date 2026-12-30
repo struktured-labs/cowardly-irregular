@@ -7184,6 +7184,10 @@ func _quick_save_with_toast() -> void:
 		_refuse_quick("Quick-save failed")
 
 
+static func _quick_load_receipt(slot: int) -> String:
+	return "Loaded %s" % TitleScreenClass._format_continue_slot_label(slot)
+
+
 func _quick_load_with_toast() -> void:
 	"""F3 hotkey: load most recent save with toast feedback.
 	Returns to overworld via the same _restore_party_from_save_data path
@@ -7219,7 +7223,7 @@ func _quick_load_with_toast() -> void:
 	if not _restore_party_from_save_data():
 		_refuse_quick("Save data could not restore party")
 		return
-	Toast.show_success(self, "Loaded slot %d" % slot)
+	Toast.show_success(self, _quick_load_receipt(slot))
 	# Restart exploration to teleport the player to the saved position.
 	if current_state == LoopState.EXPLORATION:
 		_start_exploration()

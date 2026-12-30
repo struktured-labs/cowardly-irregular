@@ -113,3 +113,12 @@ func test_f3_waits_for_the_result_screen_to_leave() -> void:
 	probe._quick_load_with_toast()
 	BattleManager.current_state = previous
 	assert_string_contains(probe.refusal, "mid-transition")
+
+
+func test_f3_names_the_same_save_as_continue() -> void:
+	var loop = load(GAME_LOOP)
+	for slot in range(SaveSystem.MAX_SAVE_SLOTS):
+		assert_eq(loop._quick_load_receipt(slot), "Loaded Slot %d" % (slot + 1))
+	assert_eq(loop._quick_load_receipt(SaveSystem.QUICK_SAVE_SLOT), "Loaded Quick Save")
+	assert_eq(loop._quick_load_receipt(SaveSystem.AUTO_SAVE_SLOT), "Loaded Auto-Save")
+	assert_string_contains(_body("_quick_load_with_toast"), "Toast.show_success(self, _quick_load_receipt(slot))")
