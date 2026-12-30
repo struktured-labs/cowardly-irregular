@@ -53,6 +53,29 @@ func _at(menu: Control, id: String) -> void:
 	assert_gt(menu.selected_index, -1, "PRECONDITION: there is a %s row" % id)
 
 
+func test_switching_to_a_remote_restores_hero_selection_after_a_submenu() -> void:
+	var proven := RealPads._proven.duplicate()
+	RealPads.fake_devices = {8: {"name": "Xbox Wireless Controller", "known": true}}
+	var menu: Control = await _field_menu(_party())
+	_at(menu, "equipment")
+	menu._submenu_open = true
+	RealPads.remote_in_hand = true
+	InputProfileManager.input_device_changed.emit(false)
+	await wait_process_frames(2)
+	assert_does_not_have(menu._menu_options.map(func(o): return o["id"]), "whose",
+		"do not rebuild beneath a child menu")
+	menu._on_submenu_closed()
+	await wait_process_frames(3)
+	assert_has(menu._menu_options.map(func(o): return o["id"]), "whose")
+	assert_eq(menu._menu_options[menu.selected_index]["id"], "equipment")
+	RealPads.remote_in_hand = false
+	InputProfileManager.input_device_changed.emit(true)
+	await wait_process_frames(3)
+	assert_does_not_have(menu._menu_options.map(func(o): return o["id"]), "whose")
+	assert_eq(menu._menu_options[menu.selected_index]["id"], "equipment")
+	RealPads._proven = proven
+
+
 func test_ok_on_the_hero_row_steps_through_everyone() -> void:
 	var party := _party()
 	var menu: Control = await _field_menu(party)
