@@ -530,7 +530,7 @@ func _setup_npcs() -> void:
 	var scholar = _create_npc("Scholar Milo", "villager", Vector2(25 * TILE_SIZE, 11 * TILE_SIZE), [
 		"Ah, a fellow seeker of knowledge!",
 		"I've been studying an ancient art called 'AUTOBATTLE'.",
-		"F5 opens the Autobattle Editor. On a pad it's the start button mid-battle — Start, Options or Plus, depending whose plastic you're holding — or pick Auto Rules from the menu!",
+		"F5 opens the Autobattle Editor. On a pad it's the start button mid-battle — Start, Options or Plus, depending whose plastic you're holding — but only while Auto's off. Or pick Auto Rules from the menu!",
 		"You can create rules like 'If HP < 25%, use Potion'.",
 		"The system executes your script when it's your turn.",
 		"It's not cheating - it's ENLIGHTENMENT!"
@@ -548,7 +548,7 @@ func _setup_npcs() -> void:
 		"*cough* In my day, we ground levels by HAND!",
 		"But these young folk... they let the game PLAY ITSELF.",
 		# battle_toggle_auto: F6, or joypad button 4, whose NAME differs across all three profiles.
-		"Press F6 — or whatever your pad calls Select. Back. Share. Minus. In MY day it was ONE button!",
+		"Press F6 — or whatever your pad calls Select. Back. Share. Minus. No Select button? The menu's Auto row does it. In MY day it was ONE button!",
 		"Some say it's lazy. I say it's WISDOM.",
 		"Why waste time when monsters await?",
 		"Just... be careful in that cave. It... adapts."
