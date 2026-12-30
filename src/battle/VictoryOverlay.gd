@@ -409,12 +409,26 @@ func _party_level() -> int:
 
 ## The name that gets billed under VICTORY on a boss kill
 func _headline_foe() -> String:
+	var e := _headline_boss()
+	return str(e.combatant_name) if e != null and "combatant_name" in e else ""
+
+
+func _headline_boss() -> Node:
 	if _scene == null or not ("test_enemies" in _scene):
-		return ""
+		return null
 	for e in _scene.test_enemies:
 		if is_instance_valid(e) and e.has_meta("is_boss") and e.get_meta("is_boss"):
-			return str(e.combatant_name) if "combatant_name" in e else ""
-	return ""
+			return e
+	return null
+
+
+## What the banner says happened to the boss. A duel won by outlasting or swaying leaves it standing, and "FELLED" was a lie (#1255).
+static func foe_fate(boss: Node) -> String:
+	if boss == null or not ("is_alive" in boss) or not boss.is_alive:
+		return "FELLED"
+	if int(boss.get_meta("_swayed_stacks", 0)) > 0:
+		return "WON OVER"
+	return "OUTLASTED"
 
 
 ## struktured 2026-11-07: the yellow sweep line was the wrong language, "make it more SNES-like, similar to the damage numbers".
@@ -740,11 +754,12 @@ func _build_subtitle(center: Vector2, title_size: Vector2, tint: Color, flourish
 	var foe := _headline_foe()
 	if foe == "" and spotlight_duelist == "":
 		return null
-	var text := "%s FELLED" % foe.to_upper()
+	var fate := foe_fate(_headline_boss())
+	var text := "%s %s" % [foe.to_upper(), fate]
 	if spotlight_duelist != "":
 		text = "%s TAKES THE SPOTLIGHT" % spotlight_duelist.to_upper()
 		if foe != "":
-			text += " — %s FELLED" % foe.to_upper()
+			text += " — %s %s" % [foe.to_upper(), fate]
 	var vp := get_viewport_rect().size
 	var spx: int = clampi(roundi(float(TextScale.scaled(20)) / 8.0), 2,
 			maxi(2, int((vp.x - 32.0) / float(PixelText.measure(text).x))))
