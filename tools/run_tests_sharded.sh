@@ -149,12 +149,12 @@ for lst in "$RUN_DIR"/shard_*.lst; do
   mapfile -t sel < "$lst"
   [ "${#sel[@]}" -gt 0 ] || continue
   sd="$RUN_DIR/shard_$i"; mkdir -p "$sd/xdg" || exit 3
-  capacity=$(python3 tools/gut_shard_capacity.py) || capacity=0
+  capacity=$(SHARD_DIR="$sd" python3 tools/gut_shard_capacity.py) || capacity=0
   if (( ${#PIDS[@]} && capacity < 2 )); then
     echo "Limited capacity, waiting for the previous shard"
     wait "${PIDS[0]}"
     PIDS=()
-    capacity=$(python3 tools/gut_shard_capacity.py) || capacity=0
+    capacity=$(SHARD_DIR="$sd" python3 tools/gut_shard_capacity.py) || capacity=0
   fi
   if (( capacity < 1 )); then
     echo "No capacity for $i" >&2

@@ -15,13 +15,6 @@ def capacity(available, slice_free, engines):
     return max(0, min(2 - engines, (available - RESERVE) // LIMIT, slice_free // LIMIT))
 
 
-def engines():
-    p = subprocess.run(["pgrep", "-c", "-x", "godot"], capture_output=True, text=True)
-    if p.returncode not in (0, 1):
-        raise RuntimeError(p.stderr)
-    return int(p.stdout)
-
-
 def require_slot():
     # A dead slot marker is ignored by box_busy. Require this process to be
     # descended from the live holder, even if the outer runner went away.
@@ -36,7 +29,7 @@ def require_slot():
     sys.exit("Run inside tools/box_hold.sh codex-sq-gate --")
 
 
-def capacity_now():
+def capacity_now(shard):
     require_slot()
     available = next(int(line.split()[1]) * 1024 for line in
                      Path("/proc/meminfo").read_text().splitlines() if line.startswith("MemAvailable:"))
@@ -46,10 +39,15 @@ def capacity_now():
         raise RuntimeError("devjobs.slice unavailable")
     base = Path("/sys/fs/cgroup") / group.lstrip("/")
     free = int((base / "memory.max").read_text()) - int((base / "memory.current").read_text())
-    return capacity(available, free, engines())
+    # Use the same isolated environment for the process probe and engine.
+    env = dict(os.environ, XDG_DATA_HOME=str(shard / "xdg"))
+    p = subprocess.run(["pgrep", "-c", "-x", "godot"], env=env, capture_output=True, text=True)
+    if p.returncode not in (0, 1):
+        raise RuntimeError(p.stderr)
+    return capacity(available, free, int(p.stdout)), env
 
 
-def launch(argv):
+def launch(argv, shard):
     if argv[1:4] != ["--headless", "--audio-driver", "Dummy"]:
         sys.exit("Expected a headless Dummy engine")
     if "addons/gut/gut_cmdln.gd" in argv:
@@ -60,13 +58,17 @@ def launch(argv):
     with open(os.environ["SHARD_LOCK"], "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         subprocess.run(["tools/box_busy.sh"], check=True, stdout=sys.stderr)
-        if not capacity_now():
+        room, env = capacity_now(shard)
+        if not room:
             sys.exit("No capacity for another engine")
-        os.execv(argv[0], argv)
+        os.execve(argv[0], argv, env)
 
 
 if __name__ == "__main__":
+    directory = Path(os.environ["SHARD_DIR"]).resolve(strict=True)
+    if not (directory / "xdg").resolve(strict=True).is_relative_to(Path.cwd() / "tmp"):
+        sys.exit("Expected an isolated shard under tmp/")
     if len(sys.argv) == 1:
-        print(capacity_now())
+        print(capacity_now(directory)[0])
     else:
-        launch(sys.argv[1:])
+        launch(sys.argv[1:], directory)
