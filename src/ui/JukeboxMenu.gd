@@ -127,6 +127,10 @@ static func _load_manifest_tracks() -> Array:
 ## The keyboard hint is written rather than derived, and that is a JUDGEMENT, not a
 ## correctness requirement — @cowir-controller measured the difference (msg 10697).
 ## hint_for_action("battle_defer") with no pad returns the Defer KEY, and that key genuinely pages:
+## A TV remote has no PgUp or shoulders: its Left/Right page instead.
+const REMOTE_FOOTER := "↑↓: Navigate   ←→: Page   OK: Play   Back: Stop & Back"
+
+
 ## page_delta's action check reads is_action_pressed, which a KEY event satisfies, so
 ## the Defer/Advance keys -> -1/+1 alongside KEY_PAGEUP/KEY_PAGEDOWN. Four routes, all live.
 ##
@@ -135,6 +139,8 @@ static func _load_manifest_tracks() -> Array:
 ## less. Both are true, so this is not a dead-key fix — I first justified it that way and
 ## was wrong.
 static func build_footer_text(device_name: String = "") -> String:
+	if device_name == "" and KeyLabel.remote_only():
+		return REMOTE_FOOTER
 	var has_pad: bool = device_name != "" or not RealPads.none()
 	var page: String = "PgUp/PgDn: Page"
 	if has_pad:
@@ -419,7 +425,7 @@ func _input(event: InputEvent) -> void:
 
 	var nav: String = MenuNav.step(event)
 	# page_delta CONSUMES the trigger axis, so a second read in the branch paged nothing on L2/R2.
-	var page := MenuPaging.page_delta(event)
+	var page := MenuPaging.page_delta(event) + MenuPaging.remote_page(event)
 	if nav == "ui_up" or nav == "ui_down":
 		_nav_step(-1 if nav == "ui_up" else 1)
 		get_viewport().set_input_as_handled()
