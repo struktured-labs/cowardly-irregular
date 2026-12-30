@@ -355,6 +355,26 @@ func _animate_menu_open(menu: Node) -> void:
 	t.tween_property(ctl, "modulate:a", target_a, 0.12)
 
 
+## A duelist still gets the row bonuses, and the choice carries into the next fight.
+static func formation_label(solo: bool) -> String:
+	var name: String = BattleFormation.NAMES[BattleFormation.current]
+	if solo:
+		return "Stance: %s" % ("Balanced" if BattleFormation.current == 0 else name)
+	return "Formation: %s" % name
+
+
+func _formation_row() -> Dictionary:
+	var solo: bool = _scene.party_members.size() == 1
+	var help := "Change stance and set the party's next formation." if solo else "Reposition the party."
+	return {
+		"id": "cycle_formation",
+		"label": formation_label(solo),
+		"tooltip": help + " Confirm or Advance cycles it. Costs no turn and is not queued.",
+		"data": null,
+		"turnless": true,
+	}
+
+
 func build_command_menu_items_with_targets(combatant: Combatant) -> Array:
 	"""Build command menu with enemy targets as submenus.
 
@@ -702,13 +722,7 @@ func build_command_menu_items_with_targets(combatant: Combatant) -> Array:
 
 	# Formation was KEY_F only and nothing else in src/ sets current_formation, so a pad could not
 	# change formation at all. Every button in battle is bound, hence a menu row rather than a key.
-	items.append({
-		"id": "cycle_formation",
-		"label": "Formation: %s" % _scene.FORMATION_NAMES[_scene.current_formation],
-		"tooltip": "Reposition the party. Confirm or Advance cycles it. Costs no turn and is not queued.",
-		"data": null,
-		"turnless": true,
-	})
+	items.append(_formation_row())
 	# Speed is a raw pad face or the backtick key; a TV remote has neither.
 	if KeyLabel.remote_only():
 		items.append({
@@ -1500,7 +1514,7 @@ func _on_win98_menu_selection(item_id: String, item_data: Variant) -> void:
 		if current and (_scene.active_win98_menu == null or not is_instance_valid(_scene.active_win98_menu)):
 			call_deferred("show_win98_command_menu", current)
 		elif _scene.active_win98_menu and is_instance_valid(_scene.active_win98_menu) and _scene.active_win98_menu.has_method("rename_item"):
-			_scene.active_win98_menu.rename_item("cycle_formation", "Formation: %s" % _scene.FORMATION_NAMES[_scene.current_formation])
+			_scene.active_win98_menu.rename_item("cycle_formation", formation_label(_scene.party_members.size() == 1))
 		return
 
 	# Unreachable via the menu since struktured's 2026-10-03 ruling removed the Auto Rules
@@ -1863,7 +1877,7 @@ func _cycle_formation_in_place() -> void:
 		_scene.cycle_formation()
 	var menu = _scene.active_win98_menu if _scene else null
 	if menu and is_instance_valid(menu) and menu.has_method("rename_item") and _scene:
-		menu.rename_item("cycle_formation", "Formation: %s" % _scene.FORMATION_NAMES[_scene.current_formation])
+		menu.rename_item("cycle_formation", formation_label(_scene.party_members.size() == 1))
 
 
 func _on_win98_turnless_row(item_id: String, _item_data: Variant) -> void:

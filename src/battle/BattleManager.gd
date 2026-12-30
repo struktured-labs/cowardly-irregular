@@ -1773,6 +1773,12 @@ func _reset_win_condition_arms() -> void:
 
 ## How far a duel that is not won by damage has come, for the enemy panel: "Hold out 3/7", "Swayed 1/3". "" when health is what counts.
 ## Rounds are counted as LASTED: a duel to round eight is won as that round begins, so seven are lasted, 0/7 at the first and full at the win.
+## A duel's terms are shown before start_battle resets the round, so the count read "Hold out 5/7" off the last fight (#1255): start them at round 0.
+func set_duel_terms(terms: Dictionary) -> void:
+	_win_condition = terms
+	current_round = 0
+
+
 func duel_goal(enemy: Combatant) -> String:
 	var need: int = int(_win_condition.get("value", 0))
 	if need <= 0:

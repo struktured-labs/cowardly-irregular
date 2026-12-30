@@ -5762,11 +5762,14 @@ func _get_formation_offset(member_idx: int, party_size: int, formation: int = -1
 func cycle_formation() -> void:
 	"""Cycle to the next party formation and reposition sprites"""
 	current_formation = (current_formation + 1) % PartyFormation.size()
-	var fname = FORMATION_NAMES[current_formation]
-	var desc = FORMATION_DESCRIPTIONS[current_formation]
-	log_aside("[color=cyan]Formation: %s — %s[/color]" % [fname, desc])
+	var solo := party_members.size() == 1
+	var desc: String = FORMATION_DESCRIPTIONS[current_formation]
+	if solo and current_formation == PartyFormation.DIAMOND:
+		desc = "No ally to protect in a duel"
+	log_aside("[color=cyan]%s — %s[/color]" % [BattleCommandMenu.formation_label(solo), desc])
 	SoundManager.play_ui("menu_move")
-	TutorialHints.show(self, "first_formation")
+	if not solo:
+		TutorialHints.show(self, "first_formation")
 
 	# Smoothly reposition party sprites, feet and attack home included (both were skipped here before)
 	_place_party(true)

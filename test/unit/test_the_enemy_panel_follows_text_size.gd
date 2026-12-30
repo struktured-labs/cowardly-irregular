@@ -133,3 +133,26 @@ func test_the_grown_panel_ends_above_the_turn_order_card_and_keeps_the_log() -> 
 		var card_top: float = _scene.get_viewport_rect().size.y - _scene._ui_manager.ctb_rest_top()
 		assert_lt(bottom, card_top, "%.2f: five of the worst enemies end at %.0f, into the turn-order card at %.0f" % [scale, bottom, card_top])
 		assert_true((_scene.get_node("UI/BattleLogStrip") as Control).visible, "%.2f: the battle log lost its last line to the enemy list" % scale)
+
+
+func test_health_precedes_effects_and_scan_details_at_double_size() -> void:
+	var boxes: Array = await _open_at(2.0)
+	var ui = _scene._ui_manager
+	var foe := _enemy("lightning_dragon")
+	foe.status_effects.assign(["blind"])
+	foe.status_durations["blind"] = 1
+	foe.current_hp = 321
+	foe.elemental_weaknesses.assign(["ice"])
+	foe.add_debuff("weaken", "attack", 0.7, 2)
+	ui._update_enemy_member_status(0, foe)
+	var line := boxes[0].get_node("AP") as RichTextLabel
+	var text := line.get_parsed_text()
+	var last := -1
+	for part in ["321/500", "Blind 1", "ATK-30%", "Weak: Ice"]:
+		var at := text.find(part)
+		assert_gt(at, last, "%s should follow the previous field in %s" % [part, text])
+		last = at
+	foe.remove_meta("intel_revealed")
+	ui._update_enemy_member_status(0, foe)
+	assert_false(line.get_parsed_text().contains("321/500"), "the same order still respects fog of war")
+	assert_string_contains(line.get_parsed_text(), "Wounded")

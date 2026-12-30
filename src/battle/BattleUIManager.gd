@@ -1281,24 +1281,10 @@ func _update_enemy_member_status(idx: int, enemy: Combatant) -> void:
 		var status_indicator = " [color=gray]✗[/color]" if is_dead else ""
 		name_label.text = "[color=%s]%s[/color]%s" % [name_color, enemy.combatant_name, status_indicator]
 
-	# Update AP and status effects
+	# Keep AP and health together before the list of effects can wrap.
 	var ap_label = box.get_node_or_null("AP")
 	if ap_label and ap_label is RichTextLabel:
-		var ap_color = _ap_bbcode(enemy.current_ap)
-
-		if is_dead:
-			ap_label.text = "[color=gray]---[/color]"
-		else:
-			var ap_text = "[color=%s]AP: %+d[/color]" % [ap_color, enemy.current_ap]
-			if enemy.status_effects.size() > 0:
-				ap_text += " ["
-				for si in range(enemy.status_effects.size()):
-					if si > 0:
-						ap_text += ", "
-					ap_text += _status_label(enemy, enemy.status_effects[si])
-				ap_text += "]"
-			ap_text += _enemy_stat_mods_hint(enemy)
-			ap_label.text = ap_text
+		ap_label.text = "[color=%s]AP: %+d[/color]" % [_ap_bbcode(enemy.current_ap), enemy.current_ap]
 
 	# Update HP (hidden unless revealed or dead)
 	var hp_label = box.get_node_or_null("HP")
@@ -1321,11 +1307,9 @@ func _update_enemy_member_status(idx: int, enemy: Combatant) -> void:
 			var hp_color = AccessibilityPalette.hp_bbcode_for_pct(hp_percent)
 			hp_label.text = "[color=%s]%s[/color]" % [hp_color, hp_hint]
 
-		# Elemental weakness intel — surfaced once you've DEFEATED this monster
-		# before (it's in the bestiary). Rewards fighting + aids autobattle
-		# planning ("you've beaten this, you know it's weak to fire").
-		if not is_dead:
-			hp_label.text += _enemy_intel_hint(enemy)
+		var health: String = hp_label.text
+		var intel := "" if is_dead else _enemy_intel_hint(enemy)
+		hp_label.text += intel
 		# One line per enemy, not two: a five-enemy roster ran the panel into the TURN ORDER card. The HP node keeps its text.
 		hp_label.visible = false
 		if ap_label and ap_label is RichTextLabel:
@@ -1333,7 +1317,18 @@ func _update_enemy_member_status(idx: int, enemy: Combatant) -> void:
 			if not is_dead and goal == "" and _enemy_line_is_tight(ap_label, enemy.current_ap, hp_label.get_parsed_text().get_slice(" · ", 0)):
 				ap_label.text = ap_label.text.replace("]AP: ", "]")
 				sep = " "
-			ap_label.text = hp_label.text if is_dead else ap_label.text + sep + hp_label.text  # a goal gets its own line: "Hold out" and "0/7" were split
+			if is_dead:
+				ap_label.text = health
+			else:
+				ap_label.text += sep + health + _enemy_conditions(enemy) + intel
+
+
+func _enemy_conditions(enemy: Combatant) -> String:
+	var effects: Array[String] = []
+	for status in enemy.status_effects:
+		effects.append(_status_label(enemy, status))
+	var text := "" if effects.is_empty() else " [%s]" % ", ".join(effects)
+	return text + _enemy_stat_mods_hint(enemy)
 
 
 ## At 150% "AP: +0 · Healthy" took two lines, so a second foe's "Healthy" was cut in half under the panel's edge. True when

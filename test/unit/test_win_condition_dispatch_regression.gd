@@ -133,8 +133,8 @@ func test_gameloop_threads_win_condition() -> void:
 	var fn_idx: int = src.find("func start_solo_battle")
 	var next_fn: int = src.find("\nfunc ", fn_idx + 1)
 	var body: String = src.substr(fn_idx, next_fn - fn_idx) if next_fn > 0 else src.substr(fn_idx)
-	assert_true(body.contains("BattleManager._win_condition = "),
-		"start_solo_battle must set BattleManager._win_condition from opts before _start_battle_async fires")
+	assert_true(body.contains("BattleManager.set_duel_terms("),
+		"start_solo_battle must set the duel's terms from opts before _start_battle_async fires (set_duel_terms also starts the count at 0, #1255)")
 
 
 func test_bard_swayed_reads_meta_first() -> void:

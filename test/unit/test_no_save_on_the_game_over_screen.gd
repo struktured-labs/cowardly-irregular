@@ -50,3 +50,23 @@ func test_the_speedrunner_autosave_also_waits_out_game_over() -> void:
 	var gate: int = body.find("_game_over_is_showing()")
 	assert_gt(gate, -1, "its force_quick_save skips every save gate, so it must ask about Game Over itself")
 	assert_lt(gate, body.find("force_quick_save()"), "and before it saves")
+
+
+# Exercise the real force path without letting a regression touch a save file.
+class SaveProbe extends "res://src/save/SaveSystem.gd":
+	func _ready() -> void:
+		set_process(false)
+
+	func _write_save_file(_slot: int, _data: Dictionary) -> bool:
+		return false
+
+
+func test_even_a_forced_save_stops_before_sync_on_game_over() -> void:
+	var probe := SaveProbe.new()
+	add_child_autofree(probe)
+	watch_signals(probe)
+	_screen()
+	assert_false(probe.force_quick_save())
+	assert_eq(probe.last_save_reason(), "Cannot save on the Game Over screen")
+	assert_signal_not_emitted(probe, "pre_save_sync")
+	assert_false(probe._meta_save_bypass, "the next attempt has no bypass")
