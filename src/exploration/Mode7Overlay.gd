@@ -258,7 +258,7 @@ func setup(scene: Node2D, player: Node2D) -> void:
 	_shader_mat.set_shader_parameter("cloud_density", cloud_density)
 	_shader_mat.set_shader_parameter("cloud_color", cloud_color)
 	_shader_mat.set_shader_parameter("cloud_scroll", 0.0)
-	_shader_mat.set_shader_parameter("time_tint", Color.WHITE)
+	_sync_picture_and_tint()
 	_shader_mat.set_shader_parameter("world_rotation", 0.0)
 	overlay.material = _shader_mat
 
@@ -361,10 +361,23 @@ func _auto_dissolve_in() -> void:
 	await play_dissolve_in()
 
 
+## The horizon is already visible while the hero texture loads. Use the phone
+## picture and clock from the first frame, including when returning from battle.
+func _sync_picture_and_tint() -> void:
+	if _shader_mat == null:
+		return
+	_shader_mat.set_shader_parameter("picture", VirtualGamepadClass.picture_uv)
+	var tint := _fixed_tint
+	if day_night_enabled:
+		tint = _field_time_tint() if is_inside_tree() else Color.WHITE
+	_shader_mat.set_shader_parameter("time_tint", tint)
+
+
 func process_frame() -> void:
 	if not enabled or not _player_overlay_sprite or not _player_ref:
 		return
 
+	_sync_picture_and_tint()
 	var delta = _player_ref.get_process_delta_time()
 
 	var src = _player_ref.get_node_or_null("Sprite")
@@ -394,17 +407,6 @@ func process_frame() -> void:
 	if cloud_density > 0.0 and _shader_mat:
 		_cloud_time += delta * 0.5
 		_shader_mat.set_shader_parameter("cloud_scroll", _cloud_time)
-
-	if _shader_mat:
-		_shader_mat.set_shader_parameter("picture", VirtualGamepadClass.picture_uv)
-
-	# Horizon follows the shared clock. W1's fullscreen overlay already paints that curve,
-	# so the shader stays white there and night is not multiplied twice.
-	if _shader_mat:
-		if day_night_enabled:
-			_shader_mat.set_shader_parameter("time_tint", _field_time_tint())
-		elif _fixed_tint != Color.WHITE:
-			_shader_mat.set_shader_parameter("time_tint", _fixed_tint)
 
 	# _update_compass()  # Disabled — no rotation
 
@@ -668,8 +670,9 @@ func cleanup() -> void:
 	is_active = false
 	camera_angle = 0.0
 	_current_rotation = 0.0
-	# Free billboard sprites
+	# Only retire this overlay's anchors. Its replacement may already be live.
 	for obj_id in _billboard_sprites:
+		drawn_tops.erase(obj_id)
 		if is_instance_valid(_billboard_sprites[obj_id]):
 			_billboard_sprites[obj_id].queue_free()
 	_billboard_sprites.clear()
