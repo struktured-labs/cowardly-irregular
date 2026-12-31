@@ -119,9 +119,10 @@ func test_battles_keeps_the_full_text_size_at_200_percent() -> void:
 		if not label.text.begins_with("Battles\n"):
 			continue
 		found += 1
-		var full := TextScale.scaled(14)
+		var full := TextScale.scaled(int(ed.CELL_FONT))
 		var width := label.get_theme_font("font").get_string_size("Battles", HORIZONTAL_ALIGNMENT_LEFT, -1, full).x
-		assert_gt(width, 108.0, "CONTROL: the old box would shrink this word")
+		var old_box: float = float(ed.CELL_WIDTH) - 12.0  # the .944 inset
+		assert_gt(width, old_box, "CONTROL: the old %d px box would shrink this word (%d px)" % [int(old_box), int(width)])
 		assert_lte(width, label.size.x, "the complete word fits at the requested size")
 		assert_eq(label.get_theme_font_size("font_size"), full, "the battle count keeps the full 200%")
 	assert_eq(found, 1, "CONTROL: the editor drew the battles_done condition once")
