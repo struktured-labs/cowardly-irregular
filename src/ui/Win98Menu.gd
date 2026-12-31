@@ -628,14 +628,14 @@ func _update_tooltip() -> void:
 	if not _tooltip_label or not is_instance_valid(_tooltip_label):
 		_tooltip_label = Label.new()
 		_tooltip_label.name = "TooltipLabel"
-		_tooltip_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+		_tooltip_label.add_theme_font_size_override("font_size", TextScale.scaled(description_px()))
 		_tooltip_label.add_theme_color_override("font_color", style.get("text", Color.WHITE).lightened(0.2))
 		_tooltip_label.z_index = z_index + 2
 		_tooltip_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_tooltip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		# struktured 2026-10-03: the description "is hard to read" -- it floated bare over sky and grass with double-spaced lines.
 		_tooltip_label.add_theme_stylebox_override("normal", _tooltip_backing())
-		_tooltip_label.add_theme_constant_override("line_spacing", FontFallbacks.line_spacing_correction(_tooltip_label.get_theme_font("font"), TextScale.scaled(14)))
+		_tooltip_label.add_theme_constant_override("line_spacing", FontFallbacks.line_spacing_correction(_tooltip_label.get_theme_font("font"), TextScale.scaled(description_px())))
 		call_deferred("_add_tooltip_to_parent")
 
 	_tooltip_label.text = tooltip_text
@@ -645,7 +645,7 @@ func _update_tooltip() -> void:
 		_tooltip_label.visible = false
 		_refresh_zoom_card()
 		return
-	_tooltip_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	_tooltip_label.add_theme_font_size_override("font_size", TextScale.scaled(description_px()))
 	_tooltip_label.position = Vector2(position.x, position.y + size.y + 4)
 	_tooltip_label.size = Vector2(maxi(int(size.x), 160), 0)  # height fits the wrapped text
 
@@ -1002,6 +1002,9 @@ func _menu_has_icons() -> bool:
 ## Height kept free under a floored list for its description box (the tallest row tooltip at this width + the gap); 0 with no tooltips.
 var _description_room: int = 0
 const MIN_COMMAND_ROWS := 4
+## The description's one size: the room under a list is measured at it and the label draws at it (13 measured the 1x step for 2x text).
+static func description_px() -> int:
+	return maxi(14, UiFont.body_px())
 ## The room under this menu went to its rows, so no description is drawn over the hero choosing.
 var _rows_over_description: bool = false
 
@@ -1010,7 +1013,7 @@ func _description_room_for(menu_w: int) -> int:
 	var font: Font = get_theme_font("font", "Label")
 	if font == null:
 		return 0
-	var px: int = TextScale.scaled(13)
+	var px: int = TextScale.scaled(description_px())
 	var text_w: float = float(maxi(menu_w, 160)) - 16.0
 	var tallest := 0.0
 	for item in menu_items:

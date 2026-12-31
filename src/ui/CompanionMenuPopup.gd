@@ -182,6 +182,7 @@ func present(line: String, bounds: Rect2, keep_out: Array) -> bool:
 	if plan.is_empty():
 		visible = false
 		return false
+	visible = true
 	_corner = str(plan["seat"]["corner"])
 	_home = (plan["seat"]["rect"] as Rect2).position - global_position
 	_build_card(plan)
