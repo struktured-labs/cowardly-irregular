@@ -875,7 +875,24 @@ const UNATTRIBUTABLE_FORMS := ["play_cutscene(<var>) — 6 sites incl. QuestSyst
 const DISPATCH_ROOTS := "src/**.gd (comments stripped) + src/**.tscn + data/*.json — each asserted non-empty; data/cutscenes/ EXCLUDED by design, guarded by test_no_cutscene_step_type_can_dispatch_another_cutscene"
 
 
+## _scene_is_dispatched asks for the table-loop ids once per naming scene, and each answer rescans
+## every line of the dispatcher corpus. The answer depends only on disp, so keep the last one.
+var _loop_ids_memo: Dictionary = {}
+var _loop_ids_memo_disp: String = ""
+var _loop_ids_memo_ready := false
+
+
 func _loop_dispatched_ids(disp: String) -> Dictionary:
+	if _loop_ids_memo_ready and _loop_ids_memo_disp == disp:
+		return _loop_ids_memo
+	var out: Dictionary = _loop_dispatched_ids_uncached(disp)
+	_loop_ids_memo = out
+	_loop_ids_memo_disp = disp
+	_loop_ids_memo_ready = true
+	return out
+
+
+func _loop_dispatched_ids_uncached(disp: String) -> Dictionary:
 	var out: Dictionary = {}
 	var lines: PackedStringArray = disp.split("\n")
 	var head := RegEx.new()
