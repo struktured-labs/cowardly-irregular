@@ -120,7 +120,9 @@ COVERED_TREES=()
 
 for t in ${TREES[@]+"${TREES[@]}"}; do
   [ -n "$t" ] || continue
-  mapfile -t L < <(printf '%s\n' "${ALL_WALKERS[@]}" | xargs -r grep -lE "\"res://$t" 2>/dev/null | sort)
+  # A walker may build its root in two pieces, "res://" + "assets/sprites" (the artist ledger does, and 74 files build paths that
+  # way), so a bare "$t/ string selects it too: .945's new title PNG missed the ledger guard here (cowir-sfx 40629, deploy 40632).
+  mapfile -t L < <(printf '%s\n' "${ALL_WALKERS[@]}" | xargs -r grep -lE "\"(res://)?$t[/\"]" 2>/dev/null | sort)
   [ "${#L[@]}" -gt 0 ] || continue
   # ⛔ THE PREDICATE ABOVE IS A SUPERSET, NOT A WALK OF THIS TREE. It keeps any walk-capable
   # file that merely MENTIONS "res://$t — and 81 of test/'s 113 only `preload` a helper from
@@ -136,7 +138,7 @@ for t in ${TREES[@]+"${TREES[@]}"}; do
   # and the path on ONE line" scored 5 of an actual ~15 and was too weak to be useful.
   DIRECT=0
   for _f in "${L[@]}"; do
-    _hits="$(grep -oE "\"res://$t[^\"]*\"" "$_f" 2>/dev/null || true)"
+    _hits="$(grep -oE "\"(res://)?$t([/][^\"]*)?\"" "$_f" 2>/dev/null || true)"
     [ -n "$_hits" ] && grep -qvE '\.gd"$' <<<"$_hits" && DIRECT=$((DIRECT+1))
   done
   # ⚠️ "N guards walk res://$t" IS A PARSED CONTRACT, not prose: test_the_pre_ready_sweep_derives_each_leg
@@ -223,6 +225,8 @@ else
   LABEL="per-file dependents only (no tree in the change set)"
 fi
 echo "pre_ready_guards: ${#FILES[@]} distinct guards for: $LABEL"
+## PRE_READY_NAMES=1 also prints each guard's path, so "does my change reach guard X" can be asked by name.
+[ "$LIST_ONLY" = 1 ] && [ "${PRE_READY_NAMES:-0}" = 1 ] && printf 'pre_ready_guards:   guard %s\n' "${FILES[@]}"
 [ "$LIST_ONLY" = 1 ] && exit 0
 # Under tools/spinwatch.sh, as the fold gate runs: two lane sweeps wedged at 1800s on the #224 Dummy mix-thread
 # class (2026-11-04/05, sprites + music), neither wrapped, so neither left a stack. It is inert unless a godot's

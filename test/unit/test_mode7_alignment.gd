@@ -125,3 +125,29 @@ func test_player_speed_vs_tile_size():
 	# Should cross a tile in 0.1-0.5s (not too fast, not too slow)
 	assert_gt(time_per_tile, 0.1, "Moving too fast — hard to control")
 	assert_lt(time_per_tile, 0.5, "Moving too slow — feels sluggish")
+
+
+func test_walking_the_same_half_second_gives_the_same_lean_and_step() -> void:
+	var positions: Array[Vector2] = []
+	for hz in [30, 60, 120, 240]:
+		var overlay := Mode7Overlay.new()
+		autofree(overlay)
+		var offset := Vector2.ZERO
+		for frame in range(int(hz / 2)):
+			offset = overlay._step_offset(Vector2(240, 0), offset.x, 1.0 / hz)
+		positions.append(offset)
+	assert_lt(positions[0].x, -9.0, "walking right leans left")
+	assert_lt(positions[0].y, -2.0, "the stride has advanced")
+	for offset in positions:
+		assert_lt(offset.distance_to(positions[0]), 0.01)
+
+
+func test_a_slow_frame_stays_inside_the_lean_and_stopping_settles() -> void:
+	var overlay := Mode7Overlay.new()
+	autofree(overlay)
+	var offset := overlay._step_offset(Vector2(-900, 0), 0.0, 0.5)
+	assert_between(offset.x, 0.0, Mode7Overlay.SWAY_PIXELS)
+	var easing := overlay._step_offset(Vector2.ZERO, offset.x, 1.0 / 60.0)
+	assert_lt(easing.x, offset.x)
+	assert_lt(absf(easing.y - offset.y), 0.5, "no snap to neutral on release")
+	assert_eq(overlay._step_offset(Vector2.ZERO, easing.x, 0.2).y, 0.0)
