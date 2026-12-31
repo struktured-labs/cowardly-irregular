@@ -666,6 +666,7 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 	_sign_taken = Signpost.taken_by_spawns(spawn_points, TILE_SIZE)
 	_sign_room = {}
 	_crystal_cells = []
+	_lore_texts = {}
 
 	# Treasure chests at each T marker on the floor (plus boss-floor drop)
 	_place_floor_treasure(floor_num)
@@ -673,7 +674,10 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 	# Hidden passages at each H marker (disguised cave-wall sections)
 	_place_hidden_passages(floor_num)
 
-	# Save crystal on entry floor (floor 1) and penultimate floor (rest before boss); placed before the signs so no sign takes its only clean cell
+	# The floor's own lore first: an authored spot never moves, so the crystal steps around its words.
+	_reserve_lore_signs(floor_num)
+
+	# Save crystal on entry floor (floor 1) and penultimate floor (rest before boss); placed before the floor and stair signs so none takes its only clean cell
 	if floor_num == 1 or floor_num == total_floors - 1 or floor_num in extra_save_floors:
 		var save_pt = SavePoint.new()
 		## A boss floor has no stair up: there the crystal stands by the stair you arrived on.
@@ -697,8 +701,7 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 		)
 		transitions.add_child(save_pt)
 
-	# In-dungeon orientation signposts (floor indicator, stair directions), after the floor's own lore claims its marks
-	_reserve_lore_signs(floor_num)
+	# In-dungeon orientation signposts (floor indicator, stair directions), after the lore and the crystal
 	_place_dungeon_signposts(floor_num)
 
 	# Stairs up (to next floor) — plain Area2D sensor (ultracode audit defect #9/step 10): the old AreaTransition-based sensor self-consumed its one-shot latch on first graze, leaving dead stairs ("can't seem to hit the right button" — struktured, lightning cave); 48x48 replaces the tight 32x32.
@@ -1299,21 +1302,44 @@ func _claim_sign_spot(mark: Vector2i, floor_num: int, yields: bool, text: String
 var _crystal_cells: Array[Vector2i] = []
 
 
-## Sign cells whose caption, centred over the post and drawn above it at the cave's 2x zoom, would reach a save crystal.
+## Rows a save crystal's prompt rises above it at the largest Text Size; a caption reaching them reads across the prompt.
+const CRYSTAL_PROMPT_ROWS: int = 3
+## Each reserved lore sign's text, by its cell, for the crystal to step around.
+var _lore_texts: Dictionary = {}
+
+
+## A sign caption in cells: half its width and the rows it rises above the post, at the cave's 2x zoom and the current Text Size.
+func _caption_cells(text: String) -> Vector2i:
+	var px := maxi(Signpost.FLAT_FONT, ceili(float(Signpost.reading_px()) / CAVE_ZOOM))
+	var line_w := Signpost.FLAT_WIDTH * float(px) / float(Signpost.FLAT_FONT)
+	var lines := maxi(1, ceili(WorldToast.words_width(text, 100000.0, px) / line_w))
+	var half := ceili(WorldToast.words_width(text, line_w, px) * 0.5 / TILE_SIZE) + 1
+	var rise := ceili((absf(Signpost.FLAT_BOTTOM) + float(lines) * px * 1.4) / TILE_SIZE) + 1
+	return Vector2i(half, rise)
+
+
+## Sign cells whose caption would reach a save crystal or its prompt.
 func _caption_keep_out(text: String) -> Dictionary:
 	var out := {}
 	if text == "" or _crystal_cells.is_empty():
 		return out
-	var px := maxi(Signpost.FLAT_FONT, ceili(float(Signpost.reading_px()) / CAVE_ZOOM))
-	var line_w := Signpost.FLAT_WIDTH * float(px) / float(Signpost.FLAT_FONT)
-	var half := ceili(WorldToast.words_width(text, line_w, px) * 0.5 / TILE_SIZE) + 1
-	var rise := ceili((absf(Signpost.FLAT_BOTTOM) + 2.0 * px * 1.4) / TILE_SIZE) + 1
+	var span := _caption_cells(text)
 	for c in _crystal_cells:
-		for dy in range(-1, rise + 1):
-			for dx in range(-half, half + 1):
+		for dy in range(-CRYSTAL_PROMPT_ROWS, span.y + 1):
+			for dx in range(-span.x, span.x + 1):
 				out[c + Vector2i(dx, dy)] = true
 	return out
 
+
+## Crystal cells a reserved lore caption would reach.
+func _lore_keep_out() -> Dictionary:
+	var out := {}
+	for cell in _lore_texts:
+		var span := _caption_cells(str(_lore_texts[cell]))
+		for dy in range(-span.y, CRYSTAL_PROMPT_ROWS + 1):
+			for dx in range(-span.x, span.x + 1):
+				out[(cell as Vector2i) + Vector2i(dx, dy)] = true
+	return out
 
 ## Authored lore spots, resolved before the floor and stair signs so those yield to them: a lore mark was placed clear of its floor's traps by hand.
 var _lore_spots: Dictionary = {}
@@ -1328,6 +1354,7 @@ func _reserve_lore_signs(floor_num: int) -> void:
 		var mark := Vector2i(entry["pos"] as Vector2)
 		if not _lore_spots.has(mark):
 			_lore_spots[mark] = _claim_sign_spot(mark, floor_num, false)
+			_lore_texts[_cell_of(_lore_spots[mark])] = str(entry["text"])
 
 
 ## A trap's own cells and those just below it: a sign's words rise above it, and there they were read across the spikes.
@@ -1364,6 +1391,7 @@ func _save_crystal_position(mark: Vector2i, floor_num: int) -> Vector2:
 	blocked.merge(Signpost.trigger_halo(spawn_points, TILE_SIZE, spawn_points.keys().filter(func(k): return str(k).begins_with("treasure_"))))
 	# A crystal inside a sign's room had the sign's caption drawn across its base and prompt (Castle F1).
 	blocked.merge(_sign_room)
+	blocked.merge(_lore_keep_out())
 	var rows: Array = floor_layouts.get(floor_num, floor_layouts.get(1, []))
 	## ⚠️ AND IT MUST NOT BE SHOVED SOMEWHERE USELESS. Avoiding the stairs alone left Shadow's
 	## pre-boss crystal with ONE standable approach cell — the other half of the chest lesson, where
