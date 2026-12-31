@@ -1312,7 +1312,8 @@ var _lore_texts: Dictionary = {}
 func _caption_cells(text: String) -> Vector2i:
 	var px := maxi(Signpost.FLAT_FONT, ceili(float(Signpost.reading_px()) / CAVE_ZOOM))
 	var line_w := Signpost.FLAT_WIDTH * float(px) / float(Signpost.FLAT_FONT)
-	var lines := maxi(1, ceili(WorldToast.words_width(text, 100000.0, px) / line_w))
+	var one_line := ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var lines := maxi(1, ceili(one_line / line_w))
 	var half := ceili(WorldToast.words_width(text, line_w, px) * 0.5 / TILE_SIZE) + 1
 	var rise := ceili((absf(Signpost.FLAT_BOTTOM) + float(lines) * px * 1.4) / TILE_SIZE) + 1
 	return Vector2i(half, rise)
