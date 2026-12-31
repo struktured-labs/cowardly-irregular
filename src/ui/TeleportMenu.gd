@@ -1,7 +1,7 @@
 extends Control
 class_name TeleportMenu
 
-## TeleportMenu — debug-only teleport destination picker.
+## TeleportMenu — destination picker for field Teleport and Debug Teleport.
 ## Reusable from OverworldMenu and SettingsMenu (and any future entry point).
 ## Supports gamepad, keyboard, AND mouse — fully accessible per project rule.
 ##
@@ -25,7 +25,7 @@ const DESTINATIONS: Array = [
 	# --- World 3: Steampunk ---
 	{"id": "steampunk_overworld",    "label": "Steampunk Region",     "spawn": "default",     "section": "World 3: Steampunk"},
 	{"id": "brasston_village",       "label": "Brasston",             "spawn": "default",     "section": ""},
-	{"id": "steampunk_mechanism",    "label": "Steampunk Mechanism",  "spawn": "default",     "section": ""},
+	{"id": "steampunk_mechanism",    "label": "The Grand Mechanism",  "spawn": "default",     "section": ""},
 	# --- World 4: Industrial ---
 	{"id": "industrial_overworld",   "label": "Industrial Zone",      "spawn": "entrance",    "section": "World 4: Industrial"},
 	{"id": "rivet_row_village",      "label": "Rivet Row",            "spawn": "default",     "section": ""},
@@ -39,10 +39,10 @@ const DESTINATIONS: Array = [
 	{"id": "vertex_village",         "label": "The Vertex",           "spawn": "default",     "section": ""},
 	{"id": "null_chamber",           "label": "Null Chamber",         "spawn": "default",     "section": ""},
 	# --- Dragon caves (W1 sub-dungeons placed on the medieval overworld) ---
-	{"id": "ice_dragon_cave",        "label": "Ice Dragon Cave",      "spawn": "default",     "section": "Dragon Caves (W1)"},
-	{"id": "fire_dragon_cave",       "label": "Fire Dragon Cave",     "spawn": "default",     "section": ""},
-	{"id": "shadow_dragon_cave",     "label": "Shadow Dragon Cave",   "spawn": "default",     "section": ""},
-	{"id": "lightning_dragon_cave",  "label": "Lightning Dragon Cave","spawn": "default",     "section": ""},
+	{"id": "ice_dragon_cave",        "label": "Glacial Sanctum",      "spawn": "default",     "section": "Dragon Caves (W1)"},
+	{"id": "fire_dragon_cave",       "label": "Infernal Grotto",      "spawn": "default",     "section": ""},
+	{"id": "shadow_dragon_cave",     "label": "Abyssal Hollow",       "spawn": "default",     "section": ""},
+	{"id": "lightning_dragon_cave",  "label": "Stormspire Cavern",    "spawn": "default",     "section": ""},
 	{"id": "backwards_warren",       "label": "The Backwards Warren", "spawn": "default",     "section": ""},
 	# --- Other villages ---
 	{"id": "frosthold_village",      "label": "Frosthold Village",    "spawn": "default",     "section": "More Villages"},
