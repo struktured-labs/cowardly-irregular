@@ -1289,6 +1289,7 @@ func _claim_sign_spot(mark: Vector2i, floor_num: int, yields: bool, text: String
 	var rows: Array = floor_layouts.get(floor_num, floor_layouts.get(1, []))
 	var kept := _sign_taken.duplicate()
 	kept.merge(_under_traps(floor_num))
+	kept.merge(_sealed_pockets(floor_num))
 	# Reading a sign in a stair's halo carried the party off the floor mid-read (Castle F2, .948).
 	kept.merge(Signpost.trigger_halo(spawn_points, TILE_SIZE, Signpost.TOUCH_SPAWNS))
 	if yields:
@@ -1338,6 +1339,45 @@ func _caption_keep_out(text: String) -> Dictionary:
 				out[c + Vector2i(dx, dy)] = true
 	return out
 
+
+
+
+## Plain-floor pockets walled in on every side with no spawn or marker inside: pushed far enough, a sign landed in one (Castle F3, (9, 7)).
+func _sealed_pockets(floor_num: int) -> Dictionary:
+	var rows: Array = floor_layouts.get(floor_num, [])
+	var open_to := {}
+	for v in spawn_points.values():
+		if v is Vector2:
+			open_to[_cell_of(v)] = true
+	var seen := {}
+	var out := {}
+	for y in rows.size():
+		var row := str(rows[y])
+		for x in row.length():
+			var start := Vector2i(x, y)
+			if row[x] == "M" or seen.has(start):
+				continue
+			var pocket: Array[Vector2i] = []
+			var reached := false
+			var todo: Array[Vector2i] = [start]
+			seen[start] = true
+			while not todo.is_empty():
+				var c: Vector2i = todo.pop_back()
+				pocket.append(c)
+				if str(rows[c.y])[c.x] != "." or open_to.has(c):
+					reached = true
+				for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var n: Vector2i = c + d
+					if n.y < 0 or n.y >= rows.size() or n.x < 0 or n.x >= str(rows[n.y]).length():
+						continue
+					if str(rows[n.y])[n.x] == "M" or seen.has(n):
+						continue
+					seen[n] = true
+					todo.append(n)
+			if not reached:
+				for c in pocket:
+					out[c] = true
+	return out
 
 
 ## Re-claim any lore spot whose caption reaches a crystal that had no clean cell left (Castle F1, RootProcess F1 at 200%).
@@ -1414,6 +1454,7 @@ func _save_crystal_position(mark: Vector2i, floor_num: int, clear_of_chests: boo
 	# A crystal inside a sign's room had the sign's caption drawn across its base and prompt (Castle F1).
 	blocked.merge(_sign_room)
 	blocked.merge(_lore_keep_out())
+	blocked.merge(_sealed_pockets(floor_num))
 	# Every chest placed on this floor, not only treasure_ spawns: moved off lore, a crystal landed beside the fallback chest (Steampunk F3).
 	if clear_of_chests:
 		for n in transitions.get_children():
