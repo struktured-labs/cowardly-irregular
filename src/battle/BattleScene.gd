@@ -1053,6 +1053,9 @@ func _boss_monster_id() -> String:
 
 
 func _boss_combatant() -> Node:
+	var lead: Node = _lead_boss()
+	if lead:
+		return lead
 	for enemy in test_enemies:
 		if enemy and is_instance_valid(enemy) and enemy.has_meta("is_boss"):
 			return enemy
@@ -3180,10 +3183,8 @@ func _get_alive_enemies() -> Array[Combatant]:
 
 func _show_target_selection(targets: Array[Combatant]) -> void:
 	"""Show popup menu for target selection"""
-	is_selecting_target = true
-
-	# Clean up any existing popup
 	_cleanup_popup()
+	is_selecting_target = true
 
 	_current_popup = PopupMenu.new()
 	_current_popup.name = "TargetMenu"
@@ -3195,16 +3196,30 @@ func _show_target_selection(targets: Array[Combatant]) -> void:
 		_current_popup.add_item(label, i)
 
 	_current_popup.id_pressed.connect(_on_target_selected.bind(targets))
-	_current_popup.close_requested.connect(func():
-		is_selecting_target = false
-		_cleanup_popup()
-	)
+	_current_popup.id_focused.connect(_preview_popup_target.bind(targets))
+	_current_popup.close_requested.connect(_cleanup_popup)
+	_current_popup.popup_hide.connect(_on_target_popup_hidden.bind(_current_popup))
 	_current_popup.popup_centered()
+
+
+## Popup ids index the living subset, which may start after a defeated enemy.
+func _preview_popup_target(idx: int, targets: Array[Combatant]) -> void:
+	if not is_selecting_target or _ui_manager == null:
+		return
+	_ui_manager.mark_targets([targets[idx]] if idx >= 0 and idx < targets.size() else [])
+
+
+func _on_target_popup_hidden(popup: PopupMenu) -> void:
+	if popup == _current_popup:
+		_cleanup_popup()
 
 
 func _cleanup_popup() -> void:
 	"""Free the current popup menu if it exists"""
 	if _current_popup and is_instance_valid(_current_popup):
+		is_selecting_target = false
+		if _ui_manager and is_inside_tree():
+			_ui_manager.mark_targets([])
 		_current_popup.queue_free()
 		_current_popup = null
 
@@ -5268,11 +5283,24 @@ func _check_for_boss() -> bool:
 
 func _get_boss_type() -> String:
 	"""Get the monster_type of the boss enemy if any"""
+	var lead: Node = _lead_boss()
+	return str(lead.get_meta("monster_type", "")) if lead else ""
+
+
+## The boss that leads this fight (BattleEnemySpawner.lead_boss_index): its song, its last words, its name. null when no enemy is a boss or miniboss.
+func _lead_boss() -> Node:
+	var live: Array = []
+	var ids: Array = []
+	var flagged: Array = []
 	for enemy in test_enemies:
 		if enemy and is_instance_valid(enemy):
-			if enemy.has_meta("is_miniboss") and enemy.get_meta("is_miniboss"):
-				return enemy.get_meta("monster_type", "")
-	return ""
+			live.append(enemy)
+			ids.append(str(enemy.get_meta("monster_type", "")))
+			flagged.append((enemy.has_meta("is_boss") and bool(enemy.get_meta("is_boss"))) \
+					or (enemy.has_meta("is_miniboss") and bool(enemy.get_meta("is_miniboss"))))
+	var catalog: Dictionary = _enemy_spawner.load_monsters_data() if _enemy_spawner else (EncounterSystem.monster_database if EncounterSystem else {})
+	var i := BattleEnemySpawnerClass.lead_boss_index(ids, flagged, catalog)
+	return live[i] if i >= 0 else null
 
 
 func _get_masterite_type() -> String:
@@ -8418,6 +8446,12 @@ func _input(event: InputEvent) -> void:
 			_repeat_previous_actions()
 			get_viewport().set_input_as_handled()
 			return
+	## Below the raw speed/repeat arms, so Confirm advancing the banners shadows neither (SHADOWING_ACTIONS).
+	if _victory_results_waiting and (event.is_action_pressed("ui_accept") or
+			(event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)):
+		_advance_victory_banners()
+		get_viewport().set_input_as_handled()
+		return
 
 
 ## An open battle ability list anywhere down the command menu's submenu chain: west belongs to its zoom there, not to Repeat.
@@ -9325,7 +9359,7 @@ func _results_after_victory_banners() -> void:
 		var f := get_node_or_null(n)
 		if f != null and is_instance_valid(f):
 			f.tree_exited.connect(_release_victory_results.bind(false), CONNECT_DEFERRED | CONNECT_ONE_SHOT)
-	var cap_s: float = VICTORY_BANNER_SEC / maxf(Engine.time_scale, 0.05) + 1.0
+	var cap_s: float = VICTORY_BANNER_SEC / _victory_banner_speed() + 1.0
 	get_tree().create_timer(cap_s, true, false, true).timeout.connect(_release_victory_results.bind(true))
 
 
@@ -9338,6 +9372,31 @@ func _release_victory_results(forced: bool) -> void:
 	_holding_for_boss_beat = false
 	_show_victory_quip()
 	_show_victory_results()
+
+
+## Slow combat should not stretch a bonus announcement to almost eleven seconds.
+## Keep faster settings and use the same clock for the flash, text and safety timeout.
+func _victory_banner_speed() -> float:
+	return maxf(1.0, Engine.time_scale)
+
+
+func _banner_tween(banner: Control) -> Tween:
+	return banner.create_tween().set_ignore_time_scale(true).set_speed_scale(_victory_banner_speed())
+
+
+## A stacked pair advances together, after both bonuses have appeared. The normal
+## tree_exited callbacks open the cards, which still require their own confirmation.
+func _advance_victory_banners() -> void:
+	var banners: Array[Node] = []
+	for banner_name in VICTORY_BANNER_NODES:
+		var banner := get_node_or_null(banner_name)
+		if banner == null:
+			continue
+		if not banner.has_meta("bonus_visible"):
+			return
+		banners.append(banner)
+	for banner in banners:
+		banner.queue_free()
 
 
 func _victory_banner_up() -> bool:
@@ -9455,12 +9514,9 @@ static func beat_line_deadline_ms(line_t0: int, voice_end_ms: int) -> int:
 func _gloat_speaker_name(_is_victory: bool) -> String:
 	"""Best-effort boss display name for the gloat log line. Reads from the live
 	boss combatant if one is still around; falls back to a neutral label."""
-	for enemy in test_enemies:
-		if enemy and is_instance_valid(enemy):
-			if (enemy.has_meta("is_boss") and enemy.get_meta("is_boss")) \
-					or (enemy.has_meta("is_miniboss") and enemy.get_meta("is_miniboss")):
-				if enemy.combatant_name != "":
-					return enemy.combatant_name
+	var lead: Node = _lead_boss()
+	if lead and str(lead.combatant_name) != "":
+		return lead.combatant_name
 	return "The Boss"
 
 
@@ -9593,6 +9649,19 @@ func _spawn_quip_bubble(sprite: Node2D, speaker_name: String, line: String, bord
 		bubble.watch_ceiling(bubble_ceiling_y)
 
 
+func _bubble_and_log_rects() -> Array:
+	var covers: Array = []
+	## Plates draw above the UI, so an open full log had SLIME and BAT written across its lines.
+	if _log_overlay != null and is_instance_valid(_log_overlay) and not _log_overlay.is_queued_for_deletion():
+		covers.append(_log_overlay.get_global_rect())
+	for child in get_children():
+		if child is BattleSpeechBubble and not child.is_queued_for_deletion():
+			var drawn: Rect2 = (child as BattleSpeechBubble).drawn_rect()
+			if drawn.has_area():
+				covers.append(drawn)
+	return covers
+
+
 ## Screen rects a bubble must slide past: the open command menu, its submenus and tooltip (siblings under this scene, not children).
 ## The lowest y a battle menu may reach: just above the hint bar when it shows, else the screen's bottom margin.
 func menu_floor_y() -> float:
@@ -9607,20 +9676,14 @@ func menu_floor_y() -> float:
 ## A name tag under an open menu reads through its translucent face as a stray word on a row (200% frame, cowir-main 26666).
 ## A drawn speech bubble hides one the same way: a plate sits where the next speaker down puts its bubble (cowir-adhoc 200%).
 func _hide_name_plates_under_menus() -> void:
+	var covers := _bubble_and_log_rects()
 	var menus: Array = _bubble_keep_out_rects()
 	## A tip's face is 92% opaque, so "Rogue uses Steal!" read through its sentences (cowir-music late_tip_200.png).
 	menus.append_array(_open_hint_rects())
 	if _log_strip != null and is_instance_valid(_log_strip):
-		_log_strip.yield_to(menus)
+		_log_strip.yield_to(menus + covers)
 	_fade_round_banner_under(menus)
-	## Plates draw above the UI, so an open full log had SLIME and BAT written across its lines.
-	if _log_overlay != null and is_instance_valid(_log_overlay) and not _log_overlay.is_queued_for_deletion():
-		menus.append(_log_overlay.get_global_rect())
-	for child in get_children():
-		if child is BattleSpeechBubble and not child.is_queued_for_deletion():
-			var drawn: Rect2 = (child as BattleSpeechBubble).drawn_rect()
-			if drawn.has_area():
-				menus.append(drawn)
+	menus.append_array(covers)
 	for group in [enemy_sprite_nodes, party_sprite_nodes]:
 		for sprite in group:
 			if not is_instance_valid(sprite):
@@ -9722,7 +9785,7 @@ func _on_one_shot_achieved(rank: String, setup_turns: int) -> void:
 		flash_bg.color = Color(1.0, 1.0, 0.8, 0.6)
 		flash_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		flash_container.add_child(flash_bg)
-		var flash_tween = create_tween()
+		var flash_tween = _banner_tween(flash_container)
 		flash_tween.tween_property(flash_bg, "color:a", 0.0, 0.4)
 		flash_tween.tween_callback(func(): flash_bg.queue_free())
 
@@ -9798,13 +9861,14 @@ func _on_one_shot_achieved(rank: String, setup_turns: int) -> void:
 	rank_label.modulate.a = 0.0
 	bonus_label.modulate.a = 0.0
 
-	var text_tween = create_tween()
+	var text_tween = _banner_tween(flash_container)
 	# Scale up one-shot text
 	text_tween.tween_property(one_shot_label, "scale", Vector2(1.0, 1.0), 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	# Fade in rank
 	text_tween.tween_property(rank_label, "modulate:a", 1.0, 0.2)
 	# Fade in bonus
 	text_tween.tween_property(bonus_label, "modulate:a", 1.0, 0.2)
+	text_tween.tween_callback(flash_container.set_meta.bind("bonus_visible", true))
 	# Hold for a moment
 	text_tween.tween_interval(1.5)
 	# Fade everything out
@@ -9837,7 +9901,7 @@ func _on_autobattle_victory(multiplier: float, total_turns: int) -> void:
 		flash_bg.color = Color(0.4, 0.8, 1.0, 0.5)
 		flash_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		flash_container.add_child(flash_bg)
-		var flash_tween = create_tween()
+		var flash_tween = _banner_tween(flash_container)
 		flash_tween.tween_property(flash_bg, "color:a", 0.0, 0.4)
 		flash_tween.tween_callback(func(): flash_bg.queue_free())
 
@@ -9912,13 +9976,14 @@ func _on_autobattle_victory(multiplier: float, total_turns: int) -> void:
 	turns_label.modulate.a = 0.0
 	bonus_label.modulate.a = 0.0
 
-	var tween = create_tween()
+	var tween = _banner_tween(flash_container)
 	# Scale up autobattle text
 	tween.tween_property(auto_label, "scale", Vector2(1.0, 1.0), 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	# Fade in turns
 	tween.tween_property(turns_label, "modulate:a", 1.0, 0.2)
 	# Fade in bonus
 	tween.tween_property(bonus_label, "modulate:a", 1.0, 0.2)
+	tween.tween_callback(flash_container.set_meta.bind("bonus_visible", true))
 	# Hold
 	tween.tween_interval(1.5)
 	# Fade out

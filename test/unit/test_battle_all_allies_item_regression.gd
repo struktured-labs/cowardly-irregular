@@ -29,7 +29,10 @@ func _read(path: String) -> String:
 func test_all_allies_has_dedicated_dispatch_arm() -> void:
 	var text = _read(BATTLE_COMMAND_MENU_PATH)
 	# There must be a standalone ALL_ALLIES match arm in the item dispatch.
-	var idx = text.find("ItemSystem.TargetType.ALL_ALLIES:")
+	## Anchored to the dispatch function: aims_of has its own ALL_ALLIES arm earlier in the file.
+	var fn = text.find("func _targets_for_item_without_picker(")
+	assert_gt(fn, -1, "the item dispatch function must exist")
+	var idx = text.find("ItemSystem.TargetType.ALL_ALLIES:", fn)
 	assert_gt(idx, -1,
 		"Item dispatch must have a dedicated ALL_ALLIES match arm (not grouped with SINGLE_ALLY/SELF)")
 	# That arm must expand to the whole alive party, not a single ally.

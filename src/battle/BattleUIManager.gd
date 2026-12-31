@@ -328,11 +328,15 @@ func mark_targets(who: Array) -> void:
 
 ## Low on the right edge, at the ends of the bars: in the top corner it stood on the AP number at 200%.
 ## A hero's stands just outside the panel and points in: the HP and MP bars are drawn over their own box and hid it.
-static func _aim_arrow(box: Vector2, h: float, hero: bool = false) -> PackedVector2Array:
+static func _aim_arrow(box: Vector2, h: float, hero: bool = false, view_height: float = INF) -> PackedVector2Array:
 	if hero:
 		var y := box.y / 2.0
 		return PackedVector2Array([Vector2(-AIM_GAP - h, y - h), Vector2(-AIM_GAP - h, y + h), Vector2(-AIM_GAP, y)])
-	var mid := box.y * 0.6
+	## A long Scan report can be taller than the list at 200%. The list scrolls
+	## to the name, so keep the pointer in that first screen of the report.
+	var shown := minf(box.y, view_height) if view_height > 0.0 else box.y
+	h = minf(h, shown / 3.0)
+	var mid := shown * 0.6
 	return PackedVector2Array([Vector2(box.x, mid - h), Vector2(box.x, mid + h), Vector2(box.x - h, mid)])
 
 
@@ -344,7 +348,9 @@ func _draw_aim(box: Control, who: Combatant) -> bool:
 	box.draw_rect(Rect2(0, 0, box.size.x, 2), AIM_LINE)
 	box.draw_rect(Rect2(0, box.size.y - 2, box.size.x, 2), AIM_LINE)
 	var h: float = minf(TextScale.scaled(8), box.size.y / 3.0)
-	box.draw_colored_polygon(_aim_arrow(box.size, h, box in _party_status_boxes), AIM_LINE)
+	var hero := box in _party_status_boxes
+	var scroll := _enemy_scroll() if not hero else null
+	box.draw_colored_polygon(_aim_arrow(box.size, h, hero, scroll.size.y if scroll else INF), AIM_LINE)
 	return true
 
 
@@ -1279,7 +1285,7 @@ func _update_enemy_member_status(idx: int, enemy: Combatant) -> void:
 	if name_label and name_label is RichTextLabel:
 		var name_color = "red" if is_dead else "white"
 		var status_indicator = " [color=gray]✗[/color]" if is_dead else ""
-		name_label.text = "[color=%s]%s[/color]%s" % [name_color, enemy.combatant_name, status_indicator]
+		name_label.text = "[color=%s]%s[/color]%s" % [name_color, _name_in_whole_words(name_label, enemy.combatant_name), status_indicator]
 
 	# Update AP and status effects
 	var ap_label = box.get_node_or_null("AP")
@@ -1324,8 +1330,9 @@ func _update_enemy_member_status(idx: int, enemy: Combatant) -> void:
 		# Elemental weakness intel — surfaced once you've DEFEATED this monster
 		# before (it's in the bestiary). Rewards fighting + aids autobattle
 		# planning ("you've beaten this, you know it's weak to fire").
-		if not is_dead:
-			hp_label.text += _enemy_intel_hint(enemy)
+		var state: String = hp_label.text
+		var intel: String = "" if is_dead else _enemy_intel_hint(enemy)
+		hp_label.text += intel
 		# One line per enemy, not two: a five-enemy roster ran the panel into the TURN ORDER card. The HP node keeps its text.
 		hp_label.visible = false
 		if ap_label and ap_label is RichTextLabel:
@@ -1333,7 +1340,27 @@ func _update_enemy_member_status(idx: int, enemy: Combatant) -> void:
 			if not is_dead and goal == "" and _enemy_line_is_tight(ap_label, enemy.current_ap, hp_label.get_parsed_text().get_slice(" · ", 0)):
 				ap_label.text = ap_label.text.replace("]AP: ", "]")
 				sep = " "
-			ap_label.text = hp_label.text if is_dead else ap_label.text + sep + hp_label.text  # a goal gets its own line: "Hold out" and "0/7" were split
+			## Health leads: at 200% a long name and a status ran "HP:" off the panel's foot with its number cut (playtest 40647).
+			ap_label.text = state if is_dead else state + sep + ap_label.text + intel  # a goal gets its own line: "Hold out" and "0/7" were split
+
+
+## A name wraps between words: a word wider than the column ends in "…" rather than breaking mid-word ("Volthario / n,", 40865).
+func _name_in_whole_words(label: RichTextLabel, name: String) -> String:
+	var font := label.get_theme_font("normal_font")
+	var px := label.get_theme_font_size("normal_font_size")
+	var panel := _scene.get_node_or_null("UI/EnemyStatusPanel") as Control
+	var room: float = label.size.x if label.size.x >= 40.0 else (panel.size.x - 20.0 if panel != null else 0.0)
+	if font == null or room <= 0.0:
+		return name
+	var words: PackedStringArray = name.split(" ")
+	for i in words.size():
+		var w: String = words[i]
+		if font.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= room:
+			continue
+		while w.length() > 1 and font.get_string_size(w + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room:
+			w = w.left(-1)
+		words[i] = w + "…"
+	return " ".join(words)
 
 
 ## At 150% "AP: +0 · Healthy" took two lines, so a second foe's "Healthy" was cut in half under the panel's edge. True when
@@ -1658,6 +1685,11 @@ func _animate_ctb_rows(head: Combatant) -> void:
 			t.tween_property(first, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
+## A turn-order name's size: the face's first 2x step, never under 14.
+static func ctb_name_px() -> int:
+	return maxi(14, UiFont.body_px())
+
+
 ## Room-to-breathe pass (struktured 2026-10-03): a forecast card, not a name+number row — portrait,
 ## queued-action icon (when known), AP pips and a thin HP bar, with the current actor highlighted.
 func _create_ctb_entry(combatant: Combatant, is_current: bool, is_player: bool, position_idx: int) -> PanelContainer:
@@ -1722,8 +1754,8 @@ func _create_ctb_entry(combatant: Combatant, is_current: bool, is_player: bool, 
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	var name_size = 11 if is_current else 10
-	name_label.add_theme_font_size_override("font_size", TextScale.scaled(name_size))
+	## 10/11 drew the pixel face's ~7 px step at 100%; the current actor is told apart by its gold border and colour.
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(ctb_name_px()))
 
 	if is_current:
 		name_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.7))

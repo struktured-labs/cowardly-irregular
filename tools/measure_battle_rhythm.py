@@ -301,20 +301,29 @@ def bar_stretches(y, stems, beats, bpb):
     """[[from_s, to_s, phase], ...] where the mix AND the separated stems (htdemucs_6s order: drums, bass, other, vocals,
     guitar, piano) put the bar on the same beat for STRETCH_MIN_SECTIONS sections of STRETCH_SECTION_BARS bars in a row.
     The mix alone agreed with the stems on 92% of such sections over 100 songs; both together are the evidence."""
+    sec = STRETCH_SECTION_BARS * bpb
+    # Each scored section needs a closing beat. Never extend the last vote into an unscored tail.
+    starts = range(0, len(beats) - sec, sec)
+    if len(starts) < STRETCH_MIN_SECTIONS:
+        return []
     mix = _bar_votes(y, y, y, beats, bpb)
     split = _bar_votes(stems[0], stems[2] + stems[4] + stems[5], stems[1], beats, bpb)
     phase = np.arange(len(beats)) % bpb
-    sec = STRETCH_SECTION_BARS * bpb
-    starts = list(range(0, len(beats) - sec + 1, sec))
-    best = lambda v, a: int(np.argmax([v[a:a + sec][phase[a:a + sec] == p].mean() for p in range(bpb)]))
+
+    def best(v, a):
+        scores = [v[a:a + sec][phase[a:a + sec] == p].mean() for p in range(bpb)]
+        winner = int(np.argmax(scores))
+        # Silence or tied accents do not vote for beat zero.
+        return winner if sum(np.isclose(scores, scores[winner])) == 1 else None
+
     picks = [(best(mix, a), best(split, a)) for a in starts]
     out, i = [], 0
     while i < len(picks):
         j = i
-        while j < len(picks) and picks[j][0] == picks[j][1] == picks[i][0]:
+        while j < len(picks) and picks[i][0] is not None and picks[j][0] == picks[j][1] == picks[i][0]:
             j += 1
         if j - i >= STRETCH_MIN_SECTIONS:
-            end = float(beats[starts[j]]) if j < len(starts) else float(beats[-1])
+            end = float(beats[j * sec])
             out.append([round(float(beats[starts[i]]), 3), round(end, 3), picks[i][0]])
         i = max(j, i + 1)
     return out
@@ -521,6 +530,18 @@ def selftest() -> int:
         ok = (line == 2 and sure >= 0.8) if marked else sure < 0.8
         fails += 0 if ok else 1
         print("%s: beat %d, confidence %.2f %s" % (name, line, sure, "ok" if ok else "FAIL"))
+        if marked:
+            # Three complete sections and a partial fourth. A one-beat shift makes the stems disagree.
+            silent = np.zeros_like(y)
+            grid = beats[:60]
+            for label, mix, part, want in (
+                ("agreement ends at the last scored section", y, y, [[0.3, 24.3, 2]]),
+                ("stems disagree", y, np.roll(y, SR // 2), []),
+                ("no accents", silent, silent, []),
+            ):
+                got = bar_stretches(mix, [part] * 6, grid, 4)
+                fails += int(got != want)
+                print(label, got, "ok" if got == want else "FAIL")
     print("selftest:", "ok" if not fails else "FAILED")
     return 1 if fails else 0
 

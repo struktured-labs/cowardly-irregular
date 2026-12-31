@@ -4652,6 +4652,11 @@ static func restore_party_inventories(snapshot: Array) -> void:
 			m.inventory = (e.get("inventory") as Dictionary).duplicate(true)
 
 
+## Both loss menus must offer the same slots Continue can actually pick (#1374).
+static func can_continue_after_loss(saves: Node) -> bool:
+	return saves != null and saves.get_most_recent_slot() >= 0
+
+
 ## After a spotlight loss: Retry the duel, or leave. Never auto-retries.
 ## Returns "retry" | "continue" | "title". Continue is "Return to last save" on the screen.
 func offer_spotlight_loss_choice() -> String:
@@ -4660,7 +4665,7 @@ func offer_spotlight_loss_choice() -> String:
 		game_over.retry_against = _encounter_label(_last_battle_enemies)
 	game_over.second_row_when_save = "Return to last save"
 	add_child(game_over)
-	var has_save: bool = SaveSystem != null and SaveSystem.has_method("has_save") and SaveSystem.has_save()
+	var has_save: bool = can_continue_after_loss(SaveSystem)
 	var choice_made: Array[bool] = [false]
 	var choice: Array[String] = [""]
 	game_over.retry_selected.connect(func():
@@ -5146,10 +5151,15 @@ func _wait_for_confirm_victory() -> void:
 	if current_scene == null or not is_instance_valid(current_scene) \
 			or current_scene.get_node_or_null("VictoryResults") == null:
 		return
+	# Holding the click that advanced a banner or snapped the cards must not dismiss rewards.
+	var mouse_was_down := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	var confirm_t0: int = Time.get_ticks_msec()
 	while Time.get_ticks_msec() - confirm_t0 < 120000:
 		await get_tree().process_frame
-		if Input.is_action_just_pressed("ui_accept") or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		var mouse_down := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		var clicked := mouse_down and not mouse_was_down
+		mouse_was_down = mouse_down
+		if Input.is_action_just_pressed("ui_accept") or clicked:
 			var overlay = current_scene.get_node_or_null("VictoryResults") if current_scene and is_instance_valid(current_scene) else null
 			if overlay and overlay.has_method("is_complete") and not overlay.is_complete():
 				overlay.complete_now()
@@ -5291,8 +5301,7 @@ func _show_game_over_screen() -> void:
 	_game_over_retry_against = ""
 	add_child(game_over)
 
-	# Check if a save exists
-	var has_save = SaveSystem != null and SaveSystem.has_method("has_save") and SaveSystem.has_save()
+	var has_save := can_continue_after_loss(SaveSystem)
 
 	# Array-wrapped flags because GDScript lambdas capture primitives by VALUE.
 	var choice_made: Array[bool] = [false]
@@ -5382,7 +5391,7 @@ func _continue_from_most_recent_save() -> void:
 		## player clicks Continue expecting to resume, gets a brand-new party with no
 		## explanation, and assumes their progress is gone." That repair reached the TITLE
 		## screen's Continue and not this one — and this one is worse. The game-over screen
-		## only OFFERS Continue when has_save() is true, so the player picked it knowing a
+		## only OFFERS Continue when a slot was resumable, so the player picked it knowing a
 		## save exists, having just been wiped, and landed in a fresh game with no sentence
 		## anywhere saying the save is still on disk.
 		var why: String = "no save to continue from" if slot < 0 \
@@ -5556,7 +5565,7 @@ func _start_exploration(force_battle_teardown: bool = false) -> void:
 		"suburban_underground":
 			exploration_scene = _create_dragon_cave_from_script(_map_resource("SuburbanUndergroundScript"))
 		"castle_harmonia":
-			exploration_scene = _create_dragon_cave_from_script(_map_resource("CastleHarmoniaScript"))
+			exploration_scene = _create_castle_scene()
 		"steampunk_mechanism":
 			exploration_scene = _create_dragon_cave_from_script(_map_resource("SteampunkMechanismScript"))
 		"vertex_apex":
@@ -7180,6 +7189,10 @@ func _quick_save_with_toast() -> void:
 		_refuse_quick("Quick-save failed")
 
 
+static func _quick_load_receipt(slot: int) -> String:
+	return "Loaded %s" % TitleScreenClass._format_continue_slot_label(slot)
+
+
 func _quick_load_with_toast() -> void:
 	"""F3 hotkey: load most recent save with toast feedback.
 	Returns to overworld via the same _restore_party_from_save_data path
@@ -7193,7 +7206,8 @@ func _quick_load_with_toast() -> void:
 		return
 	if not SaveSystem.has_method("load_game"):
 		return
-	if BattleManager and BattleManager.is_battle_active():
+	# Victory and defeat stop the turn clock before the results and Game Over screens release the party.
+	if current_state == LoopState.BATTLE or (BattleManager and BattleManager.is_battle_active()):
 		_refuse_quick("Cannot quick-load mid-battle")
 		return
 	if current_state == LoopState.AUTOGRIND:
@@ -7214,9 +7228,8 @@ func _quick_load_with_toast() -> void:
 	if not _restore_party_from_save_data():
 		_refuse_quick("Save data could not restore party")
 		return
-	Toast.show_success(self, "Loaded slot %d" % slot)
-	# Restart exploration to teleport the player to the saved position. AUTOGRIND returns above,
-	# so the state that skips this is BATTLE after VICTORY/DEFEAT — is_battle_active() is false there.
+	Toast.show_success(self, _quick_load_receipt(slot))
+	# Restart exploration to teleport the player to the saved position.
 	if current_state == LoopState.EXPLORATION:
 		_start_exploration()
 
@@ -7452,6 +7465,20 @@ func _create_dragon_cave(script_path: String) -> Node:
 		return cave_scene
 	push_warning("%s not found, falling back to overworld" % script_path)
 	return _map_resource("OverworldSceneRes").instantiate()
+
+
+func _create_castle_scene() -> Node:
+	var castle := _create_dragon_cave_from_script(_map_resource("CastleHarmoniaScript"))
+	# A pending story scene suppresses every encounter roll. Run the floor check
+	# on the stairs, before the party walks past Mordaine and the king to the Warden.
+	castle.floor_changed.connect(_on_castle_floor_changed.bind(castle.total_floors))
+	return castle
+
+
+func _on_castle_floor_changed(new_floor: int, throne_floor: int) -> void:
+	# The throne room owns its own arrival scene.
+	if new_floor < throne_floor:
+		_on_cave_floor_changed(new_floor)
 
 
 func _create_dragon_cave_from_script(script_res: GDScript) -> Node:
