@@ -119,8 +119,11 @@ func test_a_stair_sign_stands_by_its_own_stair() -> void:
 				continue
 			for st in stairs:
 				assert_gt(maxi(absi(cell.x - st.x), absi(cell.y - st.y)), room, "floor %d: '%s' leaves an arrival its room" % [n, says[key]])
+			var crystal: Vector2i = cave.save_crystal_cell(n)
 			for c in steps:
 				if steps[c] >= steps[cell] or not (str(rows[c.y])[c.x] in ".i") or where.values().has(c) or spawned.has(c) or cave.prop_room(n).has(c) or _in_another_signs_room(c, cell, where):
+					continue
+				if crystal.x >= 0 and WhisperingCaveScript.room_around(crystal).has(c):
 					continue
 				var free := true
 				for st in stairs:
