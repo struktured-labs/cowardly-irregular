@@ -664,6 +664,7 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 		child.queue_free()
 	# One claimed-cell set per floor, shared by chest, signs and crystal so no two props stand on one cell.
 	_sign_taken = Signpost.taken_by_spawns(spawn_points, TILE_SIZE)
+	_sign_room = {}
 
 	# Treasure chests at each T marker on the floor (plus boss-floor drop)
 	_place_floor_treasure(floor_num)
@@ -671,7 +672,8 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 	# Hidden passages at each H marker (disguised cave-wall sections)
 	_place_hidden_passages(floor_num)
 
-	# In-dungeon orientation signposts (floor indicator, stair directions)
+	# In-dungeon orientation signposts (floor indicator, stair directions), after the floor's own lore claims its marks
+	_reserve_lore_signs(floor_num)
 	_place_dungeon_signposts(floor_num)
 
 	# Save crystal on entry floor (floor 1) and penultimate floor (rest before boss)
@@ -1214,7 +1216,7 @@ func _place_dungeon_signposts(floor_num: int) -> void:
 	var floor_label = Signpost.new()
 	floor_label.sign_text = "%s · Floor %d / %d" % [cave_name, floor_num, total_floors]
 	var default_pos = spawn_points.get("default", Vector2(10 * TILE_SIZE, 12 * TILE_SIZE))
-	floor_label.position = _sign_position(_cell_of(default_pos) + Vector2i(0, -1), floor_num)
+	floor_label.position = _signpost_position(_cell_of(default_pos) + Vector2i(0, -1), floor_num)
 	transitions.add_child(floor_label)
 
 	if spawn_points.has("stairs_up"):
@@ -1225,7 +1227,7 @@ func _place_dungeon_signposts(floor_num: int) -> void:
 			up_sign.sign_text = "▲ %s ⚠" % boss_sign_name if boss_sign_name != "" else "▲ Boss floor ahead ⚠"
 		else:
 			up_sign.sign_text = "▲ Floor %d" % (floor_num + 1)
-		up_sign.position = _sign_position(_cell_of(spawn_points["stairs_up"]) + Vector2i(-2, 0), floor_num)
+		up_sign.position = _signpost_position(_cell_of(spawn_points["stairs_up"]) + Vector2i(-2, 0), floor_num)
 		transitions.add_child(up_sign)
 
 	if spawn_points.has("stairs_down"):
@@ -1234,7 +1236,7 @@ func _place_dungeon_signposts(floor_num: int) -> void:
 			down_sign.sign_text = "▼ Exit to Overworld"
 		else:
 			down_sign.sign_text = "▼ Floor %d" % (floor_num - 1)
-		down_sign.position = _sign_position(_cell_of(spawn_points["stairs_down"]) + Vector2i(-2, 0), floor_num)
+		down_sign.position = _signpost_position(_cell_of(spawn_points["stairs_down"]) + Vector2i(-2, 0), floor_num)
 		transitions.add_child(down_sign)
 
 
@@ -1251,11 +1253,56 @@ func _sign_position(mark: Vector2i, floor_num: int) -> Vector2:
 	return spot
 
 
-## Cells just below a trap: a sign's words rise above it, and there they were read across the spikes.
+## How far another sign keeps from a signpost: its words rise above its post, so a sign two rows below drew them over this one's post (Infernal Grotto, .946).
+const SIGN_ROOM := Vector2i(2, 2)
+var _sign_room: Dictionary = {}
+
+
+## A signpost's cell: `_sign_position`, kept out of every earlier signpost's SIGN_ROOM; NPCs and props do not claim a room.
+func _signpost_position(mark: Vector2i, floor_num: int) -> Vector2:
+	if _lore_spots.has(mark):
+		var kept_spot: Vector2 = _lore_spots[mark]
+		_lore_spots.erase(mark)
+		return kept_spot
+	return _claim_sign_spot(mark, floor_num, true)
+
+
+func _claim_sign_spot(mark: Vector2i, floor_num: int, yields: bool) -> Vector2:
+	var rows: Array = floor_layouts.get(floor_num, floor_layouts.get(1, []))
+	var kept := _sign_taken.duplicate()
+	kept.merge(_under_traps(floor_num))
+	if yields:
+		kept.merge(_sign_room)
+	var spot := Signpost.floor_spot(rows, mark, TILE_SIZE, kept)
+	var cell := _cell_of(spot)
+	_sign_taken[cell] = true
+	for dy in range(-SIGN_ROOM.y, SIGN_ROOM.y + 1):
+		for dx in range(-SIGN_ROOM.x, SIGN_ROOM.x + 1):
+			_sign_room[cell + Vector2i(dx, dy)] = true
+	return spot
+
+
+## Authored lore spots, resolved before the floor and stair signs so those yield to them: a lore mark was placed clear of its floor's traps by hand.
+var _lore_spots: Dictionary = {}
+
+
+func _reserve_lore_signs(floor_num: int) -> void:
+	_lore_spots = {}
+	var lore: Variant = get_script().get_script_constant_map().get("_LORE", {})
+	if not lore is Dictionary:
+		return
+	for entry in ((lore as Dictionary).get(floor_num, []) as Array):
+		var mark := Vector2i(entry["pos"] as Vector2)
+		if not _lore_spots.has(mark):
+			_lore_spots[mark] = _claim_sign_spot(mark, floor_num, false)
+
+
+## A trap's own cells and those just below it: a sign's words rise above it, and there they were read across the spikes.
 func _under_traps(floor_num: int) -> Dictionary:
 	var out := {}
 	for spec in floor_traps.get(floor_num, []):
 		for cell in spec["cells"]:
+			out[Vector2i(int(cell[0]), int(cell[1]))] = true
 			for down in range(1, 4):
 				for aside in range(-3, 4):
 					out[Vector2i(int(cell[0]) + aside, int(cell[1]) + down)] = true
