@@ -683,6 +683,11 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 		var pos = spawn_points.get(anchor, Vector2(6 * TILE_SIZE, 6 * TILE_SIZE))
 		# A fixed two-tiles-left landed in a wall or the map border in 7 maze floors, some the rest stop before a boss.
 		save_pt.position = _save_crystal_position(_cell_of(pos) + Vector2i(-2, 0), floor_num)
+		# The floor and stair signs, placed next, keep a room clear of the crystal so no caption crosses it.
+		var crystal_cell := _cell_of(save_pt.position)
+		for dy in range(-SIGN_ROOM.y, SIGN_ROOM.y + 1):
+			for dx in range(-SIGN_ROOM.x, SIGN_ROOM.x + 1):
+				_sign_room[crystal_cell + Vector2i(dx, dy)] = true
 		save_pt.save_requested.connect(func():
 			if SaveSystem and SaveSystem.has_method("quick_save"):
 				SaveSystem.quick_save()
