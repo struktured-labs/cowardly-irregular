@@ -1331,6 +1331,8 @@ func _save_crystal_position(mark: Vector2i, floor_num: int) -> Vector2:
 	blocked.merge(Signpost.trigger_halo(spawn_points, TILE_SIZE, Signpost.TOUCH_SPAWNS))
 	# A crystal beside a chest makes two prompts fight for one press; five entry floors put it there.
 	blocked.merge(Signpost.trigger_halo(spawn_points, TILE_SIZE, spawn_points.keys().filter(func(k): return str(k).begins_with("treasure_"))))
+	# A crystal inside a sign's room had the sign's caption drawn across its base and prompt (Castle F1).
+	blocked.merge(_sign_room)
 	var rows: Array = floor_layouts.get(floor_num, floor_layouts.get(1, []))
 	## ⚠️ AND IT MUST NOT BE SHOVED SOMEWHERE USELESS. Avoiding the stairs alone left Shadow's
 	## pre-boss crystal with ONE standable approach cell — the other half of the chest lesson, where
