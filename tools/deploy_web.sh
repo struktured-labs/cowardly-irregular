@@ -338,7 +338,8 @@ case "${_EVIDENCE}" in
         if [ "$_suite_ec" -ne 0 ]; then
           echo "[deploy] BLOCKED: gate refused the suite on retry — see tmp/deploy_suite.log (+ attempt1)" >&2
           grep -E "^GATE:|^exit=|^scope:" tmp/deploy_suite.log >&2 || true
-          grep -B12 "\[Failed\]" tmp/deploy_suite.log | grep -E "^res://test" | sort -u >&2 || true
+          ## Each failure under its OWN file and test (.947: a 12-line window also named the passing file above it).
+          python3 tools/fold_gate/red_summary.py tmp/deploy_suite.log >&2 || true
           exit 1
         fi
         echo "[deploy] suite passed the gate on retry — flake confirmed"
