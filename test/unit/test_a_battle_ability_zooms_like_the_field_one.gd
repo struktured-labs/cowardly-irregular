@@ -244,7 +244,7 @@ func test_the_unzoomed_size_is_the_tooltips_and_reads_at_the_body_step() -> void
 		"the unzoomed %d px draws a smaller step than the body's %d px" % [AbilityZoomCard.unzoomed_px(), UiFont.body_px()])
 
 
-## The menu's small print (the Zoom chip, the AP count, each ability's cost) draws at least the body's step.
+## The menu's small print (the Zoom chip, each ability's cost) draws at least the body's step; the AP count is judged in its own file.
 func test_the_menus_small_print_reads_at_the_body_step() -> void:
 	var pair: Array = await _opened()
 	var sub = pair[1]
@@ -255,7 +255,4 @@ func test_the_menus_small_print_reads_at_the_body_step() -> void:
 	if chip:
 		assert_gte(UiFont.scale_for(chip.get_theme_font_size("font_size")), body_step, "the zoom chip draws below the body's step")
 	assert_gte(UiFont.scale_for(sub._cost_label_font_size()), body_step, "an ability's cost draws below the body's step")
-	var ap: Label = pair[0]._ap_label
-	if ap != null:
-		assert_gte(UiFont.scale_for(ap.get_theme_font_size("font_size")), body_step, "the AP count draws below the body's step")
 	pair[0].force_close()

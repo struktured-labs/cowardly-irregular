@@ -38,6 +38,7 @@ func test_the_ap_readout_crosses_no_row_text() -> void:
 		holder.size = Vector2(1280, 720)
 		var root = Win98MenuClass.new()
 		root.battle_mode = true
+		root.is_root_menu = true
 		holder.add_child(root)
 		## A quick-slot row with a cost first, as the real command menu builds it.
 		root.setup("Mage", [{"id": "ability_menu_thundaga", "label": "Thundaga", "cost": 12, "submenu": [{"id": "t", "label": "Goblin"}]},
@@ -50,6 +51,8 @@ func test_the_ap_readout_crosses_no_row_text() -> void:
 			root.force_close()
 			continue
 		assert_ne(ap.text, "", "CONTROL: the AP readout has text")
+		assert_gte(UiFont.scale_for(ap.get_theme_font_size("font_size")), UiFont.scale_for(TextScale.scaled(UiFont.body_px())),
+			"%.0f%%: the AP readout draws below the body's step" % (float(scale) * 100.0))
 		var ap_rect := _text_rect(ap)
 		for n in root.find_children("*", "Label", true, false):
 			var l := n as Label
