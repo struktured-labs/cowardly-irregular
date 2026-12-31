@@ -687,7 +687,7 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 			anchor = "default"
 		var pos = spawn_points.get(anchor, Vector2(6 * TILE_SIZE, 6 * TILE_SIZE))
 		# A fixed two-tiles-left landed in a wall or the map border in 7 maze floors, some the rest stop before a boss.
-		save_pt.position = _save_crystal_position(_cell_of(pos) + Vector2i(-2, 0), floor_num)
+		save_pt.position = _save_crystal_position(_cell_of(pos) + Vector2i(-2, 0), floor_num, true)
 		# The floor and stair signs, placed next, keep a room clear of the crystal so no caption crosses it.
 		var crystal_cell := _cell_of(save_pt.position)
 		_crystal_cells.append(crystal_cell)
@@ -1304,8 +1304,9 @@ func _claim_sign_spot(mark: Vector2i, floor_num: int, yields: bool, text: String
 var _crystal_cells: Array[Vector2i] = []
 
 
-## Rows a save crystal's prompt rises above it at the largest Text Size; a caption reaching them reads across the prompt.
-const CRYSTAL_PROMPT_ROWS: int = 3
+## Rows a save crystal's prompt rises above it; it grows with Text Size (4 at 100%, 6 at 200%), and a caption reaching them reads across it.
+func _crystal_prompt_rows() -> int:
+	return 2 + ceili(2.0 * GameState.text_size_scale)
 ## Each reserved lore sign's text, by its cell, for the crystal to step around.
 var _lore_texts: Dictionary = {}
 
@@ -1316,7 +1317,8 @@ func _caption_cells(text: String) -> Vector2i:
 	var line_w := Signpost.FLAT_WIDTH * float(px) / float(Signpost.FLAT_FONT)
 	var one_line := ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var lines := maxi(1, ceili(one_line / line_w))
-	var half := ceili(WorldToast.words_width(text, line_w, px) * 0.5 / TILE_SIZE) + 1
+	# Two cells of margin: by a side wall the caption slides in toward the room.
+	var half := ceili(WorldToast.words_width(text, line_w, px) * 0.5 / TILE_SIZE) + 2
 	var rise := ceili((absf(Signpost.FLAT_BOTTOM) + float(lines) * px * 1.4) / TILE_SIZE) + 1
 	return Vector2i(half, rise)
 
@@ -1328,7 +1330,7 @@ func _caption_keep_out(text: String) -> Dictionary:
 		return out
 	var span := _caption_cells(text)
 	for c in _crystal_cells:
-		for dy in range(-CRYSTAL_PROMPT_ROWS, span.y + 1):
+		for dy in range(-_crystal_prompt_rows(), span.y + 1):
 			for dx in range(-span.x, span.x + 1):
 				out[c + Vector2i(dx, dy)] = true
 	return out
@@ -1339,7 +1341,7 @@ func _lore_keep_out() -> Dictionary:
 	var out := {}
 	for cell in _lore_texts:
 		var span := _caption_cells(str(_lore_texts[cell]))
-		for dy in range(-span.y, CRYSTAL_PROMPT_ROWS + 1):
+		for dy in range(-span.y, _crystal_prompt_rows() + 1):
 			for dx in range(-span.x, span.x + 1):
 				out[(cell as Vector2i) + Vector2i(dx, dy)] = true
 	return out
@@ -1387,7 +1389,7 @@ func _under_traps(floor_num: int) -> Dictionary:
 ## extent is 24 px and cells are 32, so a crystal two cells out puts its nearest approach cell 32 px
 ## from the stair centre, outside the box. One cell out puts an approach cell ON it. The guard checks
 ## the actual overlap rather than this distance, so a changed STAIRS_BOX reds there rather than here.
-func _save_crystal_position(mark: Vector2i, floor_num: int) -> Vector2:
+func _save_crystal_position(mark: Vector2i, floor_num: int, clear_of_chests: bool = false) -> Vector2:
 	var blocked: Dictionary = _sign_taken.duplicate()
 	blocked.merge(Signpost.trigger_halo(spawn_points, TILE_SIZE, Signpost.TOUCH_SPAWNS))
 	# A crystal beside a chest makes two prompts fight for one press; five entry floors put it there.
@@ -1395,6 +1397,13 @@ func _save_crystal_position(mark: Vector2i, floor_num: int) -> Vector2:
 	# A crystal inside a sign's room had the sign's caption drawn across its base and prompt (Castle F1).
 	blocked.merge(_sign_room)
 	blocked.merge(_lore_keep_out())
+	# Every chest placed on this floor, not only treasure_ spawns: moved off lore, a crystal landed beside the fallback chest (Steampunk F3).
+	if clear_of_chests:
+		for n in transitions.get_children():
+			if n is TreasureChest or n.get_script() == MimicChestScript:
+				for dy in range(-1, 2):
+					for dx in range(-1, 2):
+						blocked[_cell_of((n as Node2D).position) + Vector2i(dx, dy)] = true
 	var rows: Array = floor_layouts.get(floor_num, floor_layouts.get(1, []))
 	## ⚠️ AND IT MUST NOT BE SHOVED SOMEWHERE USELESS. Avoiding the stairs alone left Shadow's
 	## pre-boss crystal with ONE standable approach cell — the other half of the chest lesson, where
