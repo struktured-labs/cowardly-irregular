@@ -45,6 +45,8 @@ const BAR_PX := 16.0
 ## In compact mode (large Text Size, five cards that must still fit) the gauge thins and the LV chip folds
 ## away — the top line still names the level reached ("★ Lv.N") — so the text Text Size grew keeps its room.
 const BAR_PX_COMPACT := 12.0
+## The shortest gauge that still reads as a bar when it shares the name row.
+const BAR_MIN_W := 48.0
 ## Every line a player reads on a hero card: the pixel face's 2x step (14 at nominal 9); under it draws the ~7 px step at 100% (adhoc 40795).
 static func read_px() -> int:
 	return maxi(14, UiFont.body_px())
@@ -842,6 +844,10 @@ func _build_cards(char_results: Array, flourish: bool) -> void:
 	if _overflows(char_results.size(), _vp_for_scale.y):
 		_bar_on_name_row = true
 		_card_min_h = _measure_card_min_h(char_results)
+	## Still over: widen (into the free room right of the log) until the longest level-up line takes one row.
+	if _overflows(char_results.size(), _vp_for_scale.y):
+		_wscale = clampf(_one_row_gains_scale(char_results), _wscale, _width_cap(_vp_for_scale.x))
+		_card_min_h = _measure_card_min_h(char_results)
 	_gap = _fit_gap(char_results.size(), _vp_for_scale.y)
 	var vp := get_viewport_rect().size
 	var column := _column_positions(char_results.size(), vp)
@@ -1143,7 +1149,7 @@ func _gains_line(cr: Dictionary) -> String:
 	return "LEVEL UP!  " + "  ".join(parts)
 
 
-## The name line's drawn width when it shares its row with the bar (its longest text, the finished one), never more than half the text column.
+## The name line's drawn width when it shares its row with the bar (its longest text, the finished one), leaving the chip and a gauge of BAR_MIN_W.
 func _name_width(top: Label, final_text: String) -> float:
 	var font: Font = top.get_theme_font("font")
 	var px: int = top.get_theme_font_size("font_size")
@@ -1151,7 +1157,19 @@ func _name_width(top: Label, final_text: String) -> float:
 	if font:
 		for s in [top.text, final_text]:
 			need = maxf(need, font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 2.0)
-	return minf(ceilf(need), floorf(_gains_room(true) * 0.5))
+	return minf(ceilf(need), floorf(_gains_room(true) - float(TextScale.scaled(40)) - BAR_MIN_W - 16.0))
+
+
+## The width scale at which every member's level-up line fits one row of the card's text column.
+func _one_row_gains_scale(char_results: Array) -> float:
+	var font: Font = ThemeDB.fallback_font if get_theme_default_font() == null else get_theme_default_font()
+	var px: int = TextScale.scaled(read_px())
+	var need := 0.0
+	for cr in char_results:
+		if cr is Dictionary and _gains_line(cr) != "":
+			need = maxf(need, font.get_string_size(_gains_line(cr), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 2.0)
+	var frame: float = _cw() - _gains_room(true)
+	return (need + frame) / CARD_W
 
 
 ## The card frame's border width, shared by the card's style and the gains line's room.

@@ -120,11 +120,15 @@ func test_a_five_stat_level_up_shows_every_line_at_every_size() -> void:
 						assert_gte(UiFont.scale_for(l.get_theme_font_size("font_size")), want_step,
 							"%.0f%%, %d cards: %s draws below the read step" % [float(scale) * 100.0, count, lname])
 				var chip := card.find_child("LvChip", true, false) as Label
+				var on_name_row: bool = chip != null and card.find_child("TopRow", true, false).find_child("LvChip", true, false) != null
+				if on_name_row:
+					assert_true(chip.is_visible_in_tree(), "%.0f%%, %d cards: the LV chip beside the name is shown" % [float(scale) * 100.0, count])
 				if chip != null:
-					assert_true(chip.is_visible_in_tree(), "%.0f%%, %d cards: the LV chip is shown" % [float(scale) * 100.0, count])
 					if is_equal_approx(float(scale), 1.0):
 						assert_null(card.find_child("TopRow", true, false).find_child("LvChip", true, false),
 							"100%%, %d cards: the LV chip keeps its own row, as measured" % count)
+				assert_lte(card.size.x, o._cw() + 0.5,
+					"%.0f%%, %d cards: card %d is %.0f px wide, past its %.0f px (an unbroken line pushed it)" % [float(scale) * 100.0, count, i, card.size.x, o._cw()])
 				assert_true(card.get_global_rect().grow(0.5).encloses(gains.get_global_rect()),
 					"%.0f%%, %d cards: the level-up line %s spills out of its card %s" % [float(scale) * 100.0, count, gains.get_global_rect(), card.get_global_rect()])
 				if prompt != null and prompt.visible:

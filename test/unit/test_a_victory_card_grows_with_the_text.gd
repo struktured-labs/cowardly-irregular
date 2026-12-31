@@ -296,8 +296,8 @@ func test_width_follows_the_text_and_height_follows_the_fit_cap() -> void:
 	## The split itself. Tying width to the HEIGHT cap is what forced the trim, and a single scale
 	## would satisfy every other arm here except the untrimmed one — so this names the mechanism.
 	var o: Control = await _overlay_at(2.0)
-	assert_almost_eq(o._wscale, o._raw_text_scale(), 0.001,
-		"width must follow the full text scale (%.3f), got %.3f" % [o._raw_text_scale(), o._wscale])
+	assert_gte(o._wscale, o._raw_text_scale() - 0.001,
+		"width must follow at least the full text scale (%.3f), got %.3f" % [o._raw_text_scale(), o._wscale])
 	assert_lt(o._cscale, o._raw_text_scale(),
 		"height must still be held by the fit cap, got %.3f" % [o._cscale])
 	assert_gt(o._wscale, o._cscale,
