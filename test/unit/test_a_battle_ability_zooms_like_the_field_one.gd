@@ -242,3 +242,20 @@ func test_the_unzoomed_size_is_the_tooltips_and_reads_at_the_body_step() -> void
 	assert_eq(AbilityZoomCard.unzoomed_px(), TextScale.scaled(Win98Menu.description_px()), "the floor is the list tooltip's own size")
 	assert_gte(UiFont.scale_for(AbilityZoomCard.unzoomed_px()), UiFont.scale_for(TextScale.scaled(UiFont.body_px())),
 		"the unzoomed %d px draws a smaller step than the body's %d px" % [AbilityZoomCard.unzoomed_px(), UiFont.body_px()])
+
+
+## The menu's small print (the Zoom chip, the AP count, each ability's cost) draws at least the body's step.
+func test_the_menus_small_print_reads_at_the_body_step() -> void:
+	var pair: Array = await _opened()
+	var sub = pair[1]
+	sub._update_tooltip()
+	var body_step: int = UiFont.scale_for(TextScale.scaled(UiFont.body_px()))
+	var chip := sub._tooltip_label.get_node_or_null("ZoomChip") as Label
+	assert_not_null(chip, "CONTROL: the zoom chip is built")
+	if chip:
+		assert_gte(UiFont.scale_for(chip.get_theme_font_size("font_size")), body_step, "the zoom chip draws below the body's step")
+	assert_gte(UiFont.scale_for(sub._cost_label_font_size()), body_step, "an ability's cost draws below the body's step")
+	var ap: Label = pair[0]._ap_label
+	if ap != null:
+		assert_gte(UiFont.scale_for(ap.get_theme_font_size("font_size")), body_step, "the AP count draws below the body's step")
+	pair[0].force_close()
