@@ -257,7 +257,7 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 	for entry in (_LORE.get(floor_num, []) as Array):
 		var sign := Signpost.new()
 		sign.sign_text = str(entry["text"])
-		sign.position = _signpost_position(Vector2i(entry["pos"] as Vector2), floor_num)
+		sign.position = _signpost_position(Vector2i(entry["pos"] as Vector2), floor_num, sign.sign_text)
 		transitions.add_child(sign)
 	_place_castle_npcs(floor_num)
 	_place_castle_examines(floor_num)
