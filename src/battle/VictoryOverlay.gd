@@ -41,6 +41,9 @@ const BAR_PX := 16.0
 ## In compact mode (large Text Size, five cards that must still fit) the gauge thins and the LV chip folds
 ## away — the top line still names the level reached ("★ Lv.N") — so the text Text Size grew keeps its room.
 const BAR_PX_COMPACT := 12.0
+## Every line a player reads on a hero card: the pixel face's 2x step (14 at nominal 9); under it draws the ~7 px step at 100% (adhoc 40795).
+static func read_px() -> int:
+	return maxi(14, UiFont.body_px())
 const CARD_GAP := 8.0
 ## Cards grow with Text Size so the post-tween top line ("Name  +99999 EXP  ★ Lv.11") still fits,
 ## but never past what the screen can stack. Set once per build from the party count.
@@ -1023,7 +1026,7 @@ func _make_card(cr: Dictionary) -> PanelContainer:
 	# A KO who was paid still needs the bar. A KO with +0 stays bar-less so the card keeps reading "KO".
 	var earned_down: bool = not alive and (int(cr.get("exp_gained", 0)) > 0 or bool(cr.get("leveled_up", false)))
 	top.text = "%s  %s" % [cr.get("name", "?"), "+0 EXP" if alive else "KO"]
-	top.add_theme_font_size_override("font_size", TextScale.scaled(13))
+	top.add_theme_font_size_override("font_size", TextScale.scaled(read_px()))
 	top.add_theme_color_override("font_color", Color.WHITE if alive else Color(0.6, 0.45, 0.45))
 	## Outlined so the line reads over any backdrop while the card itself stays translucent.
 	top.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
@@ -1045,7 +1048,7 @@ func _make_card(cr: Dictionary) -> PanelContainer:
 		var lv := Label.new()
 		lv.name = "LvChip"
 		lv.text = "LV %d" % level_before(cr)
-		lv.add_theme_font_size_override("font_size", TextScale.scaled(12))
+		lv.add_theme_font_size_override("font_size", TextScale.scaled(read_px()))
 		lv.add_theme_color_override("font_color", Color(1.0, 0.86, 0.35) if alive else Color(0.65, 0.6, 0.55))
 		lv.add_theme_color_override("font_outline_color", Color(0, 0, 0, 1))
 		lv.add_theme_constant_override("outline_size", 4)
@@ -1068,7 +1071,7 @@ func _make_card(cr: Dictionary) -> PanelContainer:
 	rest.name = "RestoreLine"
 	rest.visible = false
 	rest.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	rest.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	rest.add_theme_font_size_override("font_size", TextScale.scaled(read_px()))
 	rest.add_theme_color_override("font_color", Color(0.45, 0.85, 1.0))
 	rest.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	rest.add_theme_constant_override("outline_size", 4)
@@ -1083,7 +1086,7 @@ func _make_card(cr: Dictionary) -> PanelContainer:
 	gains.text = ""
 	gains.visible = false
 	gains.clip_text = true  # one compact line — the 700px 5-level-up clip rule
-	gains.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	gains.add_theme_font_size_override("font_size", TextScale.scaled(read_px()))
 	gains.add_theme_color_override("font_color", Color(1.0, 1.0, 0.3))
 	gains.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	gains.add_theme_constant_override("outline_size", 4)
