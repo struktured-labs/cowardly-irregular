@@ -328,11 +328,15 @@ func mark_targets(who: Array) -> void:
 
 ## Low on the right edge, at the ends of the bars: in the top corner it stood on the AP number at 200%.
 ## A hero's stands just outside the panel and points in: the HP and MP bars are drawn over their own box and hid it.
-static func _aim_arrow(box: Vector2, h: float, hero: bool = false) -> PackedVector2Array:
+static func _aim_arrow(box: Vector2, h: float, hero: bool = false, view_height: float = INF) -> PackedVector2Array:
 	if hero:
 		var y := box.y / 2.0
 		return PackedVector2Array([Vector2(-AIM_GAP - h, y - h), Vector2(-AIM_GAP - h, y + h), Vector2(-AIM_GAP, y)])
-	var mid := box.y * 0.6
+	## A long Scan report can be taller than the list at 200%. The list scrolls
+	## to the name, so keep the pointer in that first screen of the report.
+	var shown := minf(box.y, view_height) if view_height > 0.0 else box.y
+	h = minf(h, shown / 3.0)
+	var mid := shown * 0.6
 	return PackedVector2Array([Vector2(box.x, mid - h), Vector2(box.x, mid + h), Vector2(box.x - h, mid)])
 
 
@@ -344,7 +348,9 @@ func _draw_aim(box: Control, who: Combatant) -> bool:
 	box.draw_rect(Rect2(0, 0, box.size.x, 2), AIM_LINE)
 	box.draw_rect(Rect2(0, box.size.y - 2, box.size.x, 2), AIM_LINE)
 	var h: float = minf(TextScale.scaled(8), box.size.y / 3.0)
-	box.draw_colored_polygon(_aim_arrow(box.size, h, box in _party_status_boxes), AIM_LINE)
+	var hero := box in _party_status_boxes
+	var scroll := _enemy_scroll() if not hero else null
+	box.draw_colored_polygon(_aim_arrow(box.size, h, hero, scroll.size.y if scroll else INF), AIM_LINE)
 	return true
 
 
