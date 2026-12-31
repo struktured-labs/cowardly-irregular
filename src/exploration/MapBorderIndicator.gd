@@ -14,7 +14,6 @@ var _pulse_time: float = 0.0
 const EDGE_THRESHOLD: float = 128.0  # Pixels from map edge to start showing
 const LABEL_COLOR = Color(0.8, 0.7, 0.5)  # self_modulate fades it in by proximity, shadow and all
 const ARROW_FONT_SIZE: int = 14
-const TEXT_FONT_SIZE: int = 10
 const MIN_LABEL := Vector2(80, 20)  ## the authored label box; it only grows when the scaled text needs it
 
 const EDGE_CONFIG = {
@@ -44,7 +43,7 @@ func setup(parent: Node, player: Node2D, map_w: int, map_h: int, tile_size: int)
 		var lbl = Label.new()
 		lbl.text = "%s %s" % [cfg["arrow"], cfg["text"]]
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lbl.add_theme_font_size_override("font_size", TEXT_FONT_SIZE)
+		lbl.add_theme_font_size_override("font_size", read_size())
 		TextScale.apply(lbl)
 		lbl.add_theme_color_override("font_color", LABEL_COLOR)
 		lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
@@ -115,3 +114,8 @@ func _update_edge(dir: String, dist: float, pulse: float) -> void:
 		lbl.visible = true
 	else:
 		lbl.visible = false
+
+
+## 14, or the pixel face's smallest 2x size if larger, so a face change cannot leave this text at its small step.
+static func read_size() -> int:
+	return maxi(14, UiFont.body_px())

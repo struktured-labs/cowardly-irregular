@@ -593,13 +593,18 @@ func is_slot_resumable(slot: int) -> bool:
 	var data: Dictionary = _read_save_file(slot)
 	if data.is_empty():
 		return false
+	# GameState.from_dict replaces the legacy party when player_party is present.
+	# Both readers discard non-dictionary entries, so [null] cannot restore a hero.
 	var gs: Variant = data.get("game_state", {})
-	if gs is Dictionary:
-		var party: Variant = (gs as Dictionary).get("player_party", [])
-		if party is Array and not (party as Array).is_empty():
-			return true
-	var top: Variant = data.get("party", [])
-	return top is Array and not (top as Array).is_empty()
+	var party: Variant = data.get("party", [])
+	if not (gs is Dictionary) or not (party is Array):
+		return false
+	party = gs.get("player_party", party)
+	if party is Array:
+		for member in party:
+			if member is Dictionary:
+				return true
+	return false
 
 
 ## Every slot Continue may resume from — extracted so tests can assert the SET, not source text
@@ -881,6 +886,11 @@ func _find_active_player() -> Node2D:
 	return null
 
 
+## Old files may store coordinates as numeric strings. Reject other shapes before converting them.
+static func _is_coordinate(value: Variant) -> bool:
+	return value is int or value is float or (value is String and value.is_valid_float())
+
+
 ## Save data application
 func _apply_save_data(data: Dictionary) -> void:
 	"""Apply loaded save data to game state.
@@ -928,18 +938,25 @@ func _apply_save_data(data: Dictionary) -> void:
 	## at pos["x"], leaving the player no recovery path. Now we
 	## push_warning and skip the position restore — the player keeps
 	## the scene's default spawn marker instead of crashing.
-	if data.has("player") and data["player"].has("position"):
-		var pos: Variant = data["player"]["position"]
-		if pos is Dictionary and pos.has("x") and pos.has("y"):
+	pending_player_position = Vector2.INF
+	var player_data: Variant = data.get("player", {})
+	if not (player_data is Dictionary):
+		push_warning("[SaveSystem] player block malformed — keeping default spawn")
+	elif player_data.has("position"):
+		var pos: Variant = player_data["position"]
+		if pos is Dictionary and pos.has("x") and pos.has("y") \
+				and _is_coordinate(pos["x"]) and _is_coordinate(pos["y"]):
 			pending_player_position = Vector2(float(pos["x"]), float(pos["y"]))
+		if not pending_player_position.is_finite():
+			pending_player_position = Vector2.INF
+			push_warning("[SaveSystem] _apply_save_data: player.position malformed (type=%s, value=%s) — keeping default spawn, no crash" % [typeof(pos), pos])
+		else:
 			var player = _find_active_player()
 			if player:
 				if player.has_method("teleport"):
 					player.teleport(pending_player_position)
 				else:
 					player.position = pending_player_position
-		else:
-			push_warning("[SaveSystem] _apply_save_data: player.position malformed (type=%s, value=%s) — keeping default spawn, no crash" % [typeof(pos), pos])
 
 	# Apply party data
 	if data.has("party"):
