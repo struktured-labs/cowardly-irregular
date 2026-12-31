@@ -1344,7 +1344,8 @@ func _save_crystal_position(mark: Vector2i, floor_num: int) -> Vector2:
 	## through to FLOOR, so a private re-implementation here would be a second model of the thing
 	## being checked — which is how three of my guards this week ended up agreeing with themselves.
 	var spot: Vector2 = Vector2.ZERO
-	for attempt in 8:
+	# Every taken cell is one more refusal; eight tries ran out on RootProcess F1 once the lore claimed its marks first.
+	for attempt in 48:
 		spot = Signpost.floor_spot(rows, mark, TILE_SIZE, blocked)
 		var c: Vector2i = _cell_of(spot)
 		var access := 0
