@@ -464,7 +464,7 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 	# Save crystal on floor 3 (midway rest point)
 	if floor_num == 3:
 		var save_pt = SavePoint.new()
-		save_pt.position = spawn_points.get("stairs_down", Vector2(5 * TILE_SIZE, 8 * TILE_SIZE)) + Vector2(SAVE_CRYSTAL_OFFSET.x * TILE_SIZE, SAVE_CRYSTAL_OFFSET.y * TILE_SIZE)
+		save_pt.position = (Vector2(save_crystal_cell(floor_num)) + Vector2(0.5, 0.5)) * TILE_SIZE
 		save_pt.save_requested.connect(func():
 			if SaveSystem and SaveSystem.has_method("quick_save"):
 				SaveSystem.quick_save()
@@ -588,6 +588,10 @@ func _place_stair_signs(floor_num: int) -> void:
 	var said := stair_sign_texts(floor_num)
 	var clear := _sign_taken.duplicate()
 	clear.merge(_sign_room)
+	# A stair sign keeps out of the crystal's room: in floor 3's one-wide corridor its caption crossed the crystal.
+	var crystal := save_crystal_cell(floor_num)
+	if crystal.x >= 0:
+		clear.merge(room_around(crystal))
 	for key in ["stairs_up", "stairs_down", "stairs_side"]:
 		if spawn_points.has(key):
 			var at := Vector2i(Vector2(spawn_points[key]) / TILE_SIZE)
@@ -609,6 +613,14 @@ func _place_stair_signs(floor_num: int) -> void:
 		_sign_room.merge(room_around(cell))
 		clear.merge(room_around(cell))
 		transitions.add_child(sign)
+
+
+## The floor's save crystal cell, or (-1, -1) on a floor without one; the crystal and the stair signs both read it.
+func save_crystal_cell(floor_num: int) -> Vector2i:
+	if floor_num != 3:
+		return Vector2i(-1, -1)
+	var stair: Vector2 = spawn_points.get("stairs_down", Vector2(5 * TILE_SIZE, 8 * TILE_SIZE))
+	return Vector2i(stair / TILE_SIZE) + SAVE_CRYSTAL_OFFSET
 
 
 ## The cells a signpost at `cell` keeps clear of other signposts: its words rise over the posts above it.
