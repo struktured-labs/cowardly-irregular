@@ -672,11 +672,7 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 	# Hidden passages at each H marker (disguised cave-wall sections)
 	_place_hidden_passages(floor_num)
 
-	# In-dungeon orientation signposts (floor indicator, stair directions), after the floor's own lore claims its marks
-	_reserve_lore_signs(floor_num)
-	_place_dungeon_signposts(floor_num)
-
-	# Save crystal on entry floor (floor 1) and penultimate floor (rest before boss)
+	# Save crystal on entry floor (floor 1) and penultimate floor (rest before boss); placed before the signs so no sign takes its only clean cell
 	if floor_num == 1 or floor_num == total_floors - 1 or floor_num in extra_save_floors:
 		var save_pt = SavePoint.new()
 		## A boss floor has no stair up: there the crystal stands by the stair you arrived on.
@@ -693,6 +689,10 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 				print("[SAVE] Quick save in %s floor %d" % [cave_name, floor_num])
 		)
 		transitions.add_child(save_pt)
+
+	# In-dungeon orientation signposts (floor indicator, stair directions), after the floor's own lore claims its marks
+	_reserve_lore_signs(floor_num)
+	_place_dungeon_signposts(floor_num)
 
 	# Stairs up (to next floor) — plain Area2D sensor (ultracode audit defect #9/step 10): the old AreaTransition-based sensor self-consumed its one-shot latch on first graze, leaving dead stairs ("can't seem to hit the right button" — struktured, lightning cave); 48x48 replaces the tight 32x32.
 	if spawn_points.has("stairs_up"):
