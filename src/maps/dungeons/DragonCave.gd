@@ -701,6 +701,9 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 		)
 		transitions.add_child(save_pt)
 
+	# A lore sign whose words the crystal could not step around moves aside instead.
+	_clear_lore_off_the_crystal(floor_num)
+
 	# In-dungeon orientation signposts (floor indicator, stair directions), after the lore and the crystal
 	_place_dungeon_signposts(floor_num)
 
@@ -1334,6 +1337,20 @@ func _caption_keep_out(text: String) -> Dictionary:
 			for dx in range(-span.x, span.x + 1):
 				out[c + Vector2i(dx, dy)] = true
 	return out
+
+
+
+## Re-claim any lore spot whose caption reaches a crystal that had no clean cell left (Castle F1, RootProcess F1 at 200%).
+func _clear_lore_off_the_crystal(floor_num: int) -> void:
+	for mark in _lore_spots.keys():
+		var cell := _cell_of(_lore_spots[mark])
+		var text := str(_lore_texts.get(cell, ""))
+		if text == "" or not _caption_keep_out(text).has(cell):
+			continue
+		_sign_taken.erase(cell)
+		_lore_texts.erase(cell)
+		_lore_spots[mark] = _claim_sign_spot(mark, floor_num, true, text)
+		_lore_texts[_cell_of(_lore_spots[mark])] = text
 
 
 ## Crystal cells a reserved lore caption would reach.
