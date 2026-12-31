@@ -10,6 +10,20 @@ const PARTY_STATUS_PATH := "res://src/ui/PartyStatusScreen.gd"
 const COMBATANT_PATH := "res://src/battle/Combatant.gd"
 
 
+var _saved_scale: float
+var _saved_debug: bool
+
+
+func before_each() -> void:
+	_saved_scale = GameState.text_size_scale
+	_saved_debug = GameState.debug_all_pcs_unlocked
+
+
+func after_each() -> void:
+	GameState.text_size_scale = _saved_scale
+	GameState.debug_all_pcs_unlocked = _saved_debug
+
+
 func _build_combatant(name_str: String, level: int, exp: int):
 	var script = load(COMBATANT_PATH)
 	var c = script.new()
@@ -81,6 +95,7 @@ func test_exp_bar_guards_against_zero_level() -> void:
 
 
 func test_card_height_grew_to_fit_exp_bar() -> void:
+	GameState.text_size_scale = 1.0
 	# Locks in the visual layout — if someone shrinks the card without
 	# also moving stats/bars, the EXP bar overlaps stats and the test fails.
 	var c = _build_combatant("LayoutTest", 3, 50)
@@ -91,3 +106,35 @@ func test_card_height_grew_to_fit_exp_bar() -> void:
 		assert_eq(card.size.y, 184.0,
 			"Card height must be 184 to fit HP / MP / EXP / Stats rows without overlap")
 	c.free()
+
+
+func test_five_members_keep_their_rows_and_badges_inside_their_own_cards() -> void:
+	GameState.debug_all_pcs_unlocked = false
+	var party := []
+	for i in 5:
+		var c = _build_combatant("Sister Ilse", 42, 3590)
+		c.autobattle_locked = i == 0
+		add_child_autofree(c)
+		party.append(c)
+	for scale in SettingsMenu.TEXT_SIZE_PRESETS:
+		GameState.text_size_scale = scale
+		var screen := _stand_up_screen(party)
+		screen.leader_index = 0
+		await get_tree().process_frame
+		await get_tree().process_frame
+		assert_eq(screen._cards.size(), 5)
+		for card in screen._cards:
+			var boxes := []
+			var bounds: Rect2 = card.get_global_rect()
+			assert_lte(bounds.end.y, screen._detail_panel.global_position.y)
+			for child in card.get_children():
+				var label := child as Label
+				if label == null or label.text.is_empty():
+					continue
+				var box := label.get_global_rect()
+				assert_true(bounds.encloses(box), "%s stays inside the card at %sx" % [label.text, scale])
+				for other in boxes:
+					assert_false(box.intersects(other), "%s overlaps another row at %sx" % [label.text, scale])
+				boxes.append(box)
+			assert_eq(boxes.size(), 8 if card == screen._cards[0] else 6, "name, job, three bars, stats and both badges on the leader")
+		screen.queue_free()
