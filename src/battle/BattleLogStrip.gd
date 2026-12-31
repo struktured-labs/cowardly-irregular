@@ -158,6 +158,7 @@ func yield_to(covers: Array) -> void:
 	for r in covers:
 		covered = covered or (r as Rect2).intersects(get_global_rect())
 	modulate.a = 0.0 if covered else 1.0
+	mouse_filter = Control.MOUSE_FILTER_IGNORE if covered else Control.MOUSE_FILTER_STOP
 
 
 ## Where the strip goes in either state; the battle menu asks for the choosing one before the strip has changed over.
