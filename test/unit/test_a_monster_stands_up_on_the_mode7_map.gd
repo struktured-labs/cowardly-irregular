@@ -254,3 +254,19 @@ func test_nobody_stands_in_the_sky() -> void:
 func test_the_ground_fades_where_the_shader_fades_it() -> void:
 	var code := FileAccess.get_file_as_string("res://src/shaders/mode7.gdshader")
 	assert_true(code.contains("float edge_margin = %s;" % str(Mode7Overlay.GROUND_EDGE)), "GROUND_EDGE must be the shader's edge_margin")
+
+
+func test_leaving_a_field_retires_only_its_own_prompt_anchors() -> void:
+	var f := _field()
+	var r := _roamer_at(f, f["player"].global_position + RoamerScript.seen_offset())
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_not_null(_copy_of(f, r))
+	var id := r.get_instance_id()
+	var other: int = f["player"].get_instance_id()
+	assert_true(Mode7Overlay.drawn_tops.has(id))
+	Mode7Overlay.drawn_tops[other] = Vector2.ONE
+	f["o"].cleanup()
+	assert_false(Mode7Overlay.drawn_tops.has(id))
+	assert_true(Mode7Overlay.drawn_tops.has(other))
+	Mode7Overlay.drawn_tops.erase(other)

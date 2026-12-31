@@ -234,3 +234,27 @@ func test_each_stat_row_clears_the_drawn_line_above_it() -> void:
 		var ail_bottom: float = ail.position.y + ail.get_theme_font("font").get_height(ail.get_theme_font_size("font_size"))
 		assert_lte(ail_bottom, card.size.y + SLACK, "@%s the ailment row ends %.1f px inside a %.1f px card" % [s, card.size.y - ail_bottom, card.size.y])
 	assert_eq(seen, 3 * _presets().size(), "CONTROL: three steps judged per Text Size")
+
+
+func test_exp_pips_clear_double_digit_job_levels() -> void:
+	for s in _presets():
+		var menu := await _menu(s, 1)
+		menu.party[0].job_level = 12
+		var row: Control = menu._create_exp_indicator(menu.party[0])
+		menu.add_child(row)
+		var level := row.get_child(0) as Label
+		var pips := row.get_child(1) as Label
+		assert_eq(level.text, "Lv12")
+		assert_gte(pips.position.x, level.get_combined_minimum_size().x + 4.0, "level and EXP gap at %s" % s)
+
+
+func test_stat_overflow_stays_inside_the_bar_and_keeps_the_number() -> void:
+	var menu := await _menu(1.0, 1)
+	var bar: Control = menu._create_stat_bar("HP", 140, 100, Color.LIME, Color.RED)
+	menu.add_child(bar)
+	assert_eq(bar.get_node("Fill").size.x, bar.get_child(1).size.x)
+	assert_eq(bar.get_node("Value").text, "140/100")
+	menu.party[0].current_mp = 60
+	menu._update_party_stats()
+	var mp: Control = menu._party_panels[0].get_node("MPBar")
+	assert_eq(mp.get_node("Fill").size.x, mp.get_child(1).size.x)
