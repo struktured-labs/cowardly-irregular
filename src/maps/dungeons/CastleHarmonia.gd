@@ -284,7 +284,7 @@ func _place_castle_examines(floor_num: int) -> void:
 			push_warning("[castle_harmonia] examine '%s' is authored with no text" % examine_id)
 			continue
 		var mark := Vector2i(marks[examine_id] as Vector2)
-		var at: Vector2 = _signpost_position(mark, floor_num) if str(entry.get("prop", "")) == _ROOM_BEAT else _sign_position(mark, floor_num)
+		var at: Vector2 = _signpost_position(mark, floor_num, text) if str(entry.get("prop", "")) == _ROOM_BEAT else _sign_position(mark, floor_num)
 		if str(entry.get("prop", "")) == _ROOM_BEAT:
 			var sign := Signpost.new()
 			sign.sign_text = text
