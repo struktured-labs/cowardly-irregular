@@ -269,10 +269,13 @@ func _build_ui() -> void:
 	if not _initial_scroll_applied:
 		var active_idx = _find_active_line_index(logical)
 		if active_idx > -1:
-			active_idx = int(first_row[active_idx])
-			# Leave ~2 lines of context above the active objective so the
-			# chapter header is still visible.
-			_scroll_offset = maxi(0, active_idx - 2)
+			var active_row := int(first_row[active_idx])
+			## Open on the goal's chapter header when header..goal fit; else ~2 rows of context above the goal.
+			var header_row := _chapter_row_above(logical, first_row, active_idx)
+			if header_row > -1 and active_row - header_row < _max_visible_lines:
+				_scroll_offset = header_row
+			else:
+				_scroll_offset = maxi(0, active_row - 2)
 		_initial_scroll_applied = true
 
 	# Clamp scroll
@@ -374,6 +377,7 @@ func _build_quest_lines() -> Array:
 				"indent": 24.0,
 				"size": 15,
 				"color": header_color,
+				"chapter": true,
 			})
 
 			# Objectives
@@ -510,6 +514,14 @@ func _is_chapter_complete(chapter: Dictionary) -> bool:
 		if obj["flag"] != "" and not _objective_done(obj):
 			return false
 	return true
+
+
+## Screen row of the nearest chapter header above logical line idx, or -1.
+static func _chapter_row_above(logical: Array, first_row: Array, idx: int) -> int:
+	for i in range(idx, -1, -1):
+		if bool(logical[i].get("chapter", false)):
+			return int(first_row[i])
+	return -1
 
 
 func _find_active_line_index(lines: Array) -> int:
