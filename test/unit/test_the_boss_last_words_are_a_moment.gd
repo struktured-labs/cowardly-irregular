@@ -383,3 +383,35 @@ func test_a_win_reaches_its_screen_after_the_beat_and_one_press_does_one_job() -
 	assert_false(done["v"], "BLEED: the press that dismissed the beat also confirmed the rewards")
 	await _press_accept()   # a second, deliberate press
 	assert_true(await _wait_until(func() -> bool: return done["v"], 2000), "a fresh press must confirm the victory screen")
+
+
+func _left_button(down: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = down
+	Input.parse_input_event(event)
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func test_the_click_that_advanced_a_banner_cannot_also_dismiss_the_rewards() -> void:
+	var stub := HoldStub.new()
+	var gl: Node = _game_loop_with(stub)
+	var results := ResultsStub.new()
+	results.name = "VictoryResults"
+	stub.add_child(results)
+	var done := {"v": false}
+	var waiter := func() -> void:
+		await gl._wait_for_confirm_victory()
+		done["v"] = true
+	await _left_button(true)
+	waiter.call()
+	await get_tree().create_timer(0.9, true, false, true).timeout
+	var dismissed_while_held: bool = done["v"]
+	await _left_button(false)
+	await _left_button(true)
+	await _left_button(false)
+	assert_false(dismissed_while_held, "a held mouse button carried through from the banner")
+	assert_true(await _wait_until(func() -> bool: return done["v"], 1200), "a fresh click confirms the rewards")
+	if not done["v"]:
+		await _press_accept()

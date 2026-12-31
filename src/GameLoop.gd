@@ -5146,10 +5146,15 @@ func _wait_for_confirm_victory() -> void:
 	if current_scene == null or not is_instance_valid(current_scene) \
 			or current_scene.get_node_or_null("VictoryResults") == null:
 		return
+	# Holding the click that advanced a banner or snapped the cards must not dismiss rewards.
+	var mouse_was_down := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	var confirm_t0: int = Time.get_ticks_msec()
 	while Time.get_ticks_msec() - confirm_t0 < 120000:
 		await get_tree().process_frame
-		if Input.is_action_just_pressed("ui_accept") or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		var mouse_down := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		var clicked := mouse_down and not mouse_was_down
+		mouse_was_down = mouse_down
+		if Input.is_action_just_pressed("ui_accept") or clicked:
 			var overlay = current_scene.get_node_or_null("VictoryResults") if current_scene and is_instance_valid(current_scene) else null
 			if overlay and overlay.has_method("is_complete") and not overlay.is_complete():
 				overlay.complete_now()
