@@ -16,6 +16,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	CompanionMenuPopup.extra_context = {}
 	EncounterSystem.current_enemy_pool = _held_pool
 	GameState.text_size_scale = _held_scale
 
@@ -54,7 +55,7 @@ func _seats(menu: Node, line: String) -> bool:
 	var probe := CompanionMenuPopup.new()
 	menu.add_child(probe)
 	var ok: bool = probe.present(line, menu._menu_panel.get_global_rect(), menu.companion_popup_keep_out())
-	probe.queue_free()
+	probe.free()
 	return ok
 
 
@@ -85,7 +86,7 @@ func _authored_shape_seats(menu: Node, line: String) -> bool:
 	var probe := CompanionMenuPopup.new()
 	menu.add_child(probe)
 	var lay: Dictionary = probe._layout(line, int(CompanionMenuPopup.BODY_FONTS[0]), UiFont.display())
-	probe.queue_free()
+	probe.free()
 	var bounds: Rect2 = menu._menu_panel.get_global_rect()
 	var seat: Dictionary = CompanionMenuPopup.pick_corner(lay["card"], bounds, menu.companion_popup_keep_out(), CompanionMenuPopup.k(CompanionMenuPopup.MARGIN))
 	return bool(seat["ok"]) and float(lay["card"].y) <= bounds.size.y * CompanionMenuPopup.MAX_HEIGHT_SHARE

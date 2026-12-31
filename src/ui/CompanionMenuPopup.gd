@@ -6,6 +6,8 @@ class_name CompanionMenuPopup
 
 signal dismissed()
 
+## Facts merged into every suggestion, for a test that must plant a line too long to seat anywhere.
+static var extra_context: Dictionary = {}
 const SUGGEST_TOPICS := [
 	CompanionAsk.TOPIC_WHERE_NEXT,
 	CompanionAsk.TOPIC_THIS_AREA,
@@ -81,6 +83,7 @@ static func last_line() -> String:
 ## The next tip: this open's topic, or the next topic whose answer differs from the line he spoke last.
 static func next_suggestion(context: Dictionary = {}) -> String:
 	var ctx := context.duplicate()
+	ctx.merge(extra_context, true)
 	ctx["brief"] = true
 	if not (ctx.get("rng") is RandomNumberGenerator) and rng != null:
 		ctx["rng"] = rng
