@@ -1679,6 +1679,11 @@ func _animate_ctb_rows(head: Combatant) -> void:
 			t.tween_property(first, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
+## A turn-order name's size: the face's first 2x step, never under 14.
+static func ctb_name_px() -> int:
+	return maxi(14, UiFont.body_px())
+
+
 ## Room-to-breathe pass (struktured 2026-10-03): a forecast card, not a name+number row — portrait,
 ## queued-action icon (when known), AP pips and a thin HP bar, with the current actor highlighted.
 func _create_ctb_entry(combatant: Combatant, is_current: bool, is_player: bool, position_idx: int) -> PanelContainer:
@@ -1743,8 +1748,8 @@ func _create_ctb_entry(combatant: Combatant, is_current: bool, is_player: bool, 
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	var name_size = 11 if is_current else 10
-	name_label.add_theme_font_size_override("font_size", TextScale.scaled(name_size))
+	## 10/11 drew the pixel face's ~7 px step at 100%; the current actor is told apart by its gold border and colour.
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(ctb_name_px()))
 
 	if is_current:
 		name_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.7))
