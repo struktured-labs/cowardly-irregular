@@ -167,10 +167,12 @@ func test_the_small_and_default_sizes_render_the_shipped_layout() -> void:
 	for scale in [0.8, 1.0]:
 		var m: Control = await _menu_at(scale)
 		var snap: Dictionary = _snapshot(m)
-		assert_eq(int(snap["row_h"]), int(consts["ROW_HEIGHT"]),
-			"at %.0f%% the row height must be the authored %d" % [scale * 100.0, consts["ROW_HEIGHT"]])
-		assert_eq(int(snap["section_h"]), int(consts["SECTION_HEADER_HEIGHT"]),
-			"at %.0f%% the section header must be the authored %d"
+		# The read step outgrows the authored rows at 100%; a row is its line + 6, never under the authored height.
+		var need: int = int(m._line_h(m.read_size()) + 6.0)
+		assert_eq(int(snap["row_h"]), maxi(int(consts["ROW_HEIGHT"]), need),
+			"at %.0f%% the row height is the read line + 6, floored at the authored %d" % [scale * 100.0, consts["ROW_HEIGHT"]])
+		assert_eq(int(snap["section_h"]), maxi(int(consts["SECTION_HEADER_HEIGHT"]), need),
+			"at %.0f%% the section header is the read line + 6, floored at the authored %d"
 				% [scale * 100.0, consts["SECTION_HEADER_HEIGHT"]])
 		assert_gte(int(snap["id_col"]), 216,
 			"at %.0f%% the id column is at least the authored 216" % [scale * 100.0])

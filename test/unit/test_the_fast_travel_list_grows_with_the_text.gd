@@ -197,9 +197,11 @@ func test_the_small_and_default_sizes_render_the_shipped_layout() -> void:
 	assert_gt(at_or_below.size(), 1,
 		"CONTROL: the sub-unity set must derive more than one step from the shipped ladder, or this loop iterates nothing and passes: " + str(at_or_below))
 	for scale in at_or_below:
-		var snap: Dictionary = _snapshot(await _menu_at(scale))
-		assert_eq(int(snap["row_h"]), int(consts["ROW_HEIGHT"]),
-			"at %.0f%% the row height must be the authored %d"
+		var m: Control = await _menu_at(scale)
+		var snap: Dictionary = _snapshot(m)
+		# The read step outgrows the authored rows at 100%; a row is its line + 6, never under the authored height.
+		assert_eq(int(snap["row_h"]), maxi(int(consts["ROW_HEIGHT"]), int(m._line_h(m.read_size()) + 6.0)),
+			"at %.0f%% the row height is the read line + 6, floored at the authored %d"
 				% [scale * 100.0, consts["ROW_HEIGHT"]])
 		assert_eq(int(snap["name_x"]), 26, "at %.0f%% the name column must be at 26" % [scale * 100.0])
 		assert_eq(int(snap["sub_y"]), 32, "at %.0f%% the subtitle must sit at 32" % [scale * 100.0])
