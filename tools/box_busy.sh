@@ -193,8 +193,29 @@ gut_lock_reason() {
   pid="$(awk -v k="$key" '$2 == "FLOCK" && $6 == k { print $5; exit }' /proc/locks 2>/dev/null)"
   [ -n "$pid" ] || return 1
   _is_self_or_ancestor "$pid" && return 1
-  echo "GUT lock held ($GUT_LOCK): pid $pid $(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | cut -c1-100)"
+  if [ -d "/proc/$pid" ]; then
+    echo "GUT lock held ($GUT_LOCK): pid $pid $(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | cut -c1-100)"
+  else
+    echo "GUT lock held ($GUT_LOCK): pid $pid (exited) $(_gut_lock_live_holder)"
+  fi
   return 0
+}
+
+## The lock's pid has exited and a child still holds its fd: name the oldest live process that has the file open, and its folder.
+_gut_lock_live_holder() {
+  local d f best="" bt="" want
+  want="$(readlink -f "$GUT_LOCK" 2>/dev/null)"
+  for d in /proc/[0-9]*; do
+    for f in "$d"/fd/*; do
+      [ "$(readlink "$f" 2>/dev/null)" = "$want" ] || continue
+      local p="${d#/proc/}" t
+      t="$(awk '{print $22}' "$d/stat" 2>/dev/null)" || break
+      { [ -z "$bt" ] || [ "${t:-0}" -lt "$bt" ]; } && { best="$p"; bt="$t"; }
+      break
+    done
+  done 2>/dev/null
+  [ -n "$best" ] || { echo "(no live process has it open)"; return 0; }
+  echo "held by pid $best cwd=$(readlink "/proc/$best/cwd" 2>/dev/null) $(tr '\0' ' ' < "/proc/$best/cmdline" 2>/dev/null | cut -c1-100)"
 }
 
 busy_reason() {
@@ -512,6 +533,20 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
   env "${G[@]}" "$0" >/dev/null 2>&1 || { echo "FAIL arm24b: a released GUT lock still blocked"; fails=1; }
   out="$(env "${G[@]}" flock -n "$T/gut.lock" "$0" 2>&1)"; e=$?
   [ "$e" = 0 ] || { echo "FAIL arm24c: a process under its own flock read BUSY (ec=$e): $out"; fails=1; }
+  ## arm 24d: the flock(1) that took the lock exits and its child keeps the fd: BUSY names the LIVE child, not the dead pid
+  mkdir -p "$T/held"; TA="$(cd "$T" && pwd)"; ( cd "$TA/held" && exec flock "$TA/gut.lock" bash -c "sleep $STAY & wait" ) & hp=$!
+  n=0; until awk '$2 == "FLOCK"' /proc/locks | command grep -a -q " $hp "; do [ "$n" -lt 600 ] || break; sleep 0.1; n=$((n + 1)); done
+  hc="$(pgrep -P "$hp" | head -1)"; kill -STOP "$hp" 2>/dev/null
+  out="$(env "${G[@]}" "$0" 2>/dev/null)"; e=$?
+  case "$e/$out" in "1/BUSY: GUT lock held ($T/gut.lock): pid $hp "*) ;; *) echo "FAIL arm24d: CONTROL: a live holder was not named first (ec=$e): $out"; fails=1 ;; esac
+  kill -CONT "$hp" 2>/dev/null
+  if [ -n "$hc" ]; then
+    gc="$(pgrep -P "$hc" | head -1)"; kill -9 "$hp" 2>/dev/null; wait "$hp" 2>/dev/null
+    _until _asleep "${gc:-$hc}" 2>/dev/null || true
+    out="$(env "${G[@]}" "$0" 2>/dev/null)"; e=$?
+    case "$e/$out" in "1/BUSY: GUT lock held ($T/gut.lock): pid "*"(exited) held by pid "*" cwd=$TA/held "*) ;; *) echo "FAIL arm24e: an exited holder's live child was not named with its folder (ec=$e): $out"; fails=1 ;; esac
+    pkill -P "$hc" 2>/dev/null; kill "$hc" 2>/dev/null
+  else echo "FAIL arm24e: no child under the held flock to test with"; fails=1; fi
   A  # arm 19  the tool that WRITES the slot marker passes its own selftest against THIS box_busy (so the pair cannot drift)
   if [ -x "$(dirname "$0")/box_hold.sh" ]; then
     hs="$(BOX_HOLD_BUSY="$(cd "$(dirname "$0")" && pwd)/box_busy.sh" "$(dirname "$0")/box_hold.sh" --selftest 2>&1)" \
