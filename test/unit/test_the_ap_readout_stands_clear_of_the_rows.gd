@@ -40,8 +40,9 @@ func test_the_ap_readout_crosses_no_row_text() -> void:
 		root.battle_mode = true
 		root.is_root_menu = true
 		holder.add_child(root)
-		## A quick-slot row with a cost first, as the real command menu builds it.
-		root.setup("Mage", [{"id": "ability_menu_thundaga", "label": "Thundaga", "cost": 12, "submenu": [{"id": "t", "label": "Goblin"}]},
+		## The real command menu's order (BattleCommandMenu): Auto, Trust, then the costed quick slots, then Attack.
+		root.setup("Mage", [{"id": "autobattle", "label": "Auto: this turn"}, {"id": "trust_toggle", "label": "Trust (every turn): OFF"},
+			{"id": "ability_menu_thundaga", "label": "Thundaga", "cost": 12, "submenu": [{"id": "t", "label": "Goblin"}]},
 			{"id": "attack_menu", "label": "Attack"}, {"id": "defer", "label": "Defer"}], Vector2(400, 420), "mage")
 		for i in 3:
 			await get_tree().process_frame
