@@ -21,6 +21,11 @@ func _item(at: Vector2, title: String = "Chest") -> Node2D:
 	return n
 
 
+# Code-built stubs have no script file, so GUT cannot print them; compare identity and print names.
+func _is(got: Node, want: Node, why: String) -> void:
+	assert_true(got == want, "%s: got %s, want %s" % [why, got.name if got else "nothing", want.name])
+
+
 func test_a_body_length_gap_cannot_open_a_chest() -> void:
 	var stand := Vector2(0, 0)
 	# Player body bottom at y=16; a 32px ("body length") gap puts the target body top at 48,
@@ -108,8 +113,7 @@ func test_press_target_agrees_with_in_reach() -> void:
 	await get_tree().physics_frame
 	var space := vp.world_2d.direct_space_state
 	var got: Node = InteractGeometry.press_target_at(Vector2(0, 0), Vector2.DOWN, space, null)
-	assert_not_null(got, "adjacent facing chest must be the press target")
-	assert_eq(got, near)
+	_is(got, near, "adjacent facing chest must be the press target")
 	# The old 40px probe + 40px grab landed on `far` from here (stand+40 is 24px from far, inside r=40).
 	# The new rule must not.
 	assert_false(InteractGeometry.in_reach_at(Vector2(0, 0), Vector2.DOWN, far))
@@ -150,9 +154,9 @@ func test_when_two_are_in_range_facing_and_closest_wins() -> void:
 	assert_true(InteractGeometry.in_reach_at(stand, Vector2.DOWN, ahead))
 	assert_true(InteractGeometry.in_reach_at(stand, Vector2.RIGHT, beside))
 	var facing_ahead: Node = InteractGeometry.press_target_at(stand, Vector2.DOWN, space, null)
-	assert_eq(facing_ahead, ahead, "facing the chest must press the chest, not the wall beside you")
+	_is(facing_ahead, ahead, "facing the chest must press the chest, not the wall beside you")
 	var facing_beside: Node = InteractGeometry.press_target_at(stand, Vector2.RIGHT, space, null)
-	assert_eq(facing_beside, beside, "facing the wall must press the wall, not the chest in front")
+	_is(facing_beside, beside, "facing the wall must press the wall, not the chest in front")
 	# Two targets both in the facing cone: the closer one wins. Fresh viewport so the first pair cannot win the tie.
 	var vp2 := SubViewport.new()
 	vp2.size = Vector2i(128, 128)
@@ -165,7 +169,7 @@ func test_when_two_are_in_range_facing_and_closest_wins() -> void:
 	assert_true(InteractGeometry.in_reach_at(stand, Vector2.DOWN, nearer))
 	assert_true(InteractGeometry.in_reach_at(stand, Vector2.DOWN, farther))
 	var got: Node = InteractGeometry.press_target_at(stand, Vector2.DOWN, space2, null)
-	assert_eq(got, nearer, "when two targets are both ahead, the closer one must win")
+	_is(got, nearer, "when two targets are both ahead, the closer one must win")
 
 
 func test_rat_cave_warden_and_chest_do_not_share_a_press() -> void:
