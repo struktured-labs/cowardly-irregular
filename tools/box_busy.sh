@@ -250,6 +250,16 @@ busy_reason() {
   return 1
 }
 
+## A FULL /tmp IS NOT A BUSY BOX, BUT IT REFUSES EVERY PICTURE: xvfb_guard (same env, same floor) blocks Xvfb, and on 12-31 four slots
+## learned that one at a time, mid-run. Said on STDERR beside the verdict, never in it: the exit code and the verdict line keep their meaning.
+tmp_note() {
+  local path="${XVFB_GUARD_PATH:-/tmp}" min_kb="${XVFB_GUARD_MIN_KB:-1048576}" avail_kb
+  avail_kb="$(df -Pk "$path" 2>/dev/null | awk 'NR==2{print $4}')"
+  case "$avail_kb" in ''|*[!0-9]*) echo "NOTE: cannot read free space of $path; Xvfb pictures may be refused" >&2; return 0 ;; esac
+  [ "$avail_kb" -lt "$min_kb" ] && echo "NOTE: $path has $((avail_kb / 1024)) MiB free (< $((min_kb / 1024)) MiB): xvfb_guard refuses pictures; run headless and say PICTURES NOT TAKEN" >&2
+  return 0
+}
+
 others() {  # other lanes' engines: reported, not judged. With --who, one "pid N in <cwd>, up <elapsed>" per engine instead of the count
   local n=0 p c who=""
   for p in /proc/[0-9]*; do
@@ -284,7 +294,7 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
   ## the grouping into arms is a judgement the output cannot settle, which is half of why the old
   ## literal went unexamined for so long.
   arms=0
-  EXPECT_ARMS=24
+  EXPECT_ARMS=25
   ## every arm reads a SCRATCH GUT lock: the real one is held by any seat or flock run, and must not colour these answers
   export BOX_GUT_LOCK="$T/gut.lock"
   A() { arms=$((arms + 1)); }
@@ -580,6 +590,15 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
   out="$("$0" --owner "${rc_c:-0}")"; case "$out" in "cowir-main fold chain") ;; *) echo "FAIL arm23b: run_tests.sh under a chain was not named as the chain: '$out'"; fails=1 ;; esac
   kill "$rr" "$rs" "$rc" $rr_c $rs_c $rc_r $rc_c 2>/dev/null; wait "$rc" 2>/dev/null
 
+  A  # arm 25 a /tmp under the picture floor is NOTED on stderr; the verdict line and exit code do not change
+  e1="$(XVFB_GUARD_PATH="$T" XVFB_GUARD_MIN_KB=999999999999 BOX_MARKER="$T/m25" DEPLOY_DIR="$T/d25" FOLD_TREE="$T/none" "$0" 2>&1 >/dev/null)"
+  o1="$(XVFB_GUARD_PATH="$T" XVFB_GUARD_MIN_KB=999999999999 BOX_MARKER="$T/m25" DEPLOY_DIR="$T/d25" FOLD_TREE="$T/none" "$0" 2>/dev/null)"; c1=$?
+  e0="$(XVFB_GUARD_PATH="$T" XVFB_GUARD_MIN_KB=0 BOX_MARKER="$T/m25" DEPLOY_DIR="$T/d25" FOLD_TREE="$T/none" "$0" 2>&1 >/dev/null)"
+  case "$e1" in "NOTE: $T has "*"xvfb_guard refuses pictures"*) ;; *) echo "FAIL arm25a: a /tmp under the floor was not NOTED: '$e1'"; fails=1 ;; esac
+  case "$o1" in ""|*NOTE:*) echo "FAIL arm25b: the note leaked into the verdict line, or there was none: '$o1'"; fails=1 ;; esac
+  [ "$c1" = 0 ] || { echo "FAIL arm25c: a full /tmp changed the exit code to $c1"; fails=1; }
+  [ -z "$e0" ] || { echo "FAIL arm25d: a /tmp above the floor was noted anyway: '$e0'"; fails=1; }
+
   [ "$arms" = "$EXPECT_ARMS" ] \
     || { echo "FAIL: $arms of $EXPECT_ARMS arms ran — one was dropped, never wired, or an earlier arm exited"; fails=1; }
   [ "$fails" = 0 ] && echo "box_busy selftest: $arms/$EXPECT_ARMS arms ran, every assertion held"
@@ -609,6 +628,7 @@ case "${1:-}" in
   *) echo "usage: tools/box_busy.sh [--wait SECONDS | --publish | --marker | --roots]" >&2; exit 2 ;;
 esac
 
+tmp_note
 if [ "${1:-}" = "--wait" ]; then
   ## The bound sits in the loop condition, where check_polling_bounded can read it (.693 pre-gate).
   waited=0
