@@ -62,9 +62,12 @@ func _at(name: String) -> Vector2:
 
 
 func test_every_button_presses_the_face_its_letter_names() -> void:
+	assert_eq(VirtualGamepadClass.face_letter(_pad._buttons["joy_3"]["button"]), "X")
+	assert_eq(VirtualGamepadClass.face_letter(_pad._buttons["joy_2"]["button"]), "Y")
+	assert_eq(VirtualGamepadClass.face_letter(JOY_BUTTON_LEFT_SHOULDER), "L")
 	for pair in [["ui_accept", JOY_BUTTON_B, "Ⓐ"], ["ui_cancel", JOY_BUTTON_A, "Ⓑ"], ["joy_3", JOY_BUTTON_Y, "Ⓧ"], ["joy_2", JOY_BUTTON_X, "Ⓨ"]]:
 		var key: String = pair[0]
-		assert_eq(InputProfileManager.button_name_for_index(_pad._buttons[key]["button"], RealPads.TOUCH_NAME), pair[2], "the letter drawn on %s" % key)
+		assert_eq(InputProfileManager.button_name_for_index(_pad._buttons[key]["button"], RealPads.TOUCH_NAME), pair[2], "the prompt glyph for %s" % key)
 		_sent = []
 		_finger(_at(key), true)
 		_finger(_at(key), false)

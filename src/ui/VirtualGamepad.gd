@@ -378,6 +378,13 @@ static func context_for(gl: Node) -> String:
 	return "menu"
 
 
+## The button itself supplies the circle. Use the same pixel lettering as L/R
+## without changing the circled glyphs that prompts use in running text.
+static func face_letter(button: int) -> String:
+	var glyph := InputProfileManager.button_name_for_index(button, RealPads.TOUCH_NAME) if InputProfileManager else ""
+	return glyph.replace("Ⓧ", "X").replace("Ⓨ", "Y")
+
+
 func _draw_face() -> void:
 	for bar in _bars:
 		_face.draw_rect(bar.grow(1.0), COVER)
@@ -398,10 +405,9 @@ func _draw_face() -> void:
 		var stroke := r * (0.11 if b["pressed"] else 0.055)
 		_face.draw_circle(at, r, Color(tone, 0.86 if over else solid))
 		_face.draw_arc(at, r - stroke * 0.5, 0.0, TAU, 40, rim, stroke, true)
-		var letter: String = InputProfileManager.button_name_for_index(b["button"], RealPads.TOUCH_NAME) if InputProfileManager else ""
 		var word: String = b["word"]
 		if word == "":  # a menu asks for this button by its letter
-			_word(font, letter, at, r * 0.6, r * 1.7, 0.95)
+			_word(font, face_letter(b["button"]), at, r * 0.6, r * 1.7, 0.95)
 		else:
 			_word(font, word, at, r * 0.60, r * 1.72, 0.65 if idle else 1.0)
 	if _stick_home != null:
