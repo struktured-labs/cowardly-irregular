@@ -12972,7 +12972,7 @@ func _maybe_heal_from_damage(target: Combatant, damage_amount: int, element: Str
 const _LEARNS_FROM_THRESHOLD: int = 3
 
 
-func _maybe_apply_elemental_adaptation(target: Combatant, element: String) -> void:
+func _maybe_apply_elemental_adaptation(target: Combatant, element: String, quiet: bool = false) -> void:
 	if target == null or not is_instance_valid(target) or not target.is_alive:
 		return
 	if element == "" or element == "physical":
@@ -13021,10 +13021,12 @@ func _maybe_apply_elemental_adaptation(target: Combatant, element: String) -> vo
 		## One step down: a weakness closes, anything else becomes a resistance. Resisting while still weak changed nothing, for weakness is read first (Pyrroth, playtest 2026-12-26).
 		if element in target.elemental_weaknesses:
 			target.elemental_weaknesses.erase(element)
-			battle_log_message.emit("[color=cyan]%s adapts — no longer weak to %s![/color]" % [target.combatant_name, element])
+			if not quiet:
+				battle_log_message.emit("[color=cyan]%s adapts — no longer weak to %s![/color]" % [target.combatant_name, element])
 		elif not (element in target.elemental_resistances):
 			target.elemental_resistances.append(element)
-			battle_log_message.emit("[color=cyan]%s adapts — now resistant to %s![/color]" % [target.combatant_name, element])
+			if not quiet:
+				battle_log_message.emit("[color=cyan]%s adapts — now resistant to %s![/color]" % [target.combatant_name, element])
 
 
 ## Tick 427: optimization_itself.counter_repeated_actions. monsters.json
