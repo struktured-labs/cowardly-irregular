@@ -31,6 +31,8 @@ var spotlight_duelist: String = ""
 ## 340, not 210: at 210 the one-line level-up clipped its own stats and the learned spell ("MP +9 M").
 ## 380 since the 16-bit pass (struktured 2026-11-29 "larger"): the 8px pixel frame and the LV chip beside the gauge.
 const CARD_W := 380.0
+## The authored size CARD_W was measured against: the old 11-13 px lines, which draw at the 1x step.
+const CARD_SIZED_FOR_PX := 11
 ## Room for the level-up line on EVERY card: at 58 a level-up card grew when its line appeared and overlapped the next.
 ## 82 since the 16-bit pass (was 74): a 60px framed portrait and a 16px gauge. Not more: at 200% the fit cap
 ## is room / (5 * CARD_H), and above ~83 it drops under 1.0 so the cards could no longer grow with the text.
@@ -95,6 +97,12 @@ func _raw_text_scale() -> float:
 	return float(TextScale.scaled(1000)) / 1000.0
 
 
+## How far the card's text has grown past the 1x step the card was sized for: Text Size, or the read step, whichever is larger.
+func _text_growth() -> float:
+	var drawn: float = float(UiFont.scale_for(TextScale.scaled(read_px()))) / float(UiFont.scale_for(CARD_SIZED_FOR_PX))
+	return maxf(_raw_text_scale(), drawn)
+
+
 ## How much the cards may grow IN HEIGHT. Only ever GROWS — at 80% Text Size the cards stay exactly
 ## as they are today, so 100% and below are pixel-identical to before this change.
 ##
@@ -102,7 +110,7 @@ func _raw_text_scale() -> float:
 ## 600px the stack has between the y=56 clamp and the bottom strip, so an uncapped scale would push
 ## the party's own cards off the screen to fix a text overflow.
 func _fit_card_scale(count: int, vp_y: float) -> float:
-	var want: float = maxf(1.0, _raw_text_scale())
+	var want: float = maxf(1.0, _text_growth())
 	if count <= 0:
 		return want
 	var room: float = vp_y - _stack_top() - _bottom_margin(vp_y) - float(maxi(0, count - 1)) * CARD_GAP
@@ -150,7 +158,7 @@ func _stack_top() -> float:
 ## toward the battle log, not its right edge toward the screen edge. So the only real bound is
 ## that the column still starts clear of the log.
 func _fit_card_width_scale(vp_x: float) -> float:
-	var want: float = maxf(1.0, _raw_text_scale())
+	var want: float = maxf(1.0, _text_growth())
 	var cap: float = (vp_x - 8.0 - _left_wall(vp_x)) / CARD_W
 	return clampf(want, 1.0, maxf(1.0, cap))
 
