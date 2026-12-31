@@ -183,6 +183,18 @@ func test_a_long_spell_name_goes_under_its_icon_whole() -> void:
 			assert_lte(l.position.y + l.size.y, float(ed._cell_h()), "at %s the text ends inside the cell" % scale)
 
 
+## At nominal 10 the cells asked 14, which that face draws at the 1x step: "Praesidium" then fit beside its icon at ~7 px.
+func test_a_rule_cell_draws_the_body_step_at_100_percent() -> void:
+	assert_eq(UiFont.scale_for(UiFont.body_px() - 1), 1, "CONTROL: one under the body size draws the small step on this face")
+	for path in [BATTLE, GRIND]:
+		var ed: Control = await _open(path, 1.0, _cast(path, "protect"))
+		var pair := _icon_and_label(ed)
+		assert_eq(pair.size(), 2, "CONTROL: %s draws the cast with its icon" % path)
+		if pair.size() == 2:
+			var px: int = (pair[1] as Label).get_theme_font_size("font_size")
+			assert_eq(UiFont.scale_for(px), UiFont.scale_for(UiFont.body_px()), "%s: the cell asks %d px, which draws a smaller step than the body's %d" % [path, px, UiFont.body_px()])
+
+
 func test_a_short_spell_name_stays_beside_its_icon() -> void:
 	for path in [BATTLE, GRIND]:
 		var ed: Control = await _open(path, 1.0, _cast(path, "fire"))

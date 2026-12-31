@@ -119,7 +119,7 @@ func test_battles_keeps_the_full_text_size_at_200_percent() -> void:
 		if not label.text.begins_with("Battles\n"):
 			continue
 		found += 1
-		var full := TextScale.scaled(int(ed.CELL_FONT))
+		var full := TextScale.scaled(ed.cell_font())
 		var width := label.get_theme_font("font").get_string_size("Battles", HORIZONTAL_ALIGNMENT_LEFT, -1, full).x
 		var old_box: float = float(ed.CELL_WIDTH) - 12.0  # the .944 inset
 		assert_gt(width, old_box, "CONTROL: the old %d px box would shrink this word (%d px)" % [int(old_box), int(width)])

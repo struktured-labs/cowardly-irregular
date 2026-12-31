@@ -1445,7 +1445,7 @@ func _icon_head(action: Dictionary) -> float:
 		return 0.0
 	var widest := 0.0
 	for word in _format_action(action).replace("\n", " ").split(" ", false):
-		widest = maxf(widest, fnt.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, mini(14, TextScale.scaled(14))).x)
+		widest = maxf(widest, fnt.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, mini(cell_font(), TextScale.scaled(cell_font()))).x)
 	return ICON_HEAD if widest > CELL_WIDTH - ICON_TEXT_X - 6.0 and widest <= CELL_WIDTH - 4.0 else 0.0
 
 
@@ -1478,9 +1478,14 @@ func _cell_h() -> int:
 	return _cell_h_cache
 
 
+## The rule cells' base size: 14 or the face's body step, so a cell never draws the 1x step (at nominal 10, 14 drew 1x).
+static func cell_font() -> int:
+	return maxi(14, UiFont.body_px())
+
+
 ## A cell's text size: Text Size, held where its longest word stays whole. _cell_h measures with it too.
 func _cell_px(text: String, width: float) -> int:
-	return TextScale.scaled_to_words(text, 14, width, get_theme_font("font", "Label"))
+	return TextScale.scaled_to_words(text, cell_font(), width, get_theme_font("font", "Label"))
 
 
 ## Spelled ONCE. _refresh_grid and _update_scroll_offset each carried this sum, and a derived
