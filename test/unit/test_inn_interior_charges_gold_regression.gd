@@ -129,6 +129,12 @@ func test_rest_is_refused_when_the_party_cannot_pay() -> void:
 		"a refused rest must NOT restore the party — free healing is the whole bug")
 	var label := _find_label_containing(inn._rest_dialog, "Not enough gold")
 	assert_not_null(label, "the refusal must be surfaced, not silent")
+	# A guest who talked directly to the keeper may never exit a bell or stair trigger (#1366).
+	var refusal: CanvasLayer = inn._rest_dialog
+	await get_tree().create_timer(1.8).timeout
+	await get_tree().process_frame
+	assert_false(is_instance_valid(refusal), "the refusal must leave the screen without a zone exit")
+	assert_null(inn._rest_dialog)
 
 
 func _find_label_containing(root: Node, needle: String) -> Label:

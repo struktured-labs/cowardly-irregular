@@ -51,3 +51,20 @@ func test_a_desktop_field_keeps_its_presets_clouds() -> void:
 		assert_almost_eq(float(field._shader_mat.get_shader_parameter("cloud_density")), want, 0.0001,
 			"%s on desktop lost the preset's clouds" % world_id)
 		field.cleanup()
+
+
+func test_the_sky_matches_the_phone_before_the_player_has_a_texture() -> void:
+	var saved := VirtualGamepadClass.picture_uv
+	var sideways := Vector4(0.09, 0.0, 0.82, 1.0)
+	var upright := Vector4(0.0, 0.06, 1.0, 0.26)
+	VirtualGamepadClass.picture_uv = sideways
+	var field := _built_overlay("steampunk", true)
+	var initial: Variant = field._shader_mat.get_shader_parameter("picture")
+	var tint: Variant = field._shader_mat.get_shader_parameter("time_tint")
+	VirtualGamepadClass.picture_uv = upright
+	field.process_frame()
+	VirtualGamepadClass.picture_uv = saved
+	assert_eq(initial, sideways)
+	assert_eq(tint, Mode7Overlay.WORLD_PRESETS.steampunk.fixed_tint)
+	assert_eq(field._shader_mat.get_shader_parameter("picture"), upright)
+	field.cleanup()

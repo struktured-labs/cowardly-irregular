@@ -11,10 +11,12 @@ lost 7.7 dB that way, the round's phase_select 4.8 (2026-12-29). A cue whose cha
 FLIP_BELOW) gets its right channel's polarity turned, which keeps both channels' sound and makes them add up; any other cue
 that still loses over LOSS_DB keeps its middle and has its sides narrowed by NARROW. Loudness over the loudest 400 ms in
 stereo is kept. Rate and channels are the input's own. Run it on the take from git, not on its own output.
---audit decodes only and writes nothing; it exits 1 when a cue loses more than --over. --selftest opens no file.
+--audit decodes only and writes nothing; it exits 1 for an unexplained loss over --over, 2 for an incomplete measurement
+(a manifest file missing on disk, or no stereo cue found); --write refuses the same way. --selftest opens no file.
 --write measures every stereo cue in the manifest into test/fixtures/sfx_mono_baseline.json, with each file's sha256, so
 test_a_cue_survives_a_mono_speaker can hold the line in godot (it cannot do DSP) and red when a cue's bytes change unmeasured.
 """
+import argparse
 import hashlib
 import json
 import subprocess
@@ -78,6 +80,8 @@ def read(path, ch):
 
 
 def write(src, dst):
+    if Path(dst).exists() and Path(src).samefile(dst):
+        raise SystemExit("REFUSING: input and output are the same file")
     sr, ch = probe(src)
     if ch != 2:
         raise SystemExit("REFUSING: %s has %d channel(s); only a stereo cue can cancel in mono" % (src, ch))
@@ -85,7 +89,7 @@ def write(src, dst):
     out, how = make_safe(lr, sr)
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "f32le", "-ar", str(sr), "-ac", "2", "-i", "-", "-c:a", "libvorbis",
                     "-q:a", "6", str(dst)], input=out.astype("<f4").tobytes(), check=True)
-    print("wrote %s: %s; mono loss %.1f -> %.1f dB" % (dst, how, mono_loss_db(lr, sr), mono_loss_db(out, sr)))
+    print("wrote %s: %s; mono loss %.1f -> %.1f dB" % (dst, how, mono_loss_db(lr, sr), mono_loss_db(read(dst, 2), sr)))
 
 
 BASELINE = REPO / "test/fixtures/sfx_mono_baseline.json"
@@ -93,20 +97,28 @@ BASELINE = REPO / "test/fixtures/sfx_mono_baseline.json"
 
 def measure_all():
     sfx = json.loads((REPO / "data/sfx_manifest.json").read_text(encoding="utf-8"))["sfx"]
-    rows = {}
+    rows, missing = {}, []
     for k, e in sfx.items():
         rel = str(e.get("file") or "")
         f = REPO / rel
-        if not rel or not f.is_file() or f.suffix != ".ogg":
+        if not rel or not f.is_file():
+            missing.append(k)
+            continue
+        if f.suffix != ".ogg":
             continue
         sr, ch = probe(f)
         if ch == 2:
             rows[k] = (round(float(mono_loss_db(read(f, 2), sr)), 1), rel, hashlib.sha256(f.read_bytes()).hexdigest())
+    if missing or not rows:
+        print("incomplete measurement: %d stereo cues, missing files: %s" % (len(rows), ", ".join(missing) or "none"), file=sys.stderr)
+        return None
     return rows
 
 
 def write_baseline():
     rows = measure_all()
+    if rows is None:
+        return 2
     cues = {}
     for k in sorted(rows):
         db, rel, sha = rows[k]
@@ -123,15 +135,10 @@ def write_baseline():
 
 
 def audit(over):
-    sfx = json.loads((REPO / "data/sfx_manifest.json").read_text(encoding="utf-8"))["sfx"]
-    rows = []
-    for k, e in sfx.items():
-        f = REPO / str(e.get("file") or "")
-        if not e.get("file") or not f.is_file():
-            continue
-        sr, ch = probe(f)
-        if ch == 2:
-            rows.append((mono_loss_db(read(f, 2), sr), k))
+    measured = measure_all()
+    if measured is None:
+        return 2
+    rows = [(db, k) for k, (db, _rel, _sha) in measured.items()]
     rows.sort(reverse=True)
     for db, k in rows[:15]:
         print("%5.1f dB  %s%s" % (db, k, "  (on purpose: %s)" % ON_PURPOSE[k] if k in ON_PURPOSE else ""))
@@ -141,12 +148,39 @@ def audit(over):
 
 
 def selftest():
+    import contextlib
+    import io
+    from unittest.mock import patch
     ok = True
 
     def chk(name, cond):
         nonlocal ok
         ok &= bool(cond)
         print(("  ok    " if cond else "  FAIL  ") + name)
+
+    def refused(args):
+        with contextlib.redirect_stderr(io.StringIO()):
+            try:
+                options(args)
+            except SystemExit as exc:
+                return exc.code == 2
+        return False
+
+    chk("a missing, mistyped or non-finite threshold is refused",
+        all(refused(["--audit", *a]) for a in (["--over"], ["--ove", "2"], ["--over", "nan"], ["--over", "inf"], ["--over", "-1"])))
+    chk("--over is refused outside --audit, and two modes at once are refused",
+        refused(["--write", "--over", "2"]) and refused(["--audit", "--write"]) and refused(["a.ogg"]))
+    chk("CONTROL: zero is a valid threshold and a rewrite takes two files",
+        options(["--audit", "--over", "0"]).over == 0 and options(["a.ogg", "b.ogg"]).files == ["a.ogg", "b.ogg"])
+    with patch.object(Path, "read_text", return_value='{"sfx":{"cue":{"file":"cue.ogg"}}}'), patch.object(Path, "is_file") as exists, \
+            patch(__name__ + ".probe", return_value=(44100, 1)), patch.object(Path, "write_text") as wrote, \
+            contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+        exists.return_value = False
+        missing = (audit(LOSS_DB), write_baseline())
+        exists.return_value = True
+        mono_only = (audit(LOSS_DB), write_baseline())
+    chk("a missing file or a bank with no stereo cue cannot pass the audit or be written", missing == mono_only == (2, 2))
+    chk("...and nothing was written", not wrote.called)
 
     sr = 44100
     t = np.arange(sr // 2) / sr
@@ -167,18 +201,31 @@ def selftest():
     return 0 if ok else 1
 
 
+def options(argv):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0], allow_abbrev=False)
+    modes = parser.add_mutually_exclusive_group()
+    for m in ("--selftest", "--audit", "--write"):
+        modes.add_argument(m, action="store_true")
+    parser.add_argument("--over", type=float, metavar="DB")
+    parser.add_argument("files", nargs="*", metavar="FILE")
+    args = parser.parse_args(argv)
+    if len(args.files) != (0 if args.audit or args.selftest or args.write else 2):
+        parser.error("give an input and an output file only for a rewrite")
+    if args.over is not None and (not args.audit or not np.isfinite(args.over) or args.over < 0):
+        parser.error("--over needs --audit and a finite threshold of 0 or more")
+    return args
+
+
 def main(argv):
-    if argv == ["--selftest"]:
+    args = options(argv)
+    if args.selftest:
         return selftest()
-    if argv == ["--write"]:
+    if args.write:
         return write_baseline()
-    if argv[:1] == ["--audit"]:
-        return audit(float(argv[2]) if argv[1:2] == ["--over"] else LOSS_DB)
-    if len(argv) == 2 and argv[0] != argv[1]:
-        write(argv[0], argv[1])
-        return 0
-    print(__doc__)
-    return 2
+    if args.audit:
+        return audit(LOSS_DB if args.over is None else args.over)
+    write(*args.files)
+    return 0
 
 
 if __name__ == "__main__":

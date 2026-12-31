@@ -63,11 +63,13 @@ float ground_seam() {
 vec4 sky_behind(vec2 uv, float h_raw) {
 	float sky_t = clamp(uv.y / max(horizon + ground_seam(), 0.001), 0.0, 1.0);
 	vec4 c = mix(sky_top, sky_bottom, sky_t);
-	if (cloud_density > 0.0) {
+	// At and below the seam the cloud mask is zero. Skip all three
+	// noise octaves there, including during a fade along the ground edge.
+	if (cloud_density > 0.0 && sky_t < 1.0) {
 		vec2 cloud_uv = vec2(uv.x * 4.0 + cloud_scroll * 0.1, sky_t * 2.0 + cloud_scroll * 0.02);
 		float clouds = cloud_fbm(cloud_uv);
 		float cloud_mask = smoothstep(0.4, 0.7, clouds) * cloud_density;
-		cloud_mask *= smoothstep(0.0, 0.3, sky_t) * smoothstep(1.0, 0.7, sky_t);
+		cloud_mask *= smoothstep(0.0, 0.3, sky_t) * (1.0 - smoothstep(0.7, 1.0, sky_t));
 		c = mix(c, cloud_color, cloud_mask * 0.6);
 	}
 	float seam = ground_seam();
@@ -81,10 +83,8 @@ void fragment() {
 
 	float h_raw = uv.y - horizon;
 
-	if (h_raw <= 0.0) {
-		result = sky_behind(uv, h_raw);
-	} else if (h_raw < horizon_band) {
-		// Thin atmospheric haze strip, decoupled from near_scale. Its rows sit above the ground seam, so they show the sky.
+	// Above the seam sy <= 0, so the ground mix would have zero weight.
+	if (h_raw < horizon_band || h_raw <= ground_seam()) {
 		result = sky_behind(uv, h_raw);
 	} else {
 		float h = max(h_raw, 0.001);
@@ -101,9 +101,8 @@ void fragment() {
 
 		// Wider edge softness to prevent harsh lines during camera rotation
 		float edge_margin = 0.06;
-		float edge_x = smoothstep(0.0, edge_margin, sx) * smoothstep(1.0, 1.0 - edge_margin, sx);
-		float edge_y = smoothstep(0.0, edge_margin, sy) * smoothstep(1.0, 1.0 - edge_margin, sy);
-		float edge = edge_x * edge_y;
+		float edge_x = smoothstep(0.0, edge_margin, sx) * (1.0 - smoothstep(1.0 - edge_margin, 1.0, sx));
+		float edge_y = smoothstep(0.0, edge_margin, sy) * (1.0 - smoothstep(1.0 - edge_margin, 1.0, sy));
 
 		vec2 sample_uv = clamp(vec2(sx, sy), vec2(0.0), vec2(1.0));
 		vec4 tex = texture(screen_tex, picture.xy + sample_uv * picture.zw);
@@ -130,7 +129,9 @@ void fragment() {
 		}
 		// Past the sides the far ground still fades to fog, as before; only rows above the seam had no world and show the sky.
 		result = mix(fog_color, result, edge_x);
-		result = mix(sky_behind(uv, h_raw), result, edge_y);
+		if (edge_y < 1.0) {
+			result = mix(sky_behind(uv, h_raw), result, edge_y);
+		}
 	}
 
 	// Scanline effect (W5 Digital: CRT/terminal aesthetic)
