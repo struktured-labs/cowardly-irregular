@@ -1995,6 +1995,14 @@
 					43.385,
 					0
 				]
+			],
+			"solos": [
+				{
+					"start": 36.029,
+					"end": 48.417,
+					"beats": 32,
+					"instrument": "brass"
+				}
 			]
 		},
 		"boss_script_error": {
