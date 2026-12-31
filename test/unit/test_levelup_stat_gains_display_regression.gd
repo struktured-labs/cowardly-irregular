@@ -47,5 +47,5 @@ func test_results_display_renders_and_sizes_the_gain_line() -> void:
 		"the card gains line must read stat_gains")
 	assert_true(src.contains("%s +%d"),
 		"gains must render as 'STAT +N'")
-	assert_true(src.contains("gains.clip_text = true"),
-		"gains ride ONE clipped line per card — the compact-layout rule's successor")
+	assert_true(src.contains("_gains_lines(") and not src.contains("gains.clip_text = true"),
+		"gains break between stats to the card's width, never clipped (cowir-main 41230)")

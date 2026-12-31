@@ -202,7 +202,7 @@ func _measure_card_min_h(char_results: Array) -> float:
 			top.text = _final_top_text(cr)
 		var gains := probe.find_child("GainsLine", true, false) as Label
 		if gains != null and _gains_line(cr) != "":
-			gains.text = _gains_line(cr)
+			gains.text = _gains_lines(_gains_line(cr), probe)
 			gains.visible = true
 		add_child(probe)
 		h = maxf(h, probe.get_combined_minimum_size().y)
@@ -974,7 +974,7 @@ func _make_card(cr: Dictionary) -> PanelContainer:
 	## Compact: the 4px frame (outline + one rim), so its padding gives way before any text does.
 	style.texture = pixel_frame_texture(alive_card, _compact)
 	style.set_texture_margin_all(FRAME_MARGIN)
-	var ring := 4 if _compact else 6
+	var ring := _card_ring()
 	style.content_margin_left = ring + 6
 	style.content_margin_right = ring + 6
 	style.content_margin_top = ring + (COMPACT_PAD if _compact else CARD_PAD)
@@ -1095,8 +1095,7 @@ func _make_card(cr: Dictionary) -> PanelContainer:
 	gains.name = "GainsLine"
 	gains.text = ""
 	gains.visible = false
-	## Wraps rather than clipping: at the read step a five-stat level-up is wider than the card (cowir-main 41230).
-	gains.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	## Never clipped: _gains_lines breaks it between stats to the card's content width (cowir-main 41230).
 	gains.add_theme_font_size_override("font_size", TextScale.scaled(read_px()))
 	gains.add_theme_color_override("font_color", Color(1.0, 1.0, 0.3))
 	gains.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
@@ -1123,6 +1122,41 @@ func _gains_line(cr: Dictionary) -> String:
 		if gains.has(stat) and int(gains[stat]) != 0:
 			parts.append("%s +%d" % [stat, int(gains[stat])])
 	return "LEVEL UP!  " + "  ".join(parts)
+
+
+## The card frame's border width, shared by the card's style and the gains line's room.
+func _card_ring() -> int:
+	return 4 if _compact else 6
+
+
+## The room a card's text column has: the card less its frame padding, and less the portrait box and its gap when it has one.
+func _gains_room(has_portrait: bool) -> float:
+	var ring := _card_ring()
+	var room: float = _cw() - 2.0 * float(ring + 6)
+	if has_portrait:
+		room -= PORTRAIT_PX + 8.0 + 10.0
+	return room
+
+
+## The gains line broken between stats (its "  " joins) so no line is wider than the card's text column.
+func _gains_lines(text: String, card: Control) -> String:
+	var gains := card.find_child("GainsLine", true, false) as Label if card else null
+	var font: Font = gains.get_theme_font("font") if gains else null
+	if text == "" or font == null:
+		return text
+	var px: int = gains.get_theme_font_size("font_size")
+	var room: float = _gains_room(card.find_child("PortraitFrame", true, false) != null)
+	var out := PackedStringArray()
+	var cur := ""
+	for part in text.split("  "):
+		var trial: String = part if cur == "" else cur + "  " + part
+		if cur != "" and font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room:
+			out.append(cur)
+			cur = part
+		else:
+			cur = trial
+	out.append(cur)
+	return "\n".join(out)
 
 
 ## The level the card starts on. BattleManager reports `job_level_before`; an older result without it
@@ -1276,7 +1310,7 @@ func _animate_card_content(card: PanelContainer, cr: Dictionary, idx: int, delay
 		if is_instance_valid(top):
 			top.text = final_top
 		if is_instance_valid(gains) and gains_text != "":
-			gains.text = gains_text
+			gains.text = _gains_lines(gains_text, card)
 			gains.visible = true)
 	if not flourish:
 		_quick_fill(meter, plan)
@@ -1333,7 +1367,7 @@ func _animate_card_content(card: PanelContainer, cr: Dictionary, idx: int, delay
 				if alive:
 					_level_up_flare(card, meter, idx, first)
 				if is_instance_valid(gains) and gains_text != "":
-					gains.text = gains_text
+					gains.text = _gains_lines(gains_text, card)
 					gains.visible = true)
 			tw.tween_interval(FULL_HOLD * rt)
 			tw.tween_property(meter, "ratio", 0.0, DRAIN_SEC * rt).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)

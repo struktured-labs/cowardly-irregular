@@ -99,9 +99,11 @@ func test_a_five_stat_level_up_fits_its_line() -> void:
 	var gains: Label = _cards(o)[0].find_child("GainsLine", true, false)
 	var font := gains.get_theme_font("font")
 	var px := gains.get_theme_font_size("font_size")
-	var need := font.get_string_size(gains.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	assert_lte(need, gains.size.x + 0.5,
-		"'%s' needs %.0fpx and the line is %.0fpx; the one clipped line hid the last stats" % [gains.text, need, gains.size.x])
+	for line in gains.text.split("\n"):
+		var need := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		assert_lte(need, gains.size.x + 0.5,
+			"'%s' needs %.0fpx and the line is %.0fpx; a clipped line hides the last stats" % [line, need, gains.size.x])
+	assert_true("SPD +2" in gains.text, "every stat of the level-up is on the card: %s" % gains.text)
 
 
 func test_a_learned_spell_leads_the_gains_line() -> void:
