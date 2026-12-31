@@ -3183,10 +3183,8 @@ func _get_alive_enemies() -> Array[Combatant]:
 
 func _show_target_selection(targets: Array[Combatant]) -> void:
 	"""Show popup menu for target selection"""
-	is_selecting_target = true
-
-	# Clean up any existing popup
 	_cleanup_popup()
+	is_selecting_target = true
 
 	_current_popup = PopupMenu.new()
 	_current_popup.name = "TargetMenu"
@@ -3198,16 +3196,30 @@ func _show_target_selection(targets: Array[Combatant]) -> void:
 		_current_popup.add_item(label, i)
 
 	_current_popup.id_pressed.connect(_on_target_selected.bind(targets))
-	_current_popup.close_requested.connect(func():
-		is_selecting_target = false
-		_cleanup_popup()
-	)
+	_current_popup.id_focused.connect(_preview_popup_target.bind(targets))
+	_current_popup.close_requested.connect(_cleanup_popup)
+	_current_popup.popup_hide.connect(_on_target_popup_hidden.bind(_current_popup))
 	_current_popup.popup_centered()
+
+
+## Popup ids index the living subset, which may start after a defeated enemy.
+func _preview_popup_target(idx: int, targets: Array[Combatant]) -> void:
+	if not is_selecting_target or _ui_manager == null:
+		return
+	_ui_manager.mark_targets([targets[idx]] if idx >= 0 and idx < targets.size() else [])
+
+
+func _on_target_popup_hidden(popup: PopupMenu) -> void:
+	if popup == _current_popup:
+		_cleanup_popup()
 
 
 func _cleanup_popup() -> void:
 	"""Free the current popup menu if it exists"""
 	if _current_popup and is_instance_valid(_current_popup):
+		is_selecting_target = false
+		if _ui_manager and is_inside_tree():
+			_ui_manager.mark_targets([])
 		_current_popup.queue_free()
 		_current_popup = null
 
@@ -9636,6 +9648,19 @@ func _spawn_quip_bubble(sprite: Node2D, speaker_name: String, line: String, bord
 		bubble.watch_ceiling(bubble_ceiling_y)
 
 
+func _bubble_and_log_rects() -> Array:
+	var covers: Array = []
+	## Plates draw above the UI, so an open full log had SLIME and BAT written across its lines.
+	if _log_overlay != null and is_instance_valid(_log_overlay) and not _log_overlay.is_queued_for_deletion():
+		covers.append(_log_overlay.get_global_rect())
+	for child in get_children():
+		if child is BattleSpeechBubble and not child.is_queued_for_deletion():
+			var drawn: Rect2 = (child as BattleSpeechBubble).drawn_rect()
+			if drawn.has_area():
+				covers.append(drawn)
+	return covers
+
+
 ## Screen rects a bubble must slide past: the open command menu, its submenus and tooltip (siblings under this scene, not children).
 ## The lowest y a battle menu may reach: just above the hint bar when it shows, else the screen's bottom margin.
 func menu_floor_y() -> float:
@@ -9650,20 +9675,14 @@ func menu_floor_y() -> float:
 ## A name tag under an open menu reads through its translucent face as a stray word on a row (200% frame, cowir-main 26666).
 ## A drawn speech bubble hides one the same way: a plate sits where the next speaker down puts its bubble (cowir-adhoc 200%).
 func _hide_name_plates_under_menus() -> void:
+	var covers := _bubble_and_log_rects()
 	var menus: Array = _bubble_keep_out_rects()
 	## A tip's face is 92% opaque, so "Rogue uses Steal!" read through its sentences (cowir-music late_tip_200.png).
 	menus.append_array(_open_hint_rects())
 	if _log_strip != null and is_instance_valid(_log_strip):
-		_log_strip.yield_to(menus)
+		_log_strip.yield_to(menus + covers)
 	_fade_round_banner_under(menus)
-	## Plates draw above the UI, so an open full log had SLIME and BAT written across its lines.
-	if _log_overlay != null and is_instance_valid(_log_overlay) and not _log_overlay.is_queued_for_deletion():
-		menus.append(_log_overlay.get_global_rect())
-	for child in get_children():
-		if child is BattleSpeechBubble and not child.is_queued_for_deletion():
-			var drawn: Rect2 = (child as BattleSpeechBubble).drawn_rect()
-			if drawn.has_area():
-				menus.append(drawn)
+	menus.append_array(covers)
 	for group in [enemy_sprite_nodes, party_sprite_nodes]:
 		for sprite in group:
 			if not is_instance_valid(sprite):
