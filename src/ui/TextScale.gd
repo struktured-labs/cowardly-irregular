@@ -22,6 +22,8 @@ static var touch_min_px := 0
 const SMALLEST_FONT := 7
 ## A row a thumb can hit, in picture pixels.
 static var touch_row_px := 0
+## Full target for menus that can page. Fixed grids still use touch_row_px.
+static var touch_target_px := 0
 
 static func scaled(base: int) -> int:
 	var scale: float = 1.0

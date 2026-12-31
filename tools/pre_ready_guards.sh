@@ -129,18 +129,11 @@ for t in ${TREES[@]+"${TREES[@]}"}; do
   # test/unit/helpers/, while walking res://src. A green over those is regression cover; it is
   # NOT evidence that a file you ADDED under res://$t was judged. Measured 2026-10-26 after
   # @cowir-music asked what their step-4 green covered, and the honest answer was 15 of 113.
-  # DIRECT is a conservative floor: it counts only a walk form and the path on ONE line, so a
-  # `const DIR := "res://$t"` walked three lines later is missed. Understating is the safe
-  # direction here — the risk is a lane trusting the bigger number.
-  # The discriminator is whether the file names a res://$t path that is a DIRECTORY: a helper
-  # import is ".../helpers/gd_source.gd" and cannot be walked, while a walker holds
-  # "res://$t" or "res://$t/unit" — usually in a const, which is why keying on "a walk form
-  # and the path on ONE line" scored 5 of an actual ~15 and was too weak to be useful.
-  DIRECT=0
-  for _f in "${L[@]}"; do
-    _hits="$(grep -oE "\"(res://)?$t([/][^\"]*)?\"" "$_f" 2>/dev/null || true)"
-    [ -n "$_hits" ] && grep -qvE '\.gd"$' <<<"$_hits" && DIRECT=$((DIRECT+1))
-  done
+  # DIRECT counts files with at least one quoted path other than a .gd import.
+  # Batch this diagnostic across the selected files. -H retains the filename
+  # even for a single walker, -o keeps separate paths on the same line distinct.
+  DIRECT="$(printf '%s\0' "${L[@]}" | xargs -0 -r grep -HoE "\"(res://)?$t([/][^\"]*)?\"" 2>/dev/null |
+    awk -F ':"' '!/\.gd"$/ && !seen[$1]++ { n++ } END { print n+0 }')"
   # ⚠️ "N guards walk res://$t" IS A PARSED CONTRACT, not prose: test_the_pre_ready_sweep_derives_each_leg
   # finds that phrase and reads the number immediately before it. Rewording the line to "N guards
   # reference res://$t" red three of its arms with "derived -1 walkers" — the count went missing, not
@@ -151,6 +144,17 @@ for t in ${TREES[@]+"${TREES[@]}"}; do
   fi
   COVERED_TREES+=("$t")
   FILES+=("${L[@]}")
+done
+
+# Discover the same eligible scenes once per invocation. In a release worktree
+# tmp/ includes entire staged projects. Prune just the two excluded roots before
+# descending, retaining untracked scenes and nested directories named tmp.
+SCENE_FILES=()
+for f in ${TOUCHED[@]+"${TOUCHED[@]}"}; do
+  if [[ "$f" == *.gd && -f "$f" ]]; then
+    mapfile -d '' -t SCENE_FILES < <(find . \( -path ./tmp -o -path ./.godot \) -prune -o -type f -name '*.tscn' -print0)
+    break
+  fi
 done
 
 for f in ${TOUCHED[@]+"${TOUCHED[@]}"}; do
@@ -176,7 +180,10 @@ for f in ${TOUCHED[@]+"${TOUCHED[@]}"}; do
   BY_SCENE=()
   case "$f" in
     *.gd)
-      mapfile -t SCENES < <(grep -rlF --include='*.tscn' "path=\"res://$f\"" . 2>/dev/null | sed 's|^\./||' | grep -v '^\.godot/' | grep -v '^tmp/' | sort)
+      SCENES=()
+      if [ "${#SCENE_FILES[@]}" -gt 0 ]; then
+        mapfile -t SCENES < <(printf '%s\0' "${SCENE_FILES[@]}" | xargs -0 -r grep -lF "path=\"res://$f\"" 2>/dev/null | sed 's|^\./||' | sort)
+      fi
       for sc in ${SCENES[@]+"${SCENES[@]}"}; do
         mapfile -t -O "${#BY_SCENE[@]}" BY_SCENE < <(grep -rlF "$sc" test/unit --include='test_*.gd' 2>/dev/null | sort)
       done ;;

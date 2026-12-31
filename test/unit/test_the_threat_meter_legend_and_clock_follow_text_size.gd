@@ -48,7 +48,7 @@ func _minimap() -> Node:
 	h.add_child(player)
 	var m: Node = MinimapScript.new()
 	h.add_child(m)
-	m.setup(h, player, 100, 70, 32, {})
+	m.setup(h, player, 100, 70, 32, {"village_entrance": Vector2(600, 1800), "cave_entrance": Vector2(1600, 1200), "fire_dragon_cave": Vector2(400, 400), "steampunk_portal": Vector2(1800, 300)})  # the legend names only drawn markers
 	return m
 
 

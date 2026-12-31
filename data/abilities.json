@@ -704,11 +704,12 @@
     "type": "physical",
     "animation": "attack",
     "mp_cost": 5,
-    "description": "Bash with shield, may stun",
+    "description": "Bash with shield. 30% chance to stun for one action.",
     "damage_multiplier": 1.1,
     "target_type": "single_enemy",
     "effect": "stun",
     "effect_chance": 0.3,
+    "duration": 1,
     "vfx": {
       "melee": "melee_shield_bash"
     }

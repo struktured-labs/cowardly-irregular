@@ -451,15 +451,12 @@ func test_row_positions_are_read_from_the_build_not_remeasured() -> void:
 
 
 func _nav_cost_usec(m: Win98Menu, steps: int) -> int:
-	var best := 1 << 40
-	for _rep in 3:
-		m.selected_index = 0
-		m._scroll_offset = 0
-		var t0 := Time.get_ticks_usec()
-		for _i in steps:
-			m._nav_step(1)
-		best = mini(best, Time.get_ticks_usec() - t0)
-	return maxi(1, best)
+	m.selected_index = 0
+	m._scroll_offset = 0
+	var t0 := Time.get_ticks_usec()
+	for _i in steps:
+		m._nav_step(1)
+	return maxi(1, Time.get_ticks_usec() - t0)
 
 
 ## A ratio, never a ms bound (cowir-main 27171): 4x the rows may cost ~4x per step (the selection repaint is linear), not ~16x.
@@ -468,6 +465,23 @@ func test_a_step_on_a_long_list_does_not_grow_with_the_square_of_its_rows() -> v
 	var big := await _plain_list(160)
 	assert_gt(short._max_visible_rows, 0, "CONTROL: the 40-row list scrolls, so the scroll path is what is timed")
 	assert_gt(big._max_visible_rows, 0, "CONTROL: so does the 160-row one")
-	var a := _nav_cost_usec(short, 10)
-	var b := _nav_cost_usec(big, 10)
-	assert_lt(float(b) / float(a), 8.0, "10 steps on 160 rows cost %d us vs %d us on 40: a nav step grows faster than its row count" % [b, a])
+	# Compare adjacent samples. Separate minima can pair a quiet short run
+	# with a busy long run. The median rejects one interrupted pair.
+	var ratios: Array[float] = []
+	var samples: Array[String] = []
+	for rep in 3:
+		var a: int
+		var b: int
+		if rep % 2 == 0:
+			a = _nav_cost_usec(short, 10)
+			b = _nav_cost_usec(big, 10)
+		else:
+			b = _nav_cost_usec(big, 10)
+			a = _nav_cost_usec(short, 10)
+		var ratio := float(b) / float(a)
+		ratios.append(ratio)
+		samples.append("%d/%d us (%.3fx)" % [b, a, ratio])
+	ratios.sort()
+	var report := "10 steps, 160/40 rows: %s, median %.3fx" % [", ".join(samples), ratios[1]]
+	gut.p(report)
+	assert_lt(ratios[1], 8.0, "%s: a nav step grows faster than its row count" % report)

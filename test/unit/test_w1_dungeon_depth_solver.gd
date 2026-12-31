@@ -130,14 +130,20 @@ func _mech_dicts(mech_mask: int, mech_bits: Dictionary, pickups: Array, locks: A
 
 ## True if `n` can be entered given the base cave mechanics plus DungeonMechanics locks --
 ## a G/Z cell is walkable only once DungeonMechanics.resource_available cleared it.
-func _walkable_with_mechanics(cave, f: int, n: Vector2i, active: Dictionary, opened: Dictionary, locks: Array) -> bool:
+func _walkable_with_mechanics(cave, f: int, n: Vector2i, active: Dictionary, opened: Dictionary, locks: Array, base_cells: Dictionary) -> bool:
 	var ch := _char_here(cave, f, n)
 	if ch == "":
 		return false
 	if DungeonMechanics.RESOURCE_FOR_LOCK.has(ch):
 		var lid := DungeonMechanics.lock_id_at(locks, f, n)
 		return lid != "" and bool(opened.get(lid, false))
-	return DungeonPuzzleLayer.is_walkable(cave.floor_layouts, cave.switch_effects, f, n, active)
+	# Base walkability scans every floor for switch homes on walls and lava.
+	# This table belongs to one solve and one switch mask. Locks, crust,
+	# blocks, timers and mirrors are resolved before this point on every visit.
+	var pos := Vector3i(n.x, n.y, f)
+	if not base_cells.has(pos):
+		base_cells[pos] = DungeonPuzzleLayer.is_walkable(cave.floor_layouts, cave.switch_effects, f, n, active)
+	return base_cells[pos]
 
 
 ## Round 2 (struktured 2026-10-07 required-gate pass). One bit per block-puzzle ("bp%d") and
@@ -225,7 +231,7 @@ func _mirror_cell_state(cave, mirror_levers: Array, f: int, n: Vector2i, mirror_
 ## authored as plain 'M'), then block/timed-gate chars, then the round-1 K/Q/G/Z + base layer.
 ## `block_puzzles`/`timed_puzzles`/`mirror_levers` are all cached by the caller -- this runs on
 ## every BFS neighbor check, so a fresh floor_layouts rescan here would be O(states * floors).
-func _walkable_round2(cave, block_puzzles: Array, timed_puzzles: Array, mirror_levers: Array, f: int, n: Vector2i, active: Dictionary, opened: Dictionary, locks: Array, puzzle_active: Dictionary, mirror_active: Dictionary) -> bool:
+func _walkable_round2(cave, block_puzzles: Array, timed_puzzles: Array, mirror_levers: Array, f: int, n: Vector2i, active: Dictionary, opened: Dictionary, locks: Array, puzzle_active: Dictionary, mirror_active: Dictionary, base_cells: Dictionary) -> bool:
 	var mirror_state := _mirror_cell_state(cave, mirror_levers, f, n, mirror_active)
 	if bool(mirror_state[0]):
 		return bool(mirror_state[1])
@@ -253,7 +259,7 @@ func _walkable_round2(cave, block_puzzles: Array, timed_puzzles: Array, mirror_l
 			if (tp["gate_cells"] as Array).has(n):
 				return bool(puzzle_active.get(str(tp["id"]), false))
 		return false
-	return _walkable_with_mechanics(cave, f, n, active, opened, locks)
+	return _walkable_with_mechanics(cave, f, n, active, opened, locks, base_cells)
 
 
 ## Mirrors DragonCave._transition_to_floor's landing rule exactly: ascend via
@@ -302,6 +308,9 @@ func _solve_uncached(cave, allow_portals: bool, disabled_switches: Array, disabl
 	var boss_cell := _boss_cell(cave)
 	var reached_boss := false
 	var visited_cells := {}
+	# Local to this BFS. Disabled switches change bit assignments between solves.
+	var base_by_mask := {}
+	var portals := {}
 	var head := 0
 	while head < queue.size():
 		var state: Array = queue[head]
@@ -315,6 +324,9 @@ func _solve_uncached(cave, allow_portals: bool, disabled_switches: Array, disabl
 		visited_cells["%d:%d:%d" % [f, cell.x, cell.y]] = true
 		if f == cave.total_floors and cell == boss_cell:
 			reached_boss = true
+		if not base_by_mask.has(mask):
+			base_by_mask[mask] = {}
+		var base_cells: Dictionary = base_by_mask[mask]
 		var active := _active_dict(mask, bit_index)
 		var mech_dicts := _mech_dicts(mech_mask, mech_bits, pickups, locks)
 		var collected: Dictionary = mech_dicts[0]
@@ -335,7 +347,7 @@ func _solve_uncached(cave, allow_portals: bool, disabled_switches: Array, disabl
 				if nch == DungeonMechanics.SLIDE_ICE_CHAR:
 					var landing := DungeonMechanics.ice_slide_landing(cave.floor_layouts, f, n, d)
 					_offer(queue, seen, [f, landing.x, landing.y, mask, mech_mask, puzzle_mask, mirror_mask])
-				elif _walkable_round2(cave, block_puzzles_list, timed_puzzles_list, mirror_levers_list, f, n, active, opened, locks, puzzle_active, mirror_active):
+				elif _walkable_round2(cave, block_puzzles_list, timed_puzzles_list, mirror_levers_list, f, n, active, opened, locks, puzzle_active, mirror_active, base_cells):
 					_offer(queue, seen, [f, n.x, n.y, mask, mech_mask, puzzle_mask, mirror_mask])
 
 		if ch_here == "U" and f + 1 <= cave.total_floors:
@@ -417,7 +429,11 @@ func _solve_uncached(cave, allow_portals: bool, disabled_switches: Array, disabl
 			_offer(queue, seen, [f, cell.x, cell.y, mask, mech_mask, puzzle_mask, new_mmask])
 
 		if allow_portals:
-			var dest := DungeonPuzzleLayer.portal_destination(cave.floor_layouts, cave.portal_links, f, cell)
+			# Only the destination is static. Recheck usability for each switch state.
+			var pos := Vector3i(cell.x, cell.y, f)
+			if not portals.has(pos):
+				portals[pos] = DungeonPuzzleLayer.portal_destination(cave.floor_layouts, cave.portal_links, f, cell)
+			var dest: Dictionary = portals[pos]
 			if not dest.is_empty() and DungeonPuzzleLayer.portal_usable(cave.switch_effects, cave.floor_layouts, f, cell, active):
 				var dcell: Vector2i = dest["cell"]
 				_offer(queue, seen, [int(dest["floor"]), dcell.x, dcell.y, mask, mech_mask, puzzle_mask, mirror_mask])
