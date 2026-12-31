@@ -63,6 +63,8 @@ var _gap: float = CARD_GAP
 const MIN_CARD_GAP := 2.0
 ## When cards at their content height still overflow the column, their padding gives way, never the text Text Size grew.
 var _compact := false
+## The LV chip and gauge ride the name row: set only when the column cannot hold the party otherwise (cowir-main 41324).
+var _bar_on_name_row := false
 const CARD_PAD := 5
 const COMPACT_PAD := 1
 ## Artist party frames display ~315px centred on the slot; a left flourish reaches ~157px past origin (F12 2026-09-20).
@@ -832,9 +834,13 @@ func _build_cards(char_results: Array, flourish: bool) -> void:
 	_cscale = _fit_card_scale(char_results.size(), _vp_for_scale.y)
 	_wscale = _fit_card_width_scale(_vp_for_scale.x)
 	_compact = false
+	_bar_on_name_row = false
 	_card_min_h = _measure_card_min_h(char_results)
 	if _overflows(char_results.size(), _vp_for_scale.y):
 		_compact = true
+		_card_min_h = _measure_card_min_h(char_results)
+	if _overflows(char_results.size(), _vp_for_scale.y):
+		_bar_on_name_row = true
 		_card_min_h = _measure_card_min_h(char_results)
 	_gap = _fit_gap(char_results.size(), _vp_for_scale.y)
 	var vp := get_viewport_rect().size
@@ -1048,6 +1054,7 @@ func _make_card(cr: Dictionary) -> PanelContainer:
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var top_row := HBoxContainer.new()
+	top_row.name = "TopRow"
 	top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_row.add_child(top)
 	v.add_child(top_row)
@@ -1058,7 +1065,15 @@ func _make_card(cr: Dictionary) -> PanelContainer:
 		bar_row.name = "BarBg"
 		bar_row.add_theme_constant_override("separation", 6)
 		bar_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v.add_child(bar_row)
+		if _bar_on_name_row:
+			## Beside the name, which keeps the width its text needs and leaves the gauge the rest.
+			bar_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			top.size_flags_horizontal = Control.SIZE_FILL
+			top.custom_minimum_size.x = _name_width(top, _final_top_text(cr))
+			top_row.add_theme_constant_override("separation", 8)
+			top_row.add_child(bar_row)
+		else:
+			v.add_child(bar_row)
 		var lv := Label.new()
 		lv.name = "LvChip"
 		lv.text = "LV %d" % level_before(cr)
@@ -1069,7 +1084,7 @@ func _make_card(cr: Dictionary) -> PanelContainer:
 		lv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		lv.custom_minimum_size.x = float(TextScale.scaled(40))
 		lv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		lv.visible = not _compact
+		lv.visible = _bar_on_name_row or not _compact
 		bar_row.add_child(lv)
 		var meter := PixelExpMeter.new()
 		meter.name = "BarFill"
@@ -1126,6 +1141,17 @@ func _gains_line(cr: Dictionary) -> String:
 		if gains.has(stat) and int(gains[stat]) != 0:
 			parts.append("%s +%d" % [stat, int(gains[stat])])
 	return "LEVEL UP!  " + "  ".join(parts)
+
+
+## The name line's drawn width when it shares its row with the bar (its longest text, the finished one), never more than half the text column.
+func _name_width(top: Label, final_text: String) -> float:
+	var font: Font = top.get_theme_font("font")
+	var px: int = top.get_theme_font_size("font_size")
+	var need: float = 0.0
+	if font:
+		for s in [top.text, final_text]:
+			need = maxf(need, font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 2.0)
+	return minf(ceilf(need), floorf(_gains_room(true) * 0.5))
 
 
 ## The card frame's border width, shared by the card's style and the gains line's room.
