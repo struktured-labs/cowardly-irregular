@@ -37,6 +37,10 @@ cd "$(cd "$(dirname "$0")/.." && pwd)"
 # playing an internet-radio source after an 11h38m recording ended at 18:48, and this gate held
 # v3.33.349-alpha off the store for hours more -- until it was launched by hand with the gate
 # narrowed. `obs-ffmpeg-mux` is the recording muxer: it exists only while a file is written.
+## A FULL /tmp FAILS A PUBLISH LATE: both render smokes call xvfb_guard and exit 3 after the export (12-31, /tmp at 43 MiB).
+## Ask the same guard FIRST, in --check and at launch, so the refusal comes before any work and names the cause.
+. "$(pwd)/tools/xvfb_guard.sh"
+_tmp_floor() { local m; m="$(xvfb_guard "[detached]" 2>&1 >/dev/null)" && return 1; printf '%s' "${m#\[detached\] }"; return 0; }
 OWNER_PROCS="${PUBLISH_OWNER_PROCS:-quartus}"   # + obs-ffmpeg-mux only when PUBLISH_OBS_HOLD=1 (below)
 MUX_PROC="${PUBLISH_MUX_PROC:-obs-ffmpeg-mux}"
 
@@ -264,6 +268,7 @@ case "${1:-}" in
                         echo "[check] OBS is running and its state is ignored — \"Obs is irrelevant\" (PUBLISH_OBS_HOLD=1 restores the hold)."
                     fi
                 fi
+                if _m="$(_tmp_floor)"; then printf '[check] HELD: %s\n' "$_m"; echo "[check] A publish would REFUSE right now: its render smokes need Xvfb."; exit 2; fi
                 echo "[check] CLEAR: a publish would start now. Nothing is holding it."
                 exit 0 ;;
     "" |-*)     echo "usage: $0 <tag> [args...] | --check | --status <logdir> | --selftest" >&2; exit 2 ;;
@@ -287,6 +292,7 @@ if [ "${1:-}" != "--selftest" ]; then
             echo "[detached] OBS is running and its state is ignored — \"Obs is irrelevant\" (PUBLISH_OBS_HOLD=1 restores the hold)"
         fi
     fi
+    if _m="$(_tmp_floor)"; then printf '[detached] REFUSING: %s\n' "$_m" >&2; echo "[detached] Its render smokes need Xvfb; nothing was started." >&2; exit 2; fi
     LOGDIR="$(_logdir "$TAG")"
     mkdir -p "$LOGDIR"
     # ⛔ THE PID GOES TOO, AND NOT ONLY FOR TIDINESS. A stale publish.pid from an earlier run at
@@ -363,6 +369,7 @@ fi
 
 # ── selftest ─────────────────────────────────────────────────────────────────────────────
 pass=0; fail=0
+export XVFB_GUARD_MIN_KB=0   # every arm below is about OTHER gates; the /tmp floor gets its own two arms
 chk() { if [ "$2" = "$3" ]; then pass=$((pass+1)); printf '  ok    %-50s %s\n' "$1" "$2";
         else fail=$((fail+1)); printf '  FAIL  %-50s got %s want %s\n' "$1" "$2" "$3"; fi; }
 
@@ -641,6 +648,17 @@ chk "logdir escapes a <lane>/tmp/<wt> worktree" \
 plain_dir=$(_logdir v9.9.9 /home/x/plainrepo)
 chk "logdir outside a worktree is <root>/tmp/_detached, the ONE shape box_busy reads" "$plain_dir" "/home/x/plainrepo/tmp/_detached/v9.9.9"
 
+# ── a /tmp under the picture floor refuses UP FRONT, in --check and at launch, and starts nothing
+_out=$(XVFB_GUARD_MIN_KB=999999999999 PUBLISH_OWNER_PROCS="__absent__" PUBLISH_OBS_PROC="__absent__" ./tools/publish_detached.sh --check 2>&1); _ec=$?
+chk "--check with /tmp under the floor -> HELD" "$_ec" "2"
+case "$_out" in *"HELD:"*"MiB free"*) chk "  ...and names the free space" yes yes ;; *) chk "  ...and names the free space" "no" "yes" ;; esac
+rm -rf "$(_logdir ZZ-tmpfull)"
+XVFB_GUARD_MIN_KB=999999999999 PUBLISH_CMD="$T/ok.sh" PUBLISH_OWNER_PROCS="__absent__" PUBLISH_OBS_PROC="__absent__" \
+  ./tools/publish_detached.sh ZZ-tmpfull >/dev/null 2>&1; _ec=$?
+chk "launch with /tmp under the floor -> REFUSE" "$_ec" "2"
+chk "  ...and starts nothing (no log dir)" "$([ -e "$(_logdir ZZ-tmpfull)" ] && echo made || echo none)" "none"
+_out=$(XVFB_GUARD_MIN_KB=0 PUBLISH_OWNER_PROCS="__absent__" PUBLISH_OBS_PROC="__absent__" ./tools/publish_detached.sh --check 2>&1); _ec=$?
+chk "CONTROL: --check with the floor met -> CLEAR" "$_ec" "0"
 # ⛔ LOAD-BEARING. The ZZ-argpos/ZZ-argnone arms launch a REAL detached publish_all, and every
 #    launch here writes its log via _logdir, i.e. into the live <root>/tmp/_detached beside the
 #    production tags, not into $T. This line is what removes them. It is NOT what keeps the box
