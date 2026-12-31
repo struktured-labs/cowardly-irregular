@@ -24,7 +24,8 @@ func _caves() -> Array:
 		if s == null or not s.can_instantiate():
 			continue
 		var probe: Object = s.new()
-		var is_cave: bool = probe is DragonCave
+		# Whispering Cave is not a DragonCave but places its own signs, so it is judged too.
+		var is_cave: bool = probe is DragonCave or f == "WhisperingCave.gd"
 		if probe is Node:
 			(probe as Node).free()
 		if is_cave:
@@ -34,31 +35,34 @@ func _caves() -> Array:
 
 func test_no_sign_stands_where_a_stair_would_carry_its_reader_off() -> void:
 	var signs := 0
+	var whispering := 0
 	var halos := 0
 	var bad: Array = []
 	for size in [1.0, SettingsMenu.TEXT_SIZE_PRESETS.max()]:
 		GameState.text_size_scale = size
 		for f in _caves():
-			var probe: DragonCave = load(DIR + f).new()
+			var probe: Node = load(DIR + f).new()
 			var floors: int = probe.total_floors
 			probe.free()
 			for floor_num in range(1, floors + 1):
 				var vp := SubViewport.new()
 				add_child_autofree(vp)
-				var cave: DragonCave = load(DIR + f).new()
+				var cave: Node = load(DIR + f).new()
 				cave.current_floor = floor_num
 				cave.set_meta("restoring_floor", true)
 				vp.add_child(cave)
-				var halo: Dictionary = Signpost.trigger_halo(cave.spawn_points, DragonCave.TILE_SIZE, Signpost.TOUCH_SPAWNS)
+				var halo: Dictionary = Signpost.trigger_halo(cave.spawn_points, int(cave.TILE_SIZE), Signpost.TOUCH_SPAWNS)
 				halos += int(not halo.is_empty())
 				for n in cave.transitions.get_children():
 					if not n is Signpost or n.is_queued_for_deletion():
 						continue
 					signs += 1
-					var cell := Vector2i((n as Node2D).position / float(DragonCave.TILE_SIZE))
+					whispering += int(f == "WhisperingCave.gd")
+					var cell := Vector2i((n as Node2D).position / float(cave.TILE_SIZE))
 					if halo.has(cell):
 						bad.append("%s floor %d, text %d%%: '%s' at %s is inside a stair or exit halo" % [f, floor_num, int(size * 100), (n as Signpost).sign_text, cell])
 				vp.queue_free()
+	assert_true(whispering > 0, "CONTROL: Whispering Cave, which places its own signs, was judged (%d signs)" % whispering)
 	assert_gt(signs, 100, "CONTROL: the caves built signs to judge (%d)" % signs)
 	assert_gt(halos, 40, "CONTROL: the floors have stair halos to stand in (%d)" % halos)
 	assert_eq(bad, [], "a sign is read from where you stand, so it never stands where a stair moves you:\n" + "\n".join(bad))

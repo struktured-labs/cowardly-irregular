@@ -435,6 +435,8 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 		child.queue_free()
 
 	_sign_taken = Signpost.taken_by_spawns(spawn_points, TILE_SIZE)
+	# Reading a sign in a stair or exit halo carries the party off mid-read; the chests already keep out (.948 rule).
+	_sign_taken.merge(Signpost.trigger_halo(spawn_points, TILE_SIZE, Signpost.TOUCH_SPAWNS))
 	_sign_taken.merge(prop_room(floor_num))
 	_sign_room = {}
 	for entry in (_LORE.get(floor_num, []) as Array):
