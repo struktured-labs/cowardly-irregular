@@ -87,3 +87,12 @@ func test_preset_without_override_keeps_default() -> void:
 	assert_almost_eq(overlay.horizon_band, 0.18, 0.001,
 		"a preset with no horizon_band key must leave the 0.18 default")
 	overlay.free()
+
+
+func test_clouds_and_ground_fade_with_ordered_smoothstep_edges() -> void:
+	# Reversed smoothstep edges are undefined on GLES. Invert the result instead.
+	var shader := _read(SHADER_PATH)
+	assert_false(shader.contains("smoothstep(1.0,"))
+	assert_string_contains(shader, "1.0 - smoothstep(0.7, 1.0, sky_t)")
+	for axis in ["sx", "sy"]:
+		assert_string_contains(shader, "1.0 - smoothstep(1.0 - edge_margin, 1.0, %s)" % axis)

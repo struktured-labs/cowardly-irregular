@@ -50,7 +50,7 @@ func test_no_card_is_drawn_under_the_resting_title() -> void:
 	for c in overlay.get_children():
 		if c is Control and c.name == "VictoryTitle":
 			title = c
-		elif c is Control and absf((c as Control).custom_minimum_size.x - OverlayScript.CARD_W) < 0.5:
+		elif c is Control and absf((c as Control).custom_minimum_size.x - overlay._cw()) < 0.5:
 			cards.append(c)
 	assert_not_null(title, "CONTROL: the overlay slammed its title")
 	assert_eq(cards.size(), SPRITES.size(), "CONTROL: one card per party member")

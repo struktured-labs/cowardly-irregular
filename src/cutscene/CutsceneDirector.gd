@@ -1316,9 +1316,11 @@ func _step_give_item(step: Dictionary) -> void:
 
 
 ## A key item's own reveal says its name; one whose scene was skipped never had a reveal, so it is kept here too.
-func _remember_given(item_id: String, quantity: int, called: String = "") -> void:
-	if called == "" and ItemSystem:
-		called = str(ItemSystem.get_item(item_id).get("name", ""))
+func _remember_given(item_id: String, quantity: int, reveal_name: String = "") -> void:
+	# Skipping also skips the popup's "In your bag" line. Use the name the player can look up.
+	var called := str(ItemSystem.get_item(item_id).get("name", "")) if ItemSystem else ""
+	if called == "":
+		called = reveal_name
 	if called != "":
 		_handed_over.append(called if quantity == 1 else "%s x%d" % [called, quantity])
 

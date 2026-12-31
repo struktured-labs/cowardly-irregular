@@ -179,14 +179,12 @@ func _snapshot_files() -> void:
 	if _saved_files:
 		return
 	_saved_files = true
-	var paths: Array = [SaveSystem.SETTINGS_PATH]
-	if DirAccess.dir_exists_absolute(SaveSystem.SAVE_DIR):
-		for f in DirAccess.get_files_at(SaveSystem.SAVE_DIR):
-			paths.append(SaveSystem.SAVE_DIR + f)
+	# Limit cleanup to paths this replay can write. Other sandbox slots may
+	# appear or change while the test awaits a frame.
 	var slot_path: String = SaveSystem._get_save_path(SAVE_SLOT)
-	for p in [slot_path, slot_path + ".new", slot_path + ".bak"]:
-		if not paths.has(p):
-			paths.append(p)
+	var backup := slot_path + SaveSystem.PRE_SPECTRUM_BACKUP_SUFFIX
+	var paths := [SaveSystem.SETTINGS_PATH, SaveSystem.SETTINGS_PATH + ".new",
+			slot_path, slot_path + ".new", backup, backup + ".tmp"]
 	for p in paths:
 		_files[p] = FileAccess.get_file_as_bytes(p) if FileAccess.file_exists(p) else null
 
@@ -194,8 +192,6 @@ func _snapshot_files() -> void:
 func _save(c: Dictionary) -> bool:
 	var label := _label(c)
 	var st: Dictionary = c["start"]
-	if not await _build(st):
-		return false
 	if SaveSystem.save_exists(SAVE_SLOT):
 		t.fail_test(label + ": reserved test save slot is already occupied")
 		return false
@@ -204,6 +200,8 @@ func _save(c: Dictionary) -> bool:
 		t.fail_test("save replay requires a sandboxed user:// under res://tmp/")
 		return false
 	_snapshot_files()
+	if not await _build(st):
+		return false
 	BattleManager.current_state = BattleManager.BattleState.INACTIVE
 	var party: Array[Dictionary] = []
 	for p in c["party"]:
@@ -279,13 +277,6 @@ func cleanup() -> void:
 		return
 	_started = false
 	if _saved_files:
-		var current: Array = []
-		if DirAccess.dir_exists_absolute(SaveSystem.SAVE_DIR):
-			for f in DirAccess.get_files_at(SaveSystem.SAVE_DIR):
-				current.append(SaveSystem.SAVE_DIR + f)
-		for p in current:
-			if not _files.has(p):
-				DirAccess.remove_absolute(p)
 		for p in _files:
 			if _files[p] == null:
 				if FileAccess.file_exists(p):

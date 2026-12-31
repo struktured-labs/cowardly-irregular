@@ -193,8 +193,29 @@ gut_lock_reason() {
   pid="$(awk -v k="$key" '$2 == "FLOCK" && $6 == k { print $5; exit }' /proc/locks 2>/dev/null)"
   [ -n "$pid" ] || return 1
   _is_self_or_ancestor "$pid" && return 1
-  echo "GUT lock held ($GUT_LOCK): pid $pid $(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | cut -c1-100)"
+  if [ -d "/proc/$pid" ]; then
+    echo "GUT lock held ($GUT_LOCK): pid $pid $(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | cut -c1-100)"
+  else
+    echo "GUT lock held ($GUT_LOCK): pid $pid (exited) $(_gut_lock_live_holder)"
+  fi
   return 0
+}
+
+## The lock's pid has exited and a child still holds its fd: name the oldest live process that has the file open, and its folder.
+_gut_lock_live_holder() {
+  local d f best="" bt="" want
+  want="$(readlink -f "$GUT_LOCK" 2>/dev/null)"
+  for d in /proc/[0-9]*; do
+    for f in "$d"/fd/*; do
+      [ "$(readlink "$f" 2>/dev/null)" = "$want" ] || continue
+      local p="${d#/proc/}" t
+      t="$(awk '{print $22}' "$d/stat" 2>/dev/null)" || break
+      { [ -z "$bt" ] || [ "${t:-0}" -lt "$bt" ]; } && { best="$p"; bt="$t"; }
+      break
+    done
+  done 2>/dev/null
+  [ -n "$best" ] || { echo "(no live process has it open)"; return 0; }
+  echo "held by pid $best cwd=$(readlink "/proc/$best/cwd" 2>/dev/null) $(tr '\0' ' ' < "/proc/$best/cmdline" 2>/dev/null | cut -c1-100)"
 }
 
 busy_reason() {
@@ -227,6 +248,16 @@ busy_reason() {
   [ -n "${BOX_BUSY_TEST_AFTER_SCAN:-}" ] && sh -c "$BOX_BUSY_TEST_AFTER_SCAN"
   marker_reason && return 0
   return 1
+}
+
+## A FULL /tmp IS NOT A BUSY BOX, BUT IT REFUSES EVERY PICTURE: xvfb_guard (same env, same floor) blocks Xvfb, and on 12-31 four slots
+## learned that one at a time, mid-run. Said on STDERR beside the verdict, never in it: the exit code and the verdict line keep their meaning.
+tmp_note() {
+  local path="${XVFB_GUARD_PATH:-/tmp}" min_kb="${XVFB_GUARD_MIN_KB:-1048576}" avail_kb
+  avail_kb="$(df -Pk "$path" 2>/dev/null | awk 'NR==2{print $4}')"
+  case "$avail_kb" in ''|*[!0-9]*) echo "NOTE: cannot read free space of $path; Xvfb pictures may be refused" >&2; return 0 ;; esac
+  [ "$avail_kb" -lt "$min_kb" ] && echo "NOTE: $path has $((avail_kb / 1024)) MiB free (< $((min_kb / 1024)) MiB): xvfb_guard refuses pictures; run headless and say PICTURES NOT TAKEN" >&2
+  return 0
 }
 
 others() {  # other lanes' engines: reported, not judged. With --who, one "pid N in <cwd>, up <elapsed>" per engine instead of the count
@@ -263,7 +294,7 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
   ## the grouping into arms is a judgement the output cannot settle, which is half of why the old
   ## literal went unexamined for so long.
   arms=0
-  EXPECT_ARMS=24
+  EXPECT_ARMS=25
   ## every arm reads a SCRATCH GUT lock: the real one is held by any seat or flock run, and must not colour these answers
   export BOX_GUT_LOCK="$T/gut.lock"
   A() { arms=$((arms + 1)); }
@@ -512,6 +543,20 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
   env "${G[@]}" "$0" >/dev/null 2>&1 || { echo "FAIL arm24b: a released GUT lock still blocked"; fails=1; }
   out="$(env "${G[@]}" flock -n "$T/gut.lock" "$0" 2>&1)"; e=$?
   [ "$e" = 0 ] || { echo "FAIL arm24c: a process under its own flock read BUSY (ec=$e): $out"; fails=1; }
+  ## arm 24d: the flock(1) that took the lock exits and its child keeps the fd: BUSY names the LIVE child, not the dead pid
+  mkdir -p "$T/held"; TA="$(cd "$T" && pwd)"; ( cd "$TA/held" && exec flock "$TA/gut.lock" bash -c "sleep $STAY & wait" ) & hp=$!
+  n=0; until awk '$2 == "FLOCK"' /proc/locks | command grep -a -q " $hp "; do [ "$n" -lt 600 ] || break; sleep 0.1; n=$((n + 1)); done
+  hc="$(pgrep -P "$hp" | head -1)"; kill -STOP "$hp" 2>/dev/null
+  out="$(env "${G[@]}" "$0" 2>/dev/null)"; e=$?
+  case "$e/$out" in "1/BUSY: GUT lock held ($T/gut.lock): pid $hp "*) ;; *) echo "FAIL arm24d: CONTROL: a live holder was not named first (ec=$e): $out"; fails=1 ;; esac
+  kill -CONT "$hp" 2>/dev/null
+  if [ -n "$hc" ]; then
+    gc="$(pgrep -P "$hc" | head -1)"; kill -9 "$hp" 2>/dev/null; wait "$hp" 2>/dev/null
+    _until _asleep "${gc:-$hc}" 2>/dev/null || true
+    out="$(env "${G[@]}" "$0" 2>/dev/null)"; e=$?
+    case "$e/$out" in "1/BUSY: GUT lock held ($T/gut.lock): pid "*"(exited) held by pid "*" cwd=$TA/held "*) ;; *) echo "FAIL arm24e: an exited holder's live child was not named with its folder (ec=$e): $out"; fails=1 ;; esac
+    pkill -P "$hc" 2>/dev/null; kill "$hc" 2>/dev/null
+  else echo "FAIL arm24e: no child under the held flock to test with"; fails=1; fi
   A  # arm 19  the tool that WRITES the slot marker passes its own selftest against THIS box_busy (so the pair cannot drift)
   if [ -x "$(dirname "$0")/box_hold.sh" ]; then
     hs="$(BOX_HOLD_BUSY="$(cd "$(dirname "$0")" && pwd)/box_busy.sh" "$(dirname "$0")/box_hold.sh" --selftest 2>&1)" \
@@ -545,6 +590,15 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
   out="$("$0" --owner "${rc_c:-0}")"; case "$out" in "cowir-main fold chain") ;; *) echo "FAIL arm23b: run_tests.sh under a chain was not named as the chain: '$out'"; fails=1 ;; esac
   kill "$rr" "$rs" "$rc" $rr_c $rs_c $rc_r $rc_c 2>/dev/null; wait "$rc" 2>/dev/null
 
+  A  # arm 25 a /tmp under the picture floor is NOTED on stderr; the verdict line and exit code do not change
+  e1="$(XVFB_GUARD_PATH="$T" XVFB_GUARD_MIN_KB=999999999999 BOX_MARKER="$T/m25" DEPLOY_DIR="$T/d25" FOLD_TREE="$T/none" "$0" 2>&1 >/dev/null)"
+  o1="$(XVFB_GUARD_PATH="$T" XVFB_GUARD_MIN_KB=999999999999 BOX_MARKER="$T/m25" DEPLOY_DIR="$T/d25" FOLD_TREE="$T/none" "$0" 2>/dev/null)"; c1=$?
+  e0="$(XVFB_GUARD_PATH="$T" XVFB_GUARD_MIN_KB=0 BOX_MARKER="$T/m25" DEPLOY_DIR="$T/d25" FOLD_TREE="$T/none" "$0" 2>&1 >/dev/null)"
+  case "$e1" in "NOTE: $T has "*"xvfb_guard refuses pictures"*) ;; *) echo "FAIL arm25a: a /tmp under the floor was not NOTED: '$e1'"; fails=1 ;; esac
+  case "$o1" in ""|*NOTE:*) echo "FAIL arm25b: the note leaked into the verdict line, or there was none: '$o1'"; fails=1 ;; esac
+  [ "$c1" = 0 ] || { echo "FAIL arm25c: a full /tmp changed the exit code to $c1"; fails=1; }
+  [ -z "$e0" ] || { echo "FAIL arm25d: a /tmp above the floor was noted anyway: '$e0'"; fails=1; }
+
   [ "$arms" = "$EXPECT_ARMS" ] \
     || { echo "FAIL: $arms of $EXPECT_ARMS arms ran — one was dropped, never wired, or an earlier arm exited"; fails=1; }
   [ "$fails" = 0 ] && echo "box_busy selftest: $arms/$EXPECT_ARMS arms ran, every assertion held"
@@ -574,6 +628,7 @@ case "${1:-}" in
   *) echo "usage: tools/box_busy.sh [--wait SECONDS | --publish | --marker | --roots]" >&2; exit 2 ;;
 esac
 
+tmp_note
 if [ "${1:-}" = "--wait" ]; then
   ## The bound sits in the loop condition, where check_polling_bounded can read it (.693 pre-gate).
   waited=0

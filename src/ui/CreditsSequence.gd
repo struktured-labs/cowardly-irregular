@@ -120,6 +120,10 @@ func _ui_scale() -> float:
 ## Kept clear at each side, as a share of the screen: at 200% the longest lines ran from edge to edge, and a TV that
 ## crops its picture would cut their first and last letters.
 const SIDE_MARGIN := 0.05
+## The smallest size a line the player reads is built at. The pixel face draws round(size / 9) x its glyphs
+## (UiFont.scale_for), so 12 and 13 drew the licence lines, the pipelines and the artist's credit at 1x,
+## about 7 px tall, at the default 100%. 14 is the first 2x step. The blank spacer row is not read and keeps its own.
+const READ_SIZE := 14
 
 
 ## The roll is `width` wide; its words use what is left between the two margins.
@@ -136,7 +140,12 @@ func _populate_credit_lines(parent: Control, width: float) -> void:
 		var lbl := Label.new()
 		lbl.text = row.text
 		lbl.position = Vector2(margin, y)
-		lbl.add_theme_font_size_override("font_size", TextScale.scaled(int(row.size.x)))
+		## A row with words never asks for less than the face's 2x step (UiFont.body_px: 14 at nominal 9, 15 at 10), so
+		## READ_SIZE in the table is the authored size and this floor keeps it readable whatever the face's nominal.
+		var base_px: int = int(row.size.x)
+		if lbl.text.strip_edges() != "":
+			base_px = maxi(base_px, UiFont.body_px())
+		lbl.add_theme_font_size_override("font_size", TextScale.scaled(base_px))
 		lbl.add_theme_color_override("font_color", row.color)
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lbl.clip_text = false
@@ -177,40 +186,40 @@ func _credits_content(world: int) -> Array:
 	rows.append({"text": "Sprite Art & Portraits", "size": Vector2(14, 26), "color": DIM_COLOR})
 	rows.append({"text": "LeoUran", "size": Vector2(22, 36), "color": TEXT_COLOR, "pad": 14})
 	rows.append({"text": "Stylistic foundation, palettes, and hero designs that carry the whole game.",
-		"size": Vector2(13, 24), "color": DIM_COLOR, "pad": 60})
+		"size": Vector2(READ_SIZE, 26), "color": DIM_COLOR, "pad": 60})
 
 	rows.append({"text": "AI Collaboration", "size": Vector2(14, 26), "color": DIM_COLOR})
 	rows.append({"text": "Claude (Anthropic) — a fleet of specialized agents", "size": Vector2(16, 28),
 		"color": TEXT_COLOR, "pad": 8})
 	rows.append({"text": "Story · Music · Sprites · Battle · Overworld · Cutscenes · SFX · Autogrind",
-		"size": Vector2(12, 22), "color": DIM_COLOR, "pad": 18})
+		"size": Vector2(READ_SIZE, 26), "color": DIM_COLOR, "pad": 18})
 	rows.append({"text":
 		"AI didn't replace the artist. AI became a force multiplier — art direction, cleanup, "
 		+ "curation, and compensation stayed with the humans who built the style.",
-		"size": Vector2(12, 22), "color": DIM_COLOR, "pad": 60})
+		"size": Vector2(READ_SIZE, 26), "color": DIM_COLOR, "pad": 60})
 
 	rows.append({"text": "Pipelines", "size": Vector2(14, 26), "color": DIM_COLOR})
 	rows.append({"text": "Suno · CogVideoX · SDXL + LoRA · IP-Adapter · ControlNet · ElevenLabs",
-		"size": Vector2(13, 24), "color": TEXT_COLOR, "pad": 60})
+		"size": Vector2(READ_SIZE, 26), "color": TEXT_COLOR, "pad": 60})
 
 	# Licence terms, not a courtesy: CC BY needs the author, the link and "adapted". Full notices ship beside the data packs.
 	rows.append({"text": "Voices & Instruments", "size": Vector2(14, 26), "color": DIM_COLOR})
 	rows.append({"text": "Character voices are synthesised (Chatterbox) from adapted recordings in:",
-		"size": Vector2(13, 24), "color": TEXT_COLOR, "pad": 8})
+		"size": Vector2(READ_SIZE, 26), "color": TEXT_COLOR, "pad": 8})
 	rows.append({"text": "CSTR VCTK Corpus 0.92 · Yamagishi, Veaux, MacDonald · University of Edinburgh · doi.org/10.7488/ds/2645",
-		"size": Vector2(12, 22), "color": DIM_COLOR, "pad": 6})
+		"size": Vector2(READ_SIZE, 26), "color": DIM_COLOR, "pad": 6})
 	rows.append({"text": "LibriTTS-R · Koizumi et al. · openslr.org/141",
-		"size": Vector2(12, 22), "color": DIM_COLOR, "pad": 6})
+		"size": Vector2(READ_SIZE, 26), "color": DIM_COLOR, "pad": 6})
 	rows.append({"text": "Both CC BY 4.0 · creativecommons.org/licenses/by/4.0",
-		"size": Vector2(12, 22), "color": DIM_COLOR, "pad": 14})
+		"size": Vector2(READ_SIZE, 26), "color": DIM_COLOR, "pad": 14})
 	rows.append({"text": "Some instrument sounds: FluidR3 GM soundfont · © Frank Wen, Toby Smithe · MIT",
-		"size": Vector2(12, 22), "color": DIM_COLOR, "pad": 60})
+		"size": Vector2(READ_SIZE, 26), "color": DIM_COLOR, "pad": 60})
 
 	rows.append({"text": "Built with", "size": Vector2(14, 26), "color": DIM_COLOR})
 	rows.append({"text": "Godot 4 · GDScript · Git worktrees · session-intercom",
-		"size": Vector2(13, 24), "color": TEXT_COLOR, "pad": 6})
+		"size": Vector2(READ_SIZE, 26), "color": TEXT_COLOR, "pad": 6})
 	rows.append({"text": "Godot Engine · © Juan Linietsky, Ariel Manzur and contributors · MIT · godotengine.org/license",
-		"size": Vector2(12, 22), "color": DIM_COLOR, "pad": 60})
+		"size": Vector2(READ_SIZE, 26), "color": DIM_COLOR, "pad": 60})
 
 	rows.append({"text": "Thank you for playing.", "size": Vector2(20, 36), "color": HEADER_COLOR, "pad": 30})
 	rows.append({"text": "The system rewards patience and punishes perfection.",

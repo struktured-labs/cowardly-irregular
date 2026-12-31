@@ -1126,7 +1126,7 @@ func _animate_heal(effect: Node2D, on_complete: Callable, power: float = 1.0) ->
 
 	for i in range(particle_count):
 		var particle = _create_heal_particle()
-		particle.position = Vector2(randf_range(-25, 25), randf_range(10, 30))
+		particle.position = Vector2(randf_range(-25, 25), randf_range(10, 30)).round()
 		particle.modulate.a = 0.0
 		effect.add_child(particle)
 		particles.append(particle)
@@ -1147,22 +1147,49 @@ func _animate_heal(effect: Node2D, on_complete: Callable, power: float = 1.0) ->
 	tween.chain().tween_callback(_finish_effect.bind(weakref(effect), on_complete))
 
 
+## Opaque stepped highlights and a dark rim stay legible over snow and lava alike.
+const HEAL_CROSS := [
+	"....1111....",
+	"....1221....",
+	"....1331....",
+	"....1331....",
+	"111133331111",
+	"123334433321",
+	"123334433321",
+	"111133331111",
+	"....1331....",
+	"....1331....",
+	"....1221....",
+	"....1111....",
+]
+const HIT_GLINT := [
+	"..11..",
+	"..22..",
+	"123321",
+	"123321",
+	"..22..",
+	"..11..",
+]
+
+
+static func _pixel_particle(rows: Array, palette: Array) -> Image:
+	var img := Image.create(rows[0].length(), rows.size(), false, Image.FORMAT_RGBA8)
+	img.fill(Color.TRANSPARENT)
+	for y in rows.size():
+		for x in rows[y].length():
+			var index := int(rows[y][x]) if rows[y][x] != "." else 0
+			if index > 0:
+				img.set_pixel(x, y, palette[index - 1])
+	return img
+
+
 func _create_heal_particle() -> Sprite2D:
-	"""Create a heal sparkle particle (uses cached texture)"""
-	var sprite = Sprite2D.new()
+	var sprite := Sprite2D.new()
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sprite.texture = _get_cached_texture("heal_particle", func():
-		var size = 12
-		var img = Image.create(size, size, false, Image.FORMAT_RGBA8)
-		img.fill(Color(0, 0, 0, 0))
-		var center = size / 2
-		var colors = [Color(0.5, 1.0, 0.5), Color(0.8, 1.0, 0.8)]
-		for y in range(2, size - 2):
-			for x in range(center - 1, center + 2):
-				img.set_pixel(x, y, colors[0] if abs(y - center) > 2 else colors[1])
-		for x in range(2, size - 2):
-			for y in range(center - 1, center + 2):
-				img.set_pixel(x, y, colors[0] if abs(x - center) > 2 else colors[1])
-		return ImageTexture.create_from_image(img)
+		return ImageTexture.create_from_image(_pixel_particle(HEAL_CROSS, [
+			Color8(24, 104, 80), Color8(64, 200, 112), Color8(144, 248, 160), Color8(240, 248, 216)
+		]))
 	)
 	return sprite
 
@@ -1368,7 +1395,7 @@ func _animate_physical(effect: Node2D, on_complete: Callable, power: float = 1.0
 		var end_pos = Vector2(cos(angle) * dist, sin(angle) * dist)
 
 		tween.tween_property(spark, "modulate:a", 1.0, 0.03).set_delay(0.05)
-		tween.tween_property(spark, "position", end_pos, 0.2).set_delay(0.05)
+		tween.tween_property(spark, "position", end_pos, 0.2).set_delay(0.05).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tween.tween_property(spark, "modulate:a", 0.0, 0.1).set_delay(0.15)
 
 	tween.chain().tween_callback(_finish_effect.bind(weakref(effect), on_complete))
@@ -1396,20 +1423,12 @@ func _create_impact_burst() -> Sprite2D:
 
 
 func _create_hit_spark() -> Sprite2D:
-	"""Create a small hit spark (uses cached texture)"""
-	var sprite = Sprite2D.new()
+	var sprite := Sprite2D.new()
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sprite.texture = _get_cached_texture("hit_spark", func():
-		var size = 6
-		var img = Image.create(size, size, false, Image.FORMAT_RGBA8)
-		img.fill(Color(0, 0, 0, 0))
-		var center = size / 2
-		for y in range(size):
-			for x in range(size):
-				var dist = sqrt(pow(x - center, 2) + pow(y - center, 2))
-				if dist < 2.5:
-					var alpha = 1.0 - dist / 2.5
-					img.set_pixel(x, y, Color(1.0, 1.0, 0.8, alpha))
-		return ImageTexture.create_from_image(img)
+		return ImageTexture.create_from_image(_pixel_particle(HIT_GLINT, [
+			Color8(192, 80, 24), Color8(248, 184, 56), Color8(248, 248, 208)
+		]))
 	)
 	return sprite
 
