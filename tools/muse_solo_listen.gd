@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## A real fight on its own music from the first note, a Muse booked, recorded off the music bus until her solos are over (#502).
-## Run via tools/muse_solo_listen.sh [<stem> <foe> [foe...]], default battle_slime against three slimes. -> tmp/muse_solo/fight.wav (music only), fight_full.wav (everything) + a [LISTEN] log; tools/check_muse_solo.py says whether the solos stepped forward on time.
+## Run via tools/muse_solo_listen.sh [<stem> <foe> [foe...]], default battle_slime against three slimes. -> tmp/muse_solo/fight.wav (music only; a copy in tmp/muse_solo/<stem>/fight.wav), fight_full.wav (everything) + a [LISTEN] log; tools/check_muse_solo.py says whether the solos stepped forward on time.
 
 const OUT := "res://tmp/muse_solo"
 const SPEED := 0.375  # shown as 1.5x
@@ -87,6 +87,9 @@ func _init() -> void:
 		quit(1)
 		return
 	wav.save_to_wav(ProjectSettings.globalize_path(OUT + "/fight.wav"))
+	## A copy per song too, so a second listen in the same run cannot overwrite the first one's recording.
+	DirAccess.make_dir_recursive_absolute(OUT + "/" + stem)
+	wav.save_to_wav(ProjectSettings.globalize_path(OUT + "/" + stem + "/fight.wav"))
 	print("[LISTEN] SAVED %.1f s, round %d, still fighting=%s" % [wav.get_length(), bm.current_round, str(is_instance_valid(scene) and scene.is_inside_tree())])
 	quit(0)
 
