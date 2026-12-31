@@ -836,10 +836,6 @@ func _build_cards(char_results: Array, flourish: bool) -> void:
 	if _overflows(char_results.size(), _vp_for_scale.y):
 		_compact = true
 		_card_min_h = _measure_card_min_h(char_results)
-	## Still too tall: widen into the free room on the right, so the gains line needs fewer rows.
-	if _overflows(char_results.size(), _vp_for_scale.y) and _wscale < _width_cap(_vp_for_scale.x):
-		_wscale = _width_cap(_vp_for_scale.x)
-		_card_min_h = _measure_card_min_h(char_results)
 	_gap = _fit_gap(char_results.size(), _vp_for_scale.y)
 	var vp := get_viewport_rect().size
 	var column := _column_positions(char_results.size(), vp)
