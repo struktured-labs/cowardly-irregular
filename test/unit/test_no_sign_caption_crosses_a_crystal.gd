@@ -5,6 +5,18 @@ extends GutTest
 const DIR := "res://src/maps/dungeons/"
 
 
+# Restored in after_each, so an aborted sweep cannot leave every later file at the largest Text Size.
+var _was_scale: float = 1.0
+
+
+func before_each() -> void:
+	_was_scale = GameState.text_size_scale
+
+
+func after_each() -> void:
+	GameState.text_size_scale = _was_scale
+
+
 func _caves() -> Array:
 	var out: Array = []
 	for f in DirAccess.get_files_at(DIR):
@@ -33,7 +45,6 @@ func _crystal_rects(sp: SavePoint) -> Array:
 
 
 func test_no_sign_caption_crosses_a_save_crystal() -> void:
-	var was: float = GameState.text_size_scale
 	var crystals := 0
 	var held := 0
 	var crossed: Array = []
@@ -75,7 +86,6 @@ func test_no_sign_caption_crosses_a_save_crystal() -> void:
 							if words.intersects(r):
 								crossed.append("%s floor %d, text %d%%: '%s' at %s crosses the crystal at %s" % [f, floor_num, int(size * 100), sign.sign_text, Vector2i(sign.position / 32.0), Vector2i(sp.position / 32.0)])
 				vp.queue_free()
-	GameState.text_size_scale = was
 	assert_gt(crystals, 20, "CONTROL: the caves built save crystals to judge")
 	assert_gt(held, crystals * 2, "CONTROL: signs were held against each crystal's sprite and prompt")
 	assert_eq(crossed, [], "a sign's caption never crosses a save crystal:\n" + "\n".join(crossed))
