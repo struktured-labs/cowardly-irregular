@@ -12,7 +12,9 @@ extends RefCounted
 ## - Position = stream position + time since the last mix - output latency (latency_comp), all converted to stream
 ##   time with the bed's pitch_scale (danger speeds a bed up to 1.15, so a real-time window is window_ms * pitch).
 ## - Loop-aware: near the end of a loop the first beat of the next pass counts too.
-## - A downbeat only counts where downbeat_confidence >= rhythm_downbeat_min_confidence (bars are unreliable).
+## - A downbeat only counts where downbeat_confidence >= rhythm_downbeat_min_confidence (bars are unreliable), or, in a song
+##   below that, inside one of its bar_stretches [[from_s, to_s, phase_beats], ...]: where the mix and the separated
+##   drums, bass and chords put the bar on the same beat for 12 bars or more. Elsewhere in such a song only the beat pays.
 ## - No track row, no bpm, or nothing playing: no window, bonus 0, no error.
 ## - Follows MusicMechanics.is_enabled (table, env COWIR_MUSIC_MECHANICS=0, forced off under GUT unless a test opts in).
 
@@ -104,6 +106,24 @@ static func _beats_at(row: Dictionary, t_ms: float) -> Vector2:
 
 
 ## Distance in stream ms from t_ms to the nearest grid line every `per` beats (1/subdivision for beats, bpb for bars).
+## The bar's first beat (in beats from the row's own first) of the clear stretch holding t_s, or -1 outside every stretch.
+static func _stretch_phase(row: Dictionary, t_s: float) -> float:
+	var stretches: Variant = row.get("bar_stretches", [])
+	for s in (stretches if stretches is Array else []):
+		if s is Array and (s as Array).size() >= 3 and t_s >= float(s[0]) and t_s < float(s[1]):
+			return float(s[2])
+	return -1.0
+
+
+## As _distance_ms, with the bar starting `phase` beats after the row's own first beat.
+static func _distance_ms_from(row: Dictionary, t_ms: float, per: float, phase: float) -> float:
+	var b := _beats_at(row, t_ms)
+	if b.y <= 0.0:
+		return INF
+	var units := (b.x - phase) / per
+	return absf(units - roundf(units)) * per * 60000.0 / b.y
+
+
 static func _distance_ms(row: Dictionary, t_ms: float, per: float) -> float:
 	var b := _beats_at(row, t_ms)
 	if b.y <= 0.0:
@@ -152,6 +172,11 @@ static func judge(stem: String, position_s: float, pitch_scale: float = 1.0, len
 	var beat_win := float(MusicMechanics.balance("rhythm_window_ms", 80)) * pitch
 	var bar_win := float(MusicMechanics.balance("rhythm_downbeat_window_ms", 110)) * pitch
 	var bar_ok := float(r.get("downbeat_confidence", 0.0)) >= float(MusicMechanics.balance("rhythm_downbeat_min_confidence", 0.8))
+	if not bar_ok:
+		var phase := _stretch_phase(r, t / 1000.0)
+		if phase >= 0.0:
+			bar_ok = true
+			bar_d = _distance_ms_from(r, t, bpb, phase)
 	if bar_ok and bar_d <= bar_win:
 		return {"kind": "downbeat", "bonus": float(MusicMechanics.balance("rhythm_downbeat_bonus", 0.15)), "miss_ms": bar_d / pitch}
 	if beat_d <= beat_win:

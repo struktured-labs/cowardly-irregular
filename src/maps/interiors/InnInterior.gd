@@ -78,6 +78,8 @@ const INN_LAYOUT = [
 
 ## Rest service state
 var _rest_pending: bool = false
+## Held while the offer is up, so the innkeeper and the walking player leave OK and Back to it (#1254).
+const REST_LOCK := "inn_rest_offer"
 var _rest_dialog: CanvasLayer = null
 ## Innkeeper NPC + her full greeting, so a pending rest can swap in a SHORT line and swap back.
 var _keeper_npc: Node = null
@@ -116,6 +118,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _rest_pending and InputLockManager:
+		InputLockManager.push_lock(REST_LOCK)  # heartbeat: an offer has no time limit, and the reaper drops a lock at 10s
 	_animate_fireplace(delta)
 	_flicker_fire_light(delta)
 
@@ -1505,8 +1509,15 @@ func _on_rest_zone_exited(body: Node) -> void:
 	_cancel_pending_rest()
 
 
+func _exit_tree() -> void:
+	if InputLockManager:
+		InputLockManager.pop_lock(REST_LOCK)
+
+
 func _cancel_pending_rest() -> void:
 	_rest_pending = false
+	if InputLockManager:
+		InputLockManager.pop_lock(REST_LOCK)
 	_set_keeper_lines(_keeper_greeting)
 	if _rest_dialog and is_instance_valid(_rest_dialog):
 		_rest_dialog.queue_free()
@@ -1540,6 +1551,8 @@ func _show_rest_prompt() -> void:
 	# while a rest is pending so talk #2 is an acknowledgement, not a rerun.
 	_set_keeper_lines([_keeper_confirm_line()])
 	_rest_dialog = _make_inn_dialog(_rest_prompt_text())
+	if InputLockManager:
+		InputLockManager.push_lock(REST_LOCK)
 	rest_requested.emit()
 	if SoundManager:
 		SoundManager.play_ui("menu_open")
@@ -1593,20 +1606,18 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_accept"):
 		get_viewport().set_input_as_handled()
 		_do_rest()
-
-
-## A pending rest was cancellable ONLY by walking the character away — 44 files under src/ui honour ui_cancel and the inn honoured none, so the one screen that asks for money was the one you could not back out of.
-func _unhandled_input(event: InputEvent) -> void:
-	if not _rest_pending:
-		return
-	if event.is_action_pressed("ui_cancel"):
+	## Back is read here too: GameLoop's _input takes Back as the field-menu toggle and swallows it while the offer's lock is held (#1254).
+	elif event.is_action_pressed("ui_cancel"):
 		_cancel_pending_rest()
+		_say_farewell()
 		if SoundManager:
 			SoundManager.play_ui("menu_cancel")
 		get_viewport().set_input_as_handled()
 
 func _do_rest() -> void:
 	_rest_pending = false
+	if InputLockManager:
+		InputLockManager.pop_lock(REST_LOCK)
 	_set_keeper_lines(_keeper_greeting)
 	if _rest_dialog and is_instance_valid(_rest_dialog):
 		_rest_dialog.queue_free()
@@ -1637,10 +1648,16 @@ func _do_rest() -> void:
 	var done: String = InnDialogue.line(_origin_map_id(), "rest_complete")
 	if done == "":
 		done = "Your party is rested." if not beyond_rest.is_empty() else "Your party is fully rested!"
-	_rest_dialog = _make_inn_dialog(morning_text(done, beyond_rest))
+	await _show_rest_result(morning_text(done, beyond_rest))
+
+
+## Neither the receipt nor a refusal requires a reply. The bell can open a new paid offer before either times out.
+func _show_rest_result(text: String) -> void:
+	var result := _make_inn_dialog(text)
+	_rest_dialog = result
 	await get_tree().create_timer(1.6).timeout
-	if _rest_dialog and is_instance_valid(_rest_dialog):
-		_rest_dialog.queue_free()
+	if is_instance_valid(result) and _rest_dialog == result:
+		result.queue_free()
 		_rest_dialog = null
 
 
@@ -1652,6 +1669,14 @@ static func rest_readout(beyond_rest: Array[String]) -> PackedStringArray:
 	elif beyond_rest.size() > 1:
 		lines.append("%d DID NOT WAKE" % beyond_rest.size())
 	return lines
+
+
+## Her goodbye goes to a guest who turns the room down; a paid night ends on her morning line instead.
+func _say_farewell() -> void:
+	var bye: String = InnDialogue.line(_origin_map_id(), "farewell")
+	if bye == "":
+		return
+	_show_rest_result(bye)
 
 
 ## The innkeeper's morning box: her line, the receipt and the permanent dead; the restore itself is the sky's to say.
@@ -1708,7 +1733,7 @@ func _charge_for_rest() -> bool:
 		var refuse: String = InnDialogue.line(_origin_map_id(), "cant_afford")
 		if refuse == "":
 			refuse = "Not enough gold!"
-		_rest_dialog = _make_inn_dialog(refuse + "\nNeed %d G, you have %d G." % [REST_COST, current_gold])
+		_show_rest_result(refuse + "\nNeed %d G, you have %d G." % [REST_COST, current_gold])
 		return false
 	# spend_gold (not a raw party_gold write) so the gold_multiplier constant stays consistent with shop transactions.
 	if GameState.has_method("spend_gold"):

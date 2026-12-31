@@ -280,6 +280,55 @@ def row_beats(row):
     return np.interp(np.arange(0, int(b[-1])), b, t)
 
 
+STRETCH_SECTION_BARS, STRETCH_MIN_SECTIONS = 4, 3
+
+
+def _bar_votes(drum, harmony, bass, beats, bpb):
+    """The kick, chord and bass-note witnesses of bar_line, summed, one score per beat; each from its own signal."""
+    gap = float(np.diff(beats).mean())
+    n = int(gap * 0.9 * SR)
+    f = np.arange(1025) * SR / 2048
+    kick, chord, note = [], [], []
+    for t in beats:
+        p = _spectrum(drum, t - 0.02, 2048)
+        kick.append(np.log(p[(f > 30) & (f < 120)].sum() + 0.05))
+        chord.append(1.0 - float(_notes(harmony, t - gap * 0.95, n, 200, 2000) @ _notes(harmony, t + 0.02, n, 200, 2000)))
+        note.append(1.0 - float(_notes(bass, t - gap * 0.95, n, 50, 250) @ _notes(bass, t + 0.02, n, 50, 250)))
+    return sum((np.array(v) - np.mean(v)) / (np.std(v) + 1e-9) for v in (kick, chord, note))
+
+
+def bar_stretches(y, stems, beats, bpb):
+    """[[from_s, to_s, phase], ...] where the mix AND the separated stems (htdemucs_6s order: drums, bass, other, vocals,
+    guitar, piano) put the bar on the same beat for STRETCH_MIN_SECTIONS sections of STRETCH_SECTION_BARS bars in a row.
+    The mix alone agreed with the stems on 92% of such sections over 100 songs; both together are the evidence."""
+    sec = STRETCH_SECTION_BARS * bpb
+    # Each scored section needs a closing beat. Never extend the last vote into an unscored tail.
+    starts = range(0, len(beats) - sec, sec)
+    if len(starts) < STRETCH_MIN_SECTIONS:
+        return []
+    mix = _bar_votes(y, y, y, beats, bpb)
+    split = _bar_votes(stems[0], stems[2] + stems[4] + stems[5], stems[1], beats, bpb)
+    phase = np.arange(len(beats)) % bpb
+
+    def best(v, a):
+        scores = [v[a:a + sec][phase[a:a + sec] == p].mean() for p in range(bpb)]
+        winner = int(np.argmax(scores))
+        # Silence or tied accents do not vote for beat zero.
+        return winner if sum(np.isclose(scores, scores[winner])) == 1 else None
+
+    picks = [(best(mix, a), best(split, a)) for a in starts]
+    out, i = [], 0
+    while i < len(picks):
+        j = i
+        while j < len(picks) and picks[i][0] is not None and picks[j][0] == picks[j][1] == picks[i][0]:
+            j += 1
+        if j - i >= STRETCH_MIN_SECTIONS:
+            end = float(beats[j * sec])
+            out.append([round(float(beats[starts[i]]), 3), round(end, 3), picks[i][0]])
+        i = max(j, i + 1)
+    return out
+
+
 def set_bar(row, y, stem):
     """Move the row's bar line to where the bar is heard, by whole beats, and say how sure that is."""
     beats = row_beats(row)
@@ -294,6 +343,7 @@ def set_bar(row, y, stem):
     # Without all three it stays at half, below any bar the game pays for: a misread bar rewards the wrong beat.
     row["downbeat_confidence"] = round(agreement if all_three else agreement / 2.0, 2)
     row.pop("downbeat_margin", None)
+    row.pop("bar_stretches", None)  # counted from the old bar line; tools/measure_battle_rhythm.py --stretches makes them again
     check = [c for c in row.get("check", "").split("; ") if c and not c.startswith("weak downbeat")]
     if row["downbeat_confidence"] < WEAK_DOWNBEAT:
         check.append("weak downbeat %.2f" % row["downbeat_confidence"])
@@ -480,6 +530,18 @@ def selftest() -> int:
         ok = (line == 2 and sure >= 0.8) if marked else sure < 0.8
         fails += 0 if ok else 1
         print("%s: beat %d, confidence %.2f %s" % (name, line, sure, "ok" if ok else "FAIL"))
+        if marked:
+            # Three complete sections and a partial fourth. A one-beat shift makes the stems disagree.
+            silent = np.zeros_like(y)
+            grid = beats[:60]
+            for label, mix, part, want in (
+                ("agreement ends at the last scored section", y, y, [[0.3, 24.3, 2]]),
+                ("stems disagree", y, np.roll(y, SR // 2), []),
+                ("no accents", silent, silent, []),
+            ):
+                got = bar_stretches(mix, [part] * 6, grid, 4)
+                fails += int(got != want)
+                print(label, got, "ok" if got == want else "FAIL")
     print("selftest:", "ok" if not fails else "FAILED")
     return 1 if fails else 0
 
@@ -493,6 +555,27 @@ def main() -> int:
         for stem, row in doc["tracks"].items():
             moved = set_bar(row, librosa.load(MUSIC / (stem + ".ogg"), sr=SR, mono=True)[0], stem)
             print("%-42s moved %d beats, confidence %.2f" % (stem, moved, row["downbeat_confidence"]), flush=True)
+        OUT.write_text(json.dumps(doc, indent="\t", ensure_ascii=False) + "\n")
+        return 0
+    if "--stretches" in sys.argv:
+        # Songs unsure as a whole get the stretches where the mix and the stems agree. STEMS is a folder of <stem>.npy,
+        # int16 [6, samples] at SR from htdemucs_6s; a song without one gets none, never a mix-only guess.
+        import librosa
+        stem_dir = Path(sys.argv[sys.argv.index("--stretches") + 1])
+        doc = json.loads(OUT.read_text())
+        floor = 0.8
+        for stem, row in doc["tracks"].items():
+            row.pop("bar_stretches", None)
+            npy = stem_dir / (stem + ".npy")
+            if float(row.get("downbeat_confidence", 0.0)) >= floor or stem in BAR_IN_DOUBT or not npy.exists():
+                continue
+            st = np.load(npy, mmap_mode="r").astype(np.float32) / 32768.0
+            beats = row_beats(row)
+            beats = beats[beats < st.shape[1] / SR - 0.5]
+            found = bar_stretches(librosa.load(MUSIC / (stem + ".ogg"), sr=SR, mono=True)[0], st, beats, row["beats_per_bar"])
+            if found:
+                row["bar_stretches"] = found
+            print("%-42s %s" % (stem, found), flush=True)
         OUT.write_text(json.dumps(doc, indent="\t", ensure_ascii=False) + "\n")
         return 0
     manifest = json.loads(MANIFEST.read_text())["tracks"]
@@ -526,7 +609,7 @@ def main() -> int:
             if "solos" in old and stem in out:
                 out[stem]["solos"] = old["solos"]
     doc = {
-        "_comment": "Per-bed rhythm for music-driven combat intensity, keyed by audio file stem (same key as battle_moods.json). MEASURED from the oggs by tools/measure_battle_rhythm.py (per-20s-window beat-grid comb; method in its docstring). steady: bpm is exact and offset_ms is the downbeat phase from 0, so beat = (pos_ms - offset_ms) / (60000 / bpm). Not steady: bpm is the median, tempo_map lists [window_start_s, bpm], offset_ms is the first downbeat. The file loops to 0, so the clock jumps by loop_beats' fraction at the wrap. Danger raises music pitch_scale up to 1.15, so a real-time beat lasts beat_ms / pitch_scale. beats_per_bar is 3 only where the prompt says waltz/3-4/6-8. grid_strength, downbeat_confidence, tempo_spread_pct, prompt_bpm and check are diagnostics; a row with check wants a listen. PROVISIONAL. Kept out of data/ so its tracks block is not read as bed consumers.",
+        "_comment": "Per-bed rhythm for music-driven combat intensity, keyed by audio file stem (same key as battle_moods.json). MEASURED from the oggs by tools/measure_battle_rhythm.py (per-20s-window beat-grid comb; method in its docstring). steady: bpm is exact and offset_ms is the downbeat phase from 0, so beat = (pos_ms - offset_ms) / (60000 / bpm). Not steady: bpm is the median, tempo_map lists [window_start_s, bpm], offset_ms is the first downbeat. The file loops to 0, so the clock jumps by loop_beats' fraction at the wrap. Danger raises music pitch_scale up to 1.15, so a real-time beat lasts beat_ms / pitch_scale. beats_per_bar is 3 only where the prompt says waltz/3-4/6-8. bar_stretches (songs unsure as a whole): [from_s, to_s, phase_beats] where the mix and the separated stems put the bar on the same beat for 3 or more 4-bar sections in a row; the downbeat pays there only; --stretches STEM_DIR writes them. grid_strength, downbeat_confidence, tempo_spread_pct, prompt_bpm and check are diagnostics; a row with check wants a listen. PROVISIONAL. Kept out of data/ so its tracks block is not read as bed consumers.",
         "tracks": out,
     }
     OUT.write_text(json.dumps(doc, indent="\t", ensure_ascii=False) + "\n")

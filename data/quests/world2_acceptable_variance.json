@@ -103,7 +103,7 @@
     },
     {
       "step": 3,
-      "description": "Ask Mrs. Pemberton what was here before the houses.",
+      "description": "Ask Mrs. Pemberton in Maple Heights what was here before the houses.",
       "type": "talk",
       "target_npc": "mrs_pemberton_w2",
       "required_flag": "quest_world2_acceptable_variance_flower_examined",
@@ -118,7 +118,7 @@
     },
     {
       "step": 5,
-      "description": "Bring Gerald the third variance in HOA history.",
+      "description": "Bring Gerald in Maple Heights the third variance in HOA history.",
       "type": "talk",
       "target_npc": "gerald_w2",
       "required_flag": "quest_world2_acceptable_variance_variance_granted"

@@ -26,8 +26,11 @@ class _RecordingDirector extends Node:
 
 class _StubLoop extends Node:
 	var director: Node = null
+	var asked := 0
 	func get_cutscene_director() -> Node:
 		return director
+	func check_pending_cutscene() -> void:
+		asked += 1
 
 
 ## Skip DragonCave._ready — it builds the dungeon and starts music. The gate
@@ -57,6 +60,8 @@ func before_each() -> void:
 	get_tree().root.add_child(_loop)
 	_castle = _QuietCastle.new()
 	add_child(_castle)
+	_castle.current_floor = _castle.total_floors  # the approach only ever plays on the throne floor
+	_set_mordaine_down(false)
 
 
 func after_each() -> void:
@@ -133,3 +138,47 @@ func test_the_missing_file_fallback_still_counts_as_seen() -> void:
 	await _castle._maybe_play_throne_approach()
 	assert_eq(_director.plays, [CastleHarmoniaScene.THRONE_APPROACH_ID],
 		"CONTROL: clearing the fallback flag opens the gate again — the arm above did not pass because the gate is stuck closed")
+
+
+## A director that is busy for a few frames, then free: the story path's scene, holding it on arrival.
+class _BusyDirector extends _RecordingDirector:
+	var busy_frames := 0
+	func is_active() -> bool:
+		return busy_frames > 0
+	func tick() -> void:
+		busy_frames = max(busy_frames - 1, 0)
+
+
+func _set_mordaine_down(down: bool) -> void:
+	GameState.game_constants.erase("cutscene_flag_world1_mordaine_defeated")
+	GameState.story_flags.erase("world1_mordaine_defeated")
+	if down:
+		GameState.game_constants["cutscene_flag_world1_mordaine_defeated"] = true
+
+
+## Playtest 2026-12-29: after the win the approach took the director and world1_mordaine_defeat was refused, so the W1 ending never played.
+func test_after_her_fall_the_approach_never_takes_the_director() -> void:
+	_set_mordaine_down(true)
+	await _castle._maybe_play_throne_approach()
+	assert_eq(_director.plays.size(), 0, "with Mordaine down, arriving on F4 must leave the director to her defeat scene")
+	assert_true(GameState.is_story_flag_set(CastleHarmoniaScene.THRONE_APPROACH_FLAG), "and the approach is marked past, so no later arrival plays it")
+	_set_mordaine_down(false)
+
+
+## Arriving on F4 while another scene holds the director: the approach used to be refused outright and replay after the fight.
+func test_the_approach_waits_for_a_busy_director_then_hands_back() -> void:
+	var busy := _BusyDirector.new()
+	busy.busy_frames = 5
+	_loop.director = busy
+	_castle._maybe_play_throne_approach()
+	for i in 3:
+		busy.tick()
+		await get_tree().process_frame
+	assert_eq(busy.plays.size(), 0, "nothing is played while the other scene holds the director")
+	for i in 4:
+		busy.tick()
+		await get_tree().process_frame
+	assert_eq(busy.plays, [CastleHarmoniaScene.THRONE_APPROACH_ID], "the approach plays once the director is free")
+	assert_eq(_loop.asked, 1, "then the story path is asked again, so a scene turned away meanwhile is not left for the next floor")
+	_loop.director = _director
+	busy.free()

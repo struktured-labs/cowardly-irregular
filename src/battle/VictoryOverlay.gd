@@ -409,12 +409,26 @@ func _party_level() -> int:
 
 ## The name that gets billed under VICTORY on a boss kill
 func _headline_foe() -> String:
+	var e := _headline_boss()
+	return str(e.combatant_name) if e != null and "combatant_name" in e else ""
+
+
+func _headline_boss() -> Node:
 	if _scene == null or not ("test_enemies" in _scene):
-		return ""
+		return null
 	for e in _scene.test_enemies:
 		if is_instance_valid(e) and e.has_meta("is_boss") and e.get_meta("is_boss"):
-			return str(e.combatant_name) if "combatant_name" in e else ""
-	return ""
+			return e
+	return null
+
+
+## What the banner says happened to the boss. A duel won by outlasting or swaying leaves it standing, and "FELLED" was a lie (#1255).
+static func foe_fate(boss: Node) -> String:
+	if boss == null or not ("is_alive" in boss) or not boss.is_alive:
+		return "FELLED"
+	if int(boss.get_meta("_swayed_stacks", 0)) > 0:
+		return "WON OVER"
+	return "OUTLASTED"
 
 
 ## struktured 2026-11-07: the yellow sweep line was the wrong language, "make it more SNES-like, similar to the damage numbers".
@@ -740,11 +754,12 @@ func _build_subtitle(center: Vector2, title_size: Vector2, tint: Color, flourish
 	var foe := _headline_foe()
 	if foe == "" and spotlight_duelist == "":
 		return null
-	var text := "%s FELLED" % foe.to_upper()
+	var fate := foe_fate(_headline_boss())
+	var text := "%s %s" % [foe.to_upper(), fate]
 	if spotlight_duelist != "":
 		text = "%s TAKES THE SPOTLIGHT" % spotlight_duelist.to_upper()
 		if foe != "":
-			text += " — %s FELLED" % foe.to_upper()
+			text += " — %s %s" % [foe.to_upper(), fate]
 	var vp := get_viewport_rect().size
 	var spx: int = clampi(roundi(float(TextScale.scaled(20)) / 8.0), 2,
 			maxi(2, int((vp.x - 32.0) / float(PixelText.measure(text).x))))
@@ -1036,7 +1051,6 @@ func _make_card(cr: Dictionary) -> PanelContainer:
 		lv.add_theme_constant_override("outline_size", 4)
 		lv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		lv.custom_minimum_size.x = float(TextScale.scaled(40))
-		lv.pivot_offset = Vector2(16, 8)
 		lv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		lv.visible = not _compact
 		bar_row.add_child(lv)
@@ -1222,6 +1236,7 @@ func _animate_card_content(card: PanelContainer, cr: Dictionary, idx: int, delay
 	var meter: PixelExpMeter = card.find_child("BarFill", true, false) as PixelExpMeter
 	var lv: Label = card.find_child("LvChip", true, false)
 	var gains: Label = card.find_child("GainsLine", true, false)
+	var chip_color := lv.get_theme_color("font_color") if lv else Color.WHITE
 
 	var plan := exp_fill_plan(cr)
 	meter.ratio = float(plan["start"])
@@ -1243,7 +1258,7 @@ func _animate_card_content(card: PanelContainer, cr: Dictionary, idx: int, delay
 			meter.head_glint = false
 		if is_instance_valid(lv):
 			lv.text = final_lv
-			lv.scale = Vector2.ONE
+			lv.add_theme_color_override("font_color", chip_color)
 		if is_instance_valid(top):
 			top.text = final_top
 		if is_instance_valid(gains) and gains_text != "":
@@ -1296,9 +1311,11 @@ func _animate_card_content(card: PanelContainer, cr: Dictionary, idx: int, delay
 					fl.tween_property(meter, "flash", 0.0, FULL_HOLD)
 				if is_instance_valid(lv):
 					lv.text = "LV %d" % reached
-					var pop := _track(create_tween().set_ignore_time_scale(true))
-					pop.tween_property(lv, "scale", Vector2(1.45, 1.45), 0.08)
-					pop.tween_property(lv, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+					## Keep the glyphs inside the six-pixel gap to the meter, even at 200%.
+					if alive and lv.visible:
+						var glint := _track(create_tween().set_ignore_time_scale(true))
+						glint.tween_property(lv, "theme_override_colors/font_color", Color.WHITE, 0.08)
+						glint.tween_property(lv, "theme_override_colors/font_color", chip_color, 0.18)
 				if alive:
 					_level_up_flare(card, meter, idx, first)
 				if is_instance_valid(gains) and gains_text != "":

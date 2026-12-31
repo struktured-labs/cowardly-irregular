@@ -39,6 +39,9 @@ const MENU_BG_PATH := "res://assets/sprites/ui/title_screen_menu.png"
 ## with exactly this band taken from title_key_art.png.
 const PAINTED_PRESS_START := Rect2(377, 465, 209, 23)
 const PRESS_COLOR := Color(0.96, 0.96, 0.72)
+## The painted capitals' height in the art: 20 of the band's 23 rows (the other 3 are their shadow). Measured
+## 2026-12-30 on the .945 title at 1280x720: 27 px on screen at the art's 1.333 scale.
+const PAINTED_LETTERS_H := 20.0
 const MENU_SELECTED := Color(1.0, 0.95, 0.5)
 const MENU_DISABLED := Color(0.4, 0.4, 0.5)
 const CURSOR_COLOR := Color(1.0, 0.9, 0.3)
@@ -130,7 +133,10 @@ func _build_ui() -> void:
 		_press_start.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_press_start.mouse_filter = MOUSE_FILTER_IGNORE
 		var r := painted_press_start_on_screen()
-		_press_start.add_theme_font_size_override("font_size", maxi(12, int(round(r.size.y))))
+		## As tall as the painted words, read from across a room. The pixel face draws its 7-row capitals at whole steps
+		## (UiFont.scale_for), so pick the step whose capitals come nearest the painted ones and ask for exactly that size.
+		## A share of the band (0.75, .946's first try) asked for 41 at 720p, which snapped to 5x: 35 px against 27 painted.
+		_press_start.add_theme_font_size_override("font_size", press_ok_font_size(r))
 		add_child(_press_start)
 		## Centred on the band by the label's own height: a font this size is a little taller than the painted words.
 		var h: float = _press_start.get_combined_minimum_size().y
@@ -205,10 +211,16 @@ func _start_press_pulse() -> void:
 
 ## — Menu building —
 
-func _build_menu() -> void:
+## Detach old rows before indexing their replacements. Deferred deletion alone leaves the cursor on an outgoing row.
+func _clear_menu_rows() -> void:
 	menu_items.clear()
 	for child in _menu_container.get_children():
+		_menu_container.remove_child(child)
 		child.queue_free()
+
+
+func _build_menu() -> void:
+	_clear_menu_rows()
 
 	if _check_for_save():
 		menu_items.append({
@@ -229,22 +241,20 @@ func _build_menu() -> void:
 	_update_selection()
 
 
-## Replace-in-place slot list: every slot holding a save, each row labeled the way
+## Replace-in-place slot list: every resumable save, each row labeled the way
 ## Continue's subtitle already labels its target, so the two surfaces cannot disagree.
-func _build_load_menu() -> void:
+func _build_load_menu(saves: Node = SaveSystem) -> void:
 	_load_mode = true
-	menu_items.clear()
-	for child in _menu_container.get_children():
-		child.queue_free()
+	_clear_menu_rows()
 	var slots: Array[int] = []
 	for i in range(SaveSystem.MAX_SAVE_SLOTS):
 		slots.append(i)
 	slots.append(SaveSystem.AUTO_SAVE_SLOT)
 	slots.append(SaveSystem.QUICK_SAVE_SLOT)
 	for slot in slots:
-		if not SaveSystem.save_exists(slot):
+		if not saves.is_slot_resumable(slot):
 			continue
-		var info: Dictionary = SaveSystem.get_save_info(slot)
+		var info: Dictionary = saves.get_save_info(slot)
 		var detail: String = str(info.get("location_name", "")).strip_edges()
 		var chapter: String = str(info.get("chapter_title", "")).strip_edges()
 		if chapter != "" and detail != "":
@@ -601,6 +611,12 @@ func _on_text_size_changed(_scale: float) -> void:
 
 
 ## The painted "PRESS START" on screen: the art is drawn KEEP_ASPECT_COVERED, so scaled by the larger factor and centred.
+## The size whose drawn capitals come nearest the painted words' height on this screen.
+func press_ok_font_size(band: Rect2) -> int:
+	var letters: float = PAINTED_LETTERS_H * band.size.y / PAINTED_PRESS_START.size.y
+	return maxi(1, roundi(letters / float(UiFont.ROWS))) * UiFont.nominal()
+
+
 func painted_press_start_on_screen() -> Rect2:
 	var vp := _vp_size()
 	var tex := Vector2(960, 540)

@@ -1773,6 +1773,12 @@ func _reset_win_condition_arms() -> void:
 
 ## How far a duel that is not won by damage has come, for the enemy panel: "Hold out 3/7", "Swayed 1/3". "" when health is what counts.
 ## Rounds are counted as LASTED: a duel to round eight is won as that round begins, so seven are lasted, 0/7 at the first and full at the win.
+## A duel's terms are shown before start_battle resets the round, so the count read "Hold out 5/7" off the last fight (#1255): start them at round 0.
+func set_duel_terms(terms: Dictionary) -> void:
+	_win_condition = terms
+	current_round = 0
+
+
 func duel_goal(enemy: Combatant) -> String:
 	var need: int = int(_win_condition.get("value", 0))
 	if need <= 0:
@@ -11954,6 +11960,14 @@ func _resolve_gloat_boss_persona() -> String:
 	var boss_dlg = get_node_or_null("/root/BossDialogue")
 	if boss_dlg == null:
 		return ""
+	## The scene names and voices the lead boss (lead_boss_index); its words must be the lead's too, not the first knight's.
+	var live: Array = enemy_party.filter(func(e): return is_instance_valid(e))
+	var lead: int = BattleEnemySpawner.lead_boss_index(
+		live.map(func(e): return str(e.get_meta("monster_type", ""))),
+		live.map(func(e): return bool(e.get_meta("is_boss", false)) or bool(e.get_meta("is_miniboss", false))),
+		EncounterSystem.monster_database if EncounterSystem else {})
+	if lead >= 0 and boss_dlg.has_entry(_boss_persona_id(live[lead])):
+		return _boss_persona_id(live[lead])
 	for e in enemy_party:
 		if not is_instance_valid(e):
 			continue
@@ -12966,7 +12980,7 @@ func _maybe_heal_from_damage(target: Combatant, damage_amount: int, element: Str
 const _LEARNS_FROM_THRESHOLD: int = 3
 
 
-func _maybe_apply_elemental_adaptation(target: Combatant, element: String) -> void:
+func _maybe_apply_elemental_adaptation(target: Combatant, element: String, quiet: bool = false) -> void:
 	if target == null or not is_instance_valid(target) or not target.is_alive:
 		return
 	if element == "" or element == "physical":
@@ -13015,10 +13029,12 @@ func _maybe_apply_elemental_adaptation(target: Combatant, element: String) -> vo
 		## One step down: a weakness closes, anything else becomes a resistance. Resisting while still weak changed nothing, for weakness is read first (Pyrroth, playtest 2026-12-26).
 		if element in target.elemental_weaknesses:
 			target.elemental_weaknesses.erase(element)
-			battle_log_message.emit("[color=cyan]%s adapts — no longer weak to %s![/color]" % [target.combatant_name, element])
+			if not quiet:
+				battle_log_message.emit("[color=cyan]%s adapts — no longer weak to %s![/color]" % [target.combatant_name, element])
 		elif not (element in target.elemental_resistances):
 			target.elemental_resistances.append(element)
-			battle_log_message.emit("[color=cyan]%s adapts — now resistant to %s![/color]" % [target.combatant_name, element])
+			if not quiet:
+				battle_log_message.emit("[color=cyan]%s adapts — now resistant to %s![/color]" % [target.combatant_name, element])
 
 
 ## Tick 427: optimization_itself.counter_repeated_actions. monsters.json

@@ -1252,7 +1252,9 @@ func _commit_skipped_grant(step: Dictionary) -> void:
 		return
 	if _replay:
 		return
-	_add_item_to_party_leader(item_id, int(step.get("quantity", 1)))
+	var quantity: int = int(step.get("quantity", 1))
+	if _add_item_to_party_leader(item_id, quantity):
+		_remember_given(item_id, quantity, str(step.get("name", "")))
 
 
 func _step_grant_item(step: Dictionary) -> void:
@@ -1270,7 +1272,8 @@ func _step_grant_item(step: Dictionary) -> void:
 		return
 	var quantity: int = int(step.get("quantity", 1))
 	if not _replay:  # a replay shows the reveal, it does not grant the item again
-		_add_item_to_party_leader(item_id, quantity)
+		if _add_item_to_party_leader(item_id, quantity) and _skipping:
+			_remember_given(item_id, quantity, str(step.get("name", "")))
 	if _skipping:
 		return
 	var popup_data = {
@@ -1309,9 +1312,17 @@ func _step_give_item(step: Dictionary) -> void:
 	if _replay:
 		return
 	if _add_item_to_party_leader(item_id, quantity):
-		var named: String = str(ItemSystem.get_item(item_id).get("name", "")) if ItemSystem else ""
-		if named != "":
-			_handed_over.append(named if quantity == 1 else "%s x%d" % [named, quantity])
+		_remember_given(item_id, quantity)
+
+
+## A key item's own reveal says its name; one whose scene was skipped never had a reveal, so it is kept here too.
+func _remember_given(item_id: String, quantity: int, reveal_name: String = "") -> void:
+	# Skipping also skips the popup's "In your bag" line. Use the name the player can look up.
+	var called := str(ItemSystem.get_item(item_id).get("name", "")) if ItemSystem else ""
+	if called == "":
+		called = reveal_name
+	if called != "":
+		_handed_over.append(called if quantity == 1 else "%s x%d" % [called, quantity])
 
 
 ## Once the scene is over and nothing chained: what came into the bag on the way. In the scene it would talk over the story; unsaid, nobody knew they had it.
@@ -2077,8 +2088,38 @@ func _step_camera_focus(step: Dictionary) -> void:
 	if _stage_cam_base_offset == Vector2.INF:
 		_stage_cam_base_offset = cam.offset
 	var new_offset: Vector2 = cam.offset + (target - cam.get_screen_center_position())
+	## A pan moves the view by camera.offset, which the camera's own limits do not hold back: on a
+	## Castle Harmonia floor (640 px wide, exactly the 1280 px screen at zoom 2) world1_mordaine_speaks'
+	## camera_focus [512, 240] slid the floor left and left a ~370 px band of nothing down the right.
+	# A vista authored past the map's edge says so (Harmonia's castle reveal looks above the top row); every other pan stays on the map.
+	if not bool(step.get("past_the_edge", false)):
+		new_offset = _offset_that_keeps_the_map_in_view(cam, new_offset)
 	_run_camera_tween(cam, new_offset, step)
 	await _await_pan(cam, new_offset)
+
+
+## Pulls a pan's destination offset back so the view stays inside the camera's limits, the same edges
+## the follow camera stops at. An axis whose map is no wider than the view is centred on the map.
+## A camera with default (unlimited) limits is left alone.
+func _offset_that_keeps_the_map_in_view(cam: Camera2D, dest: Vector2) -> Vector2:
+	if cam == null:
+		return dest
+	var vp := cam.get_viewport()
+	if vp == null or cam.zoom.x == 0.0 or cam.zoom.y == 0.0:
+		return dest
+	const UNBOUNDED := 9000000
+	var view: Vector2 = vp.get_visible_rect().size / cam.zoom
+	var centre: Vector2 = cam.get_screen_center_position() + (dest - cam.offset)
+	var fixed: Vector2 = centre
+	if cam.limit_left > -UNBOUNDED and cam.limit_right < UNBOUNDED and cam.limit_right > cam.limit_left:
+		var lo: float = float(cam.limit_left) + view.x * 0.5
+		var hi: float = float(cam.limit_right) - view.x * 0.5
+		fixed.x = (lo + hi) * 0.5 if lo > hi else clampf(centre.x, lo, hi)
+	if cam.limit_top > -UNBOUNDED and cam.limit_bottom < UNBOUNDED and cam.limit_bottom > cam.limit_top:
+		var lo_y: float = float(cam.limit_top) + view.y * 0.5
+		var hi_y: float = float(cam.limit_bottom) - view.y * 0.5
+		fixed.y = (lo_y + hi_y) * 0.5 if lo_y > hi_y else clampf(centre.y, lo_y, hi_y)
+	return dest + (fixed - centre)
 
 
 func _step_camera_restore(step: Dictionary) -> void:
@@ -2209,6 +2250,7 @@ func commit_unplayed_side_effects(cutscene_id: String) -> void:
 	_skipping = was_skipping
 	_replay = was_replay
 	_aborted = was_aborted
+	_say_what_was_given()
 
 
 func _apply_remaining_set_flag_steps(steps: Array, from_index: int) -> void:

@@ -3076,7 +3076,14 @@ const REMOTE_LEGEND := "↑↓←→:Navigate  OK:Edit, add or delete  Back:Back
 ## Appended last, so `selected` still points at the current choice.
 func _with_remote_rows(spec: Dictionary) -> Dictionary:
 	if KeyLabel.remote_only():
-		var options: Array = (spec.get("options", []) as Array).duplicate()
+		var key := RegEx.create_from_string("\\s+\\([^)]*\\)$")
+		var options: Array = []
+		# More Actions named a key a remote lacks ("Copy share code (Shift+E)"); other lists keep brackets, an MP cost is no key.
+		for opt in spec.get("options", []):
+			var row: Dictionary = (opt as Dictionary).duplicate() if opt is Dictionary else {}
+			if row.has("label") and str(spec.get("kind", "")) == "more_actions":
+				row["label"] = key.sub(str(row["label"]), "")
+			options.append(row)
 		for row in REMOTE_ROWS:
 			if row[0] == str(spec.get("kind", "")):
 				options.append({"id": row[1], "label": row[2]})
