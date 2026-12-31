@@ -239,9 +239,13 @@ func test_the_card_column_lands_where_it_always_did_at_one_hundred_percent() -> 
 		if int(round((c as Control).global_position.y)) == ys[2]:
 			mid = c
 	assert_not_null(mid, "CONTROL: the middle card was found")
+	## Centred on y=356 unless the taller column would reach up into the title; then it sits right under it.
 	if mid != null:
-		assert_almost_eq(mid.global_position.y + o._ch() / 2.0, 356.0, 1.0,
-			"the 100%% column stays centred on y=356, got cards at %s, height %.0f" % [str(ys), o._ch()])
+		var held_under_title: bool = absf(float(ys[0]) - o._stack_top()) <= 1.0
+		var centre: float = mid.global_position.y + o._ch() / 2.0
+		assert_true(absf(centre - 356.0) <= 1.0 or (held_under_title and centre > 356.0),
+			"the 100%% column is centred on y=356 or held just under the title (top %.0f), got cards at %s, height %.0f" % [o._stack_top(), str(ys), o._ch()])
+	assert_gt(o._cw(), OverlayScript.CARD_W, "at 100%% the read step draws 2x, so the card is wider than its 1x CARD_W")
 
 
 func test_the_cap_actually_binds_at_the_largest_size() -> void:

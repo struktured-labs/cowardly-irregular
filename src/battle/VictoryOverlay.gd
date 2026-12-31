@@ -161,8 +161,12 @@ func _stack_top() -> float:
 ## that the column still starts clear of the log.
 func _fit_card_width_scale(vp_x: float) -> float:
 	var want: float = maxf(1.0, _text_growth())
-	var cap: float = (vp_x - 8.0 - _left_wall(vp_x)) / CARD_W
-	return clampf(want, 1.0, maxf(1.0, cap))
+	return clampf(want, 1.0, _width_cap(vp_x))
+
+
+## The widest a card may be: from the log's column to the screen's right edge.
+func _width_cap(vp_x: float) -> float:
+	return maxf(1.0, (vp_x - 8.0 - _left_wall(vp_x)) / CARD_W)
 
 
 ## The first x a card may occupy: past the real right edge of every left-column panel on screen, never left of LOG_CLEAR_X.
@@ -831,6 +835,10 @@ func _build_cards(char_results: Array, flourish: bool) -> void:
 	_card_min_h = _measure_card_min_h(char_results)
 	if _overflows(char_results.size(), _vp_for_scale.y):
 		_compact = true
+		_card_min_h = _measure_card_min_h(char_results)
+	## Still too tall: widen into the free room on the right, so the gains line needs fewer rows.
+	if _overflows(char_results.size(), _vp_for_scale.y) and _wscale < _width_cap(_vp_for_scale.x):
+		_wscale = _width_cap(_vp_for_scale.x)
 		_card_min_h = _measure_card_min_h(char_results)
 	_gap = _fit_gap(char_results.size(), _vp_for_scale.y)
 	var vp := get_viewport_rect().size
