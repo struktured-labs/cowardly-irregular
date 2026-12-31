@@ -1265,12 +1265,32 @@ func aims_of(item: Dictionary) -> Array:
 		return _aims_on("ally" if kind in ["ally", "dead_ally"] else "enemy", int(data["target_idx"]))
 	if bool(data.get("target_all", false)):
 		return _aims_on(kind)
+	## These rows confirm directly. There is no target submenu to light the panels.
+	if data.has("item_id"):
+		var consumable: Dictionary = ItemSystem.get_item(str(data["item_id"]))
+		match int(consumable.get("target_type", -1)):
+			ItemSystem.TargetType.ALL_ALLIES:
+				return _aims_on("ally")
+			ItemSystem.TargetType.ALL_ENEMIES:
+				return _aims_on("enemy")
+			ItemSystem.TargetType.SELF:
+				return _aim_at_actor()
+		return []
 	match str(JobSystem.get_ability(str(data["ability_id"])).get("target_type", "")) if data.has("ability_id") else "":
+		"self":
+			return _aim_at_actor()
 		"all_enemies":
 			return _aims_on("enemy")
 		"all_allies":
 			return _aims_on("ally")
 	return []
+
+
+func _aim_at_actor() -> Array:
+	var actor := BattleManager.current_combatant
+	var idx: int = _scene.party_members.find(actor) if actor else 0
+	## A missing index means "everyone" to _aims_on.
+	return _aims_on("ally", idx) if idx >= 0 else []
 
 
 ## One fighter of a side, or with no index everyone living on it.
