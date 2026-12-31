@@ -251,6 +251,37 @@ func test_consecutive_opens_never_repeat_a_line() -> void:
 		assert_ne(spoken[i], spoken[i - 1], "open %d repeats the line before it" % i)
 
 
+## .947 gate red: a pool leaked from earlier tests made the enemies line too long for any corner, and he went silent.
+func test_a_line_too_long_for_any_corner_hands_the_open_to_the_next_topic() -> void:
+	var held_pool: Array[String] = EncounterSystem.current_enemy_pool.duplicate()
+	var long_pool: Array[String] = []
+	for id in CompanionAsk._read_dict("res://data/monsters.json").keys():
+		long_pool.append(str(id))
+	EncounterSystem.current_enemy_pool = long_pool
+	GameState.set_story_flag(FLAG, true)
+	var enemies := ""
+	for t in CompanionAsk.get_topics({}):
+		if str(t["id"]) == CompanionAsk.TOPIC_ENEMIES:
+			enemies = str(t["answer"]).strip_edges()
+	var first = await _open_menu()
+	first._release_companion_popup(false)
+	var probe := CompanionMenuPopup.new()
+	first.add_child(probe)
+	var fits: bool = probe.present(enemies, first._menu_panel.get_global_rect(), first.companion_popup_keep_out())
+	assert_ne(enemies, "", "PRECONDITION: the live pool gives an enemies line")
+	assert_false(fits, "CONTROL: the enemies line for this pool fits no free corner (%d chars)" % enemies.length())
+	CompanionMenuPopup.reset_rotation()
+	var shown := 0
+	for i in CompanionMenuPopup.SUGGEST_TOPICS.size():
+		var menu = await _open_menu()
+		var found := _popups_under(menu)
+		if found.size() == 1 and (found[0] as CompanionMenuPopup).visible and (found[0] as CompanionMenuPopup).shown_text() != "":
+			shown += 1
+		menu._release_companion_popup(false)
+	EncounterSystem.current_enemy_pool = held_pool
+	assert_eq(shown, CompanionMenuPopup.SUGGEST_TOPICS.size(), "every open shows a tip, even the one whose topic is too long to seat")
+
+
 func test_the_topic_rotates_and_a_repeat_is_skipped() -> void:
 	var ctx := _fixed_context()
 	var where := _answer(ctx, CompanionAsk.TOPIC_WHERE_NEXT)
