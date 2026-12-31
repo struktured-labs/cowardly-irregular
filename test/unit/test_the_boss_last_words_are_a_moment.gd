@@ -19,7 +19,9 @@ const BattleStateGuard := preload("res://test/unit/helpers/battle_state.gd")
 const LINE := "Pass — though you let a script sit the exam."
 
 
-class ProbeScene extends "res://src/battle/BattleScene.gd":
+# A demo party opens its action menu during the delayed line and can take
+# the same accept presses that this probe sends to the dialogue.
+class ProbeScene extends "res://test/unit/helpers/battle_scene_fixture.gd".Quiet:
 	var results_at: int = -1
 	var quip_at: int = -1
 	func _show_victory_results() -> void:
@@ -67,7 +69,7 @@ func after_each() -> void:
 	_bm_guard.restore()
 
 
-## A bare scene (its _ready stops before any battle) with a real BattleDialogue attached.
+## The real scene and BattleDialogue, with the demo battle disabled.
 func _make_scene() -> Node:
 	_scene = preload("res://test/unit/helpers/battle_scene_fixture.gd").build(ProbeScene)
 	add_child_autofree(_scene)
@@ -131,6 +133,7 @@ func test_a_fast_line_shows_once_before_the_results() -> void:
 func test_a_slow_line_still_comes_before_the_results() -> void:
 	## The model path: the line arrives AFTER battle_ended. The results must wait for it, not race past it.
 	var s: Node = _make_scene()
+	assert_true(s.party_members.is_empty(), "the late-line probe must not start a demo party that can take the dismiss press")
 	BattleManager.boss_gloat_pending = true
 	s._finish_victory_after_boss_beat()
 	await get_tree().create_timer(0.4, true, false, true).timeout
