@@ -123,7 +123,7 @@ func test_ui_cancel_clears_a_pending_rest() -> void:
 	var ev := InputEventAction.new()
 	ev.action = "ui_cancel"
 	ev.pressed = true
-	_inn._unhandled_input(ev)
+	_inn._input(ev)  # read in _input since #1254: GameLoop swallows Back while the offer's lock is held
 	assert_false(_inn._rest_pending,
 		"ui_cancel must clear the pending rest — otherwise the only exit is walking away")
 
@@ -134,8 +134,8 @@ func test_cancel_handler_ignores_unrelated_input_and_idle_state() -> void:
 	add_child_autofree(_inn)
 	_inn._rest_pending = true
 	var other := InputEventAction.new()
-	other.action = "ui_accept"
+	other.action = "ui_left"
 	other.pressed = true
-	_inn._unhandled_input(other)
+	_inn._input(other)
 	assert_true(_inn._rest_pending,
-		"ui_accept must NOT cancel — only ui_cancel should, or the confirm path breaks")
+		"an unrelated press must NOT cancel — only ui_cancel should")

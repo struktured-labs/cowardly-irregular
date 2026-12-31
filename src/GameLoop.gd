@@ -4588,12 +4588,12 @@ func start_solo_battle(job_id: String, enemy_id: String, _opts: Dictionary = {})
 	if BattleManager:
 		var wc: Variant = _opts.get("win_condition", {})
 		if wc is Dictionary and not (wc as Dictionary).is_empty():
-			BattleManager._win_condition = (wc as Dictionary).duplicate()
+			BattleManager.set_duel_terms((wc as Dictionary).duplicate())
 		elif EncounterSystem and EncounterSystem.monster_database.has(enemy_id):
 			var mdata: Dictionary = EncounterSystem.monster_database[enemy_id]
 			var monster_wc: Variant = mdata.get("win_condition", {})
 			if monster_wc is Dictionary and not (monster_wc as Dictionary).is_empty():
-				BattleManager._win_condition = (monster_wc as Dictionary).duplicate()
+				BattleManager.set_duel_terms((monster_wc as Dictionary).duplicate())
 				print("[SPOTLIGHT] win_condition from monsters.json fallback: %s" % str(monster_wc))
 	## ⛔ DO NOT AWAIT A SIGNAL THAT HAS NO EMITTER. spotlight_battle_ended is emitted at exactly
 	## one site, inside _on_battle_ended, which cannot run if no battle began — so a suppressed
@@ -6195,7 +6195,7 @@ func _adopt_monster_win_condition(enemy_ids: Array) -> void:
 			continue
 		var wc: Variant = (EncounterSystem.monster_database[key] as Dictionary).get("win_condition", {})
 		if wc is Dictionary and not (wc as Dictionary).is_empty():
-			BattleManager._win_condition = (wc as Dictionary).duplicate()
+			BattleManager.set_duel_terms((wc as Dictionary).duplicate())
 			print("[BATTLE] win_condition adopted from monsters.json (%s): %s" % [key, str(wc)])
 			return
 
