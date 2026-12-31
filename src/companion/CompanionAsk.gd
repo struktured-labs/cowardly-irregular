@@ -219,7 +219,7 @@ static func _answer_this_area(ctx: Dictionary) -> String:
 		head = prefix.strip_edges().trim_suffix(",") + "."
 	var parts: Array = [head]
 	var names := _species_names(ctx)
-	parts.append(NO_SPAWNS if names.is_empty() else "What spawns here: %s." % _join_names(_briefed(names, ctx)))
+	parts.append(NO_SPAWNS if names.is_empty() else "What spawns here: %s." % _join_brief(names, ctx))
 	return " ".join(parts)
 
 
@@ -370,13 +370,18 @@ static func _squash_spaces(text: String) -> String:
 	return out
 
 
-## In a brief answer, the first BRIEF_NAMES names and a count of the rest.
-static func _briefed(names: Array, ctx: Dictionary) -> Array:
-	if not bool(ctx.get("brief", false)) or names.size() <= BRIEF_NAMES:
-		return names
-	var out: Array = names.slice(0, BRIEF_NAMES)
-	out.append("%d more" % (names.size() - BRIEF_NAMES))
-	return out
+## In a brief answer, the first BRIEF_NAMES names and a count of the rest; one left over is named, not counted.
+static func _join_brief(names: Array, ctx: Dictionary) -> String:
+	if not bool(ctx.get("brief", false)):
+		return _join_names(names)
+	var shown: Array = names if names.size() <= BRIEF_NAMES + 1 else names.slice(0, BRIEF_NAMES)
+	var tail := "%d more" % (names.size() - BRIEF_NAMES) if shown.size() < names.size() else ""
+	if tail == "":
+		if shown.size() < 2:
+			return _join_names(shown)
+		tail = str(shown[shown.size() - 1])
+		shown = shown.slice(0, shown.size() - 1)
+	return "%s and %s" % [_join_names(shown), tail]
 
 
 static func _more_kinds(n: int) -> String:

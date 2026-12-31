@@ -71,7 +71,7 @@ func test_the_whole_catalog_is_counted_not_listed_in_the_tip() -> void:
 	for id in LISTING_TOPICS:
 		assert_lt(str(brief[id]).length(), str(full[id]).length(), "%s: the tip is shorter than the Ask answer" % id)
 	assert_true(str(brief[CompanionAsk.TOPIC_ENEMIES]).contains("more kind"), "the enemies tip says how many it left out: %s" % brief[CompanionAsk.TOPIC_ENEMIES])
-	assert_true(str(brief[CompanionAsk.TOPIC_THIS_AREA]).contains(" more"), "the area tip says how many it left out: %s" % brief[CompanionAsk.TOPIC_THIS_AREA])
+	assert_true(str(brief[CompanionAsk.TOPIC_THIS_AREA]).contains(" and %d more." % (CompanionAsk._species_names(CompanionAsk._resolved({})).size() - CompanionAsk.BRIEF_NAMES)), "the area tip ends \"and N more.\": %s" % brief[CompanionAsk.TOPIC_THIS_AREA])
 
 
 func test_the_ask_menu_still_answers_in_full() -> void:
@@ -98,3 +98,11 @@ func test_every_listing_tip_seats_at_every_text_size() -> void:
 			assert_true(_seats(at, str(brief[id])), "%s at %d%% seats in a corner: %s" % [id, int(round(float(scale) * 100.0)), brief[id]])
 			judged += 1
 	assert_eq(judged, presets.size() * LISTING_TOPICS.size(), "every step judged both listing tips")
+
+
+func test_one_name_left_over_is_named_not_counted() -> void:
+	var three := ["Slime", "Bat", "Goblin"]
+	var five := ["Slime", "Bat", "Goblin", "Wolf", "Imp"]
+	assert_eq(CompanionAsk._join_brief(three, {"brief": true}), "Slime, Bat and Goblin", "three names read all three")
+	assert_eq(CompanionAsk._join_brief(five, {"brief": true}), "Slime, Bat and 3 more", "five names end with the count")
+	assert_eq(CompanionAsk._join_brief(five, {}), "Slime, Bat, Goblin, Wolf, Imp", "the Ask answer lists every name")
