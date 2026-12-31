@@ -8327,6 +8327,11 @@ func _input(event: InputEvent) -> void:
 			_toggle_log_overlay()
 			get_viewport().set_input_as_handled()
 		return
+	if _victory_results_waiting and (event.is_action_pressed("ui_accept") or
+			(event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)):
+		_advance_victory_banners()
+		get_viewport().set_input_as_handled()
+		return
 	# Trust interrupt: cancel during a trust-window claims the turn back.
 	# High priority so nothing else swallows the input while the window
 	# is armed. BM tracks the window and no-ops when nothing is armed.
@@ -9341,7 +9346,7 @@ func _results_after_victory_banners() -> void:
 		var f := get_node_or_null(n)
 		if f != null and is_instance_valid(f):
 			f.tree_exited.connect(_release_victory_results.bind(false), CONNECT_DEFERRED | CONNECT_ONE_SHOT)
-	var cap_s: float = VICTORY_BANNER_SEC / maxf(Engine.time_scale, 0.05) + 1.0
+	var cap_s: float = VICTORY_BANNER_SEC / _victory_banner_speed() + 1.0
 	get_tree().create_timer(cap_s, true, false, true).timeout.connect(_release_victory_results.bind(true))
 
 
@@ -9354,6 +9359,31 @@ func _release_victory_results(forced: bool) -> void:
 	_holding_for_boss_beat = false
 	_show_victory_quip()
 	_show_victory_results()
+
+
+## Slow combat should not stretch a bonus announcement to almost eleven seconds.
+## Keep faster settings and use the same clock for the flash, text and safety timeout.
+func _victory_banner_speed() -> float:
+	return maxf(1.0, Engine.time_scale)
+
+
+func _banner_tween(banner: Control) -> Tween:
+	return banner.create_tween().set_ignore_time_scale(true).set_speed_scale(_victory_banner_speed())
+
+
+## A stacked pair advances together, after both bonuses have appeared. The normal
+## tree_exited callbacks open the cards, which still require their own confirmation.
+func _advance_victory_banners() -> void:
+	var banners: Array[Node] = []
+	for banner_name in VICTORY_BANNER_NODES:
+		var banner := get_node_or_null(banner_name)
+		if banner == null:
+			continue
+		if not banner.has_meta("bonus_visible"):
+			return
+		banners.append(banner)
+	for banner in banners:
+		banner.queue_free()
 
 
 func _victory_banner_up() -> bool:
@@ -9735,7 +9765,7 @@ func _on_one_shot_achieved(rank: String, setup_turns: int) -> void:
 		flash_bg.color = Color(1.0, 1.0, 0.8, 0.6)
 		flash_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		flash_container.add_child(flash_bg)
-		var flash_tween = create_tween()
+		var flash_tween = _banner_tween(flash_container)
 		flash_tween.tween_property(flash_bg, "color:a", 0.0, 0.4)
 		flash_tween.tween_callback(func(): flash_bg.queue_free())
 
@@ -9811,13 +9841,14 @@ func _on_one_shot_achieved(rank: String, setup_turns: int) -> void:
 	rank_label.modulate.a = 0.0
 	bonus_label.modulate.a = 0.0
 
-	var text_tween = create_tween()
+	var text_tween = _banner_tween(flash_container)
 	# Scale up one-shot text
 	text_tween.tween_property(one_shot_label, "scale", Vector2(1.0, 1.0), 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	# Fade in rank
 	text_tween.tween_property(rank_label, "modulate:a", 1.0, 0.2)
 	# Fade in bonus
 	text_tween.tween_property(bonus_label, "modulate:a", 1.0, 0.2)
+	text_tween.tween_callback(flash_container.set_meta.bind("bonus_visible", true))
 	# Hold for a moment
 	text_tween.tween_interval(1.5)
 	# Fade everything out
@@ -9850,7 +9881,7 @@ func _on_autobattle_victory(multiplier: float, total_turns: int) -> void:
 		flash_bg.color = Color(0.4, 0.8, 1.0, 0.5)
 		flash_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		flash_container.add_child(flash_bg)
-		var flash_tween = create_tween()
+		var flash_tween = _banner_tween(flash_container)
 		flash_tween.tween_property(flash_bg, "color:a", 0.0, 0.4)
 		flash_tween.tween_callback(func(): flash_bg.queue_free())
 
@@ -9925,13 +9956,14 @@ func _on_autobattle_victory(multiplier: float, total_turns: int) -> void:
 	turns_label.modulate.a = 0.0
 	bonus_label.modulate.a = 0.0
 
-	var tween = create_tween()
+	var tween = _banner_tween(flash_container)
 	# Scale up autobattle text
 	tween.tween_property(auto_label, "scale", Vector2(1.0, 1.0), 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	# Fade in turns
 	tween.tween_property(turns_label, "modulate:a", 1.0, 0.2)
 	# Fade in bonus
 	tween.tween_property(bonus_label, "modulate:a", 1.0, 0.2)
+	tween.tween_callback(flash_container.set_meta.bind("bonus_visible", true))
 	# Hold
 	tween.tween_interval(1.5)
 	# Fade out

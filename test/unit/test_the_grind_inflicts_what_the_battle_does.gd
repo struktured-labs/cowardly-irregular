@@ -145,3 +145,19 @@ func test_both_damage_arms_call_it() -> void:
 
 
 const GdSourceHelper = preload("res://test/unit/helpers/gd_source.gd")
+
+
+func test_one_shield_bash_interrupts_one_action_in_both_engines() -> void:
+	var bash: Dictionary = JobSystem.get_ability("shield_bash").duplicate(true)
+	assert_eq(float(bash["effect_chance"]), 0.3)
+	bash["effect_chance"] = 1.0  # isolate the duration of a successful hit
+	var caster := _combatant("Fighter")
+	var live := _combatant("Umbraxis")
+	var grind := _combatant("Umbraxis")
+	var prior_landed := BattleManager._effect_landed
+	BattleManager._apply_ability_status(caster, live, bash)
+	BattleManager._effect_landed = prior_landed
+	ResolverScript.new()._maybe_inflict_status(caster, grind, bash, "shield_bash")
+	for target in [live, grind]:
+		assert_true(target.forfeit_committed_action(), "a successful bash still interrupts")
+		assert_false(target.forfeit_committed_action(), "the next action belongs to the boss")
