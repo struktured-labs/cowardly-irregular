@@ -98,3 +98,12 @@ func test_continue_after_a_floor_four_loss_opens_the_saved_second_floor() -> voi
 
 func test_continue_on_the_same_floor_keeps_it() -> void:
 	await _load_after_fight(3, 3)
+
+
+## The arms above wire a fake; the game's own SaveSystem must be watched from GameLoop._ready, or a real load keeps the fight's floor.
+func test_the_game_watches_its_own_save_system() -> void:
+	var src := FileAccess.get_file_as_string("res://src/GameLoop.gd")
+	var start := src.find("func _ready() -> void:")
+	assert_gt(start, -1, "CONTROL: GameLoop has a _ready")
+	var end := src.find("\nfunc ", start + 1)
+	assert_true(src.substr(start, end - start).contains("_watch_slot_loads(SaveSystem)"), "GameLoop._ready watches SaveSystem's loads")
