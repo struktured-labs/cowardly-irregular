@@ -77,6 +77,7 @@ static func last_line() -> String:
 ## The next tip: this open's topic, or the next topic whose answer differs from the line he spoke last.
 static func next_suggestion(context: Dictionary = {}) -> String:
 	var ctx := context.duplicate()
+	ctx["brief"] = true
 	if not (ctx.get("rng") is RandomNumberGenerator) and rng != null:
 		ctx["rng"] = rng
 	var start: int = _opens % SUGGEST_TOPICS.size()
