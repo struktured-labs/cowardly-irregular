@@ -1162,7 +1162,7 @@ func _name_width(top: Label, final_text: String) -> float:
 
 ## The width scale at which every member's level-up line fits one row of the card's text column.
 func _one_row_gains_scale(char_results: Array) -> float:
-	var font: Font = ThemeDB.fallback_font if get_theme_default_font() == null else get_theme_default_font()
+	var font: Font = UiFont.of(self)
 	var px: int = TextScale.scaled(read_px())
 	var need := 0.0
 	for cr in char_results:
