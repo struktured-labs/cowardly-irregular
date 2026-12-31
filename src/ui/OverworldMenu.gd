@@ -339,11 +339,13 @@ func _show_companion_popup() -> void:
 	var popup := CompanionMenuPopup.new()
 	popup.name = "CompanionMenuPopup"
 	add_child(popup)
-	var line := CompanionMenuPopup.next_suggestion({"party_jobs": CompanionAsk.jobs_of(party)})
-	if line == "" or not popup.present(line, _menu_panel.get_global_rect(), companion_popup_keep_out()):
-		popup.queue_free()
-		return
-	_companion_popup = popup
+	## A line too long for any free corner hands the open to the next topic, so a long answer never silences him.
+	for attempt in CompanionMenuPopup.SUGGEST_TOPICS.size():
+		var line := CompanionMenuPopup.next_suggestion({"party_jobs": CompanionAsk.jobs_of(party)})
+		if line != "" and popup.present(line, _menu_panel.get_global_rect(), companion_popup_keep_out()):
+			_companion_popup = popup
+			return
+	popup.queue_free()
 
 
 ## Backing out to the field lets him slide away after the menu is gone; any other exit takes him with it.

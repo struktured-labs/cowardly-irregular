@@ -53,11 +53,18 @@ queue() {
   ## A moved tip that neither holds the queued one nor sits under it is a REWRITE (squash, rebase): what the old READY
   ## vouched for may be gone. Refuse until someone has compared them and names the old sha in QUEUE_REWRITE_CHECKED.
   local oldfull=""; [ -n "$old" ] && oldfull="$(git -C "$REPO" rev-parse -q --verify "$old^{commit}" 2>/dev/null)"
+  if [ -n "$old" ] && [ -z "$oldfull" ]; then
+    echo "queue_tip: REFUSED $b: cannot resolve queued $old to compare it with ${full:0:9}" >&2
+    return 1
+  fi
   if [ -n "$oldfull" ] && [ "$oldfull" != "$full" ] \
      && ! git -C "$REPO" merge-base --is-ancestor "$oldfull" "$full" \
      && ! git -C "$REPO" merge-base --is-ancestor "$full" "$oldfull"; then
-    case "$oldfull" in "${QUEUE_REWRITE_CHECKED:-none}"*) echo "queue_tip: $b ${full:0:9} REWRITES $old, compared by hand (QUEUE_REWRITE_CHECKED)" >&2 ;;
-      *) echo "queue_tip: REFUSED $b: ${full:0:9} does not hold the queued $old (a squash or rebase?); compare them, then QUEUE_REWRITE_CHECKED=$old" >&2; return 1 ;; esac
+    if [[ ${QUEUE_REWRITE_CHECKED:-} == "$old" || ${QUEUE_REWRITE_CHECKED:-} == "$oldfull" ]]; then
+      echo "queue_tip: $b ${full:0:9} REWRITES $old, compared by hand (QUEUE_REWRITE_CHECKED)" >&2
+    else
+      echo "queue_tip: REFUSED $b: ${full:0:9} does not hold the queued $old (a squash or rebase?); compare them, then QUEUE_REWRITE_CHECKED=$old" >&2; return 1
+    fi
   fi
   awk -F: -v b="$b" '$1!=b' "$args" > "$args.new" && mv "$args.new" "$args"
   [ -n "$old" ] && { grep -vxF "$old" "$ver" > "$ver.new"; mv "$ver.new" "$ver"; }
@@ -177,6 +184,10 @@ selftest() {
   git -C "$REPO" update-ref "$ref" "$t4"
   arm "a rewrite of the queued tip is refused" 1 "does not hold the queued ${t2:0:9}"  queue 995 zz-queue-selftest "${t4:0:9}"
   arm "...and the refusal kept the old tip"    0 "zz-queue-selftest:${t2:0:9}"          bash -c "cat '$d/fold_args_995.txt'"
+  arm "one digit cannot acknowledge a rewrite" 1 "does not hold the queued" env QUEUE_REWRITE_CHECKED="${t2:0:1}" "$REPO/tools/fold_gate/queue_tip.sh" 995 zz-queue-selftest "${t4:0:9}"
+  echo "zz-queue-selftest:missing-sha" > "$d/fold_args_996.txt"; echo "missing-sha" > "$d/fold_verified_996.txt"
+  arm "unresolved old tip blocks replacement" 1 "cannot resolve queued missing-sha" queue 996 zz-queue-selftest "${t4:0:9}"
+  arm "both files survive failed comparison" 0 "missing-sha" bash -c "grep -qx zz-queue-selftest:missing-sha '$d/fold_args_996.txt' && grep -x missing-sha '$d/fold_verified_996.txt'"
   arm "a rewrite named as checked is queued"   0 "REWRITES ${t2:0:9}, compared by hand" env QUEUE_REWRITE_CHECKED="${t2:0:9}" "$REPO/tools/fold_gate/queue_tip.sh" 995 zz-queue-selftest "${t4:0:9}"
   local t5; t5="$(git -C "$REPO" commit-tree "$base^{tree}" -p "$base" -m "queue selftest second rewrite")"; git -C "$REPO" update-ref "$ref" "$t5"
   arm "a check naming another sha is refused"  1 "does not hold the queued ${t4:0:9}"  env QUEUE_REWRITE_CHECKED="${t2:0:9}" "$REPO/tools/fold_gate/queue_tip.sh" 995 zz-queue-selftest "${t5:0:9}"
@@ -196,7 +207,7 @@ selftest() {
   git -C "$REPO" update-ref refs/remotes/origin/lane/zz-queue-c1 "$c1"; git -C "$REPO" update-ref refs/remotes/origin/lane/zz-queue-c2 "$c2"
   arm "a clean pair passes the merge check"   0 "1 tip(s)"                                 list 990
   arm "a tip that adds nothing is named NO-OP" 0 "NO-OP: zz-queue-selftest"               list 990
-  queue 991 zz-queue-c1 "${c1:0:9}" >/dev/null 2>&1; QUEUE_DIR="$d" QUEUE_NO_FETCH=1 queue 991 zz-queue-c1 "${c1:0:9}" >/dev/null
+  QUEUE_DIR="$d" QUEUE_NO_FETCH=1 queue 991 zz-queue-c1 "${c1:0:9}" >/dev/null
   QUEUE_DIR="$d" QUEUE_NO_FETCH=1 queue 991 zz-queue-c2 "${c2:0:9}" >/dev/null
   arm "a tip that cannot apply is a CONFLICT"  1 "CONFLICT: zz-queue-c2 .* (collides with: zz-queue-c1)" list 991
   QUEUE_DIR="$d" QUEUE_NO_FETCH=1 list 991 2>&1 | grep -q "NO-OP: zz-queue-c1" && { echo "FAIL a tip that changes a file was called NO-OP"; fails=1; } || echo "ok   a tip that changes a file is not NO-OP"
@@ -218,8 +229,8 @@ selftest() {
   echo "zz-partner:${t2:0:9}" >> "$d/fold_args_990.txt"; echo "${t2:0:9}" >> "$d/fold_verified_990.txt"
   out="$(QUEUE_DIR="$d" "$REPO/tools/fold_gate/queue_tip.sh" 990 --list 2>&1)"
   printf '%s\n' "$out" | grep -q "COUPLE BROKEN" && { echo "FAIL a whole couple still reads BROKEN: $out"; fails=1; } || echo "ok   a whole couple is not BROKEN"
-  local other="$d/other_checkout"; mkdir -p "$other"; git -C "$other" init -q
-  out="$(cd "$other" && env -u QUEUE_DIR bash -c "source '$REPO/tools/fold_gate/queue_tip.sh' --source-only; dest_dir")"
+  local other="$d/other_checkout"; mkdir -p "$other"
+  out="$(cd "$other" && env -u QUEUE_DIR GIT_WORK_TREE="$other" bash -c "source '$REPO/tools/fold_gate/queue_tip.sh' --source-only; dest_dir")"
   [ "$out" = "$other/tmp" ] && echo "ok   files land in the checkout you stand in" \
     || { echo "FAIL dest from another checkout was '$out', wanted '$other/tmp'"; fails=1; }
   echo "queue_tip selftest: $([ $fails = 0 ] && echo 'every arm as expected' || echo 'an arm FAILED')"

@@ -109,6 +109,25 @@ func test_the_cell_font_grows_at_every_preset() -> void:
 		prev = px
 
 
+## "Battles" needs 111 px at 200% on the shipped pixel face. The old 108 px box shrank
+## the whole condition. Judge the built label independently of the editor's inset.
+func test_battles_keeps_the_full_text_size_at_200_percent() -> void:
+	var ed: Control = await _editor_at(2.0)
+	var found := 0
+	for pair in _grid_labels(ed):
+		var label := pair["label"] as Label
+		if not label.text.begins_with("Battles\n"):
+			continue
+		found += 1
+		var full := TextScale.scaled(int(ed.CELL_FONT))
+		var width := label.get_theme_font("font").get_string_size("Battles", HORIZONTAL_ALIGNMENT_LEFT, -1, full).x
+		var old_box: float = float(ed.CELL_WIDTH) - 12.0  # the .944 inset
+		assert_gt(width, old_box, "CONTROL: the old %d px box would shrink this word (%d px)" % [int(old_box), int(width)])
+		assert_lte(width, label.size.x, "the complete word fits at the requested size")
+		assert_eq(label.get_theme_font_size("font_size"), full, "the battle count keeps the full 200%")
+	assert_eq(found, 1, "CONTROL: the editor drew the battles_done condition once")
+
+
 ## The DRAWN text (line count x line height) fits its cell, at every preset.
 func test_no_cell_text_overflows_its_cell_at_any_preset() -> void:
 	var bad: Array = []

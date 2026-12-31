@@ -200,7 +200,7 @@ func _build_ui() -> void:
 	footer.text = "↑↓←→ / Wheel: Select   %s / Click: Open Map   %s / RClick: Close" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
 	footer.text = KeyLabel.on_tv(footer.text)
 	footer.position = Vector2(24, vp.y - 32.0 * k)
-	footer.add_theme_font_size_override("font_size", px(13, k))
+	footer.add_theme_font_size_override("font_size", px(read_size(), k))
 	footer.size = Vector2(vp.x - 48, 20.0 * k)
 	footer.add_theme_color_override("font_color", DIM_COLOR)
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -271,7 +271,7 @@ func _build_card(world: Dictionary, sz: Vector2) -> Control:
 	var sub := Label.new()
 	sub.text = world.theme if unlocked else "Locked"
 	sub.position = Vector2(16, 34) * k
-	sub.add_theme_font_size_override("font_size", px(13, k))
+	sub.add_theme_font_size_override("font_size", px(read_size(), k))
 	sub.size = Vector2(sz.x - 32.0 * k, 18.0 * k)
 	sub.add_theme_color_override("font_color", DIM_COLOR if unlocked else LOCKED_COLOR)
 	card.add_child(sub)
@@ -306,13 +306,13 @@ func _build_card(world: Dictionary, sz: Vector2) -> Control:
 	if is_current:
 		var marker := Label.new()
 		marker.text = "YOU ARE HERE"
-		marker.add_theme_font_size_override("font_size", px(11, k))
+		marker.add_theme_font_size_override("font_size", px(read_size(), k))
 		marker.add_theme_color_override("font_color", world.color)
 		# RIGHT-ANCHORED BY MEASUREMENT, not by a right-aligned box: a Label's box can hold a minimum cached at the default
 		# 16 px (measured 113 px for a 96 px box at 0.8x), and right-aligning inside it pushed the text past the card. Placed
 		# left-aligned at (box right edge - text width), the drawn text ends where the authored 120 px box did.
 		var f: Font = title.get_theme_font("font")
-		var mw: float = f.get_string_size(marker.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px(11, k)).x if f else 120.0 * k
+		var mw: float = f.get_string_size(marker.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px(read_size(), k)).x if f else 120.0 * k
 		var right_edge: float = sz.x - 20.0 * k
 		marker.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		marker.position = Vector2(right_edge - mw, 10.0 * k)
@@ -436,3 +436,8 @@ static func world_name(world_id: int) -> String:
 		if int(w["id"]) == world_id:
 			return str(w["name"])
 	return "Unknown"
+
+
+## 14, or the pixel face's smallest 2x size if larger, so a face change cannot leave this text at its small step.
+static func read_size() -> int:
+	return maxi(14, UiFont.body_px())
