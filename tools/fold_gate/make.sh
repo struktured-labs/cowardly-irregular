@@ -52,6 +52,7 @@ check_templates() {
     grep -q 'box_busy.sh --marker' "$HERE/$f.sh.tmpl" || { echo "make.sh: $f.sh.tmpl no longer takes its marker path from tools/box_busy.sh --marker" >&2; bad=1; }
     if grep -q '_detached/v3' "$HERE/$f.sh.tmpl"; then echo "make.sh: $f.sh.tmpl scans a _detached directory itself; ask tools/box_busy.sh --publish" >&2; bad=1; fi
   done
+  grep -q '^if xvfb_guard ' "$HERE/chain.sh.tmpl" || { echo "make.sh: chain.sh.tmpl runs its render smoke without xvfb_guard (#515: a full /tmp opens godot on his live display)" >&2; bad=1; }
   grep -q 'CHAIN_PRE_ONLY' "$HERE/chain.sh.tmpl" || { echo "make.sh: chain.sh.tmpl lost its pre-only mode, which webgate.sh.tmpl runs" >&2; bad=1; }
   grep -q 'devjob' "$HERE/launch.sh.tmpl" || { echo "make.sh: launch.sh.tmpl no longer runs the gate inside devjob (struktured, 2026-12-28)" >&2; bad=1; }
   grep -q 'systemd-run --user --unit' "$HERE/launch.sh.tmpl" || { echo "make.sh: launch.sh.tmpl no longer runs the gate as its own unit; a session exit would kill it" >&2; bad=1; }
