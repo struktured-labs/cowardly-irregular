@@ -257,7 +257,7 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 	for entry in (_LORE.get(floor_num, []) as Array):
 		var sign := Signpost.new()
 		sign.sign_text = str(entry["text"])
-		sign.position = _sign_position(Vector2i(entry["pos"] as Vector2), floor_num)
+		sign.position = _signpost_position(Vector2i(entry["pos"] as Vector2), floor_num)
 		transitions.add_child(sign)
 	_place_castle_npcs(floor_num)
 	_place_castle_examines(floor_num)
@@ -283,7 +283,8 @@ func _place_castle_examines(floor_num: int) -> void:
 		if text == "":
 			push_warning("[castle_harmonia] examine '%s' is authored with no text" % examine_id)
 			continue
-		var at: Vector2 = _sign_position(Vector2i(marks[examine_id] as Vector2), floor_num)
+		var mark := Vector2i(marks[examine_id] as Vector2)
+		var at: Vector2 = _signpost_position(mark, floor_num, text) if str(entry.get("prop", "")) == _ROOM_BEAT else _sign_position(mark, floor_num)
 		if str(entry.get("prop", "")) == _ROOM_BEAT:
 			var sign := Signpost.new()
 			sign.sign_text = text

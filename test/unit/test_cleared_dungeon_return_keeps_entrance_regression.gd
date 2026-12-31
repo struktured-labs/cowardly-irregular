@@ -4,7 +4,7 @@ extends GutTest
 ## tile was saved on the floor the fight started on. spawn_player_at already
 ## put the party at the entrance; applying that tile drops them on floor 1
 ## at the deep floor's coordinates. The tile is kept when the rebuild opens
-## the same floor, and a load (floor tag 0) is never treated as a deep tile.
+## the same floor, and a load carries its saved floor and layout (#1379).
 
 const GAME_LOOP := "res://src/GameLoop.gd"
 
@@ -126,8 +126,9 @@ func test_both_restore_sites_consume_the_tile_and_both_captures_stamp_the_floor(
 	for sig in ["func _capture_duel_return_position", "func _on_exploration_battle_triggered", "func _on_grind_battle_requested"]:
 		assert_true(_fn_body(src, sig).contains("_stamp_return_floor("),
 			"%s must tag the saved tile with the floor it came from" % sig)
-	assert_true(_fn_body(src, "func _restore_party_from_save_data").contains("_position_floor = 0"),
-		"a loaded position is not a deep-floor tile")
+	# #1379: a loaded tile carries the floor and layout it was saved on, so a cave that opens elsewhere keeps its entrance.
+	assert_true(_fn_body(src, "func _restore_party_from_save_data").contains("_tag_loaded_tile("),
+		"a loaded position is tagged with its saved floor and layout")
 
 
 func _fn_body(src: String, signature: String) -> String:

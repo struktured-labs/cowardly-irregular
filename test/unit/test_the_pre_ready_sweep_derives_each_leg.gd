@@ -112,6 +112,12 @@ func test_a_shared_test_helper_is_in_scope() -> void:
 	## An earlier filter was `^(src|data|assets)/`, which dropped test/unit/helpers entirely — so editing
 	## gd_source.gd (218 dependents by path, 201 by name) derived zero per-file guards.
 	var text := _list("test/unit/helpers/gd_source.gd")
+	# Some walkers name a directory. Others only import a helper. Counting
+	# path matches instead of distinct files inflates this diagnostic.
+	var walkers := _count(text, "guards walk res://test")
+	var direct := _leg_number(text, "hand it a res://test path")
+	assert_gt(direct, 0, "the test tree has directory walkers")
+	assert_lt(direct, walkers, "helper imports alone must not count as directory references")
 	assert_true(text.contains("helpers/gd_source.gd ->"),
 		"a shared helper derived no dependents, so editing one is unchecked:\n%s" % text)
 

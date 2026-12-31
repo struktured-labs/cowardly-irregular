@@ -73,3 +73,67 @@ func test_the_chosen_slot_rides_continues_load_path() -> void:
 		var fn_end: int = src.find("\nfunc ", fn_start + 1)
 		assert_true(src.substr(fn_start, fn_end - fn_start).contains("_title_load_slot"),
 			"both title entry points delegate to the ONE slot-loading core")
+
+
+## Reuse the real eligibility and preview code with no file access.
+class PickerSaves extends "res://src/save/SaveSystem.gd":
+	var files := {}
+
+	func save_exists(slot: int) -> bool:
+		return files.has(slot)
+
+	func _read_save_file(slot: int) -> Dictionary:
+		return files.get(slot, {})
+
+
+func test_picker_skips_unusable_files_and_keeps_manual_and_special_saves() -> void:
+	var t := _title()
+	var saves := PickerSaves.new()
+	autofree(saves)
+	saves.files[0] = {"metadata": {"save_time": 1}, "game_state": {"player_party": []}}
+	saves.files[1] = {}
+	for slot in [2, SaveSystem.AUTO_SAVE_SLOT, SaveSystem.QUICK_SAVE_SLOT]:
+		saves.files[slot] = {"metadata": {"save_time": 2}, "game_state": {"player_party": [{"name": "Mage"}]}}
+	t._build_load_menu(saves)
+	var shown: Array[int] = []
+	for item in t.menu_items:
+		if item.id == "load_slot":
+			shown.append(item.slot)
+	assert_eq(shown, [2, SaveSystem.AUTO_SAVE_SLOT, SaveSystem.QUICK_SAVE_SLOT] as Array[int])
+	assert_eq(t.menu_items.back().id, "load_back")
+
+
+func test_opening_the_picker_highlights_the_slot_confirm_will_load() -> void:
+	var t := _title()
+	var saves := PickerSaves.new()
+	autofree(saves)
+	for slot in [0, 1]:
+		saves.files[slot] = {"metadata": {"save_time": 1}, "party": [{"name": "Mage"}]}
+	t.selected_index = 1  # LOAD GAME on the main menu
+	t._cursor_blink = true
+	t._build_load_menu(saves)
+	await get_tree().process_frame
+	var first: Node = t._menu_container.get_child(0)
+	var second: Node = t._menu_container.get_child(1)
+	assert_eq(first.get_node("Label").get_theme_color("font_color"), TitleScreenScript.MENU_SELECTED)
+	assert_eq(second.get_node("Label").get_theme_color("font_color"), TitleScreenScript.MENU_COLOR)
+	assert_true(first.get_node("Cursor").visible)
+	assert_false(second.get_node("Cursor").visible)
+	var got: Array[int] = []
+	t.load_selected.connect(func(slot): got.append(int(slot)))
+	t._select_item()
+	assert_eq(got, [0] as Array[int], "Confirm must load the highlighted first row")
+
+
+func test_picker_uses_the_party_that_survives_restore() -> void:
+	var saves := PickerSaves.new()
+	autofree(saves)
+	var legacy := [{"name": "Mage"}]
+	saves.files[0] = {"party": legacy, "game_state": {"player_party": []}}
+	saves.files[1] = {"game_state": {"player_party": [null, "invalid"]}}
+	saves.files[2] = {"party": legacy, "game_state": {}}
+	saves.files[SaveSystem.AUTO_SAVE_SLOT] = {"game_state": {"player_party": [null, {"name": "Bard"}]}}
+	assert_false(saves.is_slot_resumable(0), "the empty current party overwrites the legacy one")
+	assert_false(saves.is_slot_resumable(1), "the loader drops every entry")
+	assert_true(saves.is_slot_resumable(2), "a real legacy party still loads when the newer key is absent")
+	assert_true(saves.is_slot_resumable(SaveSystem.AUTO_SAVE_SLOT), "one usable member survives")

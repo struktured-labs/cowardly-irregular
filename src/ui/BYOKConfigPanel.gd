@@ -621,7 +621,8 @@ func _on_test_pressed() -> void:
 	elif not bool(res[0]):
 		_set_status("Status: FAILED — %s: %s" % [where, str(res[2])], STATUS_FAIL_COLOR)
 	else:
-		var preview: String = str(res[1]).strip_edges().substr(0, 32)
+		## A good reply can echo the key too: strike the whole reply first, so no cut can split a key the filter must see.
+		var preview: String = HTTPBackend.strike_credentials(str(res[1]).strip_edges(), cfg["api_key"], cfg["model"]).left(32)
 		var extra: String = ""
 		if listed.size() >= 2 and bool(listed[0]):
 			extra = " " + _merge_live_models(listed[1])

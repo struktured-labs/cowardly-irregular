@@ -151,7 +151,9 @@ const BOB_SPEED: float = 10.0
 var _bob_timer: float = 0.0
 var _bob_y: float = 0.0  ## the hero's step, taken out of the ground's reckoning or every sign and chest hops along
 var _last_player_pos: Vector2 = Vector2.ZERO
-var _player_moving: bool = false
+# Six pixels at 60 Hz gave the original full lean.
+const FULL_SWAY_SPEED := 360.0
+const SWAY_RESPONSE := 6.0
 
 static var camera_angle: float = 0.0
 static var _pending_dissolve_in: bool = false
@@ -256,7 +258,7 @@ func setup(scene: Node2D, player: Node2D) -> void:
 	_shader_mat.set_shader_parameter("cloud_density", cloud_density)
 	_shader_mat.set_shader_parameter("cloud_color", cloud_color)
 	_shader_mat.set_shader_parameter("cloud_scroll", 0.0)
-	_shader_mat.set_shader_parameter("time_tint", Color.WHITE)
+	_sync_picture_and_tint()
 	_shader_mat.set_shader_parameter("world_rotation", 0.0)
 	overlay.material = _shader_mat
 
@@ -359,10 +361,23 @@ func _auto_dissolve_in() -> void:
 	await play_dissolve_in()
 
 
+## The horizon is already visible while the hero texture loads. Use the phone
+## picture and clock from the first frame, including when returning from battle.
+func _sync_picture_and_tint() -> void:
+	if _shader_mat == null:
+		return
+	_shader_mat.set_shader_parameter("picture", VirtualGamepadClass.picture_uv)
+	var tint := _fixed_tint
+	if day_night_enabled:
+		tint = _field_time_tint() if is_inside_tree() else Color.WHITE
+	_shader_mat.set_shader_parameter("time_tint", tint)
+
+
 func process_frame() -> void:
 	if not enabled or not _player_overlay_sprite or not _player_ref:
 		return
 
+	_sync_picture_and_tint()
 	var delta = _player_ref.get_process_delta_time()
 
 	var src = _player_ref.get_node_or_null("Sprite")
@@ -374,8 +389,7 @@ func process_frame() -> void:
 	_player_overlay_sprite.flip_h = src.flip_h
 	src.visible = false
 
-	var move_delta = _player_ref.position - _last_player_pos
-	_player_moving = move_delta.length_squared() > 0.5
+	var speed := _travel_velocity(delta)
 	_last_player_pos = _player_ref.position
 
 	# Camera rotation DISABLED — deferred to future release.
@@ -394,45 +408,35 @@ func process_frame() -> void:
 		_cloud_time += delta * 0.5
 		_shader_mat.set_shader_parameter("cloud_scroll", _cloud_time)
 
-	if _shader_mat:
-		_shader_mat.set_shader_parameter("picture", VirtualGamepadClass.picture_uv)
-
-	# Horizon follows the shared clock. W1's fullscreen overlay already paints that curve,
-	# so the shader stays white there and night is not multiplied twice.
-	if _shader_mat:
-		if day_night_enabled:
-			_shader_mat.set_shader_parameter("time_tint", _field_time_tint())
-		elif _fixed_tint != Color.WHITE:
-			_shader_mat.set_shader_parameter("time_tint", _fixed_tint)
-
 	# _update_compass()  # Disabled — no rotation
 
-	# Sway — proportional to horizontal velocity instead of binary step.
-	# Smoothly ramps from 0 → ±SWAY_PIXELS based on how fast the player moves
-	# sideways. Feels more natural than a sudden snap at any non-zero speed.
-	var screen_move = move_delta.rotated(-_current_rotation)
-	var sway_x = 0.0
-	if abs(screen_move.x) > 0.1:
-		var vel_factor = clampf(screen_move.x / 6.0, -1.0, 1.0)
-		sway_x = -vel_factor * SWAY_PIXELS
-
-	# Bob
-	var bob_y = 0.0
-	if _player_moving:
-		_bob_timer += delta * BOB_SPEED
-		bob_y = sin(_bob_timer) * BOB_AMPLITUDE
-	else:
-		_bob_timer = 0.0
-	_bob_y = bob_y
-
-	var sway_offset = Vector2(
-		lerp(_player_overlay_sprite.position.x - player_screen_pos.x, sway_x, 6.0 * delta),
-		bob_y
-	)
-	_player_overlay_sprite.position = player_screen_pos + sway_offset
+	var previous := _player_overlay_sprite.position.x - player_screen_pos.x
+	_player_overlay_sprite.position = player_screen_pos + _step_offset(speed, previous, delta)
 	_player_overlay_sprite.scale = Vector2(s, s)
 
 	_update_billboards()
+
+
+## Render frames can fall between physics steps. A stationary frame there must
+## not restart the walk cycle. A stopped body can retain its last slide speed.
+func _travel_velocity(delta: float) -> Vector2:
+	if _player_ref is CharacterBody2D:
+		var body := _player_ref as CharacterBody2D
+		return Vector2.ZERO if body.velocity.is_zero_approx() else body.get_real_velocity()
+	return (_player_ref.position - _last_player_pos) / delta if delta > 0.0 else Vector2.ZERO
+
+
+func _step_offset(speed: Vector2, previous: float, delta: float) -> Vector2:
+	var across := speed.rotated(-_current_rotation).x
+	var target := -clampf(across / FULL_SWAY_SPEED, -1.0, 1.0) * SWAY_PIXELS
+	var lean := lerpf(previous, target, 1.0 - exp(-SWAY_RESPONSE * delta))
+	if speed.length_squared() > 1.0:
+		_bob_timer += delta * BOB_SPEED
+		_bob_y = sin(_bob_timer) * BOB_AMPLITUDE
+	else:
+		_bob_timer = 0.0
+		_bob_y = move_toward(_bob_y, 0.0, BOB_SPEED * BOB_AMPLITUDE * delta)
+	return Vector2(lean, _bob_y)
 
 
 func set_dissolve(progress: float) -> void:
@@ -666,8 +670,9 @@ func cleanup() -> void:
 	is_active = false
 	camera_angle = 0.0
 	_current_rotation = 0.0
-	# Free billboard sprites
+	# Only retire this overlay's anchors. Its replacement may already be live.
 	for obj_id in _billboard_sprites:
+		drawn_tops.erase(obj_id)
 		if is_instance_valid(_billboard_sprites[obj_id]):
 			_billboard_sprites[obj_id].queue_free()
 	_billboard_sprites.clear()
