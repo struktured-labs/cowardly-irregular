@@ -49,7 +49,7 @@ func _snapshot(m: Control) -> Dictionary:
 		"id_col": float(m._id_col_w()),
 		"sub_y": float(m._sub_y()),
 		"list_top": float(m._list_top()),
-		"row_font": TextScale.scaled(m.ROW_FONT_SIZE),
+		"row_font": TextScale.scaled(m.read_size()),
 	}
 
 
@@ -167,10 +167,12 @@ func test_the_small_and_default_sizes_render_the_shipped_layout() -> void:
 	for scale in [0.8, 1.0]:
 		var m: Control = await _menu_at(scale)
 		var snap: Dictionary = _snapshot(m)
-		assert_eq(int(snap["row_h"]), int(consts["ROW_HEIGHT"]),
-			"at %.0f%% the row height must be the authored %d" % [scale * 100.0, consts["ROW_HEIGHT"]])
-		assert_eq(int(snap["section_h"]), int(consts["SECTION_HEADER_HEIGHT"]),
-			"at %.0f%% the section header must be the authored %d"
+		# The read step outgrows the authored rows at 100%; a row is its line + 6, never under the authored height.
+		var need: int = int(m._line_h(m.read_size()) + 6.0)
+		assert_eq(int(snap["row_h"]), maxi(int(consts["ROW_HEIGHT"]), need),
+			"at %.0f%% the row height is the read line + 6, floored at the authored %d" % [scale * 100.0, consts["ROW_HEIGHT"]])
+		assert_eq(int(snap["section_h"]), maxi(int(consts["SECTION_HEADER_HEIGHT"]), need),
+			"at %.0f%% the section header is the read line + 6, floored at the authored %d"
 				% [scale * 100.0, consts["SECTION_HEADER_HEIGHT"]])
 		assert_gte(int(snap["id_col"]), 216,
 			"at %.0f%% the id column is at least the authored 216" % [scale * 100.0])
@@ -265,3 +267,17 @@ func test_the_header_band_scales_with_the_text() -> void:
 	assert_eq(float(small["sub_y"]), float(base["sub_y"]),
 		"and 80%% must share 100%%'s band, because a box only ever grows: %.0f vs %.0f"
 			% [float(small["sub_y"]), float(base["sub_y"])])
+
+
+## cowir-adhoc 40820: the pixel face snaps at round(size / 9), so rows built at 13 (and headers at 12) drew ~7 px at 100%.
+func test_every_word_on_it_draws_at_the_reading_step_at_100() -> void:
+	assert_eq(UiFont.scale_for(UiFont.body_px() - 1), 1, "CONTROL: a size under the reading step really draws small (nominal %d)" % UiFont.nominal())
+	assert_eq(UiFont.scale_for(UiFont.body_px()), 2, "CONTROL: and the reading step draws at 2x")
+	var m: Control = await _menu_at(1.0)
+	var read := 0
+	for l in m.find_children("*", "Label", true, false):
+		if str((l as Label).text).strip_edges() == "":
+			continue
+		read += 1
+		assert_gte(UiFont.scale_for((l as Label).get_theme_font_size("font_size")), 2, "'%s' draws at the reading step at 100%%" % (l as Label).text.left(30))
+	assert_gt(read, 5, "CONTROL: the rows were built (%d labels with words)" % read)
