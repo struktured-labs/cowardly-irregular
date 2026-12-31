@@ -155,3 +155,22 @@ func _in_another_signs_room(c: Vector2i, own: Vector2i, where: Dictionary) -> bo
 		if other != own and WhisperingCaveScript.room_around(other).has(c):
 			return true
 	return false
+
+
+## Floor 3's crystal stands two cells into the arrival corridor; a stair sign in its room had its caption drawn across it.
+func test_no_stair_sign_stands_in_the_crystals_room() -> void:
+	var judged := 0
+	for n in [1, 2, 3, 4, 5, 6, 7]:
+		var cave := _floor(n)
+		var crystal: Vector2i = cave.save_crystal_cell(n)
+		if crystal.x < 0:
+			continue
+		var points: Array = cave.transitions.get_children().filter(func(c): return c is SavePoint)
+		assert_eq(points.size(), 1, "CONTROL: floor %d builds its crystal" % n)
+		if points.size() == 1:
+			assert_eq(Vector2i(points[0].position / 32.0), crystal, "floor %d: the crystal stands where the signs were told it does" % n)
+		for s in cave.transitions.get_children():
+			if s is Signpost and not s.is_queued_for_deletion() and cave.stair_sign_texts(n).values().has(s.sign_text):
+				judged += 1
+				assert_false(WhisperingCaveScript.room_around(crystal).has(Vector2i(s.position / 32.0)), "floor %d: '%s' stands clear of the crystal's room" % [n, s.sign_text])
+	assert_gt(judged, 0, "CONTROL: a stair sign was held against the crystal")
