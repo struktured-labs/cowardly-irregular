@@ -5049,7 +5049,7 @@
       }
     },
     "castle_warden": {
-      "path": "res://assets/sprites/monsters/shadow_knight.png",
+      "path": "res://assets/sprites/monsters/castle_warden.png",
       "frame_width": 256,
       "frame_height": 256,
       "fps": 6,
@@ -5072,10 +5072,10 @@
           "end": 7
         }
       },
-      "generator": "legacy AI-gen (pre-2026-07-02 bulk regen; identity preserved via mass revert of homogenizing regen — cowir-main msg 2516/user feedback)",
-      "source": "idle 0 shipped; idle 1, attack 2-3, hit 4-5, dead 6-7 from the paid S4 motion regen (gpt-image-2.6-sunburst, strips shadow_knight__idle__1795156765, shadow_knight__attack__1795156706, shadow_knight__hit__1795156726, shadow_knight__dead__1795156745), installed by tools/install_motion_regen.py at $0. Replaces the 2026-11-11 idle repoint (ruling 23683): the legacy frames held other creatures; these were drawn from this sheet's own idle and are the same creature. EARLIER (kept for its history; its ranges no longer apply): reuses shadow_knight sheet — the Warden wears the guard's own plate; freed when Mordaine got her T2 sheet | 2026-09-06 facing audit (struktured: 'lots of backward sprites'): drawn facing LEFT, flip baked into the pixels per-frame; monsters face RIGHT. hit 4-5, dead 6-7 -> frame 0, the idle picture: this legacy sheet holds a different creature in those frames (cowir-main ruling 23683, option a, tip 2; manifest only, PNG untouched; a regen swaps the ranges back). [2026-12-27 (cowir-sprites, $0): idle 0 is now the redrawn idle 1 raised one pixel; the shipped idle 0 had see-through holes, so it flickered; the flat pale backdrop between his legs is cleared from idle and attack.]",
+      "generator": "AI-gen 2026-12-31 (Grok Bot built-in GenerateImage, $0 out-of-pocket, palette-locked 32-color 2x pixel grid)",
+      "source": "Dedicated boss-scale sheet for The Chancellor's Warden ('The Last Audit'), freeing it from shadow_knight.png (which stays byte-identical). Briefed from monsters.json, bestiary.json ('plate the color of a closed ledger'), and music_prompts.json ('armored seneschal... bureaucracy as a physical force'): slate-charcoal ledger plate, gilded brass trim, miter-crested judicial greathelm, crimson wax-seal pauldrons, burgundy cape, ornate judicial halberd with dangling brass seal medallion; 212px boss height (vs shadow_knight 132px, matching cave_rat_king 202px). 8 frames: idle 0-1 (2px breathing beat, zero flicker), attack 2-3 (overhead wind-up + forward cleave), hit 4-5 (recoil + staggered), dead 6-7 (kneeling collapse + fallen). All frames drawn facing RIGHT, 100% single connected body (cc=1.000). T1, $0 out-of-pocket spend.",
       "drawn_facing": "right",
-      "facing_reviewed": "f70ae0c9aa4075d4cc139d597059638efc7ca727294edd15f4ca7ba49dd27279",
+      "facing_reviewed": "189518de16bc23b28cff5e8df5bc190839cf2ccf99c5dcfb8decea8416a0065a",
       "frame_facing": {
         "idle": "rr",
         "attack": "rr",

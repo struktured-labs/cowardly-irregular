@@ -122,7 +122,7 @@ const EYE_REVIEWED := {
 	"shift_supervisor/attack": "d1dddd68fb1e84b7f2e94d53c575a0a5205ffa94fe6d19d6b101742ac4b846d2",
 	"shift_supervisor/hit": "1d15c53e8fd3220288d6556a5281d6c2f730283c6343d345d1277d4192c91e78",
 	"shift_supervisor/dead": "ca88e565a72ee2dd54eea3fe063596517f1b3f749437615a43c7c2e8b7a89d29",
-	## cowir-sprites 2026-11-20: 8 more W1/W2 sheets redrawn; castle_warden and shadow_knight share one PNG, so their pins match.
+	## cowir-sprites 2026-11-20: 8 more W1/W2 sheets redrawn; shadow_knight kept its own PNG; castle_warden moved to its own boss-scale sheet (assets/sprites/monsters/castle_warden.png) on 2026-12-31.
 	"adaptive_slime/idle": "3f4b4e80ce253653d044b1f8688858d239ec479e4611b3fdbe3faca2d3560100",
 	"adaptive_slime/attack": "312add5117c1b2ad465b7b0b7b655b4ce38020efdbd5ad07cf6b6e2f1614f9f6",
 	"adaptive_slime/hit": "e307014291171d6558b68fc4805d82852f82d5d5c83b9498b6bd5942114c291e",
@@ -143,10 +143,10 @@ const EYE_REVIEWED := {
 	"shadow_knight/attack": "8c78bae0cad2213c53a0f3322aab6d84b332f6d8fb984264c436f0f970b1db97",
 	"shadow_knight/hit": "fb5ca25d62e696c37133bdc4c1e1e1e1f92a44fc6b361bbe19695c2c360337c1",
 	"shadow_knight/dead": "68ae830b781a48a318494eaa7daf65f00ddca4d0f84cf950ba653625657e790e",
-	"castle_warden/idle": "d6c820e3d35f5ae13731a70662c1efc3fb38eaa219bc08d09c95430069b94eb9",
-	"castle_warden/attack": "8c78bae0cad2213c53a0f3322aab6d84b332f6d8fb984264c436f0f970b1db97",
-	"castle_warden/hit": "fb5ca25d62e696c37133bdc4c1e1e1e1f92a44fc6b361bbe19695c2c360337c1",
-	"castle_warden/dead": "68ae830b781a48a318494eaa7daf65f00ddca4d0f84cf950ba653625657e790e",
+	"castle_warden/idle": "7f69f0209cac14eca3944c78da95b6a70616061ce09641ffdd7a519913a7cbb8",
+	"castle_warden/attack": "11fc8f7740f3a7fddbc956d5adaa5cadf618a4fc16dc969d03b5eb3cb151d6d6",
+	"castle_warden/hit": "1d4ad6ceacdf64165d1ba228fbec5e8cee4e3d87db0bff660aa3ead3b57d4eea",
+	"castle_warden/dead": "ed4486bd8a11e767df9b748e11ae76f05a4099fdbccedc3ceadcee58030d757a",
 	"meta_knight/idle": "ead60c561b06141bb01d4c8af47d4c126db899b4657891501d355e3172c2ed57",
 	"meta_knight/attack": "71ecf8d5f2543e9adf7b861b1cce4b72b510eb9f0ed441be14a87d6b83131ed2",
 	"meta_knight/hit": "9687e14e9ae7486410a155d2c57603e7398d21cb575cb701449bf437b79ae0ec",
