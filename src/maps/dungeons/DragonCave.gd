@@ -1286,6 +1286,8 @@ func _claim_sign_spot(mark: Vector2i, floor_num: int, yields: bool, text: String
 	var rows: Array = floor_layouts.get(floor_num, floor_layouts.get(1, []))
 	var kept := _sign_taken.duplicate()
 	kept.merge(_under_traps(floor_num))
+	# Reading a sign in a stair's halo carried the party off the floor mid-read (Castle F2, .948).
+	kept.merge(Signpost.trigger_halo(spawn_points, TILE_SIZE, Signpost.TOUCH_SPAWNS))
 	if yields:
 		kept.merge(_sign_room)
 		kept.merge(_caption_keep_out(text))
