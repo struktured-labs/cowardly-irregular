@@ -337,7 +337,7 @@ func _setup_dialogue_box() -> void:
 	dialogue_box = Control.new()
 	dialogue_box.name = "DialogueBox"
 	dialogue_box.visible = false
-	dialogue_box.z_index = 100
+	Mode7Prompt.pin_over_world_labels(dialogue_box)
 
 	# Item 14 (2026-07-01 playtest): panel was 200×50 @ y=-70 — bottom at
 	# y=-20 sat 4px above the 32px chest sprite, reading as "on the chest".
