@@ -193,12 +193,49 @@ func _literal_keys(sfx: Dictionary, all_text: String) -> Dictionary:
 			out[key] = true
 	return out
 
+## key -> the DYNAMIC_PREFIXES entries that exempt it whenever they are active (guard live in src_text
+## and key begins with the prefix). Rebuilt only when src_text changes.
+var _exempt_index: Dictionary = {}
+var _exempt_index_src: String = ""
+var _exempt_index_ready := false
+
+
+func _exempting_prefixes(sfx: Dictionary, src_text: String) -> Dictionary:
+	if _exempt_index_ready and _exempt_index_src == src_text:
+		return _exempt_index
+	var live: Array = []
+	for prefix in DYNAMIC_PREFIXES.keys():
+		if src_text.contains(DYNAMIC_PREFIXES[prefix]):
+			live.append(prefix)
+	var index := {}
+	for key_variant in sfx.keys():
+		var key: String = str(key_variant)
+		var hits: Array = []
+		for prefix in live:
+			if key.begins_with(prefix):
+				hits.append(prefix)
+		index[key] = hits
+	_exempt_index = index
+	_exempt_index_src = src_text
+	_exempt_index_ready = true
+	return index
+
+
 func _unreachable(sfx: Dictionary, fallback_targets: Dictionary, literal_keys: Dictionary,
 		src_text: String, active_prefixes: Array) -> Array[String]:
 	## The resolver, parameterised by WHICH dynamic prefixes are in play. The backward arm
 	## re-runs it with one prefix withheld; sharing the function is the point, because a
 	## second copy would drift and then measure a resolver nobody ships.
 	var out: Array[String] = []
+	## Which prefixes can exempt a key depends only on the key and on whether each guard string
+	## occurs in src_text, never on WHICH prefixes are active. So index, once per src_text, the
+	## prefixes whose guard is live and that each key begins with; each resolver call then only
+	## asks whether one of those prefixes is active. Same verdict as scanning every active prefix
+	## and searching src_text again for every key (the backward arm makes ~17 of these calls).
+	var exempting := _exempting_prefixes(sfx, src_text)
+	var active := {}
+	for prefix in active_prefixes:
+		active[prefix] = true
 	for key_variant in sfx.keys():
 		var key: String = str(key_variant)
 		if fallback_targets.has(key):
@@ -208,8 +245,8 @@ func _unreachable(sfx: Dictionary, fallback_targets: Dictionary, literal_keys: D
 			continue
 		# runtime-constructed via a live concatenation site
 		var dynamic := false
-		for prefix in active_prefixes:
-			if key.begins_with(prefix) and src_text.contains(DYNAMIC_PREFIXES[prefix]):
+		for prefix in exempting[key]:
+			if active.has(prefix):
 				dynamic = true
 				break
 		if dynamic:

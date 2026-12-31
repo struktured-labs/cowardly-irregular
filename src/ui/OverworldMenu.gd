@@ -315,6 +315,9 @@ func _collect_label_rects(node: Node, out: Array) -> void:
 		if child is Label and (child as Label).is_visible_in_tree():
 			var label := child as Label
 			var size_now: Vector2 = label.size.max(label.get_minimum_size())
+			if label.clip_text and label.horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT:
+				var font_px: int = label.get_theme_font_size("font_size")
+				size_now.x = minf(label.size.x, label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_px).x)  # a clipped line's words, not its stretched box
 			out.append(Rect2(label.global_position, size_now))
 		_collect_label_rects(child, out)
 
@@ -798,6 +801,11 @@ func _menu_row_w(panel_w: float) -> float:
 	return clampf(_menu_label_x() + widest + MENU_ROW_PAD_X, 200.0, maxf(200.0, panel_w - 16.0))
 
 
+## The menu's "Location:" line: the same place name the save slot shows. It said "Overworld" in every village, cave and room (#1255).
+static func location_line(map_id: String) -> String:
+	return "Location: %s" % (SaveSystem.location_display_name(map_id) if map_id != "" else "Unknown")
+
+
 ## Line step for the info block under the rows (play time, location, corruption). Same reason as
 ## _menu_row_h: those lines are TextScale.scaled(14) stepped by a literal 16, which the font
 ## outgrows at 150% and above.
@@ -881,8 +889,13 @@ func _create_menu_panel(panel_size: Vector2) -> Control:
 	panel.add_child(play_time)
 
 	var location = Label.new()
-	location.text = "Location: Overworld"
+	location.text = location_line(str(MapSystem.current_map_id) if MapSystem and "current_map_id" in MapSystem else "")
 	location.position = Vector2(8, info_y + step)
+	## A long place name at a large Text Size ends in "…" at the panel's edge rather than past its border.
+	location.clip_text = true
+	location.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	location.anchor_right = 1.0  # the line follows its panel's width, which is set after it is built
+	location.offset_right = -8.0
 	location.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	location.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(location)

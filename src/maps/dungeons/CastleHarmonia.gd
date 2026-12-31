@@ -34,12 +34,15 @@ func _init() -> void:
 	cave_name = "Castle Harmonia"
 	cave_id = "castle_harmonia"
 	boss_id = "chancellor_mordaine"
+	boss_sign_name = "Chancellor Mordaine"
 	# BossDialogue persona (matches data/boss_dialogue.json entry key so
 	# BattleManager._update_boss_dialogue_phase finds Mordaine's intents).
 	boss_llm_persona_id = "chancellor_mordaine"
 	boss_cutscene_id = "world1_mordaine_intro"
 	boss_flag_key = "world1_mordaine_defeated"
 	total_floors = 4
+	## F3's crystal stands before the Warden, so a loss to Mordaine sent you back through him; one on F4 saves past him.
+	extra_save_floors = [4]
 	overworld_exit_spawn = "castle_entrance"
 
 	unlock_world = 2

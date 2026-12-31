@@ -23,7 +23,7 @@ func _hint_body() -> String:
 func test_hint_no_longer_teaches_the_phantom_chord() -> void:
 	assert_eq(_hint_body().find("L+R"), -1, "no L+R chord opens the editor; the hint must not name one")
 	assert_true(_hint_body().contains("{menu_pad}"), "the battle route (Start) must be named via the PAD-only {menu_pad} token")
-	assert_true(_hint_body().contains("hold Auto"), "the route that works on every device (hold Auto, since .557) must be named")
+	assert_false(_hint_body().contains("hold Auto"), "holding Auto opens nothing since struktured's 2026-10-03 ruling (Auto Rules is a button); #1255")
 	assert_true(_hint_body().contains("Auto Rules"), "the field route (Menu → Auto Rules) must be named")
 	assert_true(_hint_body().contains("F5"), "the keyboard route must survive")
 
@@ -80,6 +80,7 @@ func test_milo_names_the_real_pad_routes_in_both_sources() -> void:
 			assert_true(src.contains(family_name),
 				"%s: the copy must name %s — one family's name is a caption two thirds of pads cannot follow" % [path, family_name])
 		assert_true(src.contains("Auto Rules"), "%s: the field route must be named" % path)
+		assert_true(src.contains("only while Auto's off"), "%s: with any Auto on, Start turns Auto off instead (GameLoop ui_menu, BATTLE)" % path)
 
 
 ## Rendered with no pad attached, the tip said "on a pad, Enter opens it mid-battle": {menu} resolves to the KEYBOARD key without a

@@ -2836,10 +2836,10 @@ func _get_pending_story_cutscene() -> String:
 	# in _create_cave_scene().
 	var _cave_floor: int = _get_current_cave_floor()
 	if flags.get("cutscene_flag_chapter3_complete", false) and not flags.get("cutscene_flag_spotlight_unlocked_rogue", false):
-		if _current_map_id == "whispering_cave" and _cave_floor >= 1:
+		if _current_map_id == "whispering_cave" and _cave_floor >= 1 and _held_cave_duel != "world1_spotlight_rogue_ch3":
 			return "world1_spotlight_rogue_ch3"
 	if flags.get("cutscene_flag_spotlight_unlocked_rogue", false) and not flags.get("cutscene_flag_spotlight_unlocked_mage", false) and not _chaining_story_cutscene:
-		if _current_map_id == "whispering_cave" and _cave_floor >= 3:
+		if _current_map_id == "whispering_cave" and _cave_floor >= 3 and _held_cave_duel != "world1_spotlight_mage_ch3":
 			return "world1_spotlight_mage_ch3"
 	# Fighter spotlight — the antechamber skeleton duel (Spotlight Duels
 	# spec msg 1950: skeleton duel is Fighter's; chapter3's prose beat was
@@ -2851,7 +2851,7 @@ func _get_pending_story_cutscene() -> String:
 	# cutscene was authored + mapped but NO gate fired it — the exact
 	# authored-but-never-wired class the tick-97/98/99 comments describe.
 	if flags.get("cutscene_flag_spotlight_unlocked_mage", false) and not flags.get("cutscene_flag_spotlight_unlocked_fighter", false) and not _chaining_story_cutscene:
-		if _current_map_id == "whispering_cave" and _cave_floor >= 5:
+		if _current_map_id == "whispering_cave" and _cave_floor >= 5 and _held_cave_duel != "world1_spotlight_fighter_ch2":
 			return "world1_spotlight_fighter_ch2"
 	# Rat king defeat cutscene: plays IN the cave right after victory, before chapter4.
 	if flags.get("cutscene_flag_rat_king_defeated", false) and not flags.get("cutscene_flag_world1_rat_king_defeat_complete", false):
@@ -3260,6 +3260,21 @@ var _story_chain_depth: int = 0
 var _chaining_story_cutscene: bool = false
 
 
+## The Whispering Cave's duel scenes. Each stays pending until the duel is WON, unlike every other gate.
+const _CAVE_DUEL_SCENES := ["world1_spotlight_rogue_ch3", "world1_spotlight_mage_ch3", "world1_spotlight_fighter_ch2"]
+## The cave duel that waits for the next floor or map (#1250), or "". A pending scene stops the encounter roll and
+## replays after every battle, so a lost or skipped duel left a cave with no fights to level up in. Not saved.
+var _held_cave_duel: String = ""
+
+
+## Call when play resumes. Whatever cave duel is still pending then was lost, skipped, refused, or is the next one in line; none of them is about to play.
+func _hold_unplayed_cave_duel() -> void:
+	var pending: String = _get_pending_story_cutscene()
+	if pending in _CAVE_DUEL_SCENES:
+		_held_cave_duel = pending
+		print("[SPOTLIGHT] '%s' waits for the next floor or cave entry" % pending)
+
+
 ## Pure decision: the cutscene to chain after finished_id, or "" (capped, same-id, or nothing pending).
 func _next_chained_story_cutscene(finished_id: String) -> String:
 	if _story_chain_depth >= _STORY_CHAIN_CAP:
@@ -3596,6 +3611,7 @@ func _play_story_cutscene(cutscene_id: String) -> bool:
 		for job_id in _cutscene_director.battle_duelists(cutscene_id):
 			if _party_member_with_job(str(job_id)) == null:
 				push_warning("[GameLoop] '%s' NOT started — no living party member is a %s, so its duel cannot run; gate left open until one is" % [cutscene_id, job_id])
+				_hold_unplayed_cave_duel()
 				return false
 	current_state = LoopState.CUTSCENE
 	_cutscene_cooldown = true  # Suppress next check on same map entry
@@ -3605,6 +3621,7 @@ func _play_story_cutscene(cutscene_id: String) -> bool:
 		if _cutscene_director.has_method("last_finished_was_aborted") and _cutscene_director.last_finished_was_aborted():
 			push_warning("[GameLoop] '%s' was ABORTED — completion flag skipped; it will replay when runnable" % cutscene_id)
 			_story_chain_depth = 0
+			_hold_unplayed_cave_duel()  # before the resume: "Return to last save" loads from there
 			## The flag stays unset so the gate can replay, but current_state was already CUTSCENE. Returning here left the map up with no button that resumes play.
 			_resume_exploration_after_cutscene()
 			return
@@ -3665,6 +3682,7 @@ func _play_story_cutscene(cutscene_id: String) -> bool:
 			## A refused chain is the END of the chain — this return used to skip the resume below, leaving the player frozen in CUTSCENE with no scene playing.
 			push_warning("[GameLoop] chained '%s' was refused — resuming exploration instead of waiting for a scene that never started" % chained)
 		_story_chain_depth = 0
+		_hold_unplayed_cave_duel()
 		_resume_exploration_after_cutscene()
 		_flush_chat_toasts()
 		_save_once_the_scene_is_over()
@@ -4570,12 +4588,12 @@ func start_solo_battle(job_id: String, enemy_id: String, _opts: Dictionary = {})
 	if BattleManager:
 		var wc: Variant = _opts.get("win_condition", {})
 		if wc is Dictionary and not (wc as Dictionary).is_empty():
-			BattleManager._win_condition = (wc as Dictionary).duplicate()
+			BattleManager.set_duel_terms((wc as Dictionary).duplicate())
 		elif EncounterSystem and EncounterSystem.monster_database.has(enemy_id):
 			var mdata: Dictionary = EncounterSystem.monster_database[enemy_id]
 			var monster_wc: Variant = mdata.get("win_condition", {})
 			if monster_wc is Dictionary and not (monster_wc as Dictionary).is_empty():
-				BattleManager._win_condition = (monster_wc as Dictionary).duplicate()
+				BattleManager.set_duel_terms((monster_wc as Dictionary).duplicate())
 				print("[SPOTLIGHT] win_condition from monsters.json fallback: %s" % str(monster_wc))
 	## ⛔ DO NOT AWAIT A SIGNAL THAT HAS NO EMITTER. spotlight_battle_ended is emitted at exactly
 	## one site, inside _on_battle_ended, which cannot run if no battle began — so a suppressed
@@ -6177,7 +6195,7 @@ func _adopt_monster_win_condition(enemy_ids: Array) -> void:
 			continue
 		var wc: Variant = (EncounterSystem.monster_database[key] as Dictionary).get("win_condition", {})
 		if wc is Dictionary and not (wc as Dictionary).is_empty():
-			BattleManager._win_condition = (wc as Dictionary).duplicate()
+			BattleManager.set_duel_terms((wc as Dictionary).duplicate())
 			print("[BATTLE] win_condition adopted from monsters.json (%s): %s" % [key, str(wc)])
 			return
 
@@ -6954,6 +6972,7 @@ func _on_area_transition(target_map: String, spawn_point: String) -> void:
 	_position_floor = 0
 	# Battle return reads this latch; leaving the map must drop it or the next dungeon (any world) opens on the floor you walked out of.
 	_current_cave_floor = 1
+	_held_cave_duel = ""
 	_current_terrain = _get_terrain_for_map(target_map)
 
 	var transition_type = _get_transition_type(target_map)
@@ -7354,6 +7373,7 @@ func _create_cave_scene() -> Node:
 
 func _on_cave_floor_changed(new_floor: int) -> void:
 	_current_cave_floor = new_floor
+	_held_cave_duel = ""
 	check_pending_cutscene()
 
 
