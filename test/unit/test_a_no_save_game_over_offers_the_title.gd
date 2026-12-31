@@ -88,3 +88,40 @@ func test_gameloop_routes_title_to_quit_to_title() -> void:
 	assert_false(body.contains("_autobattle_off_for_retry"),
 		"leaving is not a retry; the hand-play switch belongs to Retry only")
 	assert_false(body.contains("_start_battle_async"), "Title must never re-fight the boss")
+
+
+## Exercise the real ranking and party checks without creating files or looking at a player's slots.
+class MemorySaves extends "res://src/save/SaveSystem.gd":
+	var files := {}
+
+	func save_exists(slot: int) -> bool:
+		return files.has(slot)
+
+	func _read_save_file(slot: int) -> Dictionary:
+		return files.get(slot, {})
+
+
+func test_a_save_without_a_party_cannot_replace_the_title_exit() -> void:
+	var saves := MemorySaves.new()
+	autofree(saves)
+	var loop_script = load("res://src/GameLoop.gd")
+	saves.files[SaveSystem.AUTO_SAVE_SLOT] = {"metadata": {"save_time": 20}, "game_state": {"player_party": []}}
+	assert_true(saves.has_save(), "the old file-existence check would offer Continue")
+	assert_false(loop_script.can_continue_after_loss(saves), "a partyless file cannot be resumed")
+	saves.files[SaveSystem.QUICK_SAVE_SLOT] = {}
+	assert_false(loop_script.can_continue_after_loss(saves), "an unreadable quicksave does not help")
+	saves.files[0] = {"metadata": {"save_time": 10}, "game_state": {"player_party": [{"name": "Mage"}]}}
+	assert_eq(saves.get_most_recent_slot(), 0, "the older party can be resumed from slot zero")
+	assert_true(loop_script.can_continue_after_loss(saves), "the newer shell must not hide the playable save")
+
+
+func test_both_loss_menus_check_for_a_resumable_slot() -> void:
+	var source := preload("res://test/unit/helpers/gd_source.gd").code_of("res://src/GameLoop.gd")
+	for method in ["_show_game_over_screen", "offer_spotlight_loss_choice"]:
+		var start := source.find("func %s(" % method)
+		assert_gt(start, -1)
+		if start < 0:
+			continue
+		var body := source.substr(start).split("\nfunc ", true, 1)[0]
+		assert_true(body.contains("can_continue_after_loss(SaveSystem)"), method)
+		assert_true(body.contains("game_over.show_game_over(has_save)"), method)
