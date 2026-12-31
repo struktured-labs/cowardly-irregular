@@ -33,6 +33,8 @@ var spotlight_duelist: String = ""
 const CARD_W := 380.0
 ## The authored size CARD_W was measured against: the old 11-13 px lines, which draw at the 1x step.
 const CARD_SIZED_FOR_PX := 11
+## The widest the read step alone may make a card (cowir-main 41230): past it the gains line wraps instead.
+const CARD_W_READ_MAX := 560.0
 ## Room for the level-up line on EVERY card: at 58 a level-up card grew when its line appeared and overlapped the next.
 ## 82 since the 16-bit pass (was 74): a 60px framed portrait and a 16px gauge. Not more: at 200% the fit cap
 ## is room / (5 * CARD_H), and above ~83 it drops under 1.0 so the cards could no longer grow with the text.
@@ -100,7 +102,7 @@ func _raw_text_scale() -> float:
 ## How far the card's text has grown past the 1x step the card was sized for: Text Size, or the read step, whichever is larger.
 func _text_growth() -> float:
 	var drawn: float = float(UiFont.scale_for(TextScale.scaled(read_px()))) / float(UiFont.scale_for(CARD_SIZED_FOR_PX))
-	return maxf(_raw_text_scale(), drawn)
+	return maxf(_raw_text_scale(), minf(drawn, CARD_W_READ_MAX / CARD_W))
 
 
 ## How much the cards may grow IN HEIGHT. Only ever GROWS — at 80% Text Size the cards stay exactly
@@ -110,7 +112,7 @@ func _text_growth() -> float:
 ## 600px the stack has between the y=56 clamp and the bottom strip, so an uncapped scale would push
 ## the party's own cards off the screen to fix a text overflow.
 func _fit_card_scale(count: int, vp_y: float) -> float:
-	var want: float = maxf(1.0, _text_growth())
+	var want: float = maxf(1.0, _raw_text_scale())
 	if count <= 0:
 		return want
 	var room: float = vp_y - _stack_top() - _bottom_margin(vp_y) - float(maxi(0, count - 1)) * CARD_GAP
@@ -194,7 +196,7 @@ func _measure_card_min_h(char_results: Array) -> float:
 		if not (cr is Dictionary):
 			continue
 		var probe := _make_card(cr)
-		probe.custom_minimum_size = Vector2.ZERO
+		probe.custom_minimum_size = Vector2(_cw(), 0.0)
 		var top := probe.find_child("TopLine", true, false) as Label
 		if top != null:
 			top.text = _final_top_text(cr)
@@ -1093,7 +1095,8 @@ func _make_card(cr: Dictionary) -> PanelContainer:
 	gains.name = "GainsLine"
 	gains.text = ""
 	gains.visible = false
-	gains.clip_text = true  # one compact line — the 700px 5-level-up clip rule
+	## Wraps rather than clipping: at the read step a five-stat level-up is wider than the card (cowir-main 41230).
+	gains.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	gains.add_theme_font_size_override("font_size", TextScale.scaled(read_px()))
 	gains.add_theme_color_override("font_color", Color(1.0, 1.0, 0.3))
 	gains.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
