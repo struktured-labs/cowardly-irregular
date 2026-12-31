@@ -248,7 +248,8 @@ func _build_ui() -> void:
 	var content_bottom: float = footer_y - 16.0
 	var arrow_px: int = TextScale.scaled(read_size())
 	var arrow_size: Vector2 = _label_font().get_string_size(ARROW_UP, HORIZONTAL_ALIGNMENT_LEFT, -1, arrow_px)
-	var arrow_x: float = vp_size.x - 80.0
+	## A marker at the read size can be wider than its 80 px spot; it then moves left to stay 8 px inside the screen, as the footer does.
+	var arrow_x: float = minf(vp_size.x - 80.0, vp_size.x - 8.0 - arrow_size.x)
 	var line_height: float = maxf(20.0, _glyph_px(15))
 	_max_visible_lines = int((content_bottom - content_y) / line_height)
 
