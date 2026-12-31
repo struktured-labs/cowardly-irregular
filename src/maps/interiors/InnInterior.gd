@@ -1286,7 +1286,7 @@ func _setup_npcs() -> void:
 	if keeper_npc and keeper_npc.has_signal("dialogue_ended"):
 		_keeper_npc = keeper_npc
 		_keeper_greeting = greeting.duplicate()
-		keeper_npc.dialogue_ended.connect(func(_n): _on_rest_request())
+		keeper_npc.dialogue_ended.connect(_on_keeper_talk_ended)
 
 	# Sleeping merchant in armchair
 	_create_npc("Dorian", "merchant", Vector2(4.5, 7.5), [
@@ -1533,6 +1533,21 @@ func _keeper_confirm_line() -> String:
 func _set_keeper_lines(lines: Array) -> void:
 	if _keeper_npc and is_instance_valid(_keeper_npc) and lines.size() > 0:
 		_keeper_npc.dialogue_lines = lines.duplicate()
+
+
+## A talk cut off because the room is being freed is not her asking: an offer added then lands on a dying node.
+func _on_keeper_talk_ended(_speaker: String) -> void:
+	if _leaving:
+		return
+	_on_rest_request()
+
+
+var _leaving: bool = false
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_leaving = true
 
 
 func _on_rest_request() -> void:
