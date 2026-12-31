@@ -148,6 +148,15 @@ static func pin_above_sprites(label: Label) -> void:
 	label.z_as_relative = false
 
 
+## A popup box someone asked for (a chest's "empty", an NPC's line) sits one layer over every world label, or a sign's label drew through it.
+const POPUP_Z: int = WORLD_Z + 1
+
+
+static func pin_over_world_labels(box: CanvasItem) -> void:
+	box.z_index = POPUP_Z
+	box.z_as_relative = false
+
+
 ## The world interactables' "<key> <action>" prompts: 10px tinted text with no edge, drawn under the player standing
 ## at them. Keep each tint, but give every one the exit labels' legibility: 12px, outlined, over the sprites.
 const INTERACT_FONT: int = 12

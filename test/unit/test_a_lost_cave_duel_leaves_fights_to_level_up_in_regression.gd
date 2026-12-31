@@ -42,6 +42,8 @@ class QuietLoop extends "res://src/GameLoop.gd":
 		pass
 	func _unhandled_input(_event: InputEvent) -> void:
 		pass
+	func _show_title_screen() -> void:
+		pass
 	func _resume_exploration_after_cutscene() -> void:
 		resumed += 1
 		_cutscene_cooldown = false
@@ -202,3 +204,11 @@ func test_only_a_cave_duel_is_ever_held() -> void:
 	gl._hold_unplayed_cave_duel()
 	assert_eq(gl._get_pending_story_cutscene(), "world1_chapter3", "a story chapter stays pending")
 	assert_eq(_fights_started(gl), 0, "and still stops the roll")
+
+
+func test_quitting_to_title_ends_the_visit_even_if_continue_opens_the_same_cave() -> void:
+	var gl := _cave_loop(1)
+	_play_and_leave(gl, true)
+	assert_eq(gl._get_pending_story_cutscene(), "", "the loss leaves room for random fights")
+	gl._on_quit_to_title()
+	assert_eq(gl._get_pending_story_cutscene(), ROGUE, "the next session has its own duel")

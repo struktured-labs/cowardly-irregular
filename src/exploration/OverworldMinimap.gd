@@ -20,6 +20,11 @@ static func panel_rect() -> Rect2:
 ## Screen blocks other HUD must keep off (ObjectiveArrow): the map panel plus its legend.
 const HUD_GROUP := &"hud_reserved"
 var _legend_rect := Rect2()
+## Dark backing behind the legend rows: bare outlined words were unreadable over a bright sky and in the Abstract world (#1256).
+var _legend_bg: ColorRect = null
+const LEGEND_BG_COLOR := Color(0.0, 0.0, 0.0, 0.65)
+## The marker types this map actually draws; the legend names only these (#1256: Castle and Dragon showed on maps with neither).
+var _drawn_types: Dictionary = {}
 const DOT_SIZE: float = 4.0
 const PLAYER_DOT_SIZE: float = 6.0
 
@@ -154,6 +159,7 @@ func setup(parent: Node, player: Node2D, map_w: int, map_h: int, tile_size: int,
 		if label_text == "":
 			continue
 		var dot_type = _get_dot_type(key)
+		_drawn_types[dot_type] = true
 		var color = DOT_COLORS.get(dot_type, Color(0.7, 0.7, 0.7))
 		pending.append({"map_pos": _add_dot(pos, color), "text": label_text, "color": color})
 	for e in pending:
@@ -181,10 +187,13 @@ func setup(parent: Node, player: Node2D, map_w: int, map_h: int, tile_size: int,
 		["Portal", DOT_COLORS["portal"]],
 		["Castle", DOT_COLORS["castle"]],
 	]
-	if transitions.has("castle_entrance") and not GameState.castle_harmonia_revealed():
-		legend_items.pop_back()
+	legend_items = legend_items.filter(func(it): return it[0] == "You" or _drawn_types.has(str(it[0]).to_lower()))
 	_legend_origin = Vector2(legend_x, legend_y)
 	_legend_rows.clear()
+	_legend_bg = ColorRect.new()
+	_legend_bg.color = LEGEND_BG_COLOR
+	_legend_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_canvas.add_child(_legend_bg)
 	for i in range(legend_items.size()):
 		var item = legend_items[i]
 		var dot = ColorRect.new()
@@ -217,7 +226,13 @@ func _layout_legend() -> void:
 		var y_off: float = _legend_origin.y + i * pitch
 		_legend_rows[i][0].position = Vector2(_legend_origin.x + 4, y_off + (pitch - 6.0) / 2.0 - 1.0)
 		_legend_rows[i][1].position = Vector2(_legend_origin.x + 14, y_off - 2)
-	_legend_rect = Rect2(_legend_origin.x, _legend_origin.y - 2, _bg.size.x, _legend_rows.size() * pitch + 4)
+	var wide: float = _bg.size.x
+	for row in _legend_rows:
+		wide = maxf(wide, 14.0 + ceilf((row[1] as Label).get_combined_minimum_size().x) + 4.0)
+	_legend_rect = Rect2(_legend_origin.x, _legend_origin.y - 2, wide, _legend_rows.size() * pitch + 4)
+	if _legend_bg != null:
+		_legend_bg.position = _legend_rect.position
+		_legend_bg.size = _legend_rect.size
 
 
 func _on_text_size_changed(_scale: float) -> void:
@@ -240,6 +255,9 @@ static func _get_dot_type(key: String) -> String:
 		return "dragon"
 	if "cave" in key or key in DUNGEON_DOOR_KEYS:
 		return "cave"
+	## A marker NAMED Portal is drawn as one; from_industrial read "Portal" in village green.
+	if SHORT_NAMES.get(key, "") == "Portal":
+		return "portal"
 	if "village" in key or "entrance" in key:
 		return "village"
 	if "portal" in key:

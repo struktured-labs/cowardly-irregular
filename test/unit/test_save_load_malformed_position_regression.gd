@@ -103,3 +103,30 @@ func test_valid_position_still_applies() -> void:
 	ss._apply_save_data({"player": {"position": {"x": 123.5, "y": -67.25}}})
 	assert_eq(ss.pending_player_position, Vector2(123.5, -67.25),
 		"well-formed position must still be applied — guard must not over-reject")
+
+
+## Observe the next stage of loading without changing a live party or moving a live player.
+class PositionProbe extends "res://src/save/SaveSystem.gd":
+	var party_applied := false
+
+	func _deserialize_party(_party_data: Array) -> void:
+		party_applied = true
+
+	func _find_active_player() -> Node2D:
+		return null
+
+
+func test_bad_position_data_cannot_abort_party_restore_or_reuse_an_earlier_tile() -> void:
+	var probe := PositionProbe.new()
+	autofree(probe)
+	var forced := EncounterSystem.forced_encounter_next_step
+	for block in [null, 7, {}, {"position": {"x": [], "y": 80}}, {"position": {"x": 48, "y": "bad"}},
+			{"position": {"x": 48, "y": INF}}]:
+		probe.pending_player_position = Vector2(144, 208)
+		probe.party_applied = false
+		probe._apply_save_data({"player": block, "party": []})
+		assert_true(probe.party_applied, "a bad tile must not interrupt the rest of the load")
+		assert_eq(probe.pending_player_position, Vector2.INF, "discard any previous tile")
+	probe._apply_save_data({"player": {"position": {"x": "48.5", "y": 80}}})
+	assert_eq(probe.pending_player_position, Vector2(48.5, 80))
+	EncounterSystem.forced_encounter_next_step = forced

@@ -88,7 +88,7 @@ func test_no_word_is_split_at_any_text_size() -> void:
 			for l: Label in _word_labels(ed):
 				var px: int = l.get_theme_font_size("font_size")
 				var fnt: Font = l.get_theme_font("font")
-				if px < mini(14, TextScale.scaled(14)):
+				if px < mini(ed.cell_font(), TextScale.scaled(ed.cell_font())):
 					too_small.append("%sx '%s' at %d px" % [scale, l.text, px])
 				for word in l.text.replace("\n", " ").split(" ", false):
 					judged += 1
@@ -176,11 +176,23 @@ func test_a_long_spell_name_goes_under_its_icon_whole() -> void:
 			var l: Label = pair[1]
 			var px: int = l.get_theme_font_size("font_size")
 			assert_true(l.text.contains("Praesidium"), "CONTROL: '%s'" % l.text)
-			assert_gte(px, mini(14, TextScale.scaled(14)), "at %s it is not shrunk to fit" % scale)
+			assert_gte(px, mini(ed.cell_font(), TextScale.scaled(ed.cell_font())), "at %s it is not shrunk to fit" % scale)
 			assert_lte(l.get_theme_font("font").get_string_size("Praesidium", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x, l.size.x, "at %s, %d px, it is one word" % [scale, px])
-			if TextScale.scaled(14) >= 14:  # at 80% the word fits beside its icon and nothing needs to move
+			if TextScale.scaled(ed.cell_font()) >= ed.cell_font():  # at 80% the word fits beside its icon and nothing needs to move
 				assert_lte(icon.position.y + icon.size.y, l.position.y, "at %s the icon stands above the text" % scale)
 			assert_lte(l.position.y + l.size.y, float(ed._cell_h()), "at %s the text ends inside the cell" % scale)
+
+
+## At nominal 10 the cells asked 14, which that face draws at the 1x step: "Praesidium" then fit beside its icon at ~7 px.
+func test_a_rule_cell_draws_the_body_step_at_100_percent() -> void:
+	assert_eq(UiFont.scale_for(UiFont.body_px() - 1), 1, "CONTROL: one under the body size draws the small step on this face")
+	for path in [BATTLE, GRIND]:
+		var ed: Control = await _open(path, 1.0, _cast(path, "protect"))
+		var pair := _icon_and_label(ed)
+		assert_eq(pair.size(), 2, "CONTROL: %s draws the cast with its icon" % path)
+		if pair.size() == 2:
+			var px: int = (pair[1] as Label).get_theme_font_size("font_size")
+			assert_eq(UiFont.scale_for(px), UiFont.scale_for(UiFont.body_px()), "%s: the cell asks %d px, which draws a smaller step than the body's %d" % [path, px, UiFont.body_px()])
 
 
 func test_a_short_spell_name_stays_beside_its_icon() -> void:
@@ -221,8 +233,8 @@ func test_the_commonest_action_takes_the_whole_text_size() -> void:
 	var sizes: Dictionary = {}
 	for l: Label in _word_labels(ed):
 		sizes[l.text.split("\n")[0]] = l.get_theme_font_size("font_size")
-	assert_eq(sizes.get("Ignis", 0), 28, "CONTROL: the short spell is at the full 200%: %s" % sizes)
-	assert_eq(sizes.get("Attack", 0), 28, "and the attack beside it is the same size: %s" % sizes)
+	assert_eq(sizes.get("Ignis", 0), TextScale.scaled(ed.cell_font()), "CONTROL: the short spell is at the full 200%: %s" % sizes)
+	assert_eq(sizes.get("Attack", 0), TextScale.scaled(ed.cell_font()), "and the attack beside it is the same size: %s" % sizes)
 
 
 
@@ -247,7 +259,7 @@ func test_a_cell_of_short_words_keeps_the_full_size() -> void:
 	var labels := _word_labels(ed)
 	assert_eq(labels.size(), 2, "CONTROL: one condition and one action")
 	if labels.size() == 2:
-		assert_eq((labels[0] as Label).get_theme_font_size("font_size"), 28, "'%s' fits at 200%%" % (labels[0] as Label).text)
+		assert_eq((labels[0] as Label).get_theme_font_size("font_size"), TextScale.scaled(ed.cell_font()), "'%s' fits at 200%%" % (labels[0] as Label).text)
 		assert_gt((labels[1] as Label).get_theme_font_size("font_size"), 14, "'%s' still grows" % (labels[1] as Label).text)
 
 

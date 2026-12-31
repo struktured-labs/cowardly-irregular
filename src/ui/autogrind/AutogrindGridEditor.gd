@@ -73,7 +73,7 @@ const _RuleComposerOverlayScene := preload("res://src/ui/autobattle/RuleComposer
 
 ## Grid layout constants
 const CELL_WIDTH = 120
-const CELL_INSET := 8.0  # both sides together. At 12, "Attack" was one pixel too wide at 200% and stood small beside a large "Ignis"
+const CELL_INSET := 8.0  # both sides together. At 200% "Battles" needs 111 px of the 120 px cell.
 const GRID_BASE_POS := Vector2(130, 50)
 const CELL_HEIGHT = 44
 const CELL_PADDING = 16
@@ -83,6 +83,9 @@ const CURSOR_COLOR = Color(1.0, 1.0, 0.3)
 const MAX_CONDITIONS = 3
 ## The rule cells' font, named once: _cell_h measures with it and both cell labels draw with it.
 const CELL_FONT := 14
+## CELL_FONT or the face's body step, so a cell never draws the 1x step (at nominal 10, 14 drew 1x).
+static func cell_font() -> int:
+	return maxi(CELL_FONT, UiFont.body_px())
 const MAX_ACTIONS = 4
 const STATUS_DEFAULT_TEXT := "PARTY RULES"
 ## The longest status this editor flashes; its font is capped on this, not on the short default.
@@ -948,7 +951,7 @@ func _cell_h() -> int:
 
 ## A cell's text size: Text Size, held where its longest word stays whole. _cell_h measures with it too.
 func _cell_px(text: String, width: float) -> int:
-	return TextScale.scaled_to_words(text, CELL_FONT, width, get_theme_font("font", "Label"))
+	return TextScale.scaled_to_words(text, cell_font(), width, get_theme_font("font", "Label"))
 
 
 ## Where an action's text sits: a cast carries its ability icon at x 4..20, so its text starts right of it and wraps narrower.
@@ -976,7 +979,7 @@ func _icon_head(action: Dictionary) -> float:
 		return 0.0
 	var widest := 0.0
 	for word in _format_action(action).replace("\n", " ").split(" ", false):
-		widest = maxf(widest, fnt.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, mini(CELL_FONT, TextScale.scaled(CELL_FONT))).x)
+		widest = maxf(widest, fnt.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, mini(cell_font(), TextScale.scaled(cell_font()))).x)
 	return ICON_HEAD if widest > CELL_WIDTH - ICON_TEXT_X - 6.0 and widest <= CELL_WIDTH - 4.0 else 0.0
 
 
