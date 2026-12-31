@@ -143,11 +143,11 @@ func test_each_glory_spell_is_shown_once_at_1x() -> void:
 ## Intensity tiers: a tier-3 caster's glory spawns more than a tier-1's (min_tier phases join in).
 func test_a_stronger_caster_gets_a_grander_glory() -> void:
 	for id in GLORY:
-		# Give independent hosts and seeded counters the same 2.2 seconds of playback.
+		## Independent hosts and seeded counters share the same 2.2 s of playback; autofree so an abort cannot strand them.
 		var casts: Dictionary = {}
 		for t in [1, 3]:
 			var host := Node2D.new()
-			add_child(host)
+			add_child_autofree(host)
 			var fx := FractalFX.new(host, 7)
 			fx.tier = t
 			fx.play(FractalFX.load_sequence("glory_" + id), Vector2(200, 300), Vector2(900, 300))
