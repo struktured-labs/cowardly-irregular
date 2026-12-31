@@ -19,8 +19,7 @@ const BattleStateGuard := preload("res://test/unit/helpers/battle_state.gd")
 const LINE := "Pass — though you let a script sit the exam."
 
 
-# A demo party opens its action menu during the delayed line and can take
-# the same accept presses that this probe sends to the dialogue.
+## Quiet: a demo party would open its menu during the late line and take the dismiss presses meant for the dialogue.
 class ProbeScene extends "res://test/unit/helpers/battle_scene_fixture.gd".Quiet:
 	var results_at: int = -1
 	var quip_at: int = -1
