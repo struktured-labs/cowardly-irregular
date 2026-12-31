@@ -185,6 +185,27 @@ func test_the_rows_that_pick_nobody_or_need_no_list() -> void:
 	assert_eq(_commands.aims_of({"id": "ability_firaga", "data": {"ability_id": "firaga"}}).size(), 3, "a spell that always hits everyone lights everyone")
 
 
+func test_items_without_a_picker_light_the_living_recipients() -> void:
+	_scene.test_enemies[1].is_alive = false
+	_scene.party_members[0].is_alive = false
+	var potion: Array = _commands.aims_of({"data": {"item_id": "mega_potion"}})
+	var wind: Array = _commands.aims_of({"data": {"item_id": "arctic_wind"}})
+	assert_eq(potion.map(func(a): return a["who"]), [_scene.party_members[1]])
+	assert_eq(wind.map(func(a): return a["who"]), [_scene.test_enemies[0], _scene.test_enemies[2]])
+
+
+func test_channel_lights_only_the_acting_hero() -> void:
+	var saved := BattleManager.current_combatant
+	BattleManager.current_combatant = _scene.party_members[1]
+	var row := {"data": {"ability_id": "channel"}}
+	var aims: Array = _commands.aims_of(row)
+	BattleManager.current_combatant = _scene.test_enemies[0]
+	var missing: Array = _commands.aims_of(row)
+	BattleManager.current_combatant = saved
+	assert_eq(aims.map(func(a): return a["who"]), [_scene.party_members[1]])
+	assert_eq(missing, [])
+
+
 ## At 200% it stood in the top corner, on "AP: +0" (cowir-main's look at the pictures, 2026-12-26).
 func test_the_arrowhead_keeps_off_the_first_line() -> void:
 	## A foe's panel at 100, 150 and 200%, read off the pictures. The first line's height is its font's.
@@ -199,6 +220,15 @@ func test_the_arrowhead_keeps_off_the_first_line() -> void:
 		for p in UIManager._aim_arrow(box, 16.0, true):
 			assert_lt(p.x, -5.0, "a hero's stands outside the panel, where no bar is drawn over it")
 			assert_between(p.y, 0.0, box.y, "beside its own hero")
+
+
+func test_a_tall_scanned_target_keeps_its_arrow_in_the_enemy_list() -> void:
+	var report := Vector2(185, 510)
+	var view := 180.0
+	assert_gt(report.y * 0.6, view, "control: the usual anchor would be clipped")
+	for point in UIManager._aim_arrow(report, 16.0, false, view):
+		assert_between(point.y, 36.0, view, "below the name and above turn order")
+	assert_eq(UIManager._aim_arrow(report, 16.0, true, view), UIManager._aim_arrow(report, 16.0, true))
 
 
 ## The panel itself, read back from what it drew.
@@ -221,3 +251,17 @@ func test_only_the_aimed_panel_is_drawn_on() -> void:
 	ui.mark_targets([])
 	await wait_process_frames(2)
 	assert_eq(boxes.filter(func(b): return b[1]), [], "and let go")
+
+
+func test_popup_focus_uses_the_living_subset_and_clears_on_invalid_focus() -> void:
+	var battle := preload("res://src/battle/BattleScene.gd").new()
+	battle._ui_manager = UIManager.new(battle)
+	battle.is_selecting_target = true
+	var targets: Array[Combatant] = [_scene.test_enemies[1], _scene.test_enemies[2]]
+	battle._preview_popup_target(0, targets)
+	assert_eq(battle._ui_manager._aimed_at, [targets[0]])
+	battle._preview_popup_target(1, targets)
+	assert_eq(battle._ui_manager._aimed_at, [targets[1]])
+	battle._preview_popup_target(-1, targets)
+	assert_eq(battle._ui_manager._aimed_at, [])
+	battle.free()

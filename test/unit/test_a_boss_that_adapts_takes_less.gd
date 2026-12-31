@@ -140,3 +140,27 @@ func test_no_enemy_that_adapts_has_a_phase_that_forgets() -> void:
 			with_faces += 1
 			assert_false(face.has("weaknesses") or face.has("resistances"), "%s, face '%s': carry over what it learned first" % [id, face.get("name", "")])
 	assert_gt(with_faces, 0, "CONTROL: an enemy that adapts and changes phase was judged")
+
+
+func test_grind_magic_closes_the_same_weakness_without_speaking_into_live_battle() -> void:
+	var grind := preload("res://src/autogrind/HeadlessBattleResolver.gd").new()
+	var caster := _foe("slime")
+	var boss := _foe("shadow_dragon")
+	var live := _foe("shadow_dragon")
+	grind._player_party = [caster]
+	grind._enemy_party = [boss]
+	assert_eq(boss.calculate_elemental_modifier("fire"), 1.5)
+	boss.add_status("barrier", 1)
+	grind._resolve_ability(caster, "fire", [boss], true)
+	assert_false(boss.has_meta("_learns_element_counts"), "a blocked cast cannot teach the dragon")
+	for hit in _threshold("shadow_dragon"):
+		_said.clear()
+		var hp := boss.current_hp
+		grind._resolve_ability(caster, "fire", [boss], true)
+		assert_lt(boss.current_hp, hp, "the cast hit")
+		assert_eq(_said, [], "the simulation stays off the live battle log")
+		BattleManager._maybe_apply_elemental_adaptation(live, "fire")
+		assert_eq(boss.calculate_elemental_modifier("fire"), live.calculate_elemental_modifier("fire"),
+			"same fire modifier after hit %d" % (hit + 1))
+	assert_eq(boss.calculate_elemental_modifier("fire"), 1.0)
+	assert_true(boss.is_weak_to("holy"), "switching elements still pays")

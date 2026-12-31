@@ -35,7 +35,7 @@ const HELP_SCROLL_STEP_PX: float = 48.0
 
 ## The authored sizes, named so the Text Size guard can assert they are SCALED rather than raw.
 const TITLE_PX: int = 24
-const BODY_PX: int = 13
+const BODY_PX: int = 14  # never below UiFont.body_px(): a smaller size snaps to the pixel face's 1x step at 100%
 const BODY_BOLD_PX: int = 14
 ## The shipped content top, a floor so 100% never moves: was 75 (old face, 34px title); the dial-9 pixel face draws 36, so 35 + 36 + 6 == 77.
 const BASE_CONTENT_Y: float = 77.0
@@ -193,8 +193,8 @@ func _ready() -> void:
 	content.position = Vector2(60, maxf(BASE_CONTENT_Y,
 		title.position.y + title.get_combined_minimum_size().y + TITLE_TO_CONTENT_GAP))
 	content.size = Vector2(vp.x - 120, vp.y - content.position.y - 45)
-	content.add_theme_font_size_override("normal_font_size", TextScale.scaled(BODY_PX))
-	content.add_theme_font_size_override("bold_font_size", TextScale.scaled(BODY_BOLD_PX))
+	content.add_theme_font_size_override("normal_font_size", TextScale.scaled(maxi(BODY_PX, UiFont.body_px())))
+	content.add_theme_font_size_override("bold_font_size", TextScale.scaled(maxi(BODY_BOLD_PX, UiFont.body_px())))
 	content.add_theme_color_override("default_color", Color(0.9, 0.9, 0.95))
 	content.text = _content_text()
 	add_child(content)

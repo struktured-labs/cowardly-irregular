@@ -8,10 +8,8 @@ extends GutTest
 ## permadeath_reaper) advertised adaptive learning that never
 ## happened. Boss fights were as static as random encounters.
 ##
-## Implementation: when a flagged enemy gets hit by the SAME element
-## 3 times in a single battle, the enemy adds that element to
-## elemental_resistances (so further damage is halved). Capped at
-## one adaptation per enemy per battle.
+## After three matching hits by default, a weakness closes or a neutral
+## element becomes resisted. A foe can learn once per battle.
 
 const BATTLE_MANAGER_PATH := "res://src/battle/BattleManager.gd"
 const COMBATANT_PATH := "res://src/battle/Combatant.gd"
@@ -66,29 +64,19 @@ func test_data_still_authors_learns_from() -> void:
 
 
 func test_runtime_threshold_triggers_adaptation() -> void:
-	# Hit a flagged enemy with the same element threshold times;
-	# verify the resistance gets added.
-	var bm = Engine.get_main_loop().root.get_node_or_null("BattleManager")
-	if bm == null:
-		pending("BattleManager autoload required")
-		return
-	if not (EncounterSystem and EncounterSystem.monster_database.has("fire_dragon")):
-		pending("fire_dragon must be in EncounterSystem.monster_database")
-		return
-	var target: Combatant = _make("Fire Dragon", "fire_dragon")
-	# Clear any pre-existing resistances.
-	target.elemental_resistances = []
-	# First two ice hits: no resistance yet.
-	bm._maybe_apply_elemental_adaptation(target, "ice")
-	assert_false("ice" in target.elemental_resistances,
-		"adaptation must NOT trigger before threshold — 1st hit")
-	bm._maybe_apply_elemental_adaptation(target, "ice")
-	assert_false("ice" in target.elemental_resistances,
-		"adaptation must NOT trigger before threshold — 2nd hit")
-	# Third hit: resistance added.
-	bm._maybe_apply_elemental_adaptation(target, "ice")
-	assert_true("ice" in target.elemental_resistances,
-		"adaptation must trigger on 3rd hit with same element")
+	# Count landed hits, including the last one that still gets its full bonus.
+	var thresholds := {"fire_dragon": 2, "ice_dragon": 3, "lightning_dragon": 1, "shadow_dragon": 1}
+	for dragon in thresholds:
+		var target := _make(dragon, dragon)
+		var hits: int = thresholds[dragon]
+		var element: String = EncounterSystem.monster_database[dragon]["weaknesses"][0]
+		target.elemental_weaknesses.append(element)
+		assert_eq(target.calculate_elemental_modifier(element), 1.5)
+		for i in range(hits - 1):
+			BattleManager._maybe_apply_elemental_adaptation(target, element)
+			assert_eq(target.calculate_elemental_modifier(element), 1.5, "%s adapted early" % dragon)
+		BattleManager._maybe_apply_elemental_adaptation(target, element)
+		assert_eq(target.calculate_elemental_modifier(element), 1.0, "%s adapts after %d matching hits" % [dragon, hits])
 
 
 func test_runtime_one_adaptation_per_enemy() -> void:
@@ -104,7 +92,7 @@ func test_runtime_one_adaptation_per_enemy() -> void:
 		return
 	var target: Combatant = _make("Fire Dragon", "fire_dragon")
 	target.elemental_resistances = []
-	# Hit with ice 3 times → resistance.
+	# Keep hitting ice even after adaptation.
 	for i in range(3):
 		bm._maybe_apply_elemental_adaptation(target, "ice")
 	assert_true("ice" in target.elemental_resistances)
