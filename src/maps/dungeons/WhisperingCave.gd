@@ -433,6 +433,7 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 		child.queue_free()
 
 	_sign_taken = Signpost.taken_by_spawns(spawn_points, TILE_SIZE)
+	_sign_taken.merge(prop_room(floor_num))
 	for entry in (_LORE.get(floor_num, []) as Array):
 		var sign := Signpost.new()
 		sign.sign_text = str(entry["text"])
@@ -450,7 +451,7 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 		var TallyWallScript = load("res://src/exploration/TallyWall.gd")
 		if TallyWallScript:
 			var wall = TallyWallScript.new()
-			wall.position = Vector2(11 * TILE_SIZE + TILE_SIZE / 2, 9 * TILE_SIZE)
+			wall.position = Vector2(TALLY_WALL_CELL.x * TILE_SIZE + TILE_SIZE / 2, TALLY_WALL_CELL.y * TILE_SIZE)
 			transitions.add_child(wall)
 
 	# Save crystal on floor 3 (midway rest point)
@@ -543,6 +544,18 @@ func stair_sign_texts(floor_num: int) -> Dictionary:
 
 ## A stair sign stands this many cells clear of every stair, so a scene that starts on arrival has room to set the party down.
 const ARRIVAL_ROOM := 3
+## Floor 5's tally wall (the Warden's quest giver): its marks fill its row and the next, its "Examine" prompt the row above.
+const TALLY_WALL_CELL := Vector2i(11, 9)
+
+
+## Cells a pressable prop and its prompt stand in, so no sign is placed over them (the Rat King's sign hid the wall's prompt).
+static func prop_room(floor_num: int) -> Dictionary:
+	var out := {}
+	if floor_num == 5:
+		for dy in [-1, 0, 1]:
+			for dx in [-1, 0, 1]:
+				out[TALLY_WALL_CELL + Vector2i(dx, dy)] = true
+	return out
 
 
 ## A stair's sign stands on the free floor cell nearest the stair BY WALKING, so it is that stair's sign and not one in the next corridor; (-1, -1) when none.
