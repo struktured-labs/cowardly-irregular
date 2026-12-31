@@ -1915,6 +1915,8 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 					## PER TARGET and gated on damage landing, mirroring BattleManager:5085-5090 — so
 					## memory_drain (all_enemies) stacks its restore across the party exactly as live does.
 					_siphon_mp(caster, target, ability, dealt, ability_id)
+					## Only a spell that reached the target teaches it. The next hit sees the new affinity.
+					BattleManager._maybe_apply_elemental_adaptation(target, element, true)
 					## No heal-from-damage on a spell: the_absence feeds on physical damage only, as live.
 					_log("%s casts %s on %s for %d" % [caster.combatant_name, ability_id, target.combatant_name, dealt])
 					total_for_recoil += dealt

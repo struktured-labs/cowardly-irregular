@@ -78,3 +78,38 @@ func test_the_portal_is_crossed_once_when_the_player_crosses_it() -> void:
 	assert_ne(_loop._get_pending_story_cutscene(), "world1_transition", "a save already living in World 2 never crosses again")
 	var epilogue := FileAccess.get_file_as_string("res://data/cutscenes/world1_epilogue.json")
 	assert_false("The Fighter went first" in epilogue, "he goes first once, in the crossing")
+
+
+## #1373. A gate queried by hand can pass even while the actual stairs never call it.
+func test_castle_stairs_clear_the_pending_scene_that_blocks_encounter_rolls() -> void:
+	var probe := GDScript.new()
+	probe.source_code = """
+extends "res://src/GameLoop.gd"
+var played := []
+func _play_story_cutscene(id: String) -> bool:
+	played.append(id)
+	GameState.game_constants[_CUTSCENE_COMPLETION_FLAGS[id]] = true
+	var following := _next_chained_story_cutscene(id)
+	if following != "":
+		_play_story_cutscene(following)
+	return true
+"""
+	assert_eq(probe.reload(), OK)
+	var loop = autofree(probe.new())
+	loop._current_map_id = "castle_harmonia"
+	GameState.game_constants.erase("cutscene_flag_world1_mordaine_speaks_complete")
+	GameState.game_constants.erase("meta_skip_next_cutscene")
+	var castle = autofree(loop._create_castle_scene())
+	loop._exploration_scene = castle
+	castle.current_floor = 2
+	assert_eq(loop._get_pending_story_cutscene(), "world1_mordaine_speaks")
+	castle.floor_changed.emit(2)
+	assert_eq(loop.played, ["world1_mordaine_speaks"])
+	assert_eq(loop._get_pending_story_cutscene(), "", "F2 steps can now roll encounters")
+	castle.current_floor = 3
+	castle.floor_changed.emit(3)
+	assert_eq(loop.played, ["world1_mordaine_speaks", KING, "world1_mordaine_procedure"])
+	assert_eq(loop._get_pending_story_cutscene(), "", "F3 steps can now roll encounters")
+	castle.current_floor = 4
+	castle.floor_changed.emit(4)
+	assert_eq(loop.played.size(), 3, "the throne room handles its own arrival")
