@@ -26,6 +26,10 @@ const NAME_FONT := 14
 ## Tried in order; no small print, since anything under 14 draws at the pixel face's ~7 px step at 100%.
 const BODY_FONTS := [14]
 const MAX_HEIGHT_SHARE := 0.42
+## At large Text Size the card narrows to the room beside the menu, then stands him above a bubble in the free strip.
+const MIN_BUBBLE_W := 180.0
+const NARROW_STEP := 20.0
+const STACKED_HEIGHT_SHARE := 0.9
 const SLIDE_PX := 56.0
 const IN_SECONDS := 0.38
 const OUT_SECONDS := 0.18
@@ -173,10 +177,10 @@ func present(line: String, bounds: Rect2, keep_out: Array) -> bool:
 	_line = line
 	var font: Font = UiFont.display()
 	var plan: Dictionary = {}
-	for base in BODY_FONTS:
-		var layout := _layout(line, int(base), font)
+	for shape in _shapes():
+		var layout := _layout(line, int(BODY_FONTS[0]), font, float(shape["bubble_w"]), float(shape["sprite"]), bool(shape["stacked"]))
 		var seat := pick_corner(layout["card"], bounds, keep_out, k(MARGIN))
-		if bool(seat["ok"]) and float(layout["card"].y) <= bounds.size.y * MAX_HEIGHT_SHARE:
+		if bool(seat["ok"]) and float(layout["card"].y) <= bounds.size.y * float(shape["share"]):
 			plan = layout
 			plan["seat"] = seat
 			break
@@ -191,21 +195,36 @@ func present(line: String, bounds: Rect2, keep_out: Array) -> bool:
 	return true
 
 
-## Sizes for one body font: the bubble as tall as the wrapped line needs, the figure beside it.
-func _layout(line: String, base: int, font: Font) -> Dictionary:
+## The card shapes to try, widest first: as authored, then narrowed with his figure at its own size, then stacked.
+static func _shapes() -> Array:
+	var out: Array = [{"bubble_w": k(BUBBLE_W), "sprite": k(SPRITE_PX), "stacked": false, "share": MAX_HEIGHT_SHARE}]
+	for stacked in [false, true]:
+		var w := k(BUBBLE_W)
+		while w >= MIN_BUBBLE_W:
+			out.append({"bubble_w": w, "sprite": SPRITE_PX, "stacked": stacked, "share": STACKED_HEIGHT_SHARE if stacked else MAX_HEIGHT_SHARE})
+			w -= NARROW_STEP
+	return out
+
+
+## Sizes for one body font: the bubble as tall as the wrapped line needs, the figure beside it or above it.
+func _layout(line: String, base: int, font: Font, bubble_w: float = -1.0, sprite: float = -1.0, stacked: bool = false) -> Dictionary:
 	var fs: int = TextScale.scaled(CompanionAskMenu.read_px(base))
 	var name_fs: int = TextScale.scaled(CompanionAskMenu.read_px(NAME_FONT))
 	var pad := k(PAD)
-	var bubble_w := k(BUBBLE_W)
+	if bubble_w <= 0.0:
+		bubble_w = k(BUBBLE_W)
+	if sprite <= 0.0:
+		sprite = k(SPRITE_PX)
 	var text_w := bubble_w - 2.0 * pad
 	var name_h: float = float(name_fs) * 1.4 if font == null else font.get_height(name_fs)
 	var text_h: float = float(fs) * 1.4
 	if font != null:
 		text_h = font.get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, text_w, fs, -1, WorldToast.BREAK_FLAGS).y
 	var bubble_h := pad + name_h + 2.0 + text_h + pad
-	var sprite := k(SPRITE_PX)
 	var card := Vector2(bubble_w + sprite - k(SPRITE_OVERLAP), maxf(bubble_h, sprite))
-	return {"card": card, "bubble": Vector2(bubble_w, bubble_h), "text": Vector2(text_w, text_h), "name_h": name_h, "font": fs, "sprite": sprite}
+	if stacked:
+		card = Vector2(maxf(bubble_w, sprite), sprite + bubble_h)
+	return {"card": card, "bubble": Vector2(bubble_w, bubble_h), "text": Vector2(text_w, text_h), "name_h": name_h, "font": fs, "sprite": sprite, "stacked": stacked}
 
 
 func _build_card(plan: Dictionary) -> void:
@@ -231,6 +250,8 @@ func _build_card(plan: Dictionary) -> void:
 	## The sheet is drawn facing left; he looks at his own bubble either way.
 	_figure.flip_h = not on_right
 	_figure.position = Vector2(card_size.x - sprite if on_right else 0.0, card_size.y - sprite)
+	if bool(plan.get("stacked", false)):
+		_figure.position.y = 0.0
 	if not _frames.is_empty():
 		_figure.texture = _frames[0]
 	_card.add_child(_figure)
@@ -240,6 +261,8 @@ func _build_card(plan: Dictionary) -> void:
 	bubble.name = "Bubble"
 	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bubble.position = Vector2(0.0 if on_right else card_size.x - bubble_size.x, card_size.y - bubble_size.y)
+	if bool(plan.get("stacked", false)):
+		bubble.position.x = card_size.x - bubble_size.x if on_right else 0.0
 	_card.add_child(bubble)
 	for part in bubble.get_children():
 		if part is Control:

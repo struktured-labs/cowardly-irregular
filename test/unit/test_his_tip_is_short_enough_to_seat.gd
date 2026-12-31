@@ -81,23 +81,67 @@ func test_the_ask_menu_still_answers_in_full() -> void:
 	assert_gt(str(full[CompanionAsk.TOPIC_ENEMIES]).length(), str(_answers(true)[CompanionAsk.TOPIC_ENEMIES]).length(), "the Ask answer is the longer one")
 
 
-func test_every_listing_tip_seats_at_every_text_size() -> void:
-	EncounterSystem.current_enemy_pool = _whole_catalog()
+func _authored_shape_seats(menu: Node, line: String) -> bool:
+	var probe := CompanionMenuPopup.new()
+	menu.add_child(probe)
+	var lay: Dictionary = probe._layout(line, int(CompanionMenuPopup.BODY_FONTS[0]), UiFont.display())
+	probe.queue_free()
+	var bounds: Rect2 = menu._menu_panel.get_global_rect()
+	var seat: Dictionary = CompanionMenuPopup.pick_corner(lay["card"], bounds, menu.companion_popup_keep_out(), CompanionMenuPopup.k(CompanionMenuPopup.MARGIN))
+	return bool(seat["ok"]) and float(lay["card"].y) <= bounds.size.y * CompanionMenuPopup.MAX_HEIGHT_SHARE
+
+
+## .946 and .947 showed no tip at 125-200% on any map (cowir-ai count, 0/136): the card grew wider than the room beside the menu.
+func test_every_open_shows_a_tip_at_every_text_size_on_every_map() -> void:
+	var pools: Dictionary = CompanionAsk._read_dict("res://data/enemy_pools.json")
 	var presets := _presets()
 	assert_gte(presets.size(), 3, "PRECONDITION: the Text Size presets are readable")
-	GameState.text_size_scale = 1.0
-	var menu = await _open_menu()
-	var full := _answers(false)
-	assert_false(_seats(menu, str(full[CompanionAsk.TOPIC_ENEMIES])), "CONTROL: the uncut enemies line fits no corner at 100%")
+	assert_gte(pools.size(), 10, "PRECONDITION: the encounter pools are readable")
+	GameState.text_size_scale = 2.0
+	var big = await _open_menu()
+	var probe_line := "Behold. What spawns here: Slime, Bat and 3 more."
+	assert_false(_authored_shape_seats(big, probe_line), "CONTROL: at 200%% the card as authored fits no corner beside the menu")
+	var silent: Array = []
+	var area_lost: Array = []
 	var judged := 0
 	for scale in presets:
 		GameState.text_size_scale = float(scale)
-		var at = await _open_menu()
-		var brief := _answers(true)
-		for id in LISTING_TOPICS:
-			assert_true(_seats(at, str(brief[id])), "%s at %d%% seats in a corner: %s" % [id, int(round(float(scale) * 100.0)), brief[id]])
+		var menu = await _open_menu()
+		for map_id in pools.keys():
+			var pool: Array = []
+			for p in pools[map_id]:
+				pool.append(str(p))
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 3
+			var any := false
+			for t in CompanionAsk.get_topics({"brief": true, "map_id": str(map_id), "pool": pool, "rng": rng}):
+				if not (str(t["id"]) in CompanionMenuPopup.SUGGEST_TOPICS):
+					continue
+				var ok := _seats(menu, str(t["answer"]).strip_edges())
+				any = any or ok
+				if not ok and str(t["id"]) == CompanionAsk.TOPIC_THIS_AREA:
+					area_lost.append("%s@%d%%" % [map_id, int(round(float(scale) * 100.0))])
 			judged += 1
-	assert_eq(judged, presets.size() * LISTING_TOPICS.size(), "every step judged both listing tips")
+			if not any:
+				silent.append("%s@%d%%" % [map_id, int(round(float(scale) * 100.0))])
+	assert_eq(judged, presets.size() * pools.size(), "every map judged at every step")
+	assert_eq(silent.size(), 0, "no open is silent: %s" % str(silent))
+	assert_eq(area_lost.size(), 0, "the area tip seats everywhere: %s" % str(area_lost))
+
+
+func test_a_seated_tip_never_draws_below_the_body_step() -> void:
+	for scale in _presets():
+		GameState.text_size_scale = float(scale)
+		var menu = await _open_menu()
+		var probe := CompanionMenuPopup.new()
+		menu.add_child(probe)
+		var ok: bool = probe.present("Behold. What spawns here: Slime, Bat and 3 more.", menu._menu_panel.get_global_rect(), menu.companion_popup_keep_out())
+		assert_true(ok, "PRECONDITION: the area tip seats at %s" % str(scale))
+		var line := probe.find_child("Line", true, false) as Label
+		assert_not_null(line, "the seated card has its line")
+		if line != null:
+			assert_gte(line.get_theme_font_size("font_size"), TextScale.scaled(UiFont.body_px()), "at %s the line draws at least the body step" % str(scale))
+		probe.queue_free()
 
 
 func test_one_name_left_over_is_named_not_counted() -> void:
