@@ -6042,11 +6042,11 @@
     "boss": true,
     "description": "Mordaine's seneschal-at-arms — the last audit before the throne. It does not hate you. It has simply been told you are out of spec.",
     "stats": {
-      "max_hp": 10454,
+      "max_hp": 14636,
       "max_mp": 180,
       "attack": 489,
       "defense": 443,
-      "magic": 273,
+      "magic": 369,
       "magic_defense": 170,
       "speed": 24
     },
