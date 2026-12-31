@@ -23,7 +23,14 @@ var _enemy_pool: Array = ["slime", "bat"]
 var _paused: bool = false
 
 
+## True when an area's pool was set before this controller entered the tree, so EncounterSystem never heard it.
+var _pool_unpushed: bool = false
+
+
 func _ready() -> void:
+	# A map configures its area before it adds this controller; the pool waited for the tree (#1367).
+	if _pool_unpushed:
+		_push_pool_to_encounter_system(_enemy_pool)
 	if player:
 		player.moved.connect(_on_player_moved)
 		player.menu_requested.connect(_on_menu_requested)
@@ -292,6 +299,7 @@ func _pick_nearest_interactable(results: Array, from_pos: Vector2) -> Node2D:
 ## requires Array[String]; passing a plain Array would silently no-op the
 ## inner .duplicate() call.
 func _push_pool_to_encounter_system(pool: Array) -> void:
+	_pool_unpushed = not is_inside_tree()
 	var es: Node = get_tree().root.get_node_or_null("EncounterSystem") if is_inside_tree() else null
 	if es == null or not es.has_method("set_enemy_pool"):
 		return

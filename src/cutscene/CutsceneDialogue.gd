@@ -58,7 +58,16 @@ static func confirm_key() -> String:
 
 
 static func advance_hint_text(device_name: String = "") -> String:
-	return "%s / %sClick ▶" % [confirm_key(), confirm_pad_segment(device_name)]
+	return advance_words(device_name, "▶")
+
+
+## How to go on, per device: a TV has no mouse, and a remote names its OK (it has no X key and no pad cap). The desktop form is unchanged.
+static func advance_words(device_name: String, tail: String) -> String:
+	if KeyLabel.remote_only():
+		return "%s %s" % [KeyLabel.REMOTE_NAMES[KEY_ENTER], tail]
+	if KeyLabel.tv_remote:
+		return "%s %s" % [confirm_glyph(device_name), tail]
+	return "%s / %sClick %s" % [confirm_key(), confirm_pad_segment(device_name), tail]
 var _typing_speed: float = 0.03
 var _current_text: String = ""
 var _displayed_chars: int = 0
@@ -1019,7 +1028,7 @@ func _draw_retro_border(parent: Control, width: float, height: float, color: Col
 func show_dialogue(dialogue_lines: Array, keep_visible: bool = false) -> void:
 	keep_visible_on_finish = keep_visible
 	_holding_last_line = false
-	_dialogue_queue = dialogue_lines
+	_dialogue_queue = without_own_names(dialogue_lines)
 	_current_index = 0
 	_accept_hold = 0.0  # a button still held from closing the last box must not blow through this one
 	_ff_line_timer = 0.0
@@ -1173,6 +1182,31 @@ func _on_thinking_tick() -> void:
 ## A speaker tag that names a party job reads that job's name in the CURRENT world (cowir-story canon 21964: in W2-W6 the
 ## Fighter "simply *is*" a Security Guard). The authored line text is never touched, W1 is byte-identical (its world name is the
 ## base name), and any other speaker, Theron, a monster, "???", passes through as written.
+## The box already heads each line with its speaker, so a line written "Mira: Welcome" drops its own name; a line naming anyone else keeps it.
+static func without_own_names(lines: Array) -> Array:
+	var out: Array = []
+	for entry in lines:
+		if entry is Dictionary and entry.has("text"):
+			var e: Dictionary = (entry as Dictionary).duplicate()
+			e["text"] = without_own_name(str(e.get("speaker", "")), str(e["text"]))
+			out.append(e)
+		else:
+			out.append(entry)
+	return out
+
+
+static func without_own_name(speaker: String, text: String) -> String:
+	var who := speaker.strip_edges()
+	if who == "":
+		return text
+	var lead := text.strip_edges(true, false)
+	## A two-word name's lines often call them by the first word alone (Borin Ashhand's "Borin: ..."); a last word is not taken ("Function:" is the Arbiter's joke).
+	for name in [who, who.split(" ", false)[0]]:
+		if lead.length() > name.length() + 1 and lead.substr(0, name.length() + 1).to_lower() == (name + ":").to_lower():
+			return lead.substr(name.length() + 1).strip_edges(true, false)
+	return text
+
+
 func speaker_label(speaker: String) -> String:
 	var job_id := job_id_named_by(speaker)
 	return _job_display_name(job_id) if job_id != "" else speaker

@@ -225,6 +225,22 @@ func test_the_commonest_action_takes_the_whole_text_size() -> void:
 	assert_eq(sizes.get("Attack", 0), 28, "and the attack beside it is the same size: %s" % sizes)
 
 
+
+## The grind grid's cells take the battle grid's side margin: "Attack" stood small at 12 px, and the grind grid had the same 12.
+func test_the_grind_grid_keeps_the_battle_grids_margin() -> void:
+	var battle: Control = await _open(BATTLE, 2.0, BATTLE_RULES)
+	var grind: Control = await _open(GRIND, 2.0, GRIND_RULES)
+	var b := _word_labels(battle)
+	var g := _word_labels(grind)
+	assert_gt(b.size(), 0, "CONTROL: the battle grid drew word cells")
+	assert_gt(g.size(), 0, "CONTROL: the grind grid drew word cells")
+	if b.is_empty() or g.is_empty():
+		return
+	var b_margin: float = float(battle.CELL_WIDTH) - (b[0] as Label).size.x
+	var g_margin: float = float(grind.CELL_WIDTH) - (g[0] as Label).size.x
+	assert_gt(b_margin, 0.0, "CONTROL: a battle cell's words leave a margin (%.0f px)" % b_margin)
+	assert_eq(g_margin, b_margin, "a grind cell's words have the same side room as a battle cell's")
+
 ## Only a cell with a long word gives way: one whose words fit keeps the whole Text Size.
 func test_a_cell_of_short_words_keeps_the_full_size() -> void:
 	var ed: Control = await _open(GRIND, 2.0, GRIND_RULES)

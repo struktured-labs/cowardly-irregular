@@ -10,6 +10,7 @@ func _init() -> void:
 	cave_name = "Abyssal Hollow"
 	cave_id = "shadow_dragon_cave"
 	boss_id = "shadow_dragon"
+	boss_sign_name = "Umbraxis"
 	boss_flag_key = "shadow_dragon_defeated"
 	boss_cutscene_id = "world1_umbraxis_intro"
 	total_floors = 5

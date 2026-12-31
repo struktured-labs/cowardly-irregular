@@ -109,3 +109,33 @@ func test_a_scene_freed_mid_banner_never_opens_its_results() -> void:
 	var before := _frame_listeners()
 	await _wait_until(func() -> bool: return false, 400)
 	assert_eq(_frame_listeners(), before, "a freed scene leaves nothing behind to resume")
+
+
+func test_confirm_advances_both_banners_only_after_the_bonus_is_visible() -> void:
+	var s: Node = await _scene()
+	var old_scale := Engine.time_scale
+	Engine.time_scale = 0.25
+	s._on_one_shot_achieved("S", 0)
+	s._on_autobattle_victory(2.5, 10)
+	s._finish_victory_after_boss_beat()
+	var press := InputEventAction.new()
+	press.action = "ui_accept"
+	press.pressed = true
+	s._input(press)
+	await get_tree().process_frame
+	assert_true(s._victory_banner_up(), "the winning press cannot dismiss an unread bonus")
+	var visible := func() -> bool:
+		for n in SceneScript.VICTORY_BANNER_NODES:
+			var banner := s.get_node_or_null(n)
+			if banner == null or not banner.has_meta("bonus_visible"):
+				return false
+		return true
+	var ready := await _wait_until(visible, 1800)
+	assert_true(ready, "even at 1x the bonuses appear in real time")
+	assert_eq(s.results_at, -1, "the banners still have the stage")
+	s._input(press)
+	var opened := await _wait_until(func() -> bool: return s.results_at >= 0, 500)
+	Engine.time_scale = old_scale
+	assert_true(opened, "a fresh confirm skips the hold and fade")
+	assert_false(s.banner_up_at_results, "both banners left before the cards appeared")
+	assert_false(s.is_holding_for_boss_beat())

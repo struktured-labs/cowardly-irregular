@@ -8,7 +8,7 @@ class_name VirtualGamepadClass
 
 ## Advance is dim while a press on it would take no further action.
 var _can_advance: bool = true
-const TONES := {"go": Color(0.18, 0.59, 0.29), "stop": Color(0.74, 0.26, 0.26), "turn": Color(0.24, 0.34, 0.63), "calm": Color(0.29, 0.31, 0.41)}
+const TONES := {"go": Color(0.09, 0.44, 0.32), "stop": Color(0.65, 0.20, 0.27), "turn": Color(0.24, 0.34, 0.63), "calm": Color(0.29, 0.31, 0.41)}
 const COVER := Color(0.055, 0.055, 0.09)
 const EMULATED_MOUSE := -1  # the device id the engine gives a mouse made from a finger
 const CONTEXT_POLL := 0.12
@@ -111,11 +111,13 @@ func _grow_the_text(per_thumb: float) -> void:
 	var factor := 2.0 if per_thumb > 2.4 else (1.5 if per_thumb > 1.5 else 0.0)
 	var smallest := roundi(11.0 * per_thumb) if factor == 1.5 else 0
 	var row := 48 if factor > 0.0 else 0
-	if factor == TextScale.touch_factor and smallest == TextScale.touch_min_px and row == TextScale.touch_row_px:
+	var target := ceili(44.0 * per_thumb)
+	if factor == TextScale.touch_factor and smallest == TextScale.touch_min_px and row == TextScale.touch_row_px and target == TextScale.touch_target_px:
 		return
 	TextScale.touch_factor = factor
 	TextScale.touch_min_px = smallest
 	TextScale.touch_row_px = row
+	TextScale.touch_target_px = target
 	if GameState:
 		GameState.text_size_scale_changed.emit.call_deferred(maxf(GameState.text_size_scale, factor))
 
@@ -240,9 +242,8 @@ func _on_window_input(event: InputEvent) -> void:
 ## ⛔ LIFTS EVERY FINGER THE PAD IS STILL HOLDING. A release only ever arrives as a touch-UP event,
 ## so any path that ends a hold without one leaves the action pressed with nothing able to lift it.
 func _release_all_touches() -> void:
-	for idx in _touch_map:
-		_release_action(_touch_map[idx])
-	_touch_map.clear()
+	for idx in _touch_map.keys():
+		_track_button(idx, "")
 	_let_go_of_the_stick()
 	if _mouse_finger != -1:
 		_mouse_finger = -1
@@ -377,6 +378,13 @@ static func context_for(gl: Node) -> String:
 	return "menu"
 
 
+## The button itself supplies the circle. Use the same pixel lettering as L/R
+## without changing the circled glyphs that prompts use in running text.
+static func face_letter(button: int) -> String:
+	var glyph := InputProfileManager.button_name_for_index(button, RealPads.TOUCH_NAME) if InputProfileManager else ""
+	return glyph.replace("Ⓧ", "X").replace("Ⓨ", "Y")
+
+
 func _draw_face() -> void:
 	for bar in _bars:
 		_face.draw_rect(bar.grow(1.0), COVER)
@@ -387,20 +395,21 @@ func _draw_face() -> void:
 		var at: Vector2 = b["pos"]
 		var r: float = b["radius"]
 		var tone: Color = TONES[b["tone"]]
-		var idle: bool = key == "advance" and not _can_advance
+		var idle: bool = b["name"] == "advance" and not _can_advance
 		if idle:
 			tone = tone.darkened(0.55)
 		if b["pressed"]:
-			tone = tone.lightened(0.35)
+			tone = tone.darkened(0.22)
 		var over: bool = Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size).grow(-r * 0.4).has_point(at)
-		_face.draw_circle(at, r, Color(tone, 0.72 if over else solid))
-		_face.draw_arc(at, r, 0.0, TAU, 40, Color(1, 1, 1, 0.55), maxf(1.5, r * 0.05), true)
-		var letter: String = InputProfileManager.button_name_for_index(b["button"], RealPads.TOUCH_NAME) if InputProfileManager else ""
+		var rim := Color.WHITE if b["pressed"] else tone.lightened(0.46)
+		var stroke := r * (0.11 if b["pressed"] else 0.055)
+		_face.draw_circle(at, r, Color(tone, 0.86 if over else solid))
+		_face.draw_arc(at, r - stroke * 0.5, 0.0, TAU, 40, rim, stroke, true)
 		var word: String = b["word"]
 		if word == "":  # a menu asks for this button by its letter
-			_word(font, letter, at, r * 0.6, r * 1.7, 0.95)
+			_word(font, face_letter(b["button"]), at, r * 0.6, r * 1.7, 0.95)
 		else:
-			_word(font, word, at, r * 0.5, r * 1.5, 0.5 if idle else 1.0)
+			_word(font, word, at, r * 0.60, r * 1.72, 0.65 if idle else 1.0)
 	if _stick_home != null:
 		var base: Vector2 = _stick_from if _stick_finger != -1 else _stick_home
 		var reach := TouchLayout.STICK_RADIUS * _scale
@@ -408,19 +417,44 @@ func _draw_face() -> void:
 		var faint := 1.0 if held or not Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size).intersects(Rect2(base - Vector2.ONE * reach, Vector2.ONE * reach * 2.0)) else 0.6
 		_face.draw_circle(base, reach, Color(0.16, 0.18, 0.28, 0.5 * faint))
 		_face.draw_arc(base, reach, 0.0, TAU, 48, Color(1, 1, 1, 0.45 * faint), maxf(1.5, reach * 0.03), true)
-		_face.draw_circle(base + _stick_vector() * reach * 0.62, reach * 0.44, Color(0.82, 0.84, 0.92, 0.9 if held else 0.55 * faint))
+		if _context.begins_with("field"):
+			_face.draw_circle(base + _stick_vector() * reach * 0.62, reach * 0.44, Color(0.82, 0.84, 0.92, 0.9 if held else 0.55 * faint))
+		else:
+			_draw_dpad(base, reach)
+
+
+func _draw_dpad(base: Vector2, reach: float) -> void:
+	for direction: Vector2 in [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]:
+		var active := step_for(direction) == _stick_step
+		var center := base + direction * reach * 0.66
+		var wing := direction.orthogonal() * reach * 0.16
+		var back := center - direction * reach * 0.10
+		var tip := center + direction * reach * 0.14
+		_face.draw_circle(center, reach * 0.30, Color("abeed6") if active else Color("26314d"))
+		_face.draw_colored_polygon(PackedVector2Array([back - wing, tip, back + wing]), COVER if active else Color.WHITE)
+
+
+## A long word may be a little narrower than the letters on OK. Keep
+## three quarters of its proportions so Advance still has readable capitals.
+static func word_fit(width: float, height: float, measured: float, ascent: float) -> Vector2:
+	var vertical := height / maxf(1.0, ascent)
+	var horizontal := minf(vertical, width / maxf(measured, 1.0))
+	return Vector2(horizontal, minf(vertical, horizontal / 0.75))
 
 
 ## `text` centred on `at`, as big as `height` allows inside `width`.
 func _word(font: Font, text: String, at: Vector2, height: float, width: float, alpha: float) -> void:
 	if text == "":
 		return
-	var px := maxi(6, int(height))
+	# The bitmap face snaps to whole steps. Fit its actual ink with a draw
+	# transform so a seven-letter word cannot snap back out over the rim.
+	var px := maxi(UiFont.nominal() * 2, roundi(height))
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	if w > width:
-		px = maxi(6, int(px * width / w))
-		w = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	_face.draw_string(font, at + Vector2(-w * 0.5, (font.get_ascent(px) - font.get_descent(px)) * 0.5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(1, 1, 1, alpha))
+	var fit := word_fit(width, height, w, font.get_ascent(px))
+	_face.draw_set_transform(at, 0.0, fit)
+	var baseline := Vector2(-w * 0.5, (font.get_ascent(px) - font.get_descent(px)) * 0.5)
+	_face.draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(1, 1, 1, alpha))
+	_face.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## Only where no window feeds it (a test's SubViewport).
@@ -443,38 +477,46 @@ func _handle_touch(event: InputEvent, raw: Vector2) -> void:
 	if event is InputEventScreenTouch and event.pressed:
 		var action := _get_button_at(event.position)
 		if action != "":
-			_touch_map[event.index] = action
-			_press_action(action)
+			_track_button(event.index, action)
 		elif _stick_finger == -1 and _stick_takes(event.position):
 			_stick_finger = event.index
-			_stick_from = event.position
+			# A field drag starts under the thumb. A menu arrow also accepts a tap.
+			_stick_from = event.position if _context.begins_with("field") else _stick_home
 			_move_the_stick(event.position)
-		elif _mouse_finger == -1:
+		elif _mouse_finger == -1 and get_viewport().get_visible_rect().has_point(event.position):
 			_mouse_finger = event.index
 			_send_mouse(raw, true)
 	elif event is InputEventScreenTouch:
 		if _touch_map.has(event.index):
-			_release_action(_touch_map[event.index])
-			_touch_map.erase(event.index)
+			_track_button(event.index, "")
 		elif event.index == _stick_finger:
 			_let_go_of_the_stick()
 		elif event.index == _mouse_finger:
 			_mouse_finger = -1
 			_send_mouse(raw, false)
 	elif _touch_map.has(event.index):
-		var old_action: String = _touch_map[event.index]
-		var new_action := _get_button_at(event.position)
-		if new_action != old_action:
-			_release_action(old_action)
-			if new_action != "":
-				_touch_map[event.index] = new_action
-				_press_action(new_action)
-			else:
-				_touch_map.erase(event.index)
+		_track_button(event.index, _get_button_at(event.position))
 	elif event.index == _stick_finger:
 		_move_the_stick(event.position)
 	elif event.index == _mouse_finger:
 		_move_mouse(raw, event.relative, MOUSE_BUTTON_MASK_LEFT)
+
+
+## Two fingers can share a button while sliding between controls. Keep the
+## pressed ring and the pad event paired until the last finger leaves.
+func _track_button(index: int, action: String) -> void:
+	var old: String = _touch_map.get(index, "")
+	if old == action:
+		return
+	if old != "":
+		_touch_map.erase(index)
+		if not _touch_map.values().has(old):
+			_release_action(old)
+	if action != "":
+		var held := _touch_map.values().has(action)
+		_touch_map[index] = action
+		if not held:
+			_press_action(action)
 
 
 ## In the field the left thumb may land anywhere on its side. Elsewhere rows need their taps, so only the drawn stick answers.

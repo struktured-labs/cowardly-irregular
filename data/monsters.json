@@ -2191,6 +2191,7 @@
         "*You obtained the Fire Dragon Scale!*"
       ]
     },
+    "adaptation_speed": 2,
     "learns_from": [
       "all"
     ],
@@ -2370,6 +2371,7 @@
         "*You obtained the Lightning Dragon Scale!*"
       ]
     },
+    "adaptation_speed": 1,
     "learns_from": [
       "all"
     ],
@@ -2463,6 +2465,7 @@
         "*(You feel strangely philosophical about inventory management)*"
       ]
     },
+    "adaptation_speed": 1,
     "learns_from": [
       "all"
     ],
@@ -5448,7 +5451,7 @@
     "id": "cleric_survive_target",
     "music_track": "boss_medieval",
     "name": "The Grinding Wound",
-    "description": "A slow, relentless miasma that presses on the wounded villager. It cannot be defeated — only outlasted. The Cleric's grace-under-pressure is the answer. Faith as endurance, not violence.",
+    "description": "A slow, relentless miasma that presses on the old woman at the well. It cannot be defeated — only outlasted. The Cleric's grace-under-pressure is the answer. Faith as endurance, not violence.",
     "level": 2,
     "hit_spark": "bite",
     "boss": true,
@@ -5499,18 +5502,18 @@
     },
     "dialogue": {
       "intro": [
-        "*The wounded villager gasps. His breath is failing.*",
-        "*The Cleric kneels. There is nothing here to fight — only a wound that will not stop bleeding.*",
-        "Villager: Please... just... stay with me...",
-        "*The Cleric's hands hover a half-second above his chest. Then she begins the prayer.*"
+        "*The old woman at the well gasps. Her breath is failing. The scrape was never the hurt.*",
+        "*The Cleric kneels beside her. There is nothing here to fight, only a wound that will not stop bleeding.*",
+        "Old woman: Please... just... stay with me...",
+        "*The Cleric's hands rest on the old woman's hands. Then she begins the prayer.*"
       ],
       "low_hp": [
-        "*The villager's breath steadies. Just a little.*",
+        "*The old woman's breath steadies. Just a little.*",
         "*But the pressure has not left.*"
       ],
       "defeat": [
-        "*The villager sleeps. The pressure lifts.*",
-        "Villager: You... stayed with me.",
+        "*The old woman sleeps. The pressure lifts.*",
+        "Old woman: You... stayed with me.",
         "*The Cleric nods. She does not say she almost didn't.*"
       ]
     },
@@ -6042,11 +6045,11 @@
     "boss": true,
     "description": "Mordaine's seneschal-at-arms — the last audit before the throne. It does not hate you. It has simply been told you are out of spec.",
     "stats": {
-      "max_hp": 10454,
+      "max_hp": 14636,
       "max_mp": 180,
       "attack": 489,
       "defense": 443,
-      "magic": 273,
+      "magic": 369,
       "magic_defense": 170,
       "speed": 24
     },

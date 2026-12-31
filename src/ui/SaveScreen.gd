@@ -680,7 +680,8 @@ func _handle_confirm() -> void:
 
 	else:  # Mode.LOAD
 		if SaveSystem.save_exists(slot):
-			if SaveSystem.load_game(slot):
+			# Refuse a partyless file before it can replace the live map and gold but leave the old party in play.
+			if SaveSystem.is_slot_resumable(slot) and SaveSystem.load_game(slot):
 				SoundManager.play_ui("menu_select")
 				load_completed.emit(slot)
 				_close()

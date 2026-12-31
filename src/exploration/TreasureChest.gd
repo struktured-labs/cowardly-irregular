@@ -337,7 +337,7 @@ func _setup_dialogue_box() -> void:
 	dialogue_box = Control.new()
 	dialogue_box.name = "DialogueBox"
 	dialogue_box.visible = false
-	dialogue_box.z_index = 100
+	Mode7Prompt.pin_over_world_labels(dialogue_box)
 
 	# Item 14 (2026-07-01 playtest): panel was 200×50 @ y=-70 — bottom at
 	# y=-20 sat 4px above the 32px chest sprite, reading as "on the chest".
@@ -476,6 +476,8 @@ func _process(_delta: float) -> void:
 				Mode7Prompt.share_action_row(self, name_label, true)
 		if dialogue_box != null and dialogue_box.visible:
 			Mode7Prompt.place_control(dialogue_box, vp, Mode7Prompt.ROW_POPUP)
+	elif _prompt_layer == null and _popup_layer == null and name_label != null and name_label.visible:
+		name_label.self_modulate.a = 0.0 if TextScale.scaled(FLAT_NAME_FONT) != FLAT_NAME_FONT and Mode7Prompt.flat_words_yield(self, name_label) else 1.0
 	elif _prompt_layer != null or _popup_layer != null:
 		if _prompt_layer != null:
 			name_label.text = _said()

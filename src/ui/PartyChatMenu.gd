@@ -133,7 +133,7 @@ func _hint_text() -> String:
 		InputProfileManager.hint_for_action("battle_defer"),
 		InputProfileManager.hint_for_action("battle_advance"),
 		InputProfileManager.hint_for_action("ui_cancel"),
-	])
+	], true)
 
 
 ## Sets the hint's text and fits it and the list under it; the build and a pad change both come here, so a longer pad hint re-fits.
@@ -263,7 +263,7 @@ func _input(event: InputEvent) -> void:
 	# allow_echo=false. Measured: the arm for it passes against the old code too.
 	var nav := MenuNav.step(event)
 	# page_delta CONSUMES the trigger axis, so a second read in the branch paged nothing on L2/R2.
-	var page := MenuPaging.page_delta(event)
+	var page := MenuPaging.page_delta(event) + MenuPaging.remote_page(event)
 	if nav == "ui_up" or nav == "ui_down":
 		_nav_step(-1 if nav == "ui_up" else 1)
 		get_viewport().set_input_as_handled()

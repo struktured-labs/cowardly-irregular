@@ -47,6 +47,7 @@ const NOT_A_REWRITER := {
 	"gen_knight_windup.py": "GENERATES the Skeleton Knight's wind-up at 44.1 kHz from two shipped 44.1 kHz cues; it writes a new cue and never rewrites them",
 	"gen_aim_cues.py": "GENERATES the one/everyone flip cues at 44.1 kHz from the shipped 44.1 kHz cursor tick; it writes new cues and never rewrites the tick",
 	"lift_low_cue.py": "REWRITES one named sfx cue at the rate and channel count it reads with ffprobe; its -ar is that value, never a literal, and no music master is its input",
+	"mono_safe_cue.py": "REWRITES one named stereo cue at the rate it reads with ffprobe; its -ar is that value, never a literal, and no music master is its input",
 	"gen_bolt_cues.py": "GENERATES the Rogue's crossbow-bolt hit and its crit from numpy synthesis at 44.1 kHz, the rate the samples are MADE at; no master is its input",
 	"gen_royal_spite.py": "GENERATES the Rat King's Royal Spite counter cue from numpy synthesis at 44.1 kHz (gen_sequence_beats.SR), the rate the samples are MADE at; no master is its input, and its encode passes no -ar",
 	"gen_chiptune_sfx.py": "GENERATES; a fixed synthesis rate is the source of truth, not an assumption",

@@ -42,7 +42,8 @@ const MOUSE_WORDS := ["Click", "RClick", "Wheel", "Mouse-wheel"]
 
 ## A finished prompt as a TV shows it: no mouse, "Enter"/"Esc" as OK/Back (gone beside a real pad's button), nothing twice.
 ## With only a remote, a hint for the shoulder pair (Page, Member) goes too: it has no such buttons. Elsewhere, unchanged.
-static func on_tv(text: String) -> String:
+## arrows_page: the screen pages with a remote's Left/Right (MenuPaging.remote_page), so its page hint says so.
+static func on_tv(text: String, arrows_page := false) -> String:
 	if not tv_remote:
 		return text
 	var remote := remote_only()
@@ -57,6 +58,8 @@ static func on_tv(text: String) -> String:
 	out = done + out.substr(at)
 	if remote:
 		var pair := "%s/%s" % [first_key("battle_defer", "Q"), first_key("battle_advance", "W")]
+		if arrows_page:
+			out = RegEx.create_from_string("\\[?" + pair + "\\]?(:\\s?| to | )([Pp]age)").sub(out, "←→$1$2", true)
 		out = RegEx.create_from_string("\\s*\\[?" + pair + "\\]?(:\\s?| to | )\\S+").sub(out, "", true)
 	return out
 

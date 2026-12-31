@@ -332,6 +332,7 @@ var _spawn_point: String = "default"
 var _exploration_scene: Node = null
 var _player_position: Vector2 = Vector2.ZERO  # Save position for battle return
 var _position_floor: int = 0  # Floor that tile was saved on; 0 means apply it on whatever opens (load, overworld)
+var _position_layout: int = 0  # Cave layout version that tile was saved against; 0 means unknown
 ## Tile and facing captured on the way INTO a shared interior. village_return lands there; -1 facing means leave the new sprite's default.
 var _pending_facing: int = -1
 var _has_interior_return: bool = false
@@ -500,6 +501,8 @@ func _ready() -> void:
 
 	# Check for existing save to determine if this is first launch
 	_first_launch = not _save_exists()
+
+	_watch_slot_loads(SaveSystem)
 
 	# Toast on any save (manual or auto)
 	if SaveSystem and SaveSystem.has_signal("save_completed"):
@@ -2275,6 +2278,8 @@ func _on_quit_to_title() -> void:
 	print("[GAME] Returning to title screen")
 	# Doorstep latch is session-only. Quit must drop it or the next load exits through a door from the run you left.
 	_clear_interior_doorstep()
+	# Continue from the title begins a new visit. Returning to a save immediately after a loss stays in this visit.
+	_held_cave_duel = ""
 
 	# Clean up overworld menu
 	if _overworld_menu and is_instance_valid(_overworld_menu):
@@ -2502,6 +2507,7 @@ func _on_title_new_game() -> void:
 	_spawn_point = "new_game"
 	_player_position = Vector2.ZERO
 	_position_floor = 0
+	_position_layout = 0
 	_pending_facing = -1
 	_clear_interior_doorstep()
 	_current_cave_floor = 1
@@ -2836,10 +2842,10 @@ func _get_pending_story_cutscene() -> String:
 	# in _create_cave_scene().
 	var _cave_floor: int = _get_current_cave_floor()
 	if flags.get("cutscene_flag_chapter3_complete", false) and not flags.get("cutscene_flag_spotlight_unlocked_rogue", false):
-		if _current_map_id == "whispering_cave" and _cave_floor >= 1:
+		if _current_map_id == "whispering_cave" and _cave_floor >= 1 and _held_cave_duel != "world1_spotlight_rogue_ch3":
 			return "world1_spotlight_rogue_ch3"
 	if flags.get("cutscene_flag_spotlight_unlocked_rogue", false) and not flags.get("cutscene_flag_spotlight_unlocked_mage", false) and not _chaining_story_cutscene:
-		if _current_map_id == "whispering_cave" and _cave_floor >= 3:
+		if _current_map_id == "whispering_cave" and _cave_floor >= 3 and _held_cave_duel != "world1_spotlight_mage_ch3":
 			return "world1_spotlight_mage_ch3"
 	# Fighter spotlight — the antechamber skeleton duel (Spotlight Duels
 	# spec msg 1950: skeleton duel is Fighter's; chapter3's prose beat was
@@ -2851,7 +2857,7 @@ func _get_pending_story_cutscene() -> String:
 	# cutscene was authored + mapped but NO gate fired it — the exact
 	# authored-but-never-wired class the tick-97/98/99 comments describe.
 	if flags.get("cutscene_flag_spotlight_unlocked_mage", false) and not flags.get("cutscene_flag_spotlight_unlocked_fighter", false) and not _chaining_story_cutscene:
-		if _current_map_id == "whispering_cave" and _cave_floor >= 5:
+		if _current_map_id == "whispering_cave" and _cave_floor >= 5 and _held_cave_duel != "world1_spotlight_fighter_ch2":
 			return "world1_spotlight_fighter_ch2"
 	# Rat king defeat cutscene: plays IN the cave right after victory, before chapter4.
 	if flags.get("cutscene_flag_rat_king_defeated", false) and not flags.get("cutscene_flag_world1_rat_king_defeat_complete", false):
@@ -3260,6 +3266,21 @@ var _story_chain_depth: int = 0
 var _chaining_story_cutscene: bool = false
 
 
+## The Whispering Cave's duel scenes. Each stays pending until the duel is WON, unlike every other gate.
+const _CAVE_DUEL_SCENES := ["world1_spotlight_rogue_ch3", "world1_spotlight_mage_ch3", "world1_spotlight_fighter_ch2"]
+## The cave duel that waits for the next floor or map (#1250), or "". A pending scene stops the encounter roll and
+## replays after every battle, so a lost or skipped duel left a cave with no fights to level up in. Not saved.
+var _held_cave_duel: String = ""
+
+
+## Call when play resumes. Whatever cave duel is still pending then was lost, skipped, refused, or is the next one in line; none of them is about to play.
+func _hold_unplayed_cave_duel() -> void:
+	var pending: String = _get_pending_story_cutscene()
+	if pending in _CAVE_DUEL_SCENES:
+		_held_cave_duel = pending
+		print("[SPOTLIGHT] '%s' waits for the next floor or cave entry" % pending)
+
+
 ## Pure decision: the cutscene to chain after finished_id, or "" (capped, same-id, or nothing pending).
 func _next_chained_story_cutscene(finished_id: String) -> String:
 	if _story_chain_depth >= _STORY_CHAIN_CAP:
@@ -3580,6 +3601,10 @@ const _CUTSCENE_COMPLETION_FLAGS := {
 
 
 ## Returns false when the director REFUSED — nothing was committed and the gate is still open.
+## How long the save after a story scene waits for the party to walk again before it gives up.
+const SCENE_END_SAVE_FRAMES := 180
+
+
 func _play_story_cutscene(cutscene_id: String) -> bool:
 	"""Play a story cutscene, then resume exploration."""
 	get_cutscene_director()
@@ -3592,6 +3617,7 @@ func _play_story_cutscene(cutscene_id: String) -> bool:
 		for job_id in _cutscene_director.battle_duelists(cutscene_id):
 			if _party_member_with_job(str(job_id)) == null:
 				push_warning("[GameLoop] '%s' NOT started — no living party member is a %s, so its duel cannot run; gate left open until one is" % [cutscene_id, job_id])
+				_hold_unplayed_cave_duel()
 				return false
 	current_state = LoopState.CUTSCENE
 	_cutscene_cooldown = true  # Suppress next check on same map entry
@@ -3601,6 +3627,7 @@ func _play_story_cutscene(cutscene_id: String) -> bool:
 		if _cutscene_director.has_method("last_finished_was_aborted") and _cutscene_director.last_finished_was_aborted():
 			push_warning("[GameLoop] '%s' was ABORTED — completion flag skipped; it will replay when runnable" % cutscene_id)
 			_story_chain_depth = 0
+			_hold_unplayed_cave_duel()  # before the resume: "Return to last save" loads from there
 			## The flag stays unset so the gate can replay, but current_state was already CUTSCENE. Returning here left the map up with no button that resumes play.
 			_resume_exploration_after_cutscene()
 			return
@@ -3661,8 +3688,10 @@ func _play_story_cutscene(cutscene_id: String) -> bool:
 			## A refused chain is the END of the chain — this return used to skip the resume below, leaving the player frozen in CUTSCENE with no scene playing.
 			push_warning("[GameLoop] chained '%s' was refused — resuming exploration instead of waiting for a scene that never started" % chained)
 		_story_chain_depth = 0
+		_hold_unplayed_cave_duel()
 		_resume_exploration_after_cutscene()
 		_flush_chat_toasts()
+		_save_once_the_scene_is_over()
 	, CONNECT_ONE_SHOT)
 	var trimmed: Dictionary = _trimmed_intro_data(cutscene_id)
 	if trimmed.is_empty():
@@ -4008,6 +4037,23 @@ func _retire_secondary_unlock_beat_for_old_saves() -> void:
 		gc["cutscene_flag_world1_mordaine_secondary_unlock_complete"] = true
 
 
+func _watch_slot_loads(saves: Node) -> void:
+	if saves and not saves.load_completed.is_connected(_on_slot_loaded):
+		saves.load_completed.connect(_on_slot_loaded)
+
+
+## A file load replaces the map. A battle return or Temporal Shield rewind keeps the fight's floor and tile.
+func _on_slot_loaded(_slot: int) -> void:
+	_current_cave_floor = 1
+	_player_position = Vector2.ZERO
+	_position_floor = 0
+	_position_layout = 0
+	_spawn_point = "default"
+	_pending_facing = -1
+	# current_scene still owns teardown. The story check before it must read the incoming cave's saved floor.
+	_exploration_scene = null
+
+
 func _restore_party_from_save_data() -> bool:
 	"""Reconstruct runtime party from GameState.player_party (post-load).
 
@@ -4141,7 +4187,7 @@ func _restore_party_from_save_data() -> bool:
 		var pending: Vector2 = SaveSystem.pending_player_position
 		if pending != Vector2.INF:
 			_player_position = pending
-			_position_floor = 0  # A save has no floor tag — Continue must not be dropped as a deep-floor tile
+			_tag_loaded_tile(_current_map_id, GameState.game_constants if GameState else {})
 			SaveSystem.pending_player_position = Vector2.INF
 	return true
 
@@ -4565,12 +4611,12 @@ func start_solo_battle(job_id: String, enemy_id: String, _opts: Dictionary = {})
 	if BattleManager:
 		var wc: Variant = _opts.get("win_condition", {})
 		if wc is Dictionary and not (wc as Dictionary).is_empty():
-			BattleManager._win_condition = (wc as Dictionary).duplicate()
+			BattleManager.set_duel_terms((wc as Dictionary).duplicate())
 		elif EncounterSystem and EncounterSystem.monster_database.has(enemy_id):
 			var mdata: Dictionary = EncounterSystem.monster_database[enemy_id]
 			var monster_wc: Variant = mdata.get("win_condition", {})
 			if monster_wc is Dictionary and not (monster_wc as Dictionary).is_empty():
-				BattleManager._win_condition = (monster_wc as Dictionary).duplicate()
+				BattleManager.set_duel_terms((monster_wc as Dictionary).duplicate())
 				print("[SPOTLIGHT] win_condition from monsters.json fallback: %s" % str(monster_wc))
 	## ⛔ DO NOT AWAIT A SIGNAL THAT HAS NO EMITTER. spotlight_battle_ended is emitted at exactly
 	## one site, inside _on_battle_ended, which cannot run if no battle began — so a suppressed
@@ -4584,6 +4630,7 @@ func start_solo_battle(job_id: String, enemy_id: String, _opts: Dictionary = {})
 		if remember_return:
 			_player_position = Vector2.ZERO
 			_position_floor = 0
+			_position_layout = 0
 		if BattleManager:
 			BattleManager._win_condition = {}
 		party = _spotlight_saved_party.duplicate()
@@ -4629,6 +4676,11 @@ static func restore_party_inventories(snapshot: Array) -> void:
 			m.inventory = (e.get("inventory") as Dictionary).duplicate(true)
 
 
+## Both loss menus must offer the same slots Continue can actually pick (#1374).
+static func can_continue_after_loss(saves: Node) -> bool:
+	return saves != null and saves.get_most_recent_slot() >= 0
+
+
 ## After a spotlight loss: Retry the duel, or leave. Never auto-retries.
 ## Returns "retry" | "continue" | "title". Continue is "Return to last save" on the screen.
 func offer_spotlight_loss_choice() -> String:
@@ -4637,7 +4689,7 @@ func offer_spotlight_loss_choice() -> String:
 		game_over.retry_against = _encounter_label(_last_battle_enemies)
 	game_over.second_row_when_save = "Return to last save"
 	add_child(game_over)
-	var has_save: bool = SaveSystem != null and SaveSystem.has_method("has_save") and SaveSystem.has_save()
+	var has_save: bool = can_continue_after_loss(SaveSystem)
 	var choice_made: Array[bool] = [false]
 	var choice: Array[String] = [""]
 	game_over.retry_selected.connect(func():
@@ -5123,10 +5175,15 @@ func _wait_for_confirm_victory() -> void:
 	if current_scene == null or not is_instance_valid(current_scene) \
 			or current_scene.get_node_or_null("VictoryResults") == null:
 		return
+	# Holding the click that advanced a banner or snapped the cards must not dismiss rewards.
+	var mouse_was_down := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	var confirm_t0: int = Time.get_ticks_msec()
 	while Time.get_ticks_msec() - confirm_t0 < 120000:
 		await get_tree().process_frame
-		if Input.is_action_just_pressed("ui_accept") or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		var mouse_down := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		var clicked := mouse_down and not mouse_was_down
+		mouse_was_down = mouse_down
+		if Input.is_action_just_pressed("ui_accept") or clicked:
 			var overlay = current_scene.get_node_or_null("VictoryResults") if current_scene and is_instance_valid(current_scene) else null
 			if overlay and overlay.has_method("is_complete") and not overlay.is_complete():
 				overlay.complete_now()
@@ -5268,8 +5325,7 @@ func _show_game_over_screen() -> void:
 	_game_over_retry_against = ""
 	add_child(game_over)
 
-	# Check if a save exists
-	var has_save = SaveSystem != null and SaveSystem.has_method("has_save") and SaveSystem.has_save()
+	var has_save := can_continue_after_loss(SaveSystem)
 
 	# Array-wrapped flags because GDScript lambdas capture primitives by VALUE.
 	var choice_made: Array[bool] = [false]
@@ -5359,7 +5415,7 @@ func _continue_from_most_recent_save() -> void:
 		## player clicks Continue expecting to resume, gets a brand-new party with no
 		## explanation, and assumes their progress is gone." That repair reached the TITLE
 		## screen's Continue and not this one — and this one is worse. The game-over screen
-		## only OFFERS Continue when has_save() is true, so the player picked it knowing a
+		## only OFFERS Continue when a slot was resumable, so the player picked it knowing a
 		## save exists, having just been wiped, and landed in a fresh game with no sentence
 		## anywhere saying the save is still on disk.
 		var why: String = "no save to continue from" if slot < 0 \
@@ -5533,7 +5589,7 @@ func _start_exploration(force_battle_teardown: bool = false) -> void:
 		"suburban_underground":
 			exploration_scene = _create_dragon_cave_from_script(_map_resource("SuburbanUndergroundScript"))
 		"castle_harmonia":
-			exploration_scene = _create_dragon_cave_from_script(_map_resource("CastleHarmoniaScript"))
+			exploration_scene = _create_castle_scene()
 		"steampunk_mechanism":
 			exploration_scene = _create_dragon_cave_from_script(_map_resource("SteampunkMechanismScript"))
 		"vertex_apex":
@@ -5684,6 +5740,16 @@ func _take_pending_spotlight_loss_exit() -> bool:
 	return false
 
 
+## A map's own save is refused while its arrival scene plays (Harmonia's conscription), so the first save came only from the timer; take it when the party walks again.
+func _save_once_the_scene_is_over() -> void:
+	for i in SCENE_END_SAVE_FRAMES:
+		if current_state == LoopState.EXPLORATION:
+			break
+		await get_tree().process_frame
+	if current_state == LoopState.EXPLORATION and SaveSystem and SaveSystem.has_method("auto_save"):
+		SaveSystem.auto_save()
+
+
 func _resume_exploration_after_cutscene() -> void:
 	# A spotlight "Return to last save" / Title waits until the director has finished tearing down.
 	if await _take_pending_spotlight_loss_exit():
@@ -5754,6 +5820,9 @@ func _return_point_in_area(area: Area2D, point: Vector2) -> bool:
 
 ## A deep-floor fight's tile is only valid on that floor. Boss-clear rebuilds open floor 1 and must keep the entrance.
 func _saved_tile_is_on_opened_floor(scene: Node) -> bool:
+	# A save from before a cave was rebuilt holds a tile on a map that no longer exists (#1379).
+	if _position_layout > 0 and scene != null and "layout_version" in scene and int(scene.layout_version) != _position_layout:
+		return false
 	if _position_floor <= 1:
 		return true
 	if scene == null or not ("current_floor" in scene):
@@ -5761,7 +5830,15 @@ func _saved_tile_is_on_opened_floor(scene: Node) -> bool:
 	return int(scene.current_floor) == _position_floor
 
 
+## A loaded tile carries the floor and cave layout it was saved on, so a cave that opens elsewhere drops it (#1379).
+func _tag_loaded_tile(map_id: String, constants: Dictionary) -> void:
+	var floor_key := map_id + "_floor"
+	_position_floor = int(constants.get(floor_key, 0)) if map_id != "" else 0
+	_position_layout = int(constants.get(map_id + "_layout_version", 1)) if constants.has(floor_key) else 0
+
+
 func _stamp_return_floor(scene: Node) -> void:
+	_position_layout = 0
 	if scene != null and ("current_floor" in scene):
 		_position_floor = int(scene.current_floor)
 	else:
@@ -5774,6 +5851,7 @@ func _consume_return_tile(scene: Node) -> Vector2:
 	var on_floor: bool = _saved_tile_is_on_opened_floor(scene)
 	_player_position = Vector2.ZERO
 	_position_floor = 0
+	_position_layout = 0
 	if restored == Vector2.ZERO or not on_floor:
 		if not on_floor:
 			print("[POSITION] Dropped return tile %s — the cave opened on a different floor" % restored)
@@ -5804,6 +5882,7 @@ func _return_to_exploration(force_battle_teardown: bool = false) -> void:
 	else:
 		_player_position = Vector2.ZERO
 		_position_floor = 0
+		_position_layout = 0
 
 
 ## Reads a fight's files on worker threads while its transition plays; on the TV it also keeps the party's strips between fights.
@@ -6162,7 +6241,7 @@ func _adopt_monster_win_condition(enemy_ids: Array) -> void:
 			continue
 		var wc: Variant = (EncounterSystem.monster_database[key] as Dictionary).get("win_condition", {})
 		if wc is Dictionary and not (wc as Dictionary).is_empty():
-			BattleManager._win_condition = (wc as Dictionary).duplicate()
+			BattleManager.set_duel_terms((wc as Dictionary).duplicate())
 			print("[BATTLE] win_condition adopted from monsters.json (%s): %s" % [key, str(wc)])
 			return
 
@@ -6937,8 +7016,10 @@ func _on_area_transition(target_map: String, spawn_point: String) -> void:
 	_player_position = routed["position"] as Vector2
 	_pending_facing = int(routed["facing"])
 	_position_floor = 0
+	_position_layout = 0
 	# Battle return reads this latch; leaving the map must drop it or the next dungeon (any world) opens on the floor you walked out of.
 	_current_cave_floor = 1
+	_held_cave_duel = ""
 	_current_terrain = _get_terrain_for_map(target_map)
 
 	var transition_type = _get_transition_type(target_map)
@@ -7146,6 +7227,10 @@ func _quick_save_with_toast() -> void:
 		_refuse_quick("Quick-save failed")
 
 
+static func _quick_load_receipt(slot: int) -> String:
+	return "Loaded %s" % TitleScreenClass._format_continue_slot_label(slot)
+
+
 func _quick_load_with_toast() -> void:
 	"""F3 hotkey: load most recent save with toast feedback.
 	Returns to overworld via the same _restore_party_from_save_data path
@@ -7159,7 +7244,8 @@ func _quick_load_with_toast() -> void:
 		return
 	if not SaveSystem.has_method("load_game"):
 		return
-	if BattleManager and BattleManager.is_battle_active():
+	# Victory and defeat stop the turn clock before the results and Game Over screens release the party.
+	if current_state == LoopState.BATTLE or (BattleManager and BattleManager.is_battle_active()):
 		_refuse_quick("Cannot quick-load mid-battle")
 		return
 	if current_state == LoopState.AUTOGRIND:
@@ -7180,9 +7266,8 @@ func _quick_load_with_toast() -> void:
 	if not _restore_party_from_save_data():
 		_refuse_quick("Save data could not restore party")
 		return
-	Toast.show_success(self, "Loaded slot %d" % slot)
-	# Restart exploration to teleport the player to the saved position. AUTOGRIND returns above,
-	# so the state that skips this is BATTLE after VICTORY/DEFEAT — is_battle_active() is false there.
+	Toast.show_success(self, _quick_load_receipt(slot))
+	# Restart exploration to teleport the player to the saved position.
 	if current_state == LoopState.EXPLORATION:
 		_start_exploration()
 
@@ -7339,6 +7424,7 @@ func _create_cave_scene() -> Node:
 
 func _on_cave_floor_changed(new_floor: int) -> void:
 	_current_cave_floor = new_floor
+	_held_cave_duel = ""
 	check_pending_cutscene()
 
 
@@ -7417,6 +7503,20 @@ func _create_dragon_cave(script_path: String) -> Node:
 		return cave_scene
 	push_warning("%s not found, falling back to overworld" % script_path)
 	return _map_resource("OverworldSceneRes").instantiate()
+
+
+func _create_castle_scene() -> Node:
+	var castle := _create_dragon_cave_from_script(_map_resource("CastleHarmoniaScript"))
+	# A pending story scene suppresses every encounter roll. Run the floor check
+	# on the stairs, before the party walks past Mordaine and the king to the Warden.
+	castle.floor_changed.connect(_on_castle_floor_changed.bind(castle.total_floors))
+	return castle
+
+
+func _on_castle_floor_changed(new_floor: int, throne_floor: int) -> void:
+	# The throne room owns its own arrival scene.
+	if new_floor < throne_floor:
+		_on_cave_floor_changed(new_floor)
 
 
 func _create_dragon_cave_from_script(script_res: GDScript) -> Node:
