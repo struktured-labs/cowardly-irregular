@@ -235,3 +235,10 @@ func test_the_chip_names_the_derived_button() -> void:
 	if chip:
 		assert_eq(chip.text, "%s: Zoom" % AbilityZoom.hint(), "named through the derived hint, never a typed letter")
 	pair[0].force_close()
+
+
+## The card's floor and Back hint read at the list tooltip's size, which never draws below the body's step (the 1x step at nominal 10 was 14 px).
+func test_the_unzoomed_size_is_the_tooltips_and_reads_at_the_body_step() -> void:
+	assert_eq(AbilityZoomCard.unzoomed_px(), TextScale.scaled(Win98Menu.description_px()), "the floor is the list tooltip's own size")
+	assert_gte(UiFont.scale_for(AbilityZoomCard.unzoomed_px()), UiFont.scale_for(TextScale.scaled(UiFont.body_px())),
+		"the unzoomed %d px draws a smaller step than the body's %d px" % [AbilityZoomCard.unzoomed_px(), UiFont.body_px()])
