@@ -247,3 +247,25 @@ func test_place_names_never_print_over_each_other_or_off_the_map() -> void:
 				assert_true(Rect2(Vector2.ZERO, frame.size).encloses(shown[i][1]), "@%s zoom %d %s is inside the map" % [s, z, shown[i][0]])
 				for j in range(i + 1, shown.size()):
 					assert_false((shown[i][1] as Rect2).intersects(shown[j][1]), "@%s zoom %d %s and %s do not overlap" % [s, z, shown[i][0], shown[j][0]])
+
+
+## cowir-adhoc 40795: the pixel face snaps, so the footer (13) and place names (12) drew at its small step at the default size.
+func test_the_footer_and_place_names_draw_at_the_reading_step() -> void:
+	assert_eq(UiFont.scale_for(UiFont.body_px() - 1), 1, "CONTROL: a size under the reading step really draws small (nominal %d)" % UiFont.nominal())
+	assert_eq(UiFont.scale_for(UiFont.body_px()), 2, "CONTROL: and the reading step draws at 2x")
+	GameState.current_world = W
+	GameState.set_text_size_scale(1.0)
+	WorldAtlas.reveal(W, Vector2i(12, 10), {"maple_heights_entrance": Vector2(12 * 32 + 16, 10 * 32 + 16), "brasston_entrance": Vector2(14 * 32 + 16, 10 * 32 + 16)}, 32)
+	var m := _menu()
+	m.open_map(W)
+	var view := _view(m)
+	assert_not_null(view, "CONTROL: the map opened")
+	if view == null:
+		return
+	var read: Array[Label] = [view.get_node("Footer") as Label]
+	for n in view.get_node("Frame/Markers").get_children():
+		if n is Label and str(n.name).begins_with("Name_"):
+			read.append(n as Label)
+	assert_gt(read.size(), 2, "CONTROL: the footer and both place names were found")
+	for l in read:
+		assert_gte(UiFont.scale_for(l.get_theme_font_size("font_size")), 2, "%s draws at the reading step at 100%%" % l.name)

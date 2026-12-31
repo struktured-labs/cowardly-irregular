@@ -146,7 +146,7 @@ func test_the_floor_below_stops_warning_of_a_boss_that_is_gone() -> void:
 	var judged := 0
 	for stem in CAVES:
 		if stem == "WhisperingCave":
-			continue  # its stairs carry no such sign
+			continue  # Rat King and annex signs are covered in test_the_first_cave_signs_its_stairs
 		for beaten in [false, true]:
 			var cave := _boss_floor(stem, beaten)
 			var below: Array = cave.floor_layouts.get(cave.total_floors - 1, [])
@@ -192,3 +192,19 @@ func test_a_world1_boss_stair_names_who_waits() -> void:
 		named += 1
 		cave.free()
 	assert_eq(named, 5, "CONTROL: five caves read")
+
+
+func test_rivet_row_tunnels_have_no_boss_and_exit_into_town() -> void:
+	var cave := _boss_floor("RivetRowTunnels", false)
+	assert_eq(cave.boss_id, "", "no fight waits on the second floor")
+	cave.current_floor = 1
+	cave.tile_map.clear()
+	cave._generate_map_for_floor(1)
+	var stairs := []
+	for n in cave.transitions.get_children():
+		if n is Signpost and not n.is_queued_for_deletion():
+			if n.sign_text.begins_with("▲") or n.sign_text.begins_with("▼"):
+				stairs.append(n.sign_text)
+	assert_eq(stairs.size(), 2)
+	assert_has(stairs, "▲ Floor 2")
+	assert_has(stairs, "▼ Exit to Rivet Row")

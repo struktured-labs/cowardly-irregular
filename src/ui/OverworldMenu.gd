@@ -126,8 +126,11 @@ var _menu_cols := 1
 var _menu_pitch := 0.0
 var _menu_first := 0
 var _menu_window: Control = null
-var _menu_more_up: Label = null
-var _menu_more_down: Label = null
+var _menu_title: Label = null
+var _menu_more_up: Button = null
+var _menu_more_down: Button = null
+var _built_touch_target := 0
+var _footer_needs_room := false
 const INFO_FONT_SIZE := 14
 const HEAL_READOUT_COLOR := Color(0.55, 1.0, 0.55)
 const INFO_FX_FONT_SIZE := 14
@@ -242,17 +245,23 @@ func _build_ui() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
-	# Party panel (left side - 45% of screen). Height used to be viewport-80, which left a
-	# 32 px dead band above the footer (at y-32) while five cards overflowed the 640 px panel
-	# at 720p. End 8 px above the footer instead (viewport-56) so the packer has 24 px more.
-	var party_panel_size = Vector2(viewport_size.x * 0.45 - 24, viewport_size.y - PARTY_FOOTER_RESERVE)
+	# Reserve the longer two-column caption before choosing a layout. A
+	# 36 px line already ran off the old fixed 32 px footer at 200%.
+	_footer = Label.new()
+	_footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	_footer.add_theme_color_override("font_color", SUBTITLE_COLOR)
+	_footer.text = _footer_text(true)
+	add_child(_footer)
+	_place_footer(viewport_size)
+	var reserve := maxf(PARTY_FOOTER_RESERVE, viewport_size.y - _footer.position.y + 20.0)
+	var party_panel_size = Vector2(viewport_size.x * 0.45 - 24, viewport_size.y - reserve)
 	var party_panel = _create_party_panel(party_panel_size)
 	party_panel.position = Vector2(16, 16)
 	party_panel.size = party_panel_size
 	add_child(party_panel)
 
 	# Menu options (right side - 55% of screen)
-	var menu_panel_size = Vector2(viewport_size.x * 0.55 - 24, viewport_size.y - PARTY_FOOTER_RESERVE)
+	var menu_panel_size = Vector2(viewport_size.x * 0.55 - 24, viewport_size.y - reserve)
 	var menu_panel = _create_menu_panel(menu_panel_size)
 	menu_panel.position = Vector2(viewport_size.x * 0.45 + 8, 16)
 	menu_panel.size = menu_panel_size
@@ -263,19 +272,14 @@ func _build_ui() -> void:
 	MenuMouseHelper.add_right_click_cancel(bg, _close_menu)
 
 	# Footer help text
-	var footer = Label.new()
-	_footer = footer
-	footer.text = _footer_text()
+	_footer.text = _footer_text()
+	_place_footer(viewport_size)
 	# Built once; this screen opens ControlsMenu as a child and stayed frozen behind it.
 	if not InputProfileManager.bindings_changed.is_connected(_refresh_footer):
 		InputProfileManager.bindings_changed.connect(_refresh_footer)
 	# …and a pad LEAVING changes the caption without changing a binding, so both signals refresh it.
 	if not InputProfileManager.input_device_changed.is_connected(_refresh_footer.unbind(1)):
 		InputProfileManager.input_device_changed.connect(_refresh_footer.unbind(1))
-	footer.position = Vector2(16, viewport_size.y - 32)
-	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	footer.add_theme_color_override("font_color", DISABLED_COLOR)
-	add_child(footer)
 
 	# Cache node references for fast updates
 	for item in _menu_labels:
@@ -284,6 +288,8 @@ func _build_ui() -> void:
 	for card in _party_panels:
 		_card_bg_refs.append(card.get_node("Background"))
 
+	_footer_needs_room = false
+	_built_touch_target = TextScale.touch_target_px
 	_ui_built = true
 	_update_selection()
 	_show_companion_popup()
@@ -333,11 +339,13 @@ func _show_companion_popup() -> void:
 	var popup := CompanionMenuPopup.new()
 	popup.name = "CompanionMenuPopup"
 	add_child(popup)
-	var line := CompanionMenuPopup.next_suggestion({"party_jobs": CompanionAsk.jobs_of(party)})
-	if line == "" or not popup.present(line, _menu_panel.get_global_rect(), companion_popup_keep_out()):
-		popup.queue_free()
-		return
-	_companion_popup = popup
+	## A line too long for any free corner hands the open to the next topic, so a long answer never silences him.
+	for attempt in CompanionMenuPopup.SUGGEST_TOPICS.size():
+		var line := CompanionMenuPopup.next_suggestion({"party_jobs": CompanionAsk.jobs_of(party)})
+		if line != "" and popup.present(line, _menu_panel.get_global_rect(), companion_popup_keep_out()):
+			_companion_popup = popup
+			return
+	popup.queue_free()
 
 
 ## Backing out to the field lets him slide away after the menu is gone; any other exit takes him with it.
@@ -674,6 +682,10 @@ func _pack_party_cards(count: int, panel_h: float) -> Dictionary:
 	return {"title": title, "height": body, "gap": gap}
 
 
+static func _stat_fraction(current: int, maximum: int) -> float:
+	return clampf(float(current) / maximum, 0.0, 1.0) if maximum > 0 else 0.0
+
+
 func _create_stat_bar(label: String, current: int, maximum: int, color_full: Color, color_low: Color) -> Control:
 	"""Create a labeled stat bar"""
 	var k: float = _card_k()
@@ -696,7 +708,7 @@ func _create_stat_bar(label: String, current: int, maximum: int, color_full: Col
 	container.add_child(bar_bg)
 
 	# Bar fill
-	var fill_pct = float(current) / float(maximum) if maximum > 0 else 0.0
+	var fill_pct := _stat_fraction(current, maximum)
 	var bar_fill = ColorRect.new()
 	bar_fill.name = "Fill"
 	bar_fill.color = color_full if fill_pct > 0.3 else color_low
@@ -751,7 +763,8 @@ func _create_exp_indicator(member: Combatant) -> Control:
 
 	var pips = Label.new()
 	pips.text = pip_str
-	pips.position = Vector2(30.0 * _card_k(), 0)
+	var level_width := UiFont.display().get_string_size(lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(14)).x
+	pips.position = Vector2(level_width + 6.0 * _card_k(), 0)
 	pips.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	pips.add_theme_color_override("font_color", Color(0.6, 0.9, 0.6))
 	container.add_child(pips)
@@ -830,6 +843,7 @@ func _create_menu_panel(panel_size: Vector2) -> Control:
 
 	# Title
 	var title = Label.new()
+	_menu_title = title
 	title.text = "MENU"
 	title.position = Vector2(8, 4)
 	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
@@ -838,8 +852,9 @@ func _create_menu_panel(panel_size: Vector2) -> Control:
 
 	# Menu items. Pitch and width come from the scaled font, so a larger Text Size moves the rows
 	# apart instead of stacking them on top of each other.
-	var row_h: float = _menu_row_h()
-	var y_offset: float = maxf(32.0, 4.0 + row_h)
+	var line_h := _menu_row_h()
+	var y_offset: float = maxf(32.0, 4.0 + line_h)
+	var row_h := maxf(line_h, TextScale.touch_target_px)
 	var row_w: float = _menu_row_w(panel_size.x)
 	var item_height: float = row_h + MENU_ROW_GAP
 	var step: float = _info_step()
@@ -862,11 +877,20 @@ func _create_menu_panel(panel_size: Vector2) -> Control:
 		_menu_window.name = "MenuWindow"
 		_menu_window.clip_contents = true
 		_menu_window.position = Vector2(8, y_offset)
-		_menu_window.size = Vector2(row_w, _menu_per_col * item_height - MENU_ROW_GAP)
+		# The arrows have their own column. A tap on one must never open
+		# the option underneath, even at the largest reading size.
+		var window_h := _menu_per_col * item_height - MENU_ROW_GAP
+		var page_w := minf(row_h, panel_size.x * 0.3)
+		var page_h := minf(row_h, (window_h - MENU_ROW_GAP) * 0.5)
+		# Keep the page controls near the words, clear of the virtual pad
+		# on the far right of a landscape phone.
+		row_w = minf(maxf(row_w, panel_size.x * 0.5), panel_size.x - 16.0 - MENU_COL_GAP - page_w)
+		_menu_window.size = Vector2(row_w, window_h)
 		panel.add_child(_menu_window)
 		row_host = _menu_window
-		_menu_more_up = _menu_more_marker("▲", Vector2(8.0 + row_w - 18.0, y_offset))
-		_menu_more_down = _menu_more_marker("▼", Vector2(8.0 + row_w - 18.0, y_offset + _menu_window.size.y - row_h))
+		var page_x := 8.0 + row_w + MENU_COL_GAP
+		_menu_more_up = _page_button(-1, Vector2(page_x, y_offset), Vector2(page_w, page_h))
+		_menu_more_down = _page_button(1, Vector2(page_x, y_offset + window_h - page_h), Vector2(page_w, page_h))
 		panel.add_child(_menu_more_up)
 		panel.add_child(_menu_more_down)
 
@@ -885,7 +909,7 @@ func _create_menu_panel(panel_size: Vector2) -> Control:
 	play_time.text = "Play Time: %s" % _format_play_time()
 	play_time.position = Vector2(8, info_y)
 	play_time.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	play_time.add_theme_color_override("font_color", DISABLED_COLOR)
+	play_time.add_theme_color_override("font_color", SUBTITLE_COLOR)
 	panel.add_child(play_time)
 
 	var location = Label.new()
@@ -897,7 +921,7 @@ func _create_menu_panel(panel_size: Vector2) -> Control:
 	location.anchor_right = 1.0  # the line follows its panel's width, which is set after it is built
 	location.offset_right = -8.0
 	location.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	location.add_theme_color_override("font_color", DISABLED_COLOR)
+	location.add_theme_color_override("font_color", SUBTITLE_COLOR)
 	panel.add_child(location)
 
 	# Corruption readout (2026-07-02): outside autogrind UI the player
@@ -1044,14 +1068,35 @@ static func menu_layout(count: int, pitch: float, row_w: float, avail_w: float, 
 	return {"windowed": true, "cols": 1, "per_col": fit}
 
 
-func _menu_more_marker(glyph: String, at: Vector2) -> Label:
-	var l := Label.new()
-	l.text = glyph
-	l.position = at
-	l.add_theme_font_size_override("font_size", TextScale.scaled(INFO_FONT_SIZE))
-	l.add_theme_color_override("font_color", DISABLED_COLOR)
-	l.visible = false
-	return l
+func _page_button(direction: int, at: Vector2, target_size: Vector2) -> Button:
+	var button := Button.new()
+	button.text = "▲" if direction < 0 else "▼"
+	button.position = at
+	button.size = target_size
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", TextScale.scaled(INFO_FONT_SIZE))
+	for state in ["normal", "hover", "pressed"]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = SELECTED_COLOR.lightened(0.12) if state == "hover" else SELECTED_COLOR
+		style.set_border_width_all(2)
+		style.border_color = BORDER_LIGHT if state == "pressed" else BORDER_SHADOW
+		if state == "pressed":
+			style.bg_color = PANEL_COLOR
+		button.add_theme_stylebox_override(state, style)
+	button.pressed.connect(_page_options.bind(direction))
+	return button
+
+
+func _page_options(direction: int) -> void:
+	if _submenu_open or not _menu_windowed:
+		return
+	var next := clampi(_menu_first + direction * _menu_per_col, 0, _menu_labels.size() - _menu_per_col)
+	if next == _menu_first:
+		return
+	selected_index += next - _menu_first
+	_menu_first = next
+	_update_selection()
+	SoundManager.play_ui("menu_move")
 
 
 ## Windowed only: slide the rows so the selected one is inside the window, and show which way more rows lie.
@@ -1060,6 +1105,8 @@ func _follow_menu_cursor() -> void:
 		return
 	_menu_first = clampi(_menu_first, selected_index - _menu_per_col + 1, selected_index)
 	_menu_first = clampi(_menu_first, 0, maxi(_menu_labels.size() - _menu_per_col, 0))
+	# The cursor can scroll one item at a time, so show the actual range.
+	_menu_title.text = "MENU   %d-%d / %d" % [_menu_first + 1, _menu_first + _menu_per_col, _menu_labels.size()]
 	for i in range(_menu_labels.size()):
 		(_menu_labels[i] as Control).position.y = (i - _menu_first) * _menu_pitch
 	if _menu_more_up != null:
@@ -1072,6 +1119,7 @@ func _create_menu_item(option: Dictionary, index: int, row_w: float, row_h: floa
 	"""Create a single menu item. `row_w`/`row_h` are derived from the scaled font by the caller."""
 	var item = Control.new()
 	item.size = Vector2(row_w, row_h)
+	var text_y := 2.0 + floorf((row_h - _menu_row_h()) * 0.5)
 
 	# Selection highlight
 	## Anchored, not sized: the row's own width is the only correct answer at any Text Size, and a
@@ -1085,7 +1133,7 @@ func _create_menu_item(option: Dictionary, index: int, row_w: float, row_h: floa
 	# Cursor indicator
 	var cursor = Label.new()
 	cursor.text = "▶" if index == selected_index else " "
-	cursor.position = Vector2(MENU_CURSOR_X, 2)
+	cursor.position = Vector2(MENU_CURSOR_X, text_y)
 	cursor.add_theme_font_size_override("font_size", TextScale.scaled(MENU_FONT_SIZE))
 	cursor.add_theme_color_override("font_color", Color.YELLOW if option["enabled"] else DISABLED_COLOR)
 	cursor.name = "Cursor"
@@ -1094,7 +1142,7 @@ func _create_menu_item(option: Dictionary, index: int, row_w: float, row_h: floa
 	# Label
 	var label = Label.new()
 	label.text = option["label"]
-	label.position = Vector2(_menu_label_x(), 2)
+	label.position = Vector2(_menu_label_x(), text_y)
 	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", TEXT_COLOR if option["enabled"] else DISABLED_COLOR)
 	label.name = "Label"
@@ -1105,7 +1153,7 @@ func _create_menu_item(option: Dictionary, index: int, row_w: float, row_h: floa
 		var fs: int = TextScale.scaled(MENU_FONT_SIZE)
 		var f: Font = _menu_font()
 		var label_w: float = float(str(option["label"]).length() * fs) if f == null else f.get_string_size(str(option["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		tag.position = Vector2(_menu_label_x() + label_w + NEWS_TAG_GAP, 2)
+		tag.position = Vector2(_menu_label_x() + label_w + NEWS_TAG_GAP, text_y)
 		tag.visible = _option_has_news(option)
 		item.add_child(tag)
 		_news_tags[str(option["id"])] = tag
@@ -1159,7 +1207,7 @@ func _update_party_stats() -> void:
 		if hp_bar:
 			var hp_fill = hp_bar.get_node_or_null("Fill")
 			var hp_value = hp_bar.get_node_or_null("Value")
-			var hp_pct = float(member.current_hp) / float(member.max_hp) if member.max_hp > 0 else 0.0
+			var hp_pct := _stat_fraction(member.current_hp, member.max_hp)
 			if hp_fill:
 				hp_fill.size.x = STAT_BAR_W * _card_k() * hp_pct
 				hp_fill.color = Color.LIME if hp_pct > 0.3 else Color.RED
@@ -1170,7 +1218,7 @@ func _update_party_stats() -> void:
 		if mp_bar:
 			var mp_fill = mp_bar.get_node_or_null("Fill")
 			var mp_value = mp_bar.get_node_or_null("Value")
-			var mp_pct = float(member.current_mp) / float(member.max_mp) if member.max_mp > 0 else 0.0
+			var mp_pct := _stat_fraction(member.current_mp, member.max_mp)
 			if mp_fill:
 				mp_fill.size.x = STAT_BAR_W * _card_k() * mp_pct
 				mp_fill.color = Color.CYAN if mp_pct > 0.3 else Color.DARK_CYAN
@@ -1320,6 +1368,12 @@ func _process(delta: float) -> void:
 		_defer_axis_held = false
 	if _advance_axis_held and not Input.is_action_pressed("battle_advance"):
 		_advance_axis_held = false
+	# Rotation changes how many picture pixels fit under a finger. Rebuilding
+	# while a submenu owns the screen would also free that submenu.
+	var relayout := _footer_needs_room or _built_touch_target != TextScale.touch_target_px
+	if relayout and _ui_built and visible and not _submenu_open and not is_queued_for_deletion():
+		_ui_built = false
+		_build_ui()
 	# is_queued_for_deletion too: none of these hide before queue_free(), so a menu closed
 	# mid-hold stays visible one more frame and the ramped repeat steps a dying node.
 	if not visible or is_queued_for_deletion() or modulate.a < 1.0 or _submenu_open or party.is_empty():
@@ -1533,18 +1587,29 @@ func _open_cutscene_gallery() -> void:
 ## ⛔ FOUR DERIVED CAPTIONS, BUILT ONCE. Character cycling binds battle_defer/battle_advance, so a
 ## profile cycle moves the shoulders too — this is not only the face-convention case. ControlsMenu
 ## opens as a child of this screen, so every one of them could go stale while the player watched.
-func _footer_text() -> String:
+func _footer_text(reserve_columns: bool = false) -> String:
+	if RealPads.touch_only():
+		return "Tap to open    %s: Close    %s/%s: Character" % [
+			InputProfileManager.hint_for_action("ui_cancel"),
+			InputProfileManager.hint_for_action("battle_defer"),
+			InputProfileManager.hint_for_action("battle_advance")]
 	## ←→ is named only when there is a second column for it to reach.
-	return KeyLabel.on_tv(("↑↓: Select" if _menu_cols <= 1 else "↑↓←→: Select") + "  %s/Click: Confirm  %s/RClick: Close  %s/%s: Character" % [
+	return KeyLabel.on_tv(("↑↓: Select" if not reserve_columns and _menu_cols <= 1 else "↑↓←→: Select") + "  %s/Click: Confirm  %s/RClick: Close  %s/%s: Character" % [
 		InputProfileManager.hint_for_action("ui_accept"),
 		InputProfileManager.hint_for_action("ui_cancel"),
 		InputProfileManager.hint_for_action("battle_defer"),
 		InputProfileManager.hint_for_action("battle_advance")])
 
 
+func _place_footer(bounds: Vector2) -> void:
+	MenuChrome.fit_footer_text(_footer, Rect2(16, bounds.y - 32.0, bounds.x - 32.0, 28.0))
+
+
 func _refresh_footer() -> void:
 	if _footer and is_instance_valid(_footer):
 		_footer.text = _footer_text()
+		_place_footer(get_viewport().get_visible_rect().size)
+		_footer_needs_room = is_instance_valid(_menu_panel) and _footer.position.y < _menu_panel.get_rect().end.y + 4.0
 
 
 func _open_controls() -> void:

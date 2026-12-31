@@ -246,9 +246,10 @@ func _build_ui() -> void:
 	var footer_h := maxf(20.0, _glyph_px(14))
 	var footer_y: float = float(vp_size.y) - 8.0 - footer_h
 	var content_bottom: float = footer_y - 16.0
-	var arrow_px: int = TextScale.scaled(10)
+	var arrow_px: int = TextScale.scaled(read_size())
 	var arrow_size: Vector2 = _label_font().get_string_size(ARROW_UP, HORIZONTAL_ALIGNMENT_LEFT, -1, arrow_px)
-	var arrow_x: float = vp_size.x - 80.0
+	## A marker at the read size can be wider than its 80 px spot; it then moves left to stay 8 px inside the screen, as the footer does.
+	var arrow_x: float = minf(vp_size.x - 80.0, vp_size.x - 8.0 - arrow_size.x)
 	var line_height: float = maxf(20.0, _glyph_px(15))
 	_max_visible_lines = int((content_bottom - content_y) / line_height)
 
@@ -268,10 +269,13 @@ func _build_ui() -> void:
 	if not _initial_scroll_applied:
 		var active_idx = _find_active_line_index(logical)
 		if active_idx > -1:
-			active_idx = int(first_row[active_idx])
-			# Leave ~2 lines of context above the active objective so the
-			# chapter header is still visible.
-			_scroll_offset = maxi(0, active_idx - 2)
+			var active_row := int(first_row[active_idx])
+			## Open on the goal's chapter header when header..goal fit; else ~2 rows of context above the goal.
+			var header_row := _chapter_row_above(logical, first_row, active_idx)
+			if header_row > -1 and active_row - header_row < _max_visible_lines:
+				_scroll_offset = header_row
+			else:
+				_scroll_offset = maxi(0, active_row - 2)
 		_initial_scroll_applied = true
 
 	# Clamp scroll
@@ -373,6 +377,7 @@ func _build_quest_lines() -> Array:
 				"indent": 24.0,
 				"size": 15,
 				"color": header_color,
+				"chapter": true,
 			})
 
 			# Objectives
@@ -386,7 +391,7 @@ func _build_quest_lines() -> Array:
 					lines.append({
 						"text": "  ✓  " + obj["text"],
 						"indent": 40.0,
-						"size": 13,
+						"size": read_size(),
 						"color": COMPLETE_COLOR,
 					})
 				elif not found_active:
@@ -395,7 +400,7 @@ func _build_quest_lines() -> Array:
 					lines.append({
 						"text": "  ►  " + obj["text"],
 						"indent": 40.0,
-						"size": 14,
+						"size": read_size(),
 						"color": ACTIVE_COLOR,
 					})
 				else:
@@ -405,7 +410,7 @@ func _build_quest_lines() -> Array:
 						lines.append({
 							"text": "  ·  " + LATER_GOALS_TEXT,
 							"indent": 40.0,
-							"size": 13,
+							"size": read_size(),
 							"color": LOCKED_COLOR,
 						})
 
@@ -415,7 +420,7 @@ func _build_quest_lines() -> Array:
 				lines.append({
 					"text": "  — Optional —",
 					"indent": 40.0,
-					"size": 12,
+					"size": read_size(),
 					"color": LOCKED_COLOR,
 				})
 				for opt in optionals:
@@ -423,7 +428,7 @@ func _build_quest_lines() -> Array:
 					lines.append({
 						"text": ("  ✓  " if opt_done else "  ◇  ") + opt["text"],
 						"indent": 40.0,
-						"size": 13,
+						"size": read_size(),
 						"color": COMPLETE_COLOR if opt_done else TEXT_COLOR,
 					})
 
@@ -448,6 +453,11 @@ func _build_quest_lines() -> Array:
 ## canonical review spot. Undiscovered quests stay hidden (spoiler-
 ## safe: only "active" and "complete" states render).
 ## A world not yet entered keeps its name: "Chapter 2 — The Mundane Sprawl" reads "Chapter 2 — ???".
+## The pixel face snaps (UiFont): below body_px() a row draws 1x, about 7 px, too small to read at 100%. Every read row uses this.
+static func read_size() -> int:
+	return maxi(14, UiFont.body_px())
+
+
 static func locked_chapter_title(title: String) -> String:
 	var dash := title.find(" — ")
 	return (title.substr(0, dash) if dash >= 0 else title) + " — ???"
@@ -462,14 +472,14 @@ func _build_side_quest_lines() -> Array:
 	var complete: Array = qs.get_by_state("complete")
 	lines.append({"text": "SIDE QUESTS", "indent": 24.0, "size": 15, "color": HEADER_COLOR})
 	if active.is_empty() and complete.is_empty():
-		lines.append({"text": "  ·  None discovered yet.", "indent": 40.0, "size": 13, "color": LOCKED_COLOR})
+		lines.append({"text": "  ·  None discovered yet.", "indent": 40.0, "size": read_size(), "color": LOCKED_COLOR})
 		lines.append({"text": "", "indent": 0.0, "size": 10, "color": LOCKED_COLOR})
 		return lines
 	for qid in active:
 		var q: Dictionary = qs.get_quest(qid)
 		var objectives: Array = q.get("objectives", [])
 		var idx: int = qs.get_objective_index(qid)
-		lines.append({"text": "  ►  " + str(q.get("title", qid)), "indent": 32.0, "size": 14, "color": ACTIVE_COLOR})
+		lines.append({"text": "  ►  " + str(q.get("title", qid)), "indent": 32.0, "size": read_size(), "color": ACTIVE_COLOR})
 		if idx < objectives.size():
 			var desc: String = str(objectives[idx].get("description", ""))
 			if qs.has_method("fetch_progress"):
@@ -478,13 +488,13 @@ func _build_side_quest_lines() -> Array:
 					desc += "  [%d/%d]" % [fp.x, fp.y]
 			# Roundup tally is saved flags, not a fetch. Prefix it so clip_text cannot eat the count.
 			desc = QuestChicken.annotate_objective(desc, objectives[idx])
-			lines.append({"text": "      (%d/%d) %s" % [idx + 1, objectives.size(), desc], "indent": 48.0, "size": 13, "color": TEXT_COLOR})
+			lines.append({"text": "      (%d/%d) %s" % [idx + 1, objectives.size(), desc], "indent": 48.0, "size": read_size(), "color": TEXT_COLOR})
 		var giver_name: String = str(q.get("giver", {}).get("display_name", ""))
 		if giver_name != "":
-			lines.append({"text": "      from " + giver_name, "indent": 48.0, "size": 11, "color": LOCKED_COLOR})
+			lines.append({"text": "      from " + giver_name, "indent": 48.0, "size": read_size(), "color": LOCKED_COLOR})
 	for qid in complete:
 		var q: Dictionary = qs.get_quest(qid)
-		lines.append({"text": "  ✓  " + str(q.get("title", qid)), "indent": 32.0, "size": 13, "color": COMPLETE_COLOR})
+		lines.append({"text": "  ✓  " + str(q.get("title", qid)), "indent": 32.0, "size": read_size(), "color": COMPLETE_COLOR})
 	lines.append({"text": "", "indent": 0.0, "size": 10, "color": LOCKED_COLOR})
 	return lines
 
@@ -504,6 +514,14 @@ func _is_chapter_complete(chapter: Dictionary) -> bool:
 		if obj["flag"] != "" and not _objective_done(obj):
 			return false
 	return true
+
+
+## Screen row of the nearest chapter header above logical line idx, or -1.
+static func _chapter_row_above(logical: Array, first_row: Array, idx: int) -> int:
+	for i in range(idx, -1, -1):
+		if bool(logical[i].get("chapter", false)):
+			return int(first_row[i])
+	return -1
 
 
 func _find_active_line_index(lines: Array) -> int:

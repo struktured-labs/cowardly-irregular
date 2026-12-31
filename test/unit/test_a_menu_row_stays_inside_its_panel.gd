@@ -14,16 +14,19 @@ const SLACK := 0.5
 
 var _saved_scale := 1.0
 var _saved_debug := false
+var _saved_target := 0
 
 
 func before_each() -> void:
 	_saved_scale = float(GameState.text_size_scale)
 	_saved_debug = bool(GameState.debug_log_enabled)
+	_saved_target = TextScale.touch_target_px
 
 
 func after_each() -> void:
 	GameState.text_size_scale = _saved_scale
 	GameState.debug_log_enabled = _saved_debug
+	TextScale.touch_target_px = _saved_target
 
 
 func _presets() -> Array:
@@ -199,3 +202,71 @@ func test_where_columns_cannot_fit_a_window_follows_the_cursor() -> void:
 		if i == n - 1 and (not m._menu_more_up.visible or m._menu_more_down.visible):
 			bad.append("at the bottom only the up marker shows")
 	assert_eq(bad, [], "the window follows the cursor: %s" % [bad])
+
+
+func test_phone_pages_reach_every_row_without_tapping_through() -> void:
+	for per_thumb in [2.25, 4.0]:
+		TextScale.touch_target_px = ceili(44.0 * per_thumb)
+		var m := await _field_menu(2.0)
+		assert_true(m._menu_windowed)
+		if not m._menu_windowed:
+			continue
+		var down := m._menu_more_down as Button
+		var up := m._menu_more_up as Button
+		for arrow: Button in [up, down]:
+			assert_gte(minf(arrow.size.x, arrow.size.y) / per_thumb, 44.0)
+			assert_false(arrow.get_global_rect().intersects(m._menu_window.get_global_rect()))
+			if per_thumb == 2.25:
+				assert_lt(arrow.get_global_rect().end.x, 1280.0 - 78.0 * per_thumb, "clear of the landscape pad")
+		var reached := {}
+		for page in m._menu_labels.size():
+			var first: int = m._menu_first + 1
+			var last: int = first + m._menu_per_col - 1
+			assert_string_contains(m._menu_title.text, "%d-%d / %d" % [first, last, m._menu_labels.size()])
+			assert_lte(m._menu_title.get_global_rect().end.y, m._menu_window.global_position.y)
+			for index in range(m._menu_first, m._menu_first + m._menu_per_col):
+				var item: Control = m._menu_labels[index]
+				var hit := item.get_child(-1) as Button
+				assert_gte(hit.size.y / per_thumb, 44.0)
+				assert_true(m._menu_window.get_global_rect().encloses(hit.get_global_rect()))
+				reached[index] = true
+			if not down.visible:
+				break
+			down.pressed.emit()
+		assert_eq(reached.size(), m._menu_labels.size())
+		assert_false(down.visible)
+		assert_false(m._submenu_open)
+		for page in m._menu_labels.size():
+			if not up.visible:
+				break
+			up.pressed.emit()
+		assert_eq(m._menu_first, 0)
+		assert_eq(m.selected_index, 0)
+
+
+func test_phone_rotation_waits_for_the_open_submenu() -> void:
+	TextScale.touch_target_px = 82
+	var m := await _field_menu(1.5)
+	m.selected_index = 4
+	m._update_selection()
+	m._submenu_open = true
+	TextScale.touch_target_px = 145
+	m._process(0.0)
+	assert_eq(m._menu_labels[4].size.y, 82.0)
+	m._submenu_open = false
+	m._process(0.0)
+	assert_eq(m._menu_labels[4].size.y, 145.0)
+	assert_eq(m.selected_index, 4)
+
+
+func test_field_footer_fits_below_the_panels_at_every_reading_size() -> void:
+	for s in _presets():
+		var m := await _field_menu(s)
+		var footer := m._footer as Label
+		var rect := footer.get_global_rect()
+		assert_gte(rect.position.y, m._menu_panel.get_global_rect().end.y + 4.0, "field panel @%s" % s)
+		assert_lte(rect.end.y, 720.0, "bottom @%s" % s)
+		assert_lte(rect.end.x, 1280.0, "right edge @%s" % s)
+		assert_gte(rect.size.y, footer.get_minimum_size().y)
+		assert_false(footer.clip_text)
+		assert_eq(footer.get_theme_color("font_color"), m.SUBTITLE_COLOR)
