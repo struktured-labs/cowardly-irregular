@@ -4652,6 +4652,11 @@ static func restore_party_inventories(snapshot: Array) -> void:
 			m.inventory = (e.get("inventory") as Dictionary).duplicate(true)
 
 
+## Both loss menus must offer the same slots Continue can actually pick (#1374).
+static func can_continue_after_loss(saves: Node) -> bool:
+	return saves != null and saves.get_most_recent_slot() >= 0
+
+
 ## After a spotlight loss: Retry the duel, or leave. Never auto-retries.
 ## Returns "retry" | "continue" | "title". Continue is "Return to last save" on the screen.
 func offer_spotlight_loss_choice() -> String:
@@ -4660,7 +4665,7 @@ func offer_spotlight_loss_choice() -> String:
 		game_over.retry_against = _encounter_label(_last_battle_enemies)
 	game_over.second_row_when_save = "Return to last save"
 	add_child(game_over)
-	var has_save: bool = SaveSystem != null and SaveSystem.has_method("has_save") and SaveSystem.has_save()
+	var has_save: bool = can_continue_after_loss(SaveSystem)
 	var choice_made: Array[bool] = [false]
 	var choice: Array[String] = [""]
 	game_over.retry_selected.connect(func():
@@ -5296,8 +5301,7 @@ func _show_game_over_screen() -> void:
 	_game_over_retry_against = ""
 	add_child(game_over)
 
-	# Check if a save exists
-	var has_save = SaveSystem != null and SaveSystem.has_method("has_save") and SaveSystem.has_save()
+	var has_save := can_continue_after_loss(SaveSystem)
 
 	# Array-wrapped flags because GDScript lambdas capture primitives by VALUE.
 	var choice_made: Array[bool] = [false]
@@ -5387,7 +5391,7 @@ func _continue_from_most_recent_save() -> void:
 		## player clicks Continue expecting to resume, gets a brand-new party with no
 		## explanation, and assumes their progress is gone." That repair reached the TITLE
 		## screen's Continue and not this one — and this one is worse. The game-over screen
-		## only OFFERS Continue when has_save() is true, so the player picked it knowing a
+		## only OFFERS Continue when a slot was resumable, so the player picked it knowing a
 		## save exists, having just been wiped, and landed in a fresh game with no sentence
 		## anywhere saying the save is still on disk.
 		var why: String = "no save to continue from" if slot < 0 \
@@ -7185,6 +7189,10 @@ func _quick_save_with_toast() -> void:
 		_refuse_quick("Quick-save failed")
 
 
+static func _quick_load_receipt(slot: int) -> String:
+	return "Loaded %s" % TitleScreenClass._format_continue_slot_label(slot)
+
+
 func _quick_load_with_toast() -> void:
 	"""F3 hotkey: load most recent save with toast feedback.
 	Returns to overworld via the same _restore_party_from_save_data path
@@ -7198,7 +7206,8 @@ func _quick_load_with_toast() -> void:
 		return
 	if not SaveSystem.has_method("load_game"):
 		return
-	if BattleManager and BattleManager.is_battle_active():
+	# Victory and defeat stop the turn clock before the results and Game Over screens release the party.
+	if current_state == LoopState.BATTLE or (BattleManager and BattleManager.is_battle_active()):
 		_refuse_quick("Cannot quick-load mid-battle")
 		return
 	if current_state == LoopState.AUTOGRIND:
@@ -7219,9 +7228,8 @@ func _quick_load_with_toast() -> void:
 	if not _restore_party_from_save_data():
 		_refuse_quick("Save data could not restore party")
 		return
-	Toast.show_success(self, "Loaded slot %d" % slot)
-	# Restart exploration to teleport the player to the saved position. AUTOGRIND returns above,
-	# so the state that skips this is BATTLE after VICTORY/DEFEAT — is_battle_active() is false there.
+	Toast.show_success(self, _quick_load_receipt(slot))
+	# Restart exploration to teleport the player to the saved position.
 	if current_state == LoopState.EXPLORATION:
 		_start_exploration()
 
