@@ -249,6 +249,9 @@ func test_the_strip_fades_under_a_menu_and_comes_back() -> void:
 
 
 func test_no_name_is_drawn_across_the_open_full_log() -> void:
+	GameState.text_size_scale = 2.0
+	_scene.log_message("Rogue uses Steal!")
+	_state(true)
 	var enemy := AnimatedSprite2D.new()
 	_scene.add_child(enemy)
 	enemy.position = Vector2(230, 330)  # left of every command menu, so only the log can hide it
@@ -265,9 +268,13 @@ func test_no_name_is_drawn_across_the_open_full_log() -> void:
 	_scene._toggle_log_overlay()
 	_scene._hide_name_plates_under_menus()
 	assert_eq(plate.self_modulate.a, 0.0, "gone while the full log is open")
+	assert_eq(_strip().modulate.a, 0.0, "no duplicate line under the full history")
+	assert_eq(_strip().mouse_filter, Control.MOUSE_FILTER_IGNORE)
 	_scene._toggle_log_overlay()
 	_scene._hide_name_plates_under_menus()
 	assert_eq(plate.self_modulate.a, 1.0, "and back once it closes")
+	assert_eq(_strip().modulate.a, 1.0)
+	assert_eq(_strip().mouse_filter, Control.MOUSE_FILTER_STOP)
 	_scene.enemy_sprite_nodes.erase(enemy)
 
 

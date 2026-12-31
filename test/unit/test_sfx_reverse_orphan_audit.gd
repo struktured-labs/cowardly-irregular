@@ -145,7 +145,7 @@ const KEY_SPACE_DEFINERS: Array[String] = ["sfx_manifest.json", "music_manifest.
 
 func _slurp_dir(root: String, ext: String, skip_file: String = "") -> String:
 	## Concatenate every file under root with the given extension.
-	var out := ""
+	var chunks := PackedStringArray()
 	var dirs: Array[String] = [root]
 	while not dirs.is_empty():
 		var cur: String = dirs.pop_back()
@@ -165,10 +165,10 @@ func _slurp_dir(root: String, ext: String, skip_file: String = "") -> String:
 				## src/ is 22.8% comment and 0 of 338 keys flip when stripped, so this is
 				## preventive today, exactly like KEY_SPACE_DEFINERS above. JSON has no comments,
 				## so only .gd is stripped.
-				out += _code_only(_read(full), "") if ext == ".gd" else _read(full)
+				chunks.append(_code_only(_read(full), "") if ext == ".gd" else _read(full))
 			name = d.get_next()
 		d.list_dir_end()
-	return out
+	return "".join(chunks)
 
 
 func _fallback_targets(sfx: Dictionary) -> Dictionary:
@@ -185,30 +185,46 @@ func _fallback_targets(sfx: Dictionary) -> Dictionary:
 
 
 func _literal_keys(sfx: Dictionary, all_text: String) -> Dictionary:
-	## One scan per corpus: the literal test does not depend on the prefixes, so 17 resolver calls must not repeat it.
+	## Between consecutive equal quotes, every interior field is an exact candidate.
+	## Keep empty fields and shared delimiters (e.g. "a"b"), as String.contains does.
 	var out := {}
-	for key_variant in sfx.keys():
-		var key: String = str(key_variant)
-		if all_text.contains("\"%s\"" % key) or all_text.contains("'%s'" % key):
-			out[key] = true
+	for quote: String in ['"', "'"]:
+		var fields := all_text.split(quote)
+		for i in range(1, fields.size() - 1):
+			if sfx.has(fields[i]):
+				out[fields[i]] = true
+		## A key containing the delimiter spans fields. Preserve the original search there.
+		for key: String in sfx:
+			if key.contains(quote) and all_text.contains(quote + key + quote):
+				out[key] = true
 	return out
 
+
+func test_literal_index_matches_exact_search_across_manifests() -> void:
+	var corpus := "edge\"a\"b\" \'c\' \"\" \"in\\\"side\" \'can\'t\' \"tail"
+	for manifest in [{"a": {}, "edge": {}, "tail": {}}, {"b": {}, "c": {}, "": {}, "in\\\"side": {}, "can't": {}}]:
+		var hits := _literal_keys(manifest, corpus)
+		for key: String in manifest:
+			assert_eq(hits.has(key), corpus.contains('"' + key + '"') or corpus.contains("'" + key + "'"), key)
+
+
 ## key -> the DYNAMIC_PREFIXES entries that exempt it whenever they are active (guard live in src_text
-## and key begins with the prefix). Rebuilt only when src_text changes.
+## and key begins with the prefix). Keep a snapshot of keys so even an in-place manifest edit invalidates it.
 var _exempt_index: Dictionary = {}
 var _exempt_index_src: String = ""
-var _exempt_index_ready := false
+var _exempt_index_keys: Array = []
 
 
 func _exempting_prefixes(sfx: Dictionary, src_text: String) -> Dictionary:
-	if _exempt_index_ready and _exempt_index_src == src_text:
+	var keys := sfx.keys()
+	if _exempt_index_src == src_text and _exempt_index_keys == keys:
 		return _exempt_index
 	var live: Array = []
 	for prefix in DYNAMIC_PREFIXES.keys():
 		if src_text.contains(DYNAMIC_PREFIXES[prefix]):
 			live.append(prefix)
 	var index := {}
-	for key_variant in sfx.keys():
+	for key_variant in keys:
 		var key: String = str(key_variant)
 		var hits: Array = []
 		for prefix in live:
@@ -217,8 +233,21 @@ func _exempting_prefixes(sfx: Dictionary, src_text: String) -> Dictionary:
 		index[key] = hits
 	_exempt_index = index
 	_exempt_index_src = src_text
-	_exempt_index_ready = true
+	_exempt_index_keys = keys
 	return index
+
+
+func test_prefix_index_tracks_changed_keys_in_the_same_corpus() -> void:
+	var manifest := {"voice_first": {}}
+	var corpus: String = DYNAMIC_PREFIXES["voice_"]
+	var first := _exempting_prefixes(manifest, corpus)
+	assert_eq(first.get("voice_first", []), ["voice_"])
+	manifest.erase("voice_first")
+	manifest["voice_next"] = {}
+	var second := _exempting_prefixes(manifest, corpus)
+	assert_false(second.has("voice_first"))
+	assert_eq(second.get("voice_next", []), ["voice_"])
+	assert_eq(_exempting_prefixes(manifest, "").get("voice_next", []), [])
 
 
 func _unreachable(sfx: Dictionary, fallback_targets: Dictionary, literal_keys: Dictionary,
@@ -228,7 +257,7 @@ func _unreachable(sfx: Dictionary, fallback_targets: Dictionary, literal_keys: D
 	## second copy would drift and then measure a resolver nobody ships.
 	var out: Array[String] = []
 	## Which prefixes can exempt a key depends only on the key and on whether each guard string
-	## occurs in src_text, never on WHICH prefixes are active. So index, once per src_text, the
+	## occurs in src_text, never on WHICH prefixes are active. So index, once per corpus and key set, the
 	## prefixes whose guard is live and that each key begins with; each resolver call then only
 	## asks whether one of those prefixes is active. Same verdict as scanning every active prefix
 	## and searching src_text again for every key (the backward arm makes ~17 of these calls).
@@ -550,6 +579,16 @@ func _code_only(text: String, must_survive: String) -> String:
 		elif fences == 1:
 			line = line.substr(0, line.find("\"\"\""))
 			in_doc = true
+		# Quotes only matter when a hash could start a comment. Keep the fence
+		# handling above even on lines without a hash, since it spans lines.
+		var hash_at := line.find("#")
+		if hash_at == -1:
+			out.append(line)
+			continue
+		var head := line.substr(0, hash_at)
+		if not head.contains('"') and not head.contains("'"):
+			out.append(head)
+			continue
 		var quote := ""
 		var cut := -1
 		var i := 0
