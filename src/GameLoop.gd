@@ -332,6 +332,7 @@ var _spawn_point: String = "default"
 var _exploration_scene: Node = null
 var _player_position: Vector2 = Vector2.ZERO  # Save position for battle return
 var _position_floor: int = 0  # Floor that tile was saved on; 0 means apply it on whatever opens (load, overworld)
+var _position_layout: int = 0  # Cave layout version that tile was saved against; 0 means unknown
 ## Tile and facing captured on the way INTO a shared interior. village_return lands there; -1 facing means leave the new sprite's default.
 var _pending_facing: int = -1
 var _has_interior_return: bool = false
@@ -2502,6 +2503,7 @@ func _on_title_new_game() -> void:
 	_spawn_point = "new_game"
 	_player_position = Vector2.ZERO
 	_position_floor = 0
+	_position_layout = 0
 	_pending_facing = -1
 	_clear_interior_doorstep()
 	_current_cave_floor = 1
@@ -4164,7 +4166,7 @@ func _restore_party_from_save_data() -> bool:
 		var pending: Vector2 = SaveSystem.pending_player_position
 		if pending != Vector2.INF:
 			_player_position = pending
-			_position_floor = 0  # A save has no floor tag — Continue must not be dropped as a deep-floor tile
+			_tag_loaded_tile(_current_map_id, GameState.game_constants if GameState else {})
 			SaveSystem.pending_player_position = Vector2.INF
 	return true
 
@@ -4607,6 +4609,7 @@ func start_solo_battle(job_id: String, enemy_id: String, _opts: Dictionary = {})
 		if remember_return:
 			_player_position = Vector2.ZERO
 			_position_floor = 0
+			_position_layout = 0
 		if BattleManager:
 			BattleManager._win_condition = {}
 		party = _spotlight_saved_party.duplicate()
@@ -5796,6 +5799,9 @@ func _return_point_in_area(area: Area2D, point: Vector2) -> bool:
 
 ## A deep-floor fight's tile is only valid on that floor. Boss-clear rebuilds open floor 1 and must keep the entrance.
 func _saved_tile_is_on_opened_floor(scene: Node) -> bool:
+	# A save from before a cave was rebuilt holds a tile on a map that no longer exists (#1379).
+	if _position_layout > 0 and scene != null and "layout_version" in scene and int(scene.layout_version) != _position_layout:
+		return false
 	if _position_floor <= 1:
 		return true
 	if scene == null or not ("current_floor" in scene):
@@ -5803,7 +5809,15 @@ func _saved_tile_is_on_opened_floor(scene: Node) -> bool:
 	return int(scene.current_floor) == _position_floor
 
 
+## A loaded tile carries the floor and cave layout it was saved on, so a cave that opens elsewhere drops it (#1379).
+func _tag_loaded_tile(map_id: String, constants: Dictionary) -> void:
+	var floor_key := map_id + "_floor"
+	_position_floor = int(constants.get(floor_key, 0)) if map_id != "" else 0
+	_position_layout = int(constants.get(map_id + "_layout_version", 1)) if constants.has(floor_key) else 0
+
+
 func _stamp_return_floor(scene: Node) -> void:
+	_position_layout = 0
 	if scene != null and ("current_floor" in scene):
 		_position_floor = int(scene.current_floor)
 	else:
@@ -5816,6 +5830,7 @@ func _consume_return_tile(scene: Node) -> Vector2:
 	var on_floor: bool = _saved_tile_is_on_opened_floor(scene)
 	_player_position = Vector2.ZERO
 	_position_floor = 0
+	_position_layout = 0
 	if restored == Vector2.ZERO or not on_floor:
 		if not on_floor:
 			print("[POSITION] Dropped return tile %s — the cave opened on a different floor" % restored)
@@ -5846,6 +5861,7 @@ func _return_to_exploration(force_battle_teardown: bool = false) -> void:
 	else:
 		_player_position = Vector2.ZERO
 		_position_floor = 0
+		_position_layout = 0
 
 
 ## Reads a fight's files on worker threads while its transition plays; on the TV it also keeps the party's strips between fights.
@@ -6979,6 +6995,7 @@ func _on_area_transition(target_map: String, spawn_point: String) -> void:
 	_player_position = routed["position"] as Vector2
 	_pending_facing = int(routed["facing"])
 	_position_floor = 0
+	_position_layout = 0
 	# Battle return reads this latch; leaving the map must drop it or the next dungeon (any world) opens on the floor you walked out of.
 	_current_cave_floor = 1
 	_held_cave_duel = ""
