@@ -63,3 +63,61 @@ func test_every_card_line_draws_at_the_read_step_at_100() -> void:
 			var px := (n as Label).get_theme_font_size("font_size")
 			assert_gte(UiFont.scale_for(px), 2, "%s is built at %d, the 1x step" % [line, px])
 			assert_almost_eq(_drawn_h(px), want, 0.5, "%s draws the read step at 100%%" % line)
+
+
+func _presets() -> Array:
+	var p: Array = load("res://src/ui/SettingsMenu.gd").get_script_constant_map().get("TEXT_SIZE_PRESETS", [])
+	assert_gt(p.size(), 1, "PRECONDITION: SettingsMenu.TEXT_SIZE_PRESETS is readable, or no size below was checked")
+	return p
+
+
+func _settled_overlay(scale: float, count: int) -> Control:
+	GameState.text_size_scale = scale
+	var sc := FakeScene.new()
+	add_child_autofree(sc)
+	var cr: Array = []
+	for i in count:
+		var s := Node2D.new()
+		s.position = Vector2(860.0 - 30.0 * i, 150.0 + 100.0 * i)
+		sc.add_child(s)
+		sc.party_sprite_nodes.append(s)
+		cr.append({"name": "Scriptweaver", "job_name": "fighter", "is_alive": true,
+			"exp_gained": 999, "job_exp_before": 40, "exp_to_next": 200, "leveled_up": true, "job_level": 11,
+			"job_exp": 30, "stat_gains": {"HP": 46, "MP": 2, "ATK": 5, "DEF": 3, "SPD": 2}})
+	var o = OverlayScript.new()
+	sc.add_child(o)
+	o.build({"char_results": cr, "total_gold": 999, "item_drops": [], "bonuses": [], "injuries": []}, sc)
+	await wait_frames(4)
+	o.complete_now()
+	await wait_frames(4)
+	return o
+
+
+## cowir-main 41230: at every Text Size step, with 1 and 5 cards, a five-stat level-up shows every wrapped line inside its card, and no card lands on the next or on the prompt.
+func test_a_five_stat_level_up_shows_every_line_at_every_size() -> void:
+	var checked := 0
+	for scale in _presets():
+		for count in [1, 5]:
+			var o: Control = await _settled_overlay(float(scale), count)
+			var cards: Array = []
+			for c in o.find_children("*", "PanelContainer", true, false):
+				if (c as Control).find_child("GainsLine", true, false) != null:
+					cards.append(c)
+			assert_eq(cards.size(), count, "CONTROL: %d cards at %.0f%%" % [count, float(scale) * 100.0])
+			var prompt := o.get_node_or_null("ContinuePrompt") as Control
+			for i in cards.size():
+				var card := cards[i] as Control
+				var gains := card.find_child("GainsLine", true, false) as Label
+				assert_true(gains.visible and gains.text != "", "CONTROL: the level-up line is shown")
+				assert_eq(gains.get_visible_line_count(), gains.get_line_count(),
+					"%.0f%%, %d cards: '%s' wraps to %d lines and shows %d" % [float(scale) * 100.0, count, gains.text, gains.get_line_count(), gains.get_visible_line_count()])
+				assert_true(card.get_global_rect().grow(0.5).encloses(gains.get_global_rect()),
+					"%.0f%%, %d cards: the level-up line %s spills out of its card %s" % [float(scale) * 100.0, count, gains.get_global_rect(), card.get_global_rect()])
+				if prompt != null and prompt.visible:
+					assert_false(card.get_global_rect().intersects(prompt.get_global_rect()),
+						"%.0f%%, %d cards: card %d is on the prompt" % [float(scale) * 100.0, count, i])
+				for j in range(i + 1, cards.size()):
+					assert_false(card.get_global_rect().intersects((cards[j] as Control).get_global_rect()),
+						"%.0f%%, %d cards: cards %d and %d overlap" % [float(scale) * 100.0, count, i, j])
+				checked += 1
+	assert_gt(checked, 0, "CONTROL: at least one card was judged")
