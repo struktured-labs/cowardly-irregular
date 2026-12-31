@@ -6,7 +6,13 @@ extends GutTest
 
 const INN_PATH := "res://src/maps/interiors/InnInterior.gd"
 const CombatantRes = preload("res://src/battle/Combatant.gd")
-const _STUB_GAMELOOP := "extends Node\nvar party: Array = []\n"
+# The real inn player polls the loop every physics tick while the receipt is visible.
+const _STUB_GAMELOOP := """
+extends Node
+enum LoopState { EXPLORATION }
+var current_state = LoopState.EXPLORATION
+var party: Array = []
+"""
 
 var _prior_gold: int = 0
 var _stub: Node = null
