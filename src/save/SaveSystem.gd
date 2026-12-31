@@ -592,13 +592,18 @@ func is_slot_resumable(slot: int) -> bool:
 	var data: Dictionary = _read_save_file(slot)
 	if data.is_empty():
 		return false
+	# GameState.from_dict replaces the legacy party when player_party is present.
+	# Both readers discard non-dictionary entries, so [null] cannot restore a hero.
 	var gs: Variant = data.get("game_state", {})
-	if gs is Dictionary:
-		var party: Variant = (gs as Dictionary).get("player_party", [])
-		if party is Array and not (party as Array).is_empty():
-			return true
-	var top: Variant = data.get("party", [])
-	return top is Array and not (top as Array).is_empty()
+	var party: Variant = data.get("party", [])
+	if not (gs is Dictionary) or not (party is Array):
+		return false
+	party = gs.get("player_party", party)
+	if party is Array:
+		for member in party:
+			if member is Dictionary:
+				return true
+	return false
 
 
 ## Every slot Continue may resume from — extracted so tests can assert the SET, not source text
