@@ -64,3 +64,22 @@ func test_control_the_old_box_ties_with_the_sign() -> void:
 	owner.add_child(box)
 	assert_eq(_drawn_z(box), Mode7Prompt.WORLD_Z, "the old box drew at the sign label's z: a tie, which tree order settles")
 	assert_false(_drawn_z(box) > Mode7Prompt.WORLD_Z, "so the popup arm's comparison fails on the old setting")
+
+
+## The box's z is absolute: under an owner standing on a low floor layer it still draws over the sign; a relative z sank with the layer.
+func test_a_popup_on_a_low_layer_still_draws_over_the_sign() -> void:
+	var highest_sign: int = _sign_label_zs().max()
+	var judged := 0
+	for owner_name in OWNERS:
+		var floor_layer := Node2D.new()
+		floor_layer.z_index = -5
+		_place(floor_layer)
+		var owner: Node = (load("res://src/exploration/%s.gd" % owner_name) as GDScript).new()
+		floor_layer.add_child(owner)
+		await get_tree().process_frame
+		var box: Variant = owner.get("dialogue_box")
+		if not box is CanvasItem:
+			continue
+		assert_gt(_drawn_z(box as CanvasItem), highest_sign, "%s: a popup under a z -5 layer still draws over a sign's label" % owner_name)
+		judged += 1
+	assert_eq(judged, OWNERS.size(), "CONTROL: every popup owner was judged on the low layer")
