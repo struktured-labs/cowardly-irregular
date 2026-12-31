@@ -168,3 +168,18 @@ func test_a_live_cave_beats_a_deeper_saved_key() -> void:
 	assert_eq(_loop._get_current_cave_floor(), 1,
 		"once the cave exists, the check reads the floor you are standing on")
 	stub.free()
+
+
+func test_loading_below_the_throne_reads_the_incoming_floor_before_teardown() -> void:
+	GameState.game_constants["castle_harmonia_floor"] = 2
+	_loop._current_map_id = "castle_harmonia"
+	_loop._current_cave_floor = 4
+	var old := _FloorStub.new()
+	old.current_floor = 4
+	_loop.current_scene = old
+	_loop._exploration_scene = old
+	_loop._on_slot_loaded(0)
+	assert_eq(_loop.current_scene, old, "scene teardown still owns the outgoing map")
+	assert_eq(_loop._get_current_cave_floor(), 2)
+	assert_eq(_loop._get_pending_story_cutscene(), "world1_mordaine_speaks")
+	old.free()

@@ -118,7 +118,7 @@ func _build() -> void:
 	_footer = Label.new()
 	_footer.name = "Footer"
 	_footer.text = footer_text()
-	_footer.add_theme_font_size_override("font_size", 13)
+	_footer.add_theme_font_size_override("font_size", read_size())
 	TextScale.apply(_footer)
 	_footer.add_theme_color_override("font_color", DIM)
 	_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -165,7 +165,7 @@ func _build() -> void:
 		var lbl := Label.new()
 		lbl.name = "Name_" + key
 		lbl.text = place_label(key)
-		lbl.add_theme_font_size_override("font_size", 12)
+		lbl.add_theme_font_size_override("font_size", read_size())
 		TextScale.apply(lbl)
 		lbl.add_theme_color_override("font_color", color.lightened(0.45))
 		lbl.add_theme_constant_override("outline_size", 3)
@@ -408,3 +408,8 @@ func _close() -> void:
 		SoundManager.play_ui("menu_close")
 	closed.emit()
 	queue_free()
+
+
+## 14, or the pixel face's smallest 2x size if larger, so a face change cannot leave this text at its small step.
+static func read_size() -> int:
+	return maxi(14, UiFont.body_px())

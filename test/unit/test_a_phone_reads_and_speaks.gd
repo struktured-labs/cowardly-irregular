@@ -28,6 +28,7 @@ func after_each() -> void:
 	TextScale.touch_factor = 0.0
 	TextScale.touch_min_px = 0
 	TextScale.touch_row_px = 0
+	TextScale.touch_target_px = 0
 	RealPads.touch_pad = false
 	RealPads.touch_words = {}
 	Input.emulate_mouse_from_touch = true
@@ -55,6 +56,11 @@ func test_a_menu_row_is_tall_enough_for_a_thumb() -> void:
 	assert_eq(menu._line_row_height(), Win98Menu.ITEM_HEIGHT, "CONTROL: 24 px rows elsewhere")
 	_pad._grow_the_text(1280.0 / 693.0)
 	assert_eq(menu._line_row_height(), 48)
+	assert_gte(TextScale.touch_target_px * 693.0 / 1280.0, 44.0)
+	_pad._grow_the_text(1280.0 / 320.0)
+	assert_gte(TextScale.touch_target_px * 320.0 / 1280.0, 44.0)
+	_pad._hide_pad()
+	assert_eq(TextScale.touch_target_px, 0)
 
 
 func test_tips_say_what_the_buttons_say() -> void:
@@ -188,3 +194,19 @@ func test_the_open_log_names_no_stick() -> void:
 	RealPads.touch_pad = false
 	view.refresh_caption()
 	assert_string_contains(view.close_btn.text, "(", "CONTROL: a keyboard is told its key")
+
+
+func test_the_longest_battle_word_fits_without_becoming_a_tiny_line() -> void:
+	var font := UiFont.display()
+	var word: String = TouchLayout.CATALOG.advance.word
+	assert_eq(word, "Advance")
+	for scale in [1.0, 1280.0 / 693.0, 1280.0 / 390.0, 4.0]:
+		var radius: float = 30.0 * scale
+		var height := radius * 0.6
+		var width := radius * 1.72
+		var px := maxi(UiFont.nominal() * 2, roundi(height))
+		var measured := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		var fit := VG.word_fit(width, height, measured, font.get_ascent(px))
+		assert_lte(measured * fit.x, width + 0.01)
+		assert_gte(UiFont.ROWS * UiFont.scale_for(px) * fit.y / scale, 11.0)
+		assert_gte(fit.x / fit.y, 0.749)

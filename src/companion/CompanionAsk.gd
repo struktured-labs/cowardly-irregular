@@ -36,6 +36,8 @@ const NO_ENEMIES := "There is nobody here to gossip about."
 
 ## How many species one answer names before it stops; the box is small.
 const MAX_SPECIES := 4
+## The menu tip (context "brief") names this many and counts the rest, so no answer outgrows a corner.
+const BRIEF_NAMES := 2
 const MAX_DROPS := 2
 
 const ENEMY_POOLS_PATH := "res://data/enemy_pools.json"
@@ -217,18 +219,22 @@ static func _answer_this_area(ctx: Dictionary) -> String:
 		head = prefix.strip_edges().trim_suffix(",") + "."
 	var parts: Array = [head]
 	var names := _species_names(ctx)
-	parts.append(NO_SPAWNS if names.is_empty() else "What spawns here: %s." % _join_names(names))
+	parts.append(NO_SPAWNS if names.is_empty() else "What spawns here: %s." % _join_brief(names, ctx))
 	return " ".join(parts)
 
 
 static func _answer_enemies(ctx: Dictionary) -> String:
 	var facts: Array = []
-	for id in _species_ids(ctx):
-		if facts.size() >= MAX_SPECIES:
+	var ids := _species_ids(ctx)
+	var cap: int = BRIEF_NAMES if bool(ctx.get("brief", false)) else MAX_SPECIES
+	for id in ids:
+		if facts.size() >= cap:
 			break
 		facts.append(_species_fact(id, ctx))
 	if facts.is_empty():
 		return NO_ENEMIES
+	if bool(ctx.get("brief", false)) and ids.size() > cap:
+		facts.append(_more_kinds(ids.size() - cap))
 	return join_prefix(pick_line(ctx["lines"], "enemy_prefix", ctx["rng"]), " ".join(facts))
 
 
@@ -362,6 +368,24 @@ static func _squash_spaces(text: String) -> String:
 	while out.contains("  "):
 		out = out.replace("  ", " ")
 	return out
+
+
+## In a brief answer, the first BRIEF_NAMES names and a count of the rest; one left over is named, not counted.
+static func _join_brief(names: Array, ctx: Dictionary) -> String:
+	if not bool(ctx.get("brief", false)):
+		return _join_names(names)
+	var shown: Array = names if names.size() <= BRIEF_NAMES + 1 else names.slice(0, BRIEF_NAMES)
+	var tail := "%d more" % (names.size() - BRIEF_NAMES) if shown.size() < names.size() else ""
+	if tail == "":
+		if shown.size() < 2:
+			return _join_names(shown)
+		tail = str(shown[shown.size() - 1])
+		shown = shown.slice(0, shown.size() - 1)
+	return "%s and %s" % [_join_names(shown), tail]
+
+
+static func _more_kinds(n: int) -> String:
+	return "And %d more kind%s." % [n, "" if n == 1 else "s"]
 
 
 static func _join_names(names: Array) -> String:

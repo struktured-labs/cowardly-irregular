@@ -39,6 +39,7 @@ func after_each() -> void:
 	GameState.companion_menu_tips = _held_tips
 	CompanionMenuPopup.rng = _held_rng
 	CompanionMenuPopup.reset_rotation()
+	CompanionMenuPopup.extra_context = {}
 	if _had_file:
 		if FileAccess.get_file_as_bytes(SETTINGS_PATH) != _backup:
 			var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
@@ -162,6 +163,29 @@ func test_it_appears_on_open_and_leaves_on_close() -> void:
 	assert_false(is_instance_valid(exit_layer), "and the exit layer goes with him")
 
 
+## The pixel face snaps to whole steps: 13 px and under draw at 1x (~7 px tall), so his name and line ask for the body step.
+func test_his_name_and_line_are_read_at_the_body_step_at_100_percent() -> void:
+	assert_eq(UiFont.scale_for(UiFont.body_px() - 1), 1, "control: one under the body step no longer draws at 1x, so this arm judges nothing")
+	assert_eq(UiFont.scale_for(UiFont.body_px()), 2, "control: the body step no longer draws at 2x")
+	var gs = get_tree().root.get_node_or_null("GameState")
+	assert_true(gs != null and "text_size_scale" in gs, "PRECONDITION: GameState carries the Text Size")
+	if gs == null or not ("text_size_scale" in gs):
+		return
+	var held: float = float(gs.text_size_scale)
+	gs.text_size_scale = 1.0
+	GameState.set_story_flag(FLAG, true)
+	var menu = await _open_menu()
+	var found := _popups_under(menu)
+	gs.text_size_scale = held
+	assert_eq(found.size(), 1, "PRECONDITION: the tip is up")
+	if found.is_empty():
+		return
+	var popup: CompanionMenuPopup = found[0]
+	for label in [popup._name_label, popup._text_label]:
+		var px: int = (label as Label).get_theme_font_size("font_size")
+		assert_gte(UiFont.scale_for(px), 2, "at 100%% his %s asks for %d px, which draws at the ~7 px step" % [label.name, px])
+
+
 func test_the_card_covers_no_menu_item() -> void:
 	GameState.set_story_flag(FLAG, true)
 	var menu = await _open_menu()
@@ -226,6 +250,34 @@ func test_consecutive_opens_never_repeat_a_line() -> void:
 	for i in range(1, spoken.size()):
 		assert_ne(spoken[i], "", "open %d says something" % i)
 		assert_ne(spoken[i], spoken[i - 1], "open %d repeats the line before it" % i)
+
+
+## .947 gate red: a pool leaked from earlier tests made the enemies line too long for any corner, and he went silent.
+func test_a_line_too_long_for_any_corner_hands_the_open_to_the_next_topic() -> void:
+	CompanionMenuPopup.extra_context = {"objective": " ".join(PackedStringArray(range(400).map(func(i): return "Reach the far cave")))}
+	GameState.set_story_flag(FLAG, true)
+	var where := ""
+	for t in CompanionAsk.get_topics({"objective": CompanionMenuPopup.extra_context["objective"]}):
+		if str(t["id"]) == CompanionAsk.TOPIC_WHERE_NEXT:
+			where = str(t["answer"]).strip_edges()
+	var first = await _open_menu()
+	first._release_companion_popup(false)
+	var probe := CompanionMenuPopup.new()
+	first.add_child(probe)
+	var fits: bool = probe.present(where, first._menu_panel.get_global_rect(), first.companion_popup_keep_out())
+	probe.free()
+	assert_gt(where.length(), 2000, "PRECONDITION: the planted objective gives a where-next line")
+	assert_false(fits, "CONTROL: the planted where-next line fits no free corner (%d chars)" % where.length())
+	CompanionMenuPopup.reset_rotation()
+	var shown := 0
+	for i in CompanionMenuPopup.SUGGEST_TOPICS.size():
+		var menu = await _open_menu()
+		var found := _popups_under(menu)
+		if found.size() == 1 and (found[0] as CompanionMenuPopup).visible and (found[0] as CompanionMenuPopup).shown_text() != "":
+			shown += 1
+		menu._release_companion_popup(false)
+	CompanionMenuPopup.extra_context = {}
+	assert_eq(shown, CompanionMenuPopup.SUGGEST_TOPICS.size(), "every open shows a tip, even the one whose topic is too long to seat")
 
 
 func test_the_topic_rotates_and_a_repeat_is_skipped() -> void:
