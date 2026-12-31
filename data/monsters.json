@@ -2191,6 +2191,7 @@
         "*You obtained the Fire Dragon Scale!*"
       ]
     },
+    "adaptation_speed": 2,
     "learns_from": [
       "all"
     ],
@@ -2370,6 +2371,7 @@
         "*You obtained the Lightning Dragon Scale!*"
       ]
     },
+    "adaptation_speed": 1,
     "learns_from": [
       "all"
     ],
@@ -2463,6 +2465,7 @@
         "*(You feel strangely philosophical about inventory management)*"
       ]
     },
+    "adaptation_speed": 1,
     "learns_from": [
       "all"
     ],
