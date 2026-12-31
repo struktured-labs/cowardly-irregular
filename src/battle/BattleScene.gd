@@ -8339,11 +8339,6 @@ func _input(event: InputEvent) -> void:
 			_toggle_log_overlay()
 			get_viewport().set_input_as_handled()
 		return
-	if _victory_results_waiting and (event.is_action_pressed("ui_accept") or
-			(event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)):
-		_advance_victory_banners()
-		get_viewport().set_input_as_handled()
-		return
 	# Trust interrupt: cancel during a trust-window claims the turn back.
 	# High priority so nothing else swallows the input while the window
 	# is armed. BM tracks the window and no-ops when nothing is armed.
@@ -8451,6 +8446,12 @@ func _input(event: InputEvent) -> void:
 			_repeat_previous_actions()
 			get_viewport().set_input_as_handled()
 			return
+	## Below the raw speed/repeat arms, so Confirm advancing the banners shadows neither (SHADOWING_ACTIONS).
+	if _victory_results_waiting and (event.is_action_pressed("ui_accept") or
+			(event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)):
+		_advance_victory_banners()
+		get_viewport().set_input_as_handled()
+		return
 
 
 ## An open battle ability list anywhere down the command menu's submenu chain: west belongs to its zoom there, not to Repeat.
