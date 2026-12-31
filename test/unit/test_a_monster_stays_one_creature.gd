@@ -317,7 +317,7 @@ const REDRAWN_BY_MOTION_REGEN := [
 	"blood_wolf_alpha", "steam_rat", "conveyor_gremlin",
 	"brass_golem", "clockwork_sentinel", "assembly_line_automaton", "ironback_beetle", "rust_elemental", "pipe_phantom",
 	"shift_supervisor", "adaptive_slime", "ice_wolf", "spiteful_crow", "specter", "shadow_knight", "castle_warden",
-	"meta_knight", "permadeath_reaper", "mushroom", "cog_swarm",
+	"meta_knight", "permadeath_reaper", "cog_swarm",
 	"corrupted_sprite", "data_wraith", "firewall_sentinel", "glitch_entity", "memory_leak", "rogue_process", "script_error",
 	"corrupted_guardian", "crystal_golem", "empty_set", "forgotten_variable", "null_entity", "optimization_itself", "the_absence",
 	"masterite_arbiter_futuristic", "masterite_tempo_futuristic", "masterite_warden_abstract", "masterite_warden_futuristic",

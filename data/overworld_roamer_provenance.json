@@ -308,9 +308,9 @@
     },
     "mushroom": {
       "start": 0,
-      "end": 1,
-      "battle_sha256": "5bc604c9c08bf23afe05874a1573d9d777eb00993e09d72e4f3ca73b8324a28a",
-      "drawn_facing": "front"
+      "end": 3,
+      "battle_sha256": "8f4f79b1895bb56150e916365d0b53b6ab3fda266ac3962bf5fb15b4fec5cf6b",
+      "drawn_facing": "left"
     },
     "new_age_retro_hippie": {
       "start": 0,
