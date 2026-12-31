@@ -474,4 +474,3 @@ func test_the_elder_gives_a_remote_the_menus_auto_row() -> void:
 	assert_true(om.contains('"id": "autobattle_toggle"'), "the field menu still has the row she names")
 	assert_true(om.contains('"Auto: ON" if any_auto_on else "Auto: OFF"'), "and it still reads Auto")
 	assert_true(om.contains('menu_action.emit("autobattle_toggle"'), "and it still switches autobattle for everyone")
-

@@ -1204,7 +1204,7 @@ func _setup_dialogue_box() -> void:
 	dialogue_box = Control.new()
 	dialogue_box.name = "DialogueBox"
 	dialogue_box.visible = false
-	dialogue_box.z_index = 100
+	Mode7Prompt.pin_over_world_labels(dialogue_box)
 
 	# Background panel
 	var panel = Panel.new()

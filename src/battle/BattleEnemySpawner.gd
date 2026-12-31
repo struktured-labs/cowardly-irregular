@@ -826,6 +826,20 @@ func spawn_encounter_enemies() -> void:
 	_scene._panels_soon()  # start_battle repaints both panels in this same frame
 
 
+## Who leads a boss fight: of the flagged enemies (both metas are stamped for either), a catalog boss:true outranks a miniboss, then line order; -1 when none.
+static func lead_boss_index(monster_ids: Array, flagged: Array, catalog: Dictionary) -> int:
+	var lead := -1
+	for i in monster_ids.size():
+		if i >= flagged.size() or not bool(flagged[i]):
+			continue
+		var row: Variant = catalog.get(EncounterSystem.spawn_base_id(str(monster_ids[i])), {})
+		if row is Dictionary and bool((row as Dictionary).get("boss", false)):
+			return i
+		if lead < 0:
+			lead = i
+	return lead
+
+
 func load_monsters_data() -> Dictionary:
 	"""Get monster definitions from EncounterSystem autoload (cached at startup)"""
 	if EncounterSystem and not EncounterSystem.monster_database.is_empty():

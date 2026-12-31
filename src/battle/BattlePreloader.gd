@@ -129,22 +129,27 @@ static func bed_file(monster_ids: Array, world_suffix: String) -> String:
 
 ## BattleScene's boss order, for the first boss in the fight: its declared theme, a Masterite's, the Rat King's, Mordaine's, else the world's boss bed. "" for no boss.
 static func boss_track(monster_ids: Array, world_suffix: String) -> String:
+	var catalog: Dictionary = EncounterSystem.monster_database if EncounterSystem else {}
+	var flagged: Array = []
 	for id in monster_ids:
-		var rec: Variant = EncounterSystem.monster_database.get(str(id), {}) if EncounterSystem else {}
-		if not (rec is Dictionary) or not (bool(rec.get("boss", false)) or bool(rec.get("miniboss", false))):
-			continue
-		var declared := str(rec.get("music_track", ""))
-		if declared != "":
-			return declared
-		if bool(rec.get("masterite", false)):
-			return "boss_%s_%s" % [str(rec.get("masterite_type", "")), world_suffix]
-		match str(id):
-			"cave_rat_king":
-				return "boss_rat_king"
-			"chancellor_mordaine":
-				return "boss_mordaine"
-		return "boss_" + world_suffix
-	return ""
+		var row: Variant = catalog.get(EncounterSystem.spawn_base_id(str(id)), {})
+		flagged.append(row is Dictionary and (bool(row.get("boss", false)) or bool(row.get("miniboss", false))))
+	var lead := BattleEnemySpawner.lead_boss_index(monster_ids, flagged, catalog)
+	if lead < 0:
+		return ""
+	var id := EncounterSystem.spawn_base_id(str(monster_ids[lead]))
+	var rec: Dictionary = catalog.get(id, {})
+	var declared := str(rec.get("music_track", ""))
+	if declared != "":
+		return declared
+	if bool(rec.get("masterite", false)):
+		return "boss_%s_%s" % [str(rec.get("masterite_type", "")), world_suffix]
+	match id:
+		"cave_rat_king":
+			return "boss_rat_king"
+		"chancellor_mordaine":
+			return "boss_mordaine"
+	return "boss_" + world_suffix
 
 
 static func _music_path(track: String) -> String:

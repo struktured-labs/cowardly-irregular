@@ -44,7 +44,8 @@ func after_each() -> void:
 
 func _stream_name() -> String:
 	var s: Variant = SoundManager._music_player.stream
-	return s.resource_path.get_file().get_basename() if s != null else "<silence>"
+	## A song with a solo plays as a synchronized pair with no path of its own; name the bed inside it.
+	return SoundManager.bed_of(s).resource_path.get_file().get_basename() if s != null else "<silence>"
 
 
 func test_the_symbols_this_file_drives_exist() -> void:

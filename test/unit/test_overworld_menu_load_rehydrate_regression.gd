@@ -100,17 +100,12 @@ func test_rehydrate_restarts_exploration_to_apply_saved_position() -> void:
 
 
 func test_savescreen_load_path_emits_load_completed() -> void:
-	# SaveScreen's contract is unchanged and correct: Mode.LOAD calls
-	# load_game then emits load_completed. Pin it so the fix's upstream
-	# assumption doesn't silently regress.
-	var src = _read(SAVESCREEN_PATH)
-	var body = _func_body(src, "func _handle_confirm(")
-	assert_ne(body, "", "SaveScreen._handle_confirm must exist")
-	assert_string_contains(body, "SaveSystem.load_game(slot)",
-		"SaveScreen Mode.LOAD must call SaveSystem.load_game(slot).")
-	assert_string_contains(body, "load_completed.emit(slot)",
-		"SaveScreen must emit load_completed(slot) so OverworldMenu can " +
-		"rehydrate the live party.")
+	var source := preload("res://test/unit/helpers/gd_source.gd").code_of(SAVESCREEN_PATH)
+	var body := _func_body(source, "func _handle_confirm(")
+	var gate := body.find("if SaveSystem.is_slot_resumable(slot) and SaveSystem.load_game(slot):")
+	assert_gt(gate, -1, "a partyless file must never reach load_game and change live state")
+	assert_eq(body.count("SaveSystem.load_game("), 1, "there is no second unguarded load")
+	assert_gt(body.find("load_completed.emit(slot)"), gate, "only an applied save triggers party restoration")
 
 
 func test_rehydrate_is_safe_noop_without_gameloop_root() -> void:

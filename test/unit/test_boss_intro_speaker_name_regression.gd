@@ -34,12 +34,19 @@ func test_get_boss_intro_speaker_helper_exists_and_consults_test_enemies() -> vo
 		"BattleScene must define the _get_boss_intro_speaker helper")
 	# Make sure the helper actually reads the boss name from enemy data — the
 	# fallback to "Boss" should ONLY trigger when no enemies are available.
-	var idx: int = src.find("func _get_boss_intro_speaker")
-	assert_gt(idx, -1)
-	var slice: String = src.substr(idx, 600)
+	## The name comes through _boss_combatant and its lead pick, so read those bodies, not a fixed window that a longer helper overruns.
+	var slice: String = _body(src, "_get_boss_intro_speaker") + _body(src, "_boss_combatant") + _body(src, "_lead_boss")
+	assert_true(_body(src, "_get_boss_intro_speaker").contains("_boss_combatant()"), "the speaker is the boss combatant")
 	assert_true(slice.contains("test_enemies"),
 		"_get_boss_intro_speaker must read from test_enemies, not just return a constant")
 	assert_true(slice.contains("combatant_name"),
 		"_get_boss_intro_speaker must surface the combatant_name, not a generic placeholder")
 	assert_true(slice.contains("is_boss"),
 		"_get_boss_intro_speaker must prefer is_boss-tagged enemies for accurate labeling")
+
+
+func _body(src: String, fn: String) -> String:
+	var at: int = src.find("func %s(" % fn)
+	assert_gt(at, -1, "BattleScene defines %s" % fn)
+	var end: int = src.find("\nfunc ", at + 1)
+	return src.substr(at, (end if end > at else src.length()) - at)

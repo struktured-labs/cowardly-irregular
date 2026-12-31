@@ -211,10 +211,16 @@ func _start_press_pulse() -> void:
 
 ## — Menu building —
 
-func _build_menu() -> void:
+## Detach old rows before indexing their replacements. Deferred deletion alone leaves the cursor on an outgoing row.
+func _clear_menu_rows() -> void:
 	menu_items.clear()
 	for child in _menu_container.get_children():
+		_menu_container.remove_child(child)
 		child.queue_free()
+
+
+func _build_menu() -> void:
+	_clear_menu_rows()
 
 	if _check_for_save():
 		menu_items.append({
@@ -235,22 +241,20 @@ func _build_menu() -> void:
 	_update_selection()
 
 
-## Replace-in-place slot list: every slot holding a save, each row labeled the way
+## Replace-in-place slot list: every resumable save, each row labeled the way
 ## Continue's subtitle already labels its target, so the two surfaces cannot disagree.
-func _build_load_menu() -> void:
+func _build_load_menu(saves: Node = SaveSystem) -> void:
 	_load_mode = true
-	menu_items.clear()
-	for child in _menu_container.get_children():
-		child.queue_free()
+	_clear_menu_rows()
 	var slots: Array[int] = []
 	for i in range(SaveSystem.MAX_SAVE_SLOTS):
 		slots.append(i)
 	slots.append(SaveSystem.AUTO_SAVE_SLOT)
 	slots.append(SaveSystem.QUICK_SAVE_SLOT)
 	for slot in slots:
-		if not SaveSystem.save_exists(slot):
+		if not saves.is_slot_resumable(slot):
 			continue
-		var info: Dictionary = SaveSystem.get_save_info(slot)
+		var info: Dictionary = saves.get_save_info(slot)
 		var detail: String = str(info.get("location_name", "")).strip_edges()
 		var chapter: String = str(info.get("chapter_title", "")).strip_edges()
 		if chapter != "" and detail != "":
