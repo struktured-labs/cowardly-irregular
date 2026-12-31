@@ -1302,7 +1302,8 @@ func _under_traps(floor_num: int) -> Dictionary:
 	var out := {}
 	for spec in floor_traps.get(floor_num, []):
 		for cell in spec["cells"]:
-			for down in range(0, 4):
+			out[Vector2i(int(cell[0]), int(cell[1]))] = true
+			for down in range(1, 4):
 				for aside in range(-3, 4):
 					out[Vector2i(int(cell[0]) + aside, int(cell[1]) + down)] = true
 	return out
