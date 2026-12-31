@@ -45,3 +45,13 @@ func test_the_clouds_are_drawn_by_the_rows_with_no_ground() -> void:
 	assert_true(body.contains("result = mix(fog_color, result, edge_x);"),
 		"past the sides the far ground still fades to fog (cowir-adhoc: sky there reads as holes in a dark-sky world)")
 	assert_false(body.contains("mix(fog_color, tex, edge)"), "the off-texture fog slab is gone")
+
+
+func test_cloud_noise_stops_where_the_cloud_mask_reaches_zero() -> void:
+	var shader := FileAccess.get_file_as_string(SHADER)
+	var start := shader.find("vec4 sky_behind(")
+	var cutoff := shader.find("cloud_density > 0.0 && sky_t < 1.0", start)
+	assert_gt(cutoff, start)
+	assert_gt(shader.find("cloud_fbm(", start), cutoff)
+	assert_string_contains(_fragment_body(), "h_raw <= ground_seam()")
+	assert_string_contains(_fragment_body(), "if (edge_y < 1.0)")
