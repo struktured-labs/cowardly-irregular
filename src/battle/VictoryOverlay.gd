@@ -168,9 +168,28 @@ func _fit_card_width_scale(vp_x: float) -> float:
 	return clampf(want, 1.0, _width_cap(vp_x))
 
 
-## The widest a card may be: from the log's column to the screen's right edge.
+## The widest a card may be: from the log's column to the right wall.
 func _width_cap(vp_x: float) -> float:
-	return maxf(1.0, (vp_x - 8.0 - _left_wall(vp_x)) / CARD_W)
+	return maxf(1.0, (_right_wall(vp_x) - _left_wall(vp_x)) / CARD_W)
+
+
+## The last x a card may reach: the party panel's CONTENT edge (its border may be met, its HP text never crossed; cowir-main 41573), else the screen edge less 8.
+func _right_wall(vp_x: float) -> float:
+	var wall := vp_x - 8.0
+	if not is_instance_valid(_scene) or not (_scene is Node):
+		return wall
+	var panel := (_scene as Node).find_child("PartyStatusPanel", true, false) as Control
+	if panel == null or not panel.is_visible_in_tree():
+		return wall
+	var r: Rect2 = panel.get_global_rect()
+	if not r.has_area() or r.position.x < vp_x * 0.5:
+		return wall
+	var content := r.position.x
+	for c in panel.get_children():
+		if c is Control and (c as Control).visible:
+			content = maxf(content, (c as Control).get_global_rect().position.x)
+			break
+	return minf(wall, content)
 
 
 ## The first x a card may occupy: past the real right edge of every left-column panel on screen, never left of LOG_CLEAR_X.
@@ -906,7 +925,7 @@ func _card_position(i: int, count: int, vp: Vector2) -> Vector2:
 				if home is Vector2:
 					sp += (home - sprite.position)
 			pos = Vector2(sp.x - _cw() - CARD_SPRITE_GAP, sp.y - _ch() / 2.0)
-	pos.x = clampf(pos.x, maxf(LOG_CLEAR_X, _left_wall(vp.x)), vp.x - _cw() - 8.0)
+	pos.x = clampf(pos.x, maxf(LOG_CLEAR_X, _left_wall(vp.x)), _right_wall(vp.x) - _cw())
 	## ⚠️ FLOOR STAYS AT 56, NOT _stack_top(). This function PLACES NOTHING — `_column_positions`
 	## calls it only to average the party's anchored ys into the column's centre. Raising this floor
 	## lifted the topmost sprite's y and dragged that average with it, moving the whole 100% column

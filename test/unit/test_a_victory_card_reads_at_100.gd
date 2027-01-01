@@ -9,6 +9,9 @@ const READ_LINES: Array = ["TopLine", "LvChip", "RestoreLine", "GainsLine"]
 var _orig_scale: float = 1.0
 
 
+const PANEL_CONTENT_X := 1020.0
+
+
 class FakeScene extends Node2D:
 	var party_sprite_nodes: Array = []
 	var party_animators: Array = []
@@ -71,10 +74,21 @@ func _presets() -> Array:
 	return p
 
 
-func _settled_overlay(scale: float, count: int) -> Control:
+func _settled_overlay(scale: float, count: int, party_panel: bool = false, learned: Array = []) -> Control:
 	GameState.text_size_scale = scale
 	var sc := FakeScene.new()
 	add_child_autofree(sc)
+	if party_panel:
+		## As measured at 200% (41572): border at x 1012, the HP/MP content from 1020.
+		var panel := Control.new()
+		panel.name = "PartyStatusPanel"
+		panel.position = Vector2(1012, 40)
+		panel.size = Vector2(263, 420)
+		sc.add_child(panel)
+		var content := VBoxContainer.new()
+		content.position = Vector2(PANEL_CONTENT_X - 1012.0, 4)
+		content.size = Vector2(247, 400)
+		panel.add_child(content)
 	var cr: Array = []
 	for i in count:
 		var s := Node2D.new()
@@ -83,7 +97,7 @@ func _settled_overlay(scale: float, count: int) -> Control:
 		sc.party_sprite_nodes.append(s)
 		cr.append({"name": "Scriptweaver", "job_name": "fighter", "is_alive": true,
 			"exp_gained": 999, "job_exp_before": 40, "exp_to_next": 200, "leveled_up": true, "job_level": 11,
-			"job_exp": 30, "stat_gains": {"HP": 46, "MP": 2, "ATK": 5, "DEF": 3, "SPD": 2}})
+			"job_exp": 30, "stat_gains": {"HP": 46, "MP": 2, "ATK": 5, "DEF": 3, "SPD": 2}, "learned_abilities": learned})
 	var o = OverlayScript.new()
 	sc.add_child(o)
 	o.build({"char_results": cr, "total_gold": 999, "item_drops": [], "bonuses": [], "injuries": []}, sc)
@@ -143,5 +157,31 @@ func test_a_five_stat_level_up_shows_every_line_at_every_size() -> void:
 				for j in range(i + 1, cards.size()):
 					assert_false(card.get_global_rect().intersects((cards[j] as Control).get_global_rect()),
 						"%.0f%%, %d cards: cards %d and %d overlap" % [float(scale) * 100.0, count, i, j])
+				checked += 1
+	assert_gt(checked, 0, "CONTROL: at least one card was judged")
+
+
+## cowir-main 41573: a card may meet the party panel's border but never cross its content; a longer level-up line wraps instead.
+func test_no_card_crosses_the_party_panels_content() -> void:
+	var checked := 0
+	for scale in _presets():
+		for count in [1, 5]:
+			var o: Control = await _settled_overlay(float(scale), count, true, ["thundaga", "cura"])
+			assert_almost_eq(o._right_wall(1280.0), PANEL_CONTENT_X, 0.5, "CONTROL: the right wall is the panel's content edge")
+			var prompt := o.get_node_or_null("ContinuePrompt") as Control
+			var cards: Array = []
+			for c in o.find_children("*", "PanelContainer", true, false):
+				if (c as Control).find_child("GainsLine", true, false) != null:
+					cards.append(c)
+			assert_eq(cards.size(), count, "CONTROL: %d cards at %.0f%%" % [count, float(scale) * 100.0])
+			for i in cards.size():
+				var r: Rect2 = (cards[i] as Control).get_global_rect()
+				assert_lte(r.end.x, PANEL_CONTENT_X + 0.5,
+					"%.0f%%, %d cards: card %d ends at x %.0f, across the party panel's HP from %.0f" % [float(scale) * 100.0, count, i, r.end.x, PANEL_CONTENT_X])
+				var gains := (cards[i] as Control).find_child("GainsLine", true, false) as Label
+				assert_true(r.grow(0.5).encloses(gains.get_global_rect()),
+					"%.0f%%, %d cards: the level-up line spills out of card %d" % [float(scale) * 100.0, count, i])
+				if prompt != null and prompt.visible:
+					assert_false(r.intersects(prompt.get_global_rect()), "%.0f%%, %d cards: card %d is on the prompt" % [float(scale) * 100.0, count, i])
 				checked += 1
 	assert_gt(checked, 0, "CONTROL: at least one card was judged")
