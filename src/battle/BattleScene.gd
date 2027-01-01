@@ -2894,6 +2894,7 @@ func _lift_name_above_strip(sprite: Node2D, label: Control, plate: Control, prob
 	var was: float = float(probe.get_meta(&"strip_lift", 0.0))
 	var at: Rect2 = probe.get_global_transform() * Rect2(Vector2.ZERO, probe.size)
 	at.position.y += was + float(probe.get_meta(&"stack_lift", 0.0))
+	at.position.x -= float(probe.get_meta(&"stack_shift", 0.0))
 	var want := 0.0
 	if _log_strip != null and is_instance_valid(_log_strip) and _log_strip.visible:
 		var strip: Rect2 = _log_strip.get_global_rect()
@@ -9684,7 +9685,7 @@ func _hide_name_plates_under_menus() -> void:
 		_log_strip.yield_to(menus + covers)
 	_fade_round_banner_under(menus)
 	menus.append_array(covers)
-	_settle_enemy_names()
+	_settle_enemy_names(menus)
 	for group in [enemy_sprite_nodes, party_sprite_nodes]:
 		for sprite in group:
 			if not is_instance_valid(sprite):
@@ -9714,8 +9715,9 @@ func _hide_name_plates_under_menus() -> void:
 
 
 ## Enemy names lifted off the log strip could land on the name above (200% slime/bat/goblin: SLIME over BAT and its HP bar).
-## Settled lowest first: a tag that overlaps one already placed below it rises clear, with its HP bar.
-func _settle_enemy_names() -> void:
+## Settled lowest first: a tag that overlaps one already placed moves the least way that is clear (up, left, right or down), with its
+## HP bar, and never under an open menu: players read names while choosing (cowir-main 41646). No clear spot: it stays.
+func _settle_enemy_names(covers: Array = []) -> void:
 	var rows: Array = []
 	for sprite in enemy_sprite_nodes:
 		if not is_instance_valid(sprite):
@@ -9732,39 +9734,60 @@ func _settle_enemy_names() -> void:
 				var b = bars.get(key) if bars is Dictionary else null
 				if b is Control and is_instance_valid(b) and (b as Control).get_parent() == sprite:
 					movers.append(b)
-		var was: float = float(probe.get_meta(&"stack_lift", 0.0))
+		var was := Vector2(float(probe.get_meta(&"stack_shift", 0.0)), -float(probe.get_meta(&"stack_lift", 0.0)))
 		var foot: Rect2 = probe.get_global_transform() * Rect2(Vector2.ZERO, probe.size)
 		for m in movers:
 			if m != null and m != probe and m != label:
 				foot = foot.merge((m as Control).get_global_transform() * Rect2(Vector2.ZERO, (m as Control).size))
-		foot.position.y += was
+		foot.position -= was
 		rows.append([sprite, probe, movers, foot, was])
 	rows.sort_custom(func(a, b) -> bool: return (a[3] as Rect2).end.y > (b[3] as Rect2).end.y)
+	var screen := get_viewport_rect() if is_inside_tree() else Rect2(0, 0, 1280, 720)
 	var placed: Array = []
 	for row in rows:
 		var foot: Rect2 = row[3]
-		var want := 0.0
-		for _pass in placed.size() + 1:
-			var at := foot
-			at.position.y -= want
-			var hit := false
-			for p in placed:
-				if (p as Rect2).intersects(at):
-					want += at.end.y - (p as Rect2).position.y + ENEMY_NAME_STACK_GAP
-					hit = true
-					break
-			if not hit:
-				break
+		var want := _clear_offset_for_name(foot, placed, covers, screen)
 		var sprite: Node2D = row[0]
-		var scale_y: float = absf(sprite.global_scale.y)
-		var was: float = row[4]
-		if scale_y > 0.0 and not is_equal_approx(want, was):
+		var sc: Vector2 = sprite.global_scale.abs()
+		var was: Vector2 = row[4]
+		if sc.x > 0.0 and sc.y > 0.0 and not want.is_equal_approx(was):
 			for m in row[2]:
 				if m != null:
-					(m as Control).position.y += (was - want) / scale_y
-			(row[1] as Control).set_meta(&"stack_lift", want)
-		foot.position.y -= want
+					(m as Control).position += (want - was) / sc
+			(row[1] as Control).set_meta(&"stack_shift", want.x)
+			(row[1] as Control).set_meta(&"stack_lift", -want.y)
+		foot.position += want
 		placed.append(foot)
+
+
+## The smallest move that takes `foot` off every placed tag without landing under a cover or off screen; ZERO if it is clear or none is.
+func _clear_offset_for_name(foot: Rect2, placed: Array, covers: Array, screen: Rect2) -> Vector2:
+	var hit: Rect2 = Rect2()
+	var hits := false
+	for p in placed:
+		if (p as Rect2).intersects(foot):
+			hit = p
+			hits = true
+			break
+	if not hits:
+		return Vector2.ZERO
+	var g := ENEMY_NAME_STACK_GAP
+	var tries: Array = [Vector2(0, hit.position.y - foot.end.y - g), Vector2(hit.position.x - foot.end.x - g, 0),
+		Vector2(hit.end.x - foot.position.x + g, 0), Vector2(0, hit.end.y - foot.position.y + g)]
+	tries.sort_custom(func(a, b) -> bool: return (a as Vector2).length() < (b as Vector2).length())
+	for d in tries:
+		var at := foot
+		at.position += d
+		if not screen.encloses(at):
+			continue
+		var ok := true
+		for r in placed + covers:
+			if r is Rect2 and (r as Rect2).intersects(at):
+				ok = false
+				break
+		if ok:
+			return d
+	return Vector2.ZERO
 
 
 const ENEMY_NAME_STACK_GAP := 2.0

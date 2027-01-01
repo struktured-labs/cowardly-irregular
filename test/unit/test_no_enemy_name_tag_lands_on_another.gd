@@ -94,3 +94,44 @@ func test_tags_apart_are_left_alone() -> void:
 	var was := [_foot(scene, a, foes[0]), _foot(scene, b, foes[1])]
 	scene._settle_enemy_names()
 	assert_eq([_foot(scene, a, foes[0]), _foot(scene, b, foes[1])], was, "tags that do not touch do not move")
+
+
+## cowir-main 41646: a name is read while choosing, so a tag never rises under the open menu; it goes sideways or below instead.
+func test_a_tag_never_moves_under_an_open_menu() -> void:
+	var scene = load(SCENE).instantiate()
+	add_child_autofree(scene)
+	var bat := _sprite(Vector2(400, 300))
+	var slime := _sprite(Vector2(412, 318))
+	var foes := [_foe("BAT"), _foe("SLIME")]
+	for pair in [[bat, foes[0]], [slime, foes[1]]]:
+		scene._add_sprite_label(pair[0], (pair[1] as Combatant).combatant_name, 40.0)
+		scene._create_enemy_hp_bar(pair[1], pair[0])
+	scene.enemy_sprite_nodes.assign([bat, slime])
+	scene.test_enemies.assign(foes)
+	var start := _foot(scene, bat, foes[0])
+	## The menu covers everything above BAT's tag and reaches its right: rising or going right would land under it.
+	var menu := Rect2(start.position.x + 10.0, 0.0, 800.0, start.position.y)
+	assert_false(menu.intersects(start), "CONTROL: the tag starts clear of the menu")
+	scene._settle_enemy_names([menu])
+	var bat_foot := _foot(scene, bat, foes[0])
+	assert_false(bat_foot.intersects(menu), "BAT's tag %s must not move under the menu %s" % [bat_foot, menu])
+	assert_false(bat_foot.intersects(_foot(scene, slime, foes[1])), "BAT's tag still clears SLIME's")
+	assert_ne(bat_foot.position, start.position, "CONTROL: the tag did move")
+
+
+func test_with_no_clear_spot_a_tag_stays() -> void:
+	var scene = load(SCENE).instantiate()
+	add_child_autofree(scene)
+	var bat := _sprite(Vector2(400, 300))
+	var slime := _sprite(Vector2(412, 318))
+	var foes := [_foe("BAT"), _foe("SLIME")]
+	for pair in [[bat, foes[0]], [slime, foes[1]]]:
+		scene._add_sprite_label(pair[0], (pair[1] as Combatant).combatant_name, 40.0)
+		scene._create_enemy_hp_bar(pair[1], pair[0])
+	scene.enemy_sprite_nodes.assign([bat, slime])
+	scene.test_enemies.assign(foes)
+	var start := _foot(scene, bat, foes[0])
+	var ring := [Rect2(0, 0, 1280, start.position.y - 1.0), Rect2(0, start.end.y + 60.0, 1280, 400), Rect2(0, 0, start.position.x - 1.0, 720),
+		Rect2(start.end.x + 1.0, 0, 800, 720)]
+	scene._settle_enemy_names(ring)
+	assert_eq(_foot(scene, bat, foes[0]), start, "boxed in by covers, the tag stays rather than hide under one")
