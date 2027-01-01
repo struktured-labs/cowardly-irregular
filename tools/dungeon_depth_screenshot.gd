@@ -3,7 +3,7 @@ extends SceneTree
 const ShotGuard = preload("res://tools/shot_guard.gd")
 ## Loads a W1 depth-pass dungeon and renders every requested floor to tmp/screens/<id>_f<N>.png.
 ## Usage: --dungeon=res://src/maps/dungeons/FireDragonCave.gd --floors=1,2,3,4,5 [--vantage=10,7|10,12|...]
-## [--text-size=2.0] [--near-sign=<text prefix>|...] (stand beside that floor's sign so its caption shows). Needs xvfb-run.
+## [--text-size=2.0] [--near-sign=<text prefix>|...] (each floor stands beside the first sign matching any prefix). Needs xvfb-run.
 
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -62,11 +62,16 @@ func _init() -> void:
 			if scene.get("controller") != null:
 				scene.controller.encounter_enabled = false
 		var stand: Vector2 = vantage * 32 + Vector2(16, 16)
-		var want: String = str(near_signs[idx]) if idx < near_signs.size() else ""
-		for n in scene.transitions.get_children():
-			if want != "" and n is Signpost and not n.is_queued_for_deletion() and (n as Signpost).sign_text.begins_with(want):
-				stand = (n as Node2D).position + Vector2(32, 0)
-				print("[SCREEN] standing beside '%s' at %s" % [want, str(Vector2i((n as Node2D).position / 32))])
+		# Every floor tries each prefix: pairing them to floors by position made a one-floor shot look for the wrong sign, silently.
+		var found := false
+		for want in near_signs:
+			for n in scene.transitions.get_children():
+				if not found and str(want) != "" and n is Signpost and not n.is_queued_for_deletion() and (n as Signpost).sign_text.begins_with(str(want)):
+					found = true
+					stand = (n as Node2D).position + Vector2(32, 0)
+					print("[SCREEN] standing beside '%s' at %s" % [want, str(Vector2i((n as Node2D).position / 32))])
+		if not near_signs.is_empty() and not found:
+			print("[SCREEN] floor %d has no sign starting with any of %s; shooting from the vantage" % [target_floor, str(near_signs)])
 		for n in scene.transitions.get_children():
 			if n is SavePoint:
 				print("[SCREEN] floor %d crystal at %s" % [target_floor, str(Vector2i((n as Node2D).position / 32))])
