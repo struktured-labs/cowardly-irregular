@@ -300,6 +300,8 @@ func _rebuild_detail() -> void:
 	var effects: Array = member.status_effects if "status_effects" in member else []
 	ailment.text = StatusNames.list_line(effects)
 	ailment.visible = ailment.text != ""
+	ailment.position = Vector2(16, maxf(8.0, _detail_panel.size.y - 22.0))
+	ailment.size = Vector2(maxf(32.0, _detail_panel.size.x - 32.0), 16)
 	ailment.clip_text = true
 	ailment.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	ailment.add_theme_color_override("font_color", Color(0.85, 0.45, 0.9))
@@ -308,20 +310,11 @@ func _rebuild_detail() -> void:
 	# Two columns: Equipment (left) | Abilities + Passives (right)
 	var col_w := (_detail_panel.size.x - 48.0) / 2.0
 
-	var ailment_h := StatusMenu.row_pitch(16)
-	ailment.position = Vector2(16, maxf(8.0, _detail_panel.size.y - ailment_h - 6.0))
-	ailment.size = Vector2(maxf(32.0, _detail_panel.size.x - 32.0), ailment_h)
-	var right_h := _detail_panel.size.y - 24.0
-	# Large text brings the equipment down to the ailment line, which then takes the foot of the right column.
-	if _build_equipment_column(member, 16, 12, col_w) > ailment.position.y and ailment.visible:
-		ailment.position.x = 32.0 + col_w
-		ailment.size.x = col_w
-		right_h -= ailment_h
-	_build_abilities_column(member, 32 + col_w, 12, col_w, right_h)
+	_build_equipment_column(member, 16, 12, col_w, _detail_panel.size.y - 24)
+	_build_abilities_column(member, 32 + col_w, 12, col_w, _detail_panel.size.y - 24)
 
 
-## Returns the y its last row ends at.
-func _build_equipment_column(member, x: float, y: float, w: float) -> float:
+func _build_equipment_column(member, x: float, y: float, w: float, h: float) -> void:
 	var section_title := Label.new()
 	section_title.text = "EQUIPMENT"
 	section_title.position = Vector2(x, y)
@@ -334,11 +327,10 @@ func _build_equipment_column(member, x: float, y: float, w: float) -> float:
 	## two lines reaches y+56 and lands ON TOP of the next slot's label at y+44. Rendered with
 	## The Returned Sword equipped, "Armor" and the description's second line are overprinted
 	## into unreadable mush. 44 was only ever enough for a one-line description.
-	var cy := y + StatusMenu.row_pitch(28)
+	var cy := y + 28.0
 	cy += _add_equipment_row("Weapon", member.equipped_weapon if "equipped_weapon" in member else "", WEAPON_COLOR, x, cy, w)
 	cy += _add_equipment_row("Armor", member.equipped_armor if "equipped_armor" in member else "", ARMOR_COLOR, x, cy, w)
-	cy += _add_equipment_row("Accessory", member.equipped_accessory if "equipped_accessory" in member else "", ACCESSORY_COLOR, x, cy, w)
-	return cy
+	_add_equipment_row("Accessory", member.equipped_accessory if "equipped_accessory" in member else "", ACCESSORY_COLOR, x, cy, w)
 
 
 ## Returns the vertical space this row consumed, so the caller can place the next one below it.
@@ -360,19 +352,18 @@ func _add_equipment_row(slot_label: String, item_id: String, color: Color, x: fl
 
 	var name_label := Label.new()
 	name_label.text = item_name
-	var line_h := StatusMenu.row_pitch(14)
-	name_label.position = Vector2(x, y + line_h)
+	name_label.position = Vector2(x, y + 14)
 	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	name_label.add_theme_color_override("font_color", color)
 	_detail_panel.add_child(name_label)
 
 	if item_desc == "":
-		return maxf(44.0, line_h * 2.0)
+		return 44.0
 
 	var desc := Label.new()
 	desc.text = item_desc
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.position = Vector2(x, y + line_h * 2.0)
+	desc.position = Vector2(x, y + 32)
 	desc.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	desc.add_theme_color_override("font_color", MUTED)
 	_detail_panel.add_child(desc)
@@ -386,7 +377,7 @@ func _add_equipment_row(slot_label: String, item_id: String, color: Color, x: fl
 		wrapped = fnt.get_multiline_string_size(item_desc, HORIZONTAL_ALIGNMENT_LEFT, w, fsz)
 	var desc_h: float = maxf(wrapped.y, 14.0)
 	desc.size = Vector2(w, desc_h)
-	return maxf(44.0, line_h * 2.0 + desc_h + 6.0)
+	return maxf(44.0, 32.0 + desc_h + 6.0)
 
 
 func _build_abilities_column(member, x: float, y: float, w: float, h: float) -> void:
@@ -406,7 +397,7 @@ func _build_abilities_column(member, x: float, y: float, w: float, h: float) -> 
 	header.add_theme_color_override("font_color", LABEL)
 	_detail_panel.add_child(header)
 
-	var cy: float = y + StatusMenu.row_pitch(24)
+	var cy: float = y + 24.0
 	if abilities.is_empty():
 		var none := Label.new()
 		none.text = "— None learned —"
@@ -414,7 +405,7 @@ func _build_abilities_column(member, x: float, y: float, w: float, h: float) -> 
 		none.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		none.add_theme_color_override("font_color", MUTED)
 		_detail_panel.add_child(none)
-		cy += StatusMenu.row_pitch(20)
+		cy += 20
 	else:
 		for ability_id in abilities:
 			var row := Label.new()
@@ -428,8 +419,8 @@ func _build_abilities_column(member, x: float, y: float, w: float, h: float) -> 
 			row.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			row.add_theme_color_override("font_color", TEXT)
 			_detail_panel.add_child(row)
-			cy += StatusMenu.row_pitch(18)
-			if cy + StatusMenu.row_pitch(18) > y + h * 0.5:
+			cy += 18
+			if cy > y + h * 0.5:
 				break
 
 	# Passives
@@ -440,7 +431,7 @@ func _build_abilities_column(member, x: float, y: float, w: float, h: float) -> 
 	passives_header.add_theme_color_override("font_color", LABEL)
 	_detail_panel.add_child(passives_header)
 
-	cy = y + h * 0.5 + StatusMenu.row_pitch(24)
+	cy = y + h * 0.5 + 24.0
 	if passives.is_empty():
 		var none_p := Label.new()
 		none_p.text = "— None equipped —"
@@ -457,8 +448,8 @@ func _build_abilities_column(member, x: float, y: float, w: float, h: float) -> 
 			row.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			row.add_theme_color_override("font_color", TEXT)
 			_detail_panel.add_child(row)
-			cy += StatusMenu.row_pitch(18)
-			if cy + StatusMenu.row_pitch(18) > y + h:
+			cy += 18
+			if cy > y + h:
 				break
 
 

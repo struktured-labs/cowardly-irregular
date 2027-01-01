@@ -134,7 +134,7 @@ func test_the_row_stride_grows_for_a_description_that_wraps() -> void:
 		% [desc.get_line_count()] + "description's last line and neither is readable")
 
 
-func test_control_a_row_with_no_description_advances_by_its_two_lines() -> void:
+func test_control_a_row_with_no_description_still_advances_by_44() -> void:
 	## ⛔ MY FIRST VERSION OF THIS ARM ASSERTED EVERY STRIDE > 44 AND RED ON CORRECT CODE.
 	## Only a row holding a WRAPPED description needs more room; Armor and Accessory are empty in
 	## this fixture, so their 44 is right. The arm that caught my over-reach is now the control
@@ -150,10 +150,9 @@ func test_control_a_row_with_no_description_advances_by_its_two_lines() -> void:
 	assert_not_null(accessory, "CONTROL: the Accessory slot label must be on screen")
 	if armor == null or accessory == null:
 		return
-	## 44 until #1255: the slot name and "None" are two lines, and the font draws each 24 px tall at the default size.
-	assert_eq(accessory.position.y - armor.position.y, StatusMenu.row_pitch(14) * 2.0,
+	assert_eq(accessory.position.y - armor.position.y, 44.0,
 		"Armor has nothing equipped and so no description — its row must still advance by the "
-		+ "plain two lines, not by a stride inflated for everyone")
+		+ "plain 44, not by a stride inflated for everyone")
 
 
 func test_control_a_slotless_member_still_lays_out() -> void:

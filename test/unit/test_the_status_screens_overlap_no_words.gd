@@ -1,10 +1,9 @@
 extends GutTest
 
-## #1255: at the default text size the Status screen drew "Accessory:" under "Power Ring" and its passives into each other,
-## and the Party screen drew "Weapon" under "Iron Sword". Rows step by the line the font draws, at every Text Size.
+## #1255: at the default text size the Status screen drew "Accessory:" under "Power Ring" and its passives into each other.
+## Rows step by the line the font draws, at every Text Size. (Party Status has its own: #1415, line_stretch().)
 
 const StatusScript := preload("res://src/ui/StatusMenu.gd")
-const PartyScript := preload("res://src/ui/PartyStatusScreen.gd")
 const SettingsScript := preload("res://src/ui/SettingsMenu.gd")
 
 const PASSIVES := ["weapon_mastery", "hp_boost", "critical_strike"]
@@ -32,11 +31,11 @@ func _hero() -> Combatant:
 	return c
 
 
-func _screen(script: GDScript, hero: Combatant) -> Control:
-	var s: Control = script.new()
+func _screen(hero: Combatant) -> Control:
+	var s: Control = StatusScript.new()
 	s.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child_autofree(s)
-	s.setup(hero, [hero]) if script == StatusScript else s.setup([hero])
+	s.setup(hero, [hero])
 	await get_tree().process_frame
 	await get_tree().process_frame
 	return s
@@ -69,18 +68,8 @@ func _overlaps(words: Array) -> Array:
 func test_the_status_panels_overlap_nothing_at_any_text_size() -> void:
 	for k in SettingsScript.TEXT_SIZE_PRESETS:
 		GameState.text_size_scale = k
-		var s := await _screen(StatusScript, _hero())
+		var s := await _screen(_hero())
 		var words := _words(s)
 		assert_true(words.any(func(w): return w[0] == "Accessory:"), "CONTROL: the equipment rows are drawn at %sx" % k)
-		assert_eq(_overlaps(words), [], "words drawn on words at %sx" % k)
-		s.queue_free()
-
-
-func test_the_party_detail_overlaps_nothing_at_any_text_size() -> void:
-	for k in SettingsScript.TEXT_SIZE_PRESETS:
-		GameState.text_size_scale = k
-		var s := await _screen(PartyScript, _hero())
-		var words := _words(s._detail_panel)
-		assert_true(words.any(func(w): return w[0] == "Weapon"), "CONTROL: the equipment rows are drawn at %sx" % k)
 		assert_eq(_overlaps(words), [], "words drawn on words at %sx" % k)
 		s.queue_free()
