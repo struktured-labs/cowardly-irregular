@@ -31,6 +31,10 @@ var spotlight_duelist: String = ""
 ## 340, not 210: at 210 the one-line level-up clipped its own stats and the learned spell ("MP +9 M").
 ## 380 since the 16-bit pass (struktured 2026-11-29 "larger"): the 8px pixel frame and the LV chip beside the gauge.
 const CARD_W := 380.0
+## The authored size CARD_W was measured against: the old 11-13 px lines, which draw at the 1x step.
+const CARD_SIZED_FOR_PX := 11
+## The widest the read step alone may make a card (cowir-main 41230): past it the gains line wraps instead.
+const CARD_W_READ_MAX := 560.0
 ## Room for the level-up line on EVERY card: at 58 a level-up card grew when its line appeared and overlapped the next.
 ## 82 since the 16-bit pass (was 74): a 60px framed portrait and a 16px gauge. Not more: at 200% the fit cap
 ## is room / (5 * CARD_H), and above ~83 it drops under 1.0 so the cards could no longer grow with the text.
@@ -41,6 +45,11 @@ const BAR_PX := 16.0
 ## In compact mode (large Text Size, five cards that must still fit) the gauge thins and the LV chip folds
 ## away — the top line still names the level reached ("★ Lv.N") — so the text Text Size grew keeps its room.
 const BAR_PX_COMPACT := 12.0
+## The shortest gauge that still reads as a bar when it shares the name row.
+const BAR_MIN_W := 48.0
+## Every line a player reads on a hero card: the pixel face's 2x step (14 at nominal 9); under it draws the ~7 px step at 100% (adhoc 40795).
+static func read_px() -> int:
+	return maxi(14, UiFont.body_px())
 const CARD_GAP := 8.0
 ## Cards grow with Text Size so the post-tween top line ("Name  +99999 EXP  ★ Lv.11") still fits,
 ## but never past what the screen can stack. Set once per build from the party count.
@@ -56,6 +65,8 @@ var _gap: float = CARD_GAP
 const MIN_CARD_GAP := 2.0
 ## When cards at their content height still overflow the column, their padding gives way, never the text Text Size grew.
 var _compact := false
+## The LV chip and gauge ride the name row: set only when the column cannot hold the party otherwise (cowir-main 41324).
+var _bar_on_name_row := false
 const CARD_PAD := 5
 const COMPACT_PAD := 1
 ## Artist party frames display ~315px centred on the slot; a left flourish reaches ~157px past origin (F12 2026-09-20).
@@ -90,6 +101,12 @@ var _occupied: Array[Rect2] = []
 ## large base to keep the ratio exact.
 func _raw_text_scale() -> float:
 	return float(TextScale.scaled(1000)) / 1000.0
+
+
+## How far the card's text has grown past the 1x step the card was sized for: Text Size, or the read step, whichever is larger.
+func _text_growth() -> float:
+	var drawn: float = float(UiFont.scale_for(TextScale.scaled(read_px()))) / float(UiFont.scale_for(CARD_SIZED_FOR_PX))
+	return maxf(_raw_text_scale(), minf(drawn, CARD_W_READ_MAX / CARD_W))
 
 
 ## How much the cards may grow IN HEIGHT. Only ever GROWS — at 80% Text Size the cards stay exactly
@@ -147,9 +164,13 @@ func _stack_top() -> float:
 ## toward the battle log, not its right edge toward the screen edge. So the only real bound is
 ## that the column still starts clear of the log.
 func _fit_card_width_scale(vp_x: float) -> float:
-	var want: float = maxf(1.0, _raw_text_scale())
-	var cap: float = (vp_x - 8.0 - _left_wall(vp_x)) / CARD_W
-	return clampf(want, 1.0, maxf(1.0, cap))
+	var want: float = maxf(1.0, _text_growth())
+	return clampf(want, 1.0, _width_cap(vp_x))
+
+
+## The widest a card may be: from the log's column to the screen's right edge.
+func _width_cap(vp_x: float) -> float:
+	return maxf(1.0, (vp_x - 8.0 - _left_wall(vp_x)) / CARD_W)
 
 
 ## The first x a card may occupy: past the real right edge of every left-column panel on screen, never left of LOG_CLEAR_X.
@@ -183,13 +204,13 @@ func _measure_card_min_h(char_results: Array) -> float:
 		if not (cr is Dictionary):
 			continue
 		var probe := _make_card(cr)
-		probe.custom_minimum_size = Vector2.ZERO
+		probe.custom_minimum_size = Vector2(_cw(), 0.0)
 		var top := probe.find_child("TopLine", true, false) as Label
 		if top != null:
 			top.text = _final_top_text(cr)
 		var gains := probe.find_child("GainsLine", true, false) as Label
 		if gains != null and _gains_line(cr) != "":
-			gains.text = _gains_line(cr)
+			gains.text = _gains_lines(_gains_line(cr), probe)
 			gains.visible = true
 		add_child(probe)
 		h = maxf(h, probe.get_combined_minimum_size().y)
@@ -815,9 +836,17 @@ func _build_cards(char_results: Array, flourish: bool) -> void:
 	_cscale = _fit_card_scale(char_results.size(), _vp_for_scale.y)
 	_wscale = _fit_card_width_scale(_vp_for_scale.x)
 	_compact = false
+	_bar_on_name_row = false
 	_card_min_h = _measure_card_min_h(char_results)
 	if _overflows(char_results.size(), _vp_for_scale.y):
 		_compact = true
+		_card_min_h = _measure_card_min_h(char_results)
+	if _overflows(char_results.size(), _vp_for_scale.y):
+		_bar_on_name_row = true
+		_card_min_h = _measure_card_min_h(char_results)
+	## Still over: widen (into the free room right of the log) until the longest level-up line takes one row.
+	if _overflows(char_results.size(), _vp_for_scale.y):
+		_wscale = clampf(_one_row_gains_scale(char_results), _wscale, _width_cap(_vp_for_scale.x))
 		_card_min_h = _measure_card_min_h(char_results)
 	_gap = _fit_gap(char_results.size(), _vp_for_scale.y)
 	var vp := get_viewport_rect().size
@@ -961,7 +990,7 @@ func _make_card(cr: Dictionary) -> PanelContainer:
 	## Compact: the 4px frame (outline + one rim), so its padding gives way before any text does.
 	style.texture = pixel_frame_texture(alive_card, _compact)
 	style.set_texture_margin_all(FRAME_MARGIN)
-	var ring := 4 if _compact else 6
+	var ring := _card_ring()
 	style.content_margin_left = ring + 6
 	style.content_margin_right = ring + 6
 	style.content_margin_top = ring + (COMPACT_PAD if _compact else CARD_PAD)
@@ -1023,7 +1052,7 @@ func _make_card(cr: Dictionary) -> PanelContainer:
 	# A KO who was paid still needs the bar. A KO with +0 stays bar-less so the card keeps reading "KO".
 	var earned_down: bool = not alive and (int(cr.get("exp_gained", 0)) > 0 or bool(cr.get("leveled_up", false)))
 	top.text = "%s  %s" % [cr.get("name", "?"), "+0 EXP" if alive else "KO"]
-	top.add_theme_font_size_override("font_size", TextScale.scaled(13))
+	top.add_theme_font_size_override("font_size", TextScale.scaled(read_px()))
 	top.add_theme_color_override("font_color", Color.WHITE if alive else Color(0.6, 0.45, 0.45))
 	## Outlined so the line reads over any backdrop while the card itself stays translucent.
 	top.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
@@ -1031,6 +1060,7 @@ func _make_card(cr: Dictionary) -> PanelContainer:
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var top_row := HBoxContainer.new()
+	top_row.name = "TopRow"
 	top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_row.add_child(top)
 	v.add_child(top_row)
@@ -1041,18 +1071,26 @@ func _make_card(cr: Dictionary) -> PanelContainer:
 		bar_row.name = "BarBg"
 		bar_row.add_theme_constant_override("separation", 6)
 		bar_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v.add_child(bar_row)
+		if _bar_on_name_row:
+			## Beside the name, which keeps the width its text needs and leaves the gauge the rest.
+			bar_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			top.size_flags_horizontal = Control.SIZE_FILL
+			top.custom_minimum_size.x = _name_width(top, _final_top_text(cr))
+			top_row.add_theme_constant_override("separation", 8)
+			top_row.add_child(bar_row)
+		else:
+			v.add_child(bar_row)
 		var lv := Label.new()
 		lv.name = "LvChip"
 		lv.text = "LV %d" % level_before(cr)
-		lv.add_theme_font_size_override("font_size", TextScale.scaled(12))
+		lv.add_theme_font_size_override("font_size", TextScale.scaled(read_px()))
 		lv.add_theme_color_override("font_color", Color(1.0, 0.86, 0.35) if alive else Color(0.65, 0.6, 0.55))
 		lv.add_theme_color_override("font_outline_color", Color(0, 0, 0, 1))
 		lv.add_theme_constant_override("outline_size", 4)
 		lv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		lv.custom_minimum_size.x = float(TextScale.scaled(40))
 		lv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		lv.visible = not _compact
+		lv.visible = _bar_on_name_row or not _compact
 		bar_row.add_child(lv)
 		var meter := PixelExpMeter.new()
 		meter.name = "BarFill"
@@ -1068,7 +1106,7 @@ func _make_card(cr: Dictionary) -> PanelContainer:
 	rest.name = "RestoreLine"
 	rest.visible = false
 	rest.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	rest.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	rest.add_theme_font_size_override("font_size", TextScale.scaled(read_px()))
 	rest.add_theme_color_override("font_color", Color(0.45, 0.85, 1.0))
 	rest.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	rest.add_theme_constant_override("outline_size", 4)
@@ -1082,8 +1120,8 @@ func _make_card(cr: Dictionary) -> PanelContainer:
 	gains.name = "GainsLine"
 	gains.text = ""
 	gains.visible = false
-	gains.clip_text = true  # one compact line — the 700px 5-level-up clip rule
-	gains.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	## Never clipped: _gains_lines breaks it between stats to the card's content width (cowir-main 41230).
+	gains.add_theme_font_size_override("font_size", TextScale.scaled(read_px()))
 	gains.add_theme_color_override("font_color", Color(1.0, 1.0, 0.3))
 	gains.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	gains.add_theme_constant_override("outline_size", 4)
@@ -1109,6 +1147,64 @@ func _gains_line(cr: Dictionary) -> String:
 		if gains.has(stat) and int(gains[stat]) != 0:
 			parts.append("%s +%d" % [stat, int(gains[stat])])
 	return "LEVEL UP!  " + "  ".join(parts)
+
+
+## The name line's drawn width when it shares its row with the bar (its longest text, the finished one), leaving the chip and a gauge of BAR_MIN_W.
+func _name_width(top: Label, final_text: String) -> float:
+	var font: Font = top.get_theme_font("font")
+	var px: int = top.get_theme_font_size("font_size")
+	var need: float = 0.0
+	if font:
+		for s in [top.text, final_text]:
+			need = maxf(need, font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 2.0)
+	return minf(ceilf(need), floorf(_gains_room(true) - float(TextScale.scaled(40)) - BAR_MIN_W - 16.0))
+
+
+## The width scale at which every member's level-up line fits one row of the card's text column.
+func _one_row_gains_scale(char_results: Array) -> float:
+	var font: Font = UiFont.of(self)
+	var px: int = TextScale.scaled(read_px())
+	var need := 0.0
+	for cr in char_results:
+		if cr is Dictionary and _gains_line(cr) != "":
+			need = maxf(need, font.get_string_size(_gains_line(cr), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 2.0)
+	var frame: float = _cw() - _gains_room(true)
+	return (need + frame) / CARD_W
+
+
+## The card frame's border width, shared by the card's style and the gains line's room.
+func _card_ring() -> int:
+	return 4 if _compact else 6
+
+
+## The room a card's text column has: the card less its frame padding, and less the portrait box and its gap when it has one.
+func _gains_room(has_portrait: bool) -> float:
+	var ring := _card_ring()
+	var room: float = _cw() - 2.0 * float(ring + 6)
+	if has_portrait:
+		room -= PORTRAIT_PX + 8.0 + 10.0
+	return room
+
+
+## The gains line broken between stats (its "  " joins) so no line is wider than the card's text column.
+func _gains_lines(text: String, card: Control) -> String:
+	var gains := card.find_child("GainsLine", true, false) as Label if card else null
+	var font: Font = gains.get_theme_font("font") if gains else null
+	if text == "" or font == null:
+		return text
+	var px: int = gains.get_theme_font_size("font_size")
+	var room: float = _gains_room(card.find_child("PortraitFrame", true, false) != null)
+	var out := PackedStringArray()
+	var cur := ""
+	for part in text.split("  "):
+		var trial: String = part if cur == "" else cur + "  " + part
+		if cur != "" and font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room:
+			out.append(cur)
+			cur = part
+		else:
+			cur = trial
+	out.append(cur)
+	return "\n".join(out)
 
 
 ## The level the card starts on. BattleManager reports `job_level_before`; an older result without it
@@ -1262,7 +1358,7 @@ func _animate_card_content(card: PanelContainer, cr: Dictionary, idx: int, delay
 		if is_instance_valid(top):
 			top.text = final_top
 		if is_instance_valid(gains) and gains_text != "":
-			gains.text = gains_text
+			gains.text = _gains_lines(gains_text, card)
 			gains.visible = true)
 	if not flourish:
 		_quick_fill(meter, plan)
@@ -1319,7 +1415,7 @@ func _animate_card_content(card: PanelContainer, cr: Dictionary, idx: int, delay
 				if alive:
 					_level_up_flare(card, meter, idx, first)
 				if is_instance_valid(gains) and gains_text != "":
-					gains.text = gains_text
+					gains.text = _gains_lines(gains_text, card)
 					gains.visible = true)
 			tw.tween_interval(FULL_HOLD * rt)
 			tw.tween_property(meter, "ratio", 0.0, DRAIN_SEC * rt).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
