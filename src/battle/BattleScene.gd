@@ -9727,11 +9727,11 @@ func _settle_enemy_names() -> void:
 		var probe: Control = plate if plate != null else label
 		_lift_name_above_strip(sprite, label, plate, probe)
 		var movers: Array = [label, plate]
-		var bars = _enemy_hp_bars.get(_combatant_of_sprite(sprite), {})
-		for key in ["bar_bg", "bar_trail", "bar_fill"]:
-			var b = bars.get(key) if bars is Dictionary else null
-			if b is Control and is_instance_valid(b):
-				movers.append(b)
+		for bars in _enemy_hp_bars.values():  # by the bar's own sprite: the combatant lookup can name another foe
+			for key in ["bar_bg", "bar_trail", "bar_fill"]:
+				var b = bars.get(key) if bars is Dictionary else null
+				if b is Control and is_instance_valid(b) and (b as Control).get_parent() == sprite:
+					movers.append(b)
 		var was: float = float(probe.get_meta(&"stack_lift", 0.0))
 		var foot: Rect2 = probe.get_global_transform() * Rect2(Vector2.ZERO, probe.size)
 		for m in movers:
