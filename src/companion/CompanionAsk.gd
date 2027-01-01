@@ -205,19 +205,19 @@ static func _answer_where_next(ctx: Dictionary) -> String:
 	var objective := str(ctx.get("objective", "")).strip_edges()
 	if objective == "":
 		return NO_OBJECTIVE
-	return join_prefix(pick_line(ctx["lines"], "objective_prefix", ctx["rng"]), objective.trim_suffix(".") + ".")
+	return join_prefix(_opener(ctx, "objective_prefix"), objective.trim_suffix(".") + ".")
 
 
 static func _answer_this_area(ctx: Dictionary) -> String:
-	var prefix := pick_line(ctx["lines"], "area_prefix", ctx["rng"])
-	var area := str(ctx.get("area_name", "")).strip_edges()
+	var prefix := _opener(ctx, "area_prefix")
+	var area := "" if bool(ctx.get("bare", false)) else str(ctx.get("area_name", "")).strip_edges()
 	var head := prefix.strip_edges()
 	if area != "":
 		# "It is called " / "Behold, " run straight into the name; a whole sentence gets its own.
 		head = join_prefix(prefix, area + ".") if _ends_mid_sentence(prefix) else join_prefix(prefix, "This is %s." % area)
 	elif _ends_mid_sentence(prefix):
 		head = prefix.strip_edges().trim_suffix(",") + "."
-	var parts: Array = [head]
+	var parts: Array = [] if head == "" else [head]
 	var names := _species_names(ctx)
 	parts.append(NO_SPAWNS if names.is_empty() else "What spawns here: %s." % _join_brief(names, ctx))
 	return " ".join(parts)
@@ -235,7 +235,12 @@ static func _answer_enemies(ctx: Dictionary) -> String:
 		return NO_ENEMIES
 	if bool(ctx.get("brief", false)) and ids.size() > cap:
 		facts.append(_more_kinds(ids.size() - cap))
-	return join_prefix(pick_line(ctx["lines"], "enemy_prefix", ctx["rng"]), " ".join(facts))
+	return join_prefix(_opener(ctx, "enemy_prefix"), " ".join(facts))
+
+
+## His flavour opener for an answer, or nothing when the context asks for the bare fact.
+static func _opener(ctx: Dictionary, pool: String) -> String:
+	return "" if bool(ctx.get("bare", false)) else pick_line(ctx["lines"], pool, ctx["rng"])
 
 
 static func _answer_rules_tips(ctx: Dictionary) -> String:

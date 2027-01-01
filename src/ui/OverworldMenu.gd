@@ -339,12 +339,13 @@ func _show_companion_popup() -> void:
 	var popup := CompanionMenuPopup.new()
 	popup.name = "CompanionMenuPopup"
 	add_child(popup)
-	## A line too long for any free corner hands the open to the next topic, so a long answer never silences him.
-	for attempt in CompanionMenuPopup.SUGGEST_TOPICS.size():
-		var line := CompanionMenuPopup.next_suggestion({"party_jobs": CompanionAsk.jobs_of(party)})
-		if line != "" and popup.present(line, _menu_panel.get_global_rect(), companion_popup_keep_out()):
-			_companion_popup = popup
-			return
+	## A line too long for any free corner hands the open to the next topic; if none fits, he says the bare facts instead.
+	for bare in [false, true]:
+		for attempt in CompanionMenuPopup.SUGGEST_TOPICS.size():
+			var line := CompanionMenuPopup.next_suggestion({"party_jobs": CompanionAsk.jobs_of(party), "bare": bare})
+			if line != "" and popup.present(line, _menu_panel.get_global_rect(), companion_popup_keep_out()):
+				_companion_popup = popup
+				return
 	popup.queue_free()
 
 
