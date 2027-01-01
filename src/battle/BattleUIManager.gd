@@ -1488,8 +1488,18 @@ func _fit_turn_info() -> void:
 	var sb := strip.get_theme_stylebox(&"panel")
 	var inset: float = (sb.get_margin(SIDE_LEFT) + sb.get_margin(SIDE_RIGHT)) if sb != null else 0.0
 	var room: float = turn_strip_room()
-	var need: float = font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, -1, px).x + inset
 	var cap: float = room if room > 0.0 else base_strip.x
+	## A SELECT line that would wrap drops its "(AP: +1)": the wrapped line sat on the top hero's head at 200%, and the menu and party panel show AP.
+	var full: String = label.text if label.text != str(label.get_meta(&"turn_shown", "")) else str(label.get_meta(&"turn_full", label.text))
+	label.text = full
+	var need: float = font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, -1, px).x + inset
+	if need > cap + 0.5:
+		var short := turn_line_without_ap(full)
+		if short != full:
+			label.text = short
+			need = font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, -1, px).x + inset
+	label.set_meta(&"turn_full", full)
+	label.set_meta(&"turn_shown", label.text)
 	var w: float = clampf(need, minf(base_strip.x, cap), cap)
 	label.autowrap_mode = TextServer.AUTOWRAP_OFF if need <= w + 0.5 else TextServer.AUTOWRAP_WORD_SMART
 	label.update_minimum_size()
@@ -1498,6 +1508,12 @@ func _fit_turn_info() -> void:
 	strip.offset_bottom = strip.offset_top + base_strip.y
 	strip.notification(Container.NOTIFICATION_SORT_CHILDREN)  ## the line breaks at the new width now, not on the next frame
 	strip.offset_bottom = strip.offset_top + base_strip.y
+
+
+## "Round 1 - SELECT: Fighter (AP: +1)" without its AP part; any other line unchanged.
+static func turn_line_without_ap(line: String) -> String:
+	var re := RegEx.create_from_string(" \\(AP: [+-]?\\d+\\)$")
+	return re.sub(line, "")
 
 
 ## The widest centred strip that stays clear of the enemy column and the party panel (8 px each side).

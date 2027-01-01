@@ -25,10 +25,20 @@ func test_no_bare_int_font_overrides_in_battle_hud() -> void:
 		assert_gt(src.count("TextScale.scaled("), 0, "%s actually uses TextScale" % path)
 
 
+var _prev_scale: float = 1.0
+
+
+## Saved and restored around every test, so a test that aborts cannot leave a later file at 1.5x.
+func before_each() -> void:
+	_prev_scale = GameState.text_size_scale
+
+
+func after_each() -> void:
+	GameState.text_size_scale = _prev_scale
+
+
 func test_text_scale_actually_scales() -> void:
-	var prev: float = GameState.text_size_scale if "text_size_scale" in GameState else 1.0
 	GameState.text_size_scale = 1.5
 	assert_eq(TextScale.scaled(12), 18, "1.5x scale: 12 -> 18")
 	GameState.text_size_scale = 1.0
 	assert_eq(TextScale.scaled(12), 12, "1.0x is identity")
-	GameState.text_size_scale = prev

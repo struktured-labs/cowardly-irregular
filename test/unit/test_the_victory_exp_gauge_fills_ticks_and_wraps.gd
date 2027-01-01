@@ -287,7 +287,7 @@ func test_a_level_up_fills_to_full_jingles_drops_to_zero_then_fills_the_rest() -
 			assert_gte(float(smp["ratios"][0]), 0.999, "the jingle plays at FULL, got ratio %.3f" % smp["ratios"][0])
 	assert_eq((card.find_child("LvChip", true, false) as Label).text, "LV 4")
 	var top: Label = card.find_child("TopLine", true, false)
-	assert_eq(top.text, "Fighter  +100 EXP  ★ Lv.4", "EXP and level as awarded")
+	assert_eq(top.text, "Fighter  +100 EXP  ★", "EXP as awarded; the star marks the level-up and the chip carries the number")
 
 
 func test_two_levels_wrap_twice_and_the_chip_counts_up() -> void:
@@ -304,7 +304,7 @@ func test_two_levels_wrap_twice_and_the_chip_counts_up() -> void:
 	assert_eq(seen, ["LV 3", "LV 4", "LV 5"], "the LV chip steps once per wrap")
 	assert_almost_eq(series[series.size() - 1], 0.06, 0.001)
 	var top: Label = _cards(o)[0].find_child("TopLine", true, false)
-	assert_eq(top.text, "Mage  +480 EXP  ★ Lv.5")
+	assert_eq(top.text, "Mage  +480 EXP  ★")
 
 
 func test_one_press_snaps_mid_fill_to_the_end_and_the_ticks_stop() -> void:
@@ -315,7 +315,7 @@ func test_one_press_snaps_mid_fill_to_the_end_and_the_ticks_stop() -> void:
 	assert_almost_eq(_meter(cards[0]).ratio, 0.06, 0.0001, "snapped to the settled fill")
 	assert_almost_eq(_meter(cards[1]).ratio, 0.7, 0.0001)
 	assert_eq((cards[0].find_child("LvChip", true, false) as Label).text, "LV 5")
-	assert_eq((cards[0].find_child("TopLine", true, false) as Label).text, "Mage  +480 EXP  ★ Lv.5")
+	assert_eq((cards[0].find_child("TopLine", true, false) as Label).text, "Mage  +480 EXP  ★")
 	assert_true((cards[0].find_child("GainsLine", true, false) as Label).visible)
 	assert_eq(_meter(cards[0]).flash, 0.0, "no flash left lit")
 	var n: int = o.meter_cues.size()

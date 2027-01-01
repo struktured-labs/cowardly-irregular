@@ -5189,6 +5189,10 @@ func _wait_for_confirm_victory() -> void:
 				overlay.complete_now()
 				await get_tree().create_timer(0.25, true, false, true).timeout  # debounce so one press can't both snap and dismiss
 				continue
+			if overlay and overlay.has_method("has_next_page") and overlay.has_next_page():
+				overlay.next_page()  # a stack too tall for one screen pages; the last page's press continues
+				await get_tree().create_timer(0.25, true, false, true).timeout
+				continue
 			break
 	if Time.get_ticks_msec() - confirm_t0 >= 120000:
 		push_warning("[GAMELOOP] _wait_for_confirm_victory timed out after 120s — advancing without a press")
