@@ -1277,6 +1277,36 @@ func _sign_position(mark: Vector2i, floor_num: int) -> Vector2:
 	return spot
 
 
+## Where a person stands: clear of the words every sign already placed shows, and a cell later signs keep their own words off (Castle F1 guard under the foyer caption at 200%).
+func _person_position(mark: Vector2i, floor_num: int) -> Vector2:
+	var rows: Array = floor_layouts.get(floor_num, floor_layouts.get(1, []))
+	var kept := _sign_taken.duplicate()
+	kept.merge(_under_traps(floor_num))
+	var firm := kept.duplicate()
+	kept.merge(_under_captions())
+	var spot := _clean_spot(rows, mark, kept)
+	if spot == Vector2.INF:
+		spot = Signpost.floor_spot(rows, mark, TILE_SIZE, firm)
+	_sign_taken[_cell_of(spot)] = true
+	_chest_cells.append(_cell_of(spot))
+	return spot
+
+
+## Cells under the words of every sign placed so far: above its post, or below it by the map top where the words drop.
+func _under_captions() -> Dictionary:
+	var out := {}
+	for sign in transitions.get_children():
+		if not sign is Signpost or sign.is_queued_for_deletion() or str(sign.sign_text) == "":
+			continue
+		var c := _cell_of(sign.position)
+		var span := _caption_cells(str(sign.sign_text))
+		var rows: Array = range(1, span.y + 1) if c.y < span.y else range(-span.y, 1)
+		for dy in rows:
+			for dx in range(-span.x, span.x + 1):
+				out[c + Vector2i(dx, int(dy))] = true
+	return out
+
+
 ## How far another sign keeps from a signpost: its words rise above its post, so a sign two rows below drew them over this one's post (Infernal Grotto, .946).
 const SIGN_ROOM := Vector2i(2, 2)
 const CAVE_ZOOM: float = 2.0

@@ -352,7 +352,7 @@ func _place_castle_npcs(floor_num: int) -> void:
 		for l in lines:
 			typed.append(str(l))
 		npc.dialogue_lines = typed
-		npc.position = _sign_position(Vector2i(_NPC_MARKS[npc_id] as Vector2), floor_num)
+		npc.position = _person_position(Vector2i(_NPC_MARKS[npc_id] as Vector2), floor_num)
 		transitions.add_child(npc)
 
 

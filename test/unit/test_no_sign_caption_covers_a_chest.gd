@@ -49,6 +49,16 @@ func _levers(cave: Node) -> Array:
 	return cave.find_children("Lever_*", "Area2D", true, false).filter(func(n): return not n.is_queued_for_deletion())
 
 
+func _face_rect(npc: OverworldNPC) -> Rect2:
+	var s: Sprite2D = npc.sprite
+	var r: Rect2 = s.get_rect()
+	return Rect2(npc.global_position + s.position + r.position * s.scale, r.size * s.scale)
+
+
+func _faces(cave: Node) -> Array:
+	return cave.find_children("*", "OverworldNPC", true, false).filter(func(n): return not n.is_queued_for_deletion() and n.sprite and n.sprite.texture)
+
+
 func _words_rect(sign: Signpost) -> Rect2:
 	var l: Label = sign._label
 	var wide := WorldToast.words_width(l.text, l.size.x, l.get_theme_font_size("font_size"))
@@ -69,6 +79,8 @@ func test_no_sign_caption_covers_a_chest() -> void:
 	var crossed: Array = []
 	var no_room: Array = []
 	var levers := 0
+	var people := 0
+	var faced: Array = []
 	for size in [1.0, SettingsMenu.TEXT_SIZE_PRESETS.max()]:
 		GameState.text_size_scale = size
 		for f in _caves():
@@ -85,7 +97,9 @@ func test_no_sign_caption_covers_a_chest() -> void:
 				vp.add_child(cave)
 				var boxes: Array = cave.transitions.get_children().filter(func(n): return n is TreasureChest and not n.is_queued_for_deletion() and n.sprite and n.sprite.texture)
 				var pulls: Array = _levers(cave)
-				if boxes.is_empty() and pulls.is_empty():
+				var folk: Array = _faces(cave)
+				people += folk.size()
+				if boxes.is_empty() and pulls.is_empty() and folk.is_empty():
 					vp.queue_free()
 					continue
 				chests += boxes.size()
@@ -107,7 +121,12 @@ func test_no_sign_caption_covers_a_chest() -> void:
 						held += 1
 						if words.intersects(_lever_rect(lever)):
 							(no_room if _no_room(cave, floor_num, sign) else crossed).append("%s floor %d, text %d%%: '%s' at %s covers the lever at %s" % [f, floor_num, int(size * 100), sign.sign_text.left(40), Vector2i(sign.position / 32.0), Vector2i(lever.global_position / 32.0)])
+					for npc in folk:
+						if words.intersects(_face_rect(npc)):
+							(no_room if _no_room(cave, floor_num, sign) else faced).append("%s floor %d, text %d%%: '%s' at %s covers %s at %s" % [f, floor_num, int(size * 100), sign.sign_text.left(40), Vector2i(sign.position / 32.0), npc.npc_name, Vector2i(npc.global_position / 32.0)])
 				vp.queue_free()
+	assert_gt(people, 4, "CONTROL: the caves placed people to judge (%d)" % people)
+	assert_eq(faced, [], "a person is never placed under a sign's words (Castle F1 foyer at 200%, .950 pictures):\n" + "\n".join(faced))
 	assert_gt(levers, 10, "CONTROL: the caves built levers to judge (%d)" % levers)
 	assert_gt(chests, 40, "CONTROL: the caves built chests to judge")
 	assert_gt(held, chests, "CONTROL: signs were held against the chests")

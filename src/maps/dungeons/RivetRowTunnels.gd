@@ -147,7 +147,7 @@ func _place_junction(entry: Dictionary, floor_num: int) -> void:
 	if str(entry.get("text", "")) != "":
 		lines.append(str(entry["text"]))
 	npc.dialogue_lines = lines
-	npc.position = _sign_position(Vector2i(JUNCTION_MARK[1] as Vector2), floor_num)
+	npc.position = _person_position(Vector2i(JUNCTION_MARK[1] as Vector2), floor_num)
 	transitions.add_child(npc)
 
 
