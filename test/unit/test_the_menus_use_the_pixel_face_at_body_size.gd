@@ -39,9 +39,13 @@ func _scale() -> float:
 
 
 func test_body_px_is_the_first_2x_step() -> void:
-	assert_eq(UiFont.body_px(), 14, "with nominal 9, 14 is the first size that snaps to 2x")
-	assert_eq(UiFont.scale_for(13), 1, "CONTROL: 13 is still 1x")
-	assert_eq(UiFont.scale_for(UiFont.body_px()), 2, "body_px draws at 2x")
+	## From the face, so it holds under COWIR_UIFONT_NOMINAL; the shipped face is still pinned to 14 below.
+	assert_eq(UiFont.scale_for(UiFont.body_px() - 1), 1, "CONTROL: one size under body_px (%d) is still 1x at nominal %d" % [UiFont.body_px() - 1, UiFont.nominal()])
+	assert_eq(UiFont.scale_for(UiFont.body_px()), 2, "body_px (%d) draws at 2x at nominal %d" % [UiFont.body_px(), UiFont.nominal()])
+	if UiFont.nominal() == UiFont.NOMINAL_SIZE:
+		assert_eq(UiFont.body_px(), 14, "with the shipped nominal %d, 14 is the first size that snaps to 2x" % UiFont.NOMINAL_SIZE)
+	else:
+		pending("nominal %d set by COWIR_UIFONT_NOMINAL; the shipped 14 is judged at nominal %d" % [UiFont.nominal(), UiFont.NOMINAL_SIZE])
 
 
 func test_the_production_reading_tier_is_the_pixel_face() -> void:
