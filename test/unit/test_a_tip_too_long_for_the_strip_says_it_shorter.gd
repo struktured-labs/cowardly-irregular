@@ -63,8 +63,33 @@ func test_the_short_words_show_only_when_the_long_ones_do_not_fit() -> void:
 	GameState.text_size_scale = 2.0
 	_scene._fit_input_hint_bar()
 	_strip().refresh()
-	assert_eq(_strip().shown_lines(), ["Tip: Tab or F6: Autobattle for all."], "at 200% it is said shorter, not cut")
+	## The strip may give up to a quarter of its px first (BattleLogStrip.smallest); at nominal 10 that is the 2x step, where this tip fits whole.
+	var fits_whole: bool = BattleLogStrip.fits("Tip: " + long, _strip()._font(), BattleLogStrip.smallest(_px()), _room())
+	var want: String = ("Tip: " + long) if fits_whole else "Tip: Tab or F6: Autobattle for all."
+	assert_eq(_strip().shown_lines(), [want], "at 200%% it is said whole only where it fits at the strip's smallest px (%s at nominal %d), else shorter, never cut" % [fits_whole, UiFont.nominal()])
 	assert_true("\n".join(_scene._log_history).contains(long), "the full log keeps every word")
+
+
+## The short path at every face: a tip built too wide for the strip even at its smallest px says its short words.
+func test_a_tip_wider_than_the_strip_at_its_smallest_says_it_shorter() -> void:
+	GameState.text_size_scale = 2.0
+	_scene._fit_input_hint_bar()
+	_strip().refresh()
+	var long := "Press Tab or F6 to enable Autobattle for all characters!"
+	while BattleLogStrip.fits("Tip: " + long, _strip()._font(), BattleLogStrip.smallest(_px()), _room()):
+		long += " Every one of them."
+	assert_false(BattleLogStrip.fits("Tip: " + long, _strip()._font(), BattleLogStrip.smallest(_px()), _room()), "CONTROL: the planted tip is wider than the strip at %d px" % BattleLogStrip.smallest(_px()))
+	_scene._show_hint("autobattle", long, "Tab or F6: Autobattle for all.")
+	_strip().refresh()
+	assert_eq(_strip().shown_lines(), ["Tip: Tab or F6: Autobattle for all."], "at 200% a tip that cannot fit says its short words, not cut")
+
+
+func _px() -> int:
+	return TextScale.scaled(BattleLogStrip.BASE_PX)
+
+
+func _room() -> float:
+	return _strip().rect_for(true).size.x - _strip().get_theme_stylebox("panel").get_minimum_size().x
 
 
 func test_a_tip_with_no_short_form_is_still_cut() -> void:
@@ -101,4 +126,6 @@ func test_every_tip_has_short_words_that_fit_at_the_largest_text() -> void:
 	for id in tips:
 		assert_ne(tips[id], "", "%s has a short form" % id)
 		assert_true(BattleLogStrip.fits("Tip: " + tips[id], _strip()._font(), px, NARROWEST), "%s fits at %d px: '%s'" % [id, px, tips[id]])
-	assert_false(BattleLogStrip.fits("Tip: You have 1 AP! Press W to queue extra actions.", _strip()._font(), px, NARROWEST), "CONTROL: the tip that was cut does not fit there")
+	## At the strip's FULL px: its smallest is the 2x step at nominal 10, where even this tip fits, so the room is shown to bind where the strip starts.
+	var full := TextScale.scaled(BattleLogStrip.BASE_PX)
+	assert_false(BattleLogStrip.fits("Tip: You have 1 AP! Press W to queue extra actions.", _strip()._font(), full, NARROWEST), "CONTROL: the tip that was cut does not fit there at %d px" % full)
