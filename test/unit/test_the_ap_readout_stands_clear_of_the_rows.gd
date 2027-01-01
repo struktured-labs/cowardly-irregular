@@ -1,5 +1,6 @@
 extends GutTest
 ## The battle command menu's AP readout sits in the panel's top padding; at no Text Size may its drawn text cross a row's label or cost.
+## Nor the rows' band: scrolled at 200%, the full-width highlight of the first shown row covered "+1 AP" (a fixed 14 px line).
 
 const Win98MenuClass := preload("res://src/ui/Win98Menu.gd")
 var _saved_scale: float = 1.0
@@ -64,3 +65,38 @@ func test_the_ap_readout_crosses_no_row_text() -> void:
 			judged += 1
 		root.force_close()
 	assert_gt(judged, 0, "CONTROL: some row text was judged")
+
+
+func test_the_ap_readout_keeps_above_the_rows_band_even_scrolled() -> void:
+	var scrolled := 0
+	for scale in _presets():
+		GameState.text_size_scale = float(scale)
+		var holder := Control.new()
+		add_child_autofree(holder)
+		holder.size = Vector2(1280, 720)
+		var root = Win98MenuClass.new()
+		root.battle_mode = true
+		root.is_root_menu = true
+		root.bottom_clearance = 300  # above a front-rank hero: the band that made the 200% menu scroll
+		holder.add_child(root)
+		root.setup("Fighter", [{"id": "autobattle", "label": "Auto: this turn"}, {"id": "trust_toggle", "label": "Trust (every turn): OFF"},
+			{"id": "attack_menu", "label": "Attack", "submenu": [{"id": "t", "label": "Goblin"}]}, {"id": "ability_menu", "label": "Ability", "submenu": [{"id": "a", "label": "x"}]},
+			{"id": "item_menu", "label": "Item", "submenu": [{"id": "i", "label": "y"}]}, {"id": "defer", "label": "Defer"}, {"id": "formation", "label": "Formation: V-Formation"}],
+			Vector2(460, 240), "fighter")
+		for i in 3:
+			await get_tree().process_frame
+		var ap: Label = root._ap_label
+		var band := root.find_child("ItemClip", true, false) as Control
+		assert_not_null(ap, "CONTROL: a battle root menu builds its AP readout")
+		assert_not_null(band, "CONTROL: the menu has a rows band")
+		if ap == null or band == null:
+			root.force_close()
+			continue
+		if root._max_visible_rows > 0:
+			scrolled += 1
+		var ap_rect := _text_rect(ap)
+		assert_lte(ap_rect.end.y, band.get_global_rect().position.y + 0.5,
+			"%.0f%%: the AP readout's text (bottom y %.1f) reaches into the rows band (top y %.1f)%s" % [float(scale) * 100.0, ap_rect.end.y,
+			band.get_global_rect().position.y, " while scrolled" if root._max_visible_rows > 0 else ""])
+		root.force_close()
+	assert_gt(scrolled, 0, "CONTROL: at some Text Size this menu scrolls, the case the fixed 14 px line broke")
