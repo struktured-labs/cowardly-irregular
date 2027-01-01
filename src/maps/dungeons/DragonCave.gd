@@ -666,6 +666,7 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 	_sign_taken = Signpost.taken_by_spawns(spawn_points, TILE_SIZE)
 	_sign_room = {}
 	_crystal_cells = []
+	_chest_cells = []
 	_lore_texts = {}
 
 	# Treasure chests at each T marker on the floor (plus boss-floor drop)
@@ -1164,6 +1165,9 @@ func _place_floor_treasure(floor_num: int) -> void:
 		## the stair one of its approach cells, and a stair fires on touch.
 		treasure_positions.append(_save_crystal_position(_cell_of(near) + Vector2i(2, 1), floor_num))
 
+	for at in treasure_positions:
+		_chest_cells.append(_cell_of(at))
+
 	# Loot variety: alternate gold / item by position index and floor depth
 	var item_pool = ["potion", "ether", "hi_potion", "antidote"]
 	if floor_num >= total_floors - 1:
@@ -1306,6 +1310,8 @@ func _claim_sign_spot(mark: Vector2i, floor_num: int, yields: bool, text: String
 
 ## This floor's save crystal cells, claimed before any sign.
 var _crystal_cells: Array[Vector2i] = []
+## This floor's chest cells, placed first of all: a caption laid across one hid the chest and the words (Castle F1 foyer, .949).
+var _chest_cells: Array[Vector2i] = []
 
 
 ## Rows a save crystal's prompt rises above it; it grows with Text Size (4 at 100%, 6 at 200%), and a caption reaching them reads across it.
@@ -1327,16 +1333,23 @@ func _caption_cells(text: String) -> Vector2i:
 	return Vector2i(half, rise)
 
 
-## Sign cells whose caption would reach a save crystal or its prompt.
+## Sign cells whose caption would reach a save crystal or its prompt, or lie across a chest.
 func _caption_keep_out(text: String) -> Dictionary:
 	var out := {}
-	if text == "" or _crystal_cells.is_empty():
+	if text == "" or (_crystal_cells.is_empty() and _chest_cells.is_empty()):
 		return out
 	var span := _caption_cells(text)
 	for c in _crystal_cells:
 		for dy in range(-_crystal_prompt_rows(), span.y + 1):
 			for dx in range(-span.x, span.x + 1):
 				out[c + Vector2i(dx, dy)] = true
+	for c in _chest_cells:
+		for dy in range(-span.y, span.y + 1):
+			for dx in range(-span.x, span.x + 1):
+				var at := c + Vector2i(dx, dy)
+				# Above the chest only where the words have no room upward and drop below the post (Signpost.FLAT_BELOW).
+				if dy > 0 or (dy < 0 and at.y < span.y):
+					out[at] = true
 	return out
 
 
@@ -1380,7 +1393,7 @@ func _sealed_pockets(floor_num: int) -> Dictionary:
 	return out
 
 
-## Re-claim any lore spot whose caption reaches a crystal that had no clean cell left (Castle F1, RootProcess F1 at 200%).
+## Re-claim any lore spot whose caption reaches a crystal that had no clean cell left (Castle F1, RootProcess F1 at 200%), or lies across a chest.
 func _clear_lore_off_the_crystal(floor_num: int) -> void:
 	for mark in _lore_spots.keys():
 		var cell := _cell_of(_lore_spots[mark])
