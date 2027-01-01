@@ -816,7 +816,7 @@ func _build_ui() -> void:
 	if not InputProfileManager.input_device_changed.is_connected(_refresh_footer.unbind(1)):
 		InputProfileManager.input_device_changed.connect(_refresh_footer.unbind(1))
 	footer.name = "ScreenFooter"
-	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	footer.add_theme_font_size_override("font_size", TextScale.scaled(row_px()))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(footer)
 	var footer_rect := MenuChrome.place_footer(footer, panel.size, 12.0)
@@ -892,7 +892,7 @@ var _desc_w: float = 744.0
 ## How many lines `description` takes at the row's wrap width (a 968 px line ran out of a 760 px row at 150%).
 func _desc_lines(description: String) -> int:
 	var f: Font = _row_font()
-	var px: int = TextScale.scaled(14)
+	var px: int = TextScale.scaled(row_px())
 	if f == null or description == "":
 		return 1
 	var flags := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
@@ -904,7 +904,7 @@ func _desc_lines(description: String) -> int:
 func _desc_bottom(description: String) -> float:
 	var n: int = _desc_lines(description)
 	var spacing: float = float(ThemeDB.get_default_theme().get_constant("line_spacing", "Label")) if ThemeDB.get_default_theme() else 3.0
-	return 22.0 * _row_k() + n * _line_h(TextScale.scaled(14)) + (n - 1) * spacing
+	return 22.0 * _row_k() + n * _line_h(TextScale.scaled(row_px())) + (n - 1) * spacing
 
 
 ## The row's subtitle, wrapping at the row's width instead of running past its edge.
@@ -917,7 +917,7 @@ func _make_desc(description: String, wrap_w: float = -1.0) -> Label:
 	var desc_font: Font = _row_font()
 	if desc_font:
 		desc.add_theme_font_override("font", desc_font)
-	desc.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	desc.add_theme_font_size_override("font_size", TextScale.scaled(row_px()))
 	desc.add_theme_color_override("font_color", SUBTITLE_COLOR)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.text = description
@@ -942,8 +942,13 @@ const DESIGN_TITLE_LINE := 20.0
 
 
 ## Row geometry factor, upward only, from the title's MEASURED line height (so a larger Text Size and a taller face both make room), in 5% steps.
+## The Settings text's 100% size: the pixel face's body step, so a developer face never draws it 1x (41708); 14 at the shipped nominal.
+static func row_px() -> int:
+	return maxi(14, UiFont.body_px())
+
+
 func _row_k() -> float:
-	return maxf(1.0, snappedf(_line_h(TextScale.scaled(14)) / DESIGN_TITLE_LINE, 0.05))
+	return maxf(1.0, snappedf(_line_h(TextScale.scaled(row_px())) / DESIGN_TITLE_LINE, 0.05))
 
 
 func _line_h(font_size: int) -> float:
@@ -987,7 +992,7 @@ func _create_option_setting(label_text: String, description: String, options: Ar
 	"""Create an option selector setting control"""
 	## Geometry up front: the row's height depends on the chips, which depend on the text size, and
 	## the container has to be created with its final minimum size.
-	var opt_fs: int = TextScale.scaled(14)
+	var opt_fs: int = TextScale.scaled(row_px())
 	var chip: Vector2 = _chip_size(options, 40.0, 24.0, opt_fs)
 	var options_y: float = _desc_bottom(description) + DESC_TO_OPTIONS_GAP
 	var row_h: float = maxf(80.0, options_y + _option_flow_h(options.size(), chip) + 8.0)
@@ -1014,7 +1019,7 @@ func _create_option_setting(label_text: String, description: String, options: Ar
 	label.text = label_text
 	label.position = Vector2(8, 4)
 	_apply_row_font(label)
-	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(row_px()))
 	label.add_theme_color_override("font_color", TEXT_COLOR)
 	container.add_child(label)
 
@@ -1068,7 +1073,7 @@ func _create_volume_setting(label_text: String, description: String, options: Ar
 	"""Create a volume slider setting control"""
 	## The chips show `options[i] + "%"`, so they are measured against what is DRAWN, not the raw
 	## option — a chip sized for "80" is too narrow for "80%".
-	var opt_fs: int = TextScale.scaled(14)
+	var opt_fs: int = TextScale.scaled(row_px())
 	var shown: Array = []
 	for o in options:
 		shown.append(str(o) + "%")
@@ -1091,7 +1096,7 @@ func _create_volume_setting(label_text: String, description: String, options: Ar
 	label.text = label_text
 	label.position = Vector2(8, 4)
 	_apply_row_font(label)
-	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(row_px()))
 	label.add_theme_color_override("font_color", TEXT_COLOR)
 	container.add_child(label)
 
@@ -1150,7 +1155,7 @@ func _battle_speed_chip_width() -> int:
 
 func _create_option_setting_small(label_text: String, description: String, options: Array, current_index: int, index: int, chip_w: int = 60) -> Control:
 	"""Create a smaller option selector setting control"""
-	var opt_fs: int = TextScale.scaled(14)
+	var opt_fs: int = TextScale.scaled(row_px())
 	var chip: Vector2 = _chip_size(options, float(chip_w), 20.0, opt_fs)
 	var options_y: float = _desc_bottom(description) + DESC_TO_OPTIONS_GAP
 	var row_h: float = maxf(60.0, options_y + _option_flow_h(options.size(), chip) + 8.0)
@@ -1170,7 +1175,7 @@ func _create_option_setting_small(label_text: String, description: String, optio
 	label.text = label_text
 	label.position = Vector2(8, 4)
 	_apply_row_font(label)
-	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(row_px()))
 	label.add_theme_color_override("font_color", TEXT_COLOR)
 	container.add_child(label)
 
@@ -1236,7 +1241,7 @@ func _create_toggle_setting(label_text: String, description: String, is_on: bool
 	label.text = label_text
 	label.position = Vector2(8, 4)
 	_apply_row_font(label)
-	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(row_px()))
 	label.add_theme_color_override("font_color", TEXT_COLOR)
 	container.add_child(label)
 
@@ -1262,7 +1267,7 @@ func _create_toggle_setting(label_text: String, description: String, is_on: bool
 	off_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	off_label.size = Vector2(50.0 * k, 20.0 * k)
 	_apply_row_font(off_label)
-	off_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	off_label.add_theme_font_size_override("font_size", TextScale.scaled(row_px()))
 	off_label.add_theme_color_override("font_color", TEXT_COLOR if is_on else Color.YELLOW)
 	off_label.name = "OffLabel"
 	off_bg.add_child(off_label)
@@ -1285,7 +1290,7 @@ func _create_toggle_setting(label_text: String, description: String, is_on: bool
 	on_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	on_label.size = Vector2(50.0 * k, 20.0 * k)
 	_apply_row_font(on_label)
-	on_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	on_label.add_theme_font_size_override("font_size", TextScale.scaled(row_px()))
 	on_label.add_theme_color_override("font_color", Color.YELLOW if is_on else TEXT_COLOR)
 	on_label.name = "OnLabel"
 	on_bg.add_child(on_label)
@@ -1298,8 +1303,8 @@ func _action_hint_x(label_text: String, description: String) -> float:
 	var f: Font = _row_font()
 	if f == null:
 		return 310.0
-	var title_w: float = f.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(14)).x
-	var desc_w: float = f.get_string_size(description, HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(14)).x
+	var title_w: float = f.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(row_px())).x
+	var desc_w: float = f.get_string_size(description, HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(row_px())).x
 	return maxf(310.0, 8.0 + maxf(title_w, desc_w) + 12.0)
 
 
@@ -1308,7 +1313,7 @@ func _action_hint_x_in_row(label_text: String, description: String) -> float:
 	var f: Font = _row_font()
 	var hint_w: float = 40.0
 	if f != null:
-		hint_w = f.get_string_size("[%s]" % InputProfileManager.hint_for_action("ui_accept"), HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(14)).x
+		hint_w = f.get_string_size("[%s]" % InputProfileManager.hint_for_action("ui_accept"), HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(row_px())).x
 	return minf(_action_hint_x(label_text, description), 8.0 + _desc_w - hint_w)
 
 
@@ -1326,7 +1331,7 @@ func _create_action_button_neutral(label_text: String, description: String, inde
 	var label = Label.new()
 	label.text = label_text
 	label.position = Vector2(8, 4)
-	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(row_px()))
 	label.add_theme_color_override("font_color", Color(0.7, 0.85, 1.0))
 	container.add_child(label)
 
@@ -1336,7 +1341,7 @@ func _create_action_button_neutral(label_text: String, description: String, inde
 	var hint = Label.new()
 	hint.text = "[%s]" % InputProfileManager.hint_for_action("ui_accept")
 	hint.position = Vector2(hint_x, 16.0 * _row_k())
-	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(row_px()))
 	hint.add_theme_color_override("font_color", Color.YELLOW)
 	hint.name = "ActionHint"
 	container.add_child(hint)
@@ -1360,7 +1365,7 @@ func _create_action_button(label_text: String, description: String, index: int) 
 	var label = Label.new()
 	label.text = label_text
 	label.position = Vector2(8, 4)
-	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(row_px()))
 	label.add_theme_color_override("font_color", Color(1.0, 0.6, 0.6))  # Reddish for quit action
 	container.add_child(label)
 
@@ -1372,7 +1377,7 @@ func _create_action_button(label_text: String, description: String, index: int) 
 	var hint = Label.new()
 	hint.text = "[%s]" % InputProfileManager.hint_for_action("ui_accept")
 	hint.position = Vector2(hint_x, 16.0 * _row_k())
-	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(row_px()))
 	hint.add_theme_color_override("font_color", Color.YELLOW)
 	hint.name = "ActionHint"
 	container.add_child(hint)
@@ -2550,7 +2555,7 @@ func _show_quit_confirmation() -> void:
 	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	msg.position = Vector2(0, 16)
 	msg.size = Vector2(dialog_w, 20)
-	msg.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	msg.add_theme_font_size_override("font_size", TextScale.scaled(row_px()))
 	msg.add_theme_color_override("font_color", TEXT_COLOR)
 	dialog.add_child(msg)
 
@@ -2559,7 +2564,7 @@ func _show_quit_confirmation() -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.position = Vector2(0, 36)
 	sub.size = Vector2(dialog_w, 16)
-	sub.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	sub.add_theme_font_size_override("font_size", TextScale.scaled(row_px()))
 	sub.add_theme_color_override("font_color", DISABLED_COLOR)
 	dialog.add_child(sub)
 
@@ -2675,7 +2680,7 @@ func _create_confirm_button(label_text: String, text_color: Color) -> Control:
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.position = Vector2(0, 6)
 	lbl.size = Vector2(96, 20)
-	lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	lbl.add_theme_font_size_override("font_size", TextScale.scaled(row_px()))
 	lbl.add_theme_color_override("font_color", text_color)
 	btn.add_child(lbl)
 
