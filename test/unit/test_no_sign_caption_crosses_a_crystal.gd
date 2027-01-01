@@ -35,12 +35,18 @@ func _caves() -> Array:
 	return out
 
 
-func _crystal_rects(sp: SavePoint) -> Array:
+# The crystal is always drawn; its prompt only while the party stands in its circle, so it counts only where a reader could see both.
+func _both_can_show(sign: Signpost, sp: SavePoint) -> bool:
+	var reach := InteractGeometry.SIGNPOST_RADIUS_FLAT + InteractGeometry.SAVE_RADIUS + 2.0 * InteractGeometry.PLAYER_COLLISION_RADIUS
+	return sign.position.distance_to(sp.position) <= reach
+
+
+func _crystal_rects(sp: SavePoint, with_prompt: bool = true) -> Array:
 	var out: Array = []
 	if sp._sprite and sp._sprite.texture:
 		var r: Rect2 = sp._sprite.get_rect()
 		out.append(Rect2(sp.position + sp._sprite.position + r.position * sp._sprite.scale, r.size * sp._sprite.scale))
-	if sp._indicator:
+	if sp._indicator and with_prompt:
 		out.append(Rect2(sp.position + sp._indicator.position, sp._indicator.size))
 	return out
 
@@ -84,7 +90,7 @@ func test_no_sign_caption_crosses_a_save_crystal() -> void:
 					var wide := WorldToast.words_width(l.text, l.size.x, l.get_theme_font_size("font_size"))
 					var words := Rect2(sign.position + l.position + Vector2((l.size.x - wide) * 0.5, 0), Vector2(wide, l.size.y))
 					for sp in points:
-						for r in _crystal_rects(sp):
+						for r in _crystal_rects(sp, _both_can_show(sign, sp)):
 							held += 1
 							if words.intersects(r):
 								crossed.append("%s floor %d, text %d%%: '%s' at %s crosses the crystal at %s" % [f, floor_num, int(size * 100), sign.sign_text, Vector2i(sign.position / 32.0), Vector2i(sp.position / 32.0)])
@@ -105,3 +111,20 @@ func test_a_caption_over_a_crystal_is_reported() -> void:
 	assert_gt(rects.size(), 0, "CONTROL: a crystal has a sprite or prompt to judge")
 	var caption := Rect2(sp.position - Vector2(40, 10), Vector2(80, 20))
 	assert_true(rects.any(func(r): return caption.intersects(r)), "a caption over the crystal intersects its rects")
+
+
+## The prompt counts where a reader can see it with the caption, and only there (Whispering F3's lever hint is 160 px from its crystal).
+func test_the_prompt_counts_only_where_both_can_show() -> void:
+	var sp := SavePoint.new()
+	sp.position = Vector2(336, 304)
+	add_child_autofree(sp)
+	var near := Signpost.new()
+	near.position = sp.position + Vector2(-64, 0)
+	autofree(near)
+	var far := Signpost.new()
+	far.position = sp.position + Vector2(-160, 0)
+	autofree(far)
+	await get_tree().process_frame
+	assert_true(_both_can_show(near, sp), "a sign two cells from the crystal shares a reader with its prompt")
+	assert_false(_both_can_show(far, sp), "a sign five cells off cannot show its caption while the prompt is up")
+	assert_gt(_crystal_rects(sp, true).size(), _crystal_rects(sp, false).size(), "CONTROL: the prompt adds a rect when it counts")
