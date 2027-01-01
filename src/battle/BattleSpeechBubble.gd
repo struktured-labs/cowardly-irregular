@@ -380,7 +380,7 @@ func _finalize_layout(bubble: PanelContainer, pointer: Polygon2D, anchor_x: floa
 		_lift_clear_of(cover, bubble.size)
 	_panel = bubble
 	_pointer = pointer
-	if _narrow_into_the_gap(bubble.size, anchor_x):
+	if _narrow_into_the_gap(bubble.size, anchor_x) or _narrow_off_the_speaker(bubble.size, anchor_x):
 		return
 	_onto_the_column_last(bubble.size, anchor_x)
 	_build_tail(pointer, bubble.size, Vector2(anchor_x - position.x, _anchor_global.y - position.y))
@@ -528,6 +528,11 @@ func _narrow_into_the_gap(size: Vector2, anchor_x: float) -> bool:
 	var go_left: bool = position.x + size.x * 0.5 < anchor_x
 	var lo: float = LEFT_COLUMN_CLEAR if go_left else cover.end.x - off.x + SIDE_GAP_PX
 	var hi: float = cover.position.x - off.x - SIDE_GAP_PX if go_left else vp_w - RESERVED_RIGHT_PX
+	return _narrow_to(size, lo, hi, anchor_x)
+
+
+## Re-wraps the quote to fit [lo, hi] when it takes at most NARROW_MAX_ROWS rows, and seats it at lo the next frame.
+func _narrow_to(size: Vector2, lo: float, hi: float, anchor_x: float) -> bool:
 	var chrome: float = size.x - _text_label.size.x
 	var text_w: float = floorf(hi - lo - chrome)
 	var font: Font = _text_label.get_theme_font("font")
@@ -545,6 +550,21 @@ func _narrow_into_the_gap(size: Vector2, anchor_x: float) -> bool:
 	if is_inside_tree():
 		get_tree().process_frame.connect(_seat_after_narrowing.bind(anchor_x), CONNECT_ONE_SHOT)
 	return true
+
+
+## A bubble clamped back onto its own speaker's head (200%: the party stands further left, the column stops the slide) re-wraps to the room beside the head.
+func _narrow_off_the_speaker(size: Vector2, anchor_x: float) -> bool:
+	if _narrowed or _text_label == null or not is_instance_valid(_text_label):
+		return false
+	if not _covers_anchor(position.x, size.x, anchor_x) or global_position.y + size.y <= _anchor_global.y:
+		return false
+	if _covering_rect(position.x, size).size != Vector2.ZERO:
+		return false
+	var slack: float = CLEAR_SLACK_PX + _side_clear + 1.0
+	var vp_w: float = get_viewport().get_visible_rect().size.x if get_viewport() else 1280.0
+	if position.x + size.x * 0.5 < anchor_x:
+		return _narrow_to(size, LEFT_COLUMN_CLEAR, anchor_x - slack, anchor_x)
+	return _narrow_to(size, anchor_x + slack, vp_w - RESERVED_RIGHT_PX, anchor_x)
 
 
 ## The frame after a re-wrap: the panel has its new size, so the bubble is seated and drawn against the menu again.
