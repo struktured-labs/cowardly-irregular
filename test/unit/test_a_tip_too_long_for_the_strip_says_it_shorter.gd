@@ -126,4 +126,6 @@ func test_every_tip_has_short_words_that_fit_at_the_largest_text() -> void:
 	for id in tips:
 		assert_ne(tips[id], "", "%s has a short form" % id)
 		assert_true(BattleLogStrip.fits("Tip: " + tips[id], _strip()._font(), px, NARROWEST), "%s fits at %d px: '%s'" % [id, px, tips[id]])
-	assert_false(BattleLogStrip.fits("Tip: You have 1 AP! Press W to queue extra actions.", _strip()._font(), px, NARROWEST), "CONTROL: the tip that was cut does not fit there")
+	## At the strip's FULL px: its smallest is the 2x step at nominal 10, where even this tip fits, so the room is shown to bind where the strip starts.
+	var full := TextScale.scaled(BattleLogStrip.BASE_PX)
+	assert_false(BattleLogStrip.fits("Tip: You have 1 AP! Press W to queue extra actions.", _strip()._font(), full, NARROWEST), "CONTROL: the tip that was cut does not fit there at %d px" % full)
