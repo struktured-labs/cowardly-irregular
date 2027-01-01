@@ -348,7 +348,7 @@ func _build_equipment_column(member, x: float, y: float, w: float, h: float) -> 
 	_detail_panel.add_child(section_title)
 
 	## ⛔ THE STRIDE IS WHAT THE ROW ACTUALLY USED, NOT A FIXED 44. A row draws its slot label
-	## at y, the item name at y+32 and the description at y+32 — so a description that wraps to
+	## at y, the item name at y+18 and the description at y+36 (times line_stretch) — so a description that wraps to
 	## two lines reaches y+56 and lands ON TOP of the next slot's label at y+44. Rendered with
 	## The Returned Sword equipped, "Armor" and the description's second line are overprinted
 	## into unreadable mush. 44 was only ever enough for a one-line description.
@@ -378,7 +378,8 @@ func _add_equipment_row(slot_label: String, item_id: String, color: Color, x: fl
 
 	var name_label := Label.new()
 	name_label.text = item_name
-	name_label.position = Vector2(x, y + 14 * k)
+	## 18: the slot line's glyphs (with the p of "Weapon") reach 9 face rows down; at 14 the item line touched them.
+	name_label.position = Vector2(x, y + 18 * k)
 	name_label.add_theme_font_size_override("font_size", TextScale.scaled(row_px()))
 	name_label.add_theme_color_override("font_color", color)
 	_detail_panel.add_child(name_label)
@@ -389,7 +390,7 @@ func _add_equipment_row(slot_label: String, item_id: String, color: Color, x: fl
 	var desc := Label.new()
 	desc.text = item_desc
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.position = Vector2(x, y + 32 * k)
+	desc.position = Vector2(x, y + 36 * k)
 	desc.add_theme_font_size_override("font_size", TextScale.scaled(row_px()))
 	desc.add_theme_color_override("font_color", MUTED)
 	_detail_panel.add_child(desc)
@@ -403,7 +404,7 @@ func _add_equipment_row(slot_label: String, item_id: String, color: Color, x: fl
 		wrapped = fnt.get_multiline_string_size(item_desc, HORIZONTAL_ALIGNMENT_LEFT, w, fsz)
 	var desc_h: float = maxf(wrapped.y, 14.0)
 	desc.size = Vector2(w, desc_h)
-	return maxf(44.0 * k, 32.0 * k + desc_h + 6.0)
+	return maxf(44.0 * k, 36.0 * k + desc_h + 6.0)
 
 
 func _build_abilities_column(member, x: float, y: float, w: float, h: float) -> void:
