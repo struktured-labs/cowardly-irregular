@@ -124,3 +124,15 @@ func test_a_name_never_breaks_inside_a_word() -> void:
 	ui.update_enemy_status()
 	await wait_process_frames(2)
 	assert_eq(label.get_parsed_text(), shown, "the panel draws the name it fitted")
+
+
+## At 200% "Healthy · AP: +0" wrapped as "Healthy" / "· AP: +0": a line that cannot fit breaks where the dot was (battle's 200% frame, 2027-01-01).
+func test_a_line_that_cannot_fit_breaks_without_a_stray_dot() -> void:
+	var lines: Array = await _lines(2.0, 1)
+	var l: RichTextLabel = lines[0]
+	var text: String = l.get_parsed_text()
+	assert_gt(l.get_line_count(), 1, "CONTROL: at 200% the foe's line takes more than one line: '%s'" % text)
+	assert_string_contains(text, "Healthy")
+	assert_string_contains(text, "AP: +0")
+	assert_false(" · " in text, "a broken line carries no separator to start its second line with: '%s'" % text.c_escape())
+	assert_eq(text, "Healthy\nAP: +0")

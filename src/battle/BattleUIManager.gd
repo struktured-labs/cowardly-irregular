@@ -1337,9 +1337,12 @@ func _update_enemy_member_status(idx: int, enemy: Combatant) -> void:
 		hp_label.visible = false
 		if ap_label and ap_label is RichTextLabel:
 			var sep := "\n" if goal != "" else " · "
-			if not is_dead and goal == "" and _enemy_line_is_tight(ap_label, enemy.current_ap, hp_label.get_parsed_text().get_slice(" · ", 0)):
+			var health: String = hp_label.get_parsed_text().get_slice(" · ", 0)
+			if not is_dead and goal == "" and _enemy_line_is_tight(ap_label, enemy.current_ap, health):
 				ap_label.text = ap_label.text.replace("]AP: ", "]")
 				sep = " "
+			elif not is_dead and goal == "" and _enemy_line_overflows(ap_label, enemy.current_ap, health):
+				sep = "\n"  # a wrapped " · " left "· AP: +0" at 200%; a line that cannot fit breaks where the dot was
 			## Health leads: at 200% a long name and a status ran "HP:" off the panel's foot with its number cut (playtest 40647).
 			ap_label.text = state if is_dead else state + sep + ap_label.text + intel  # a goal gets its own line: "Hold out" and "0/7" were split
 
@@ -1375,6 +1378,17 @@ func _enemy_line_is_tight(label: RichTextLabel, ap: int, state: String) -> bool:
 		return false
 	var wide := func(t: String) -> float: return font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	return wide.call("AP: %+d · %s" % [ap, state]) > room and wide.call("%+d %s" % [ap, state]) <= room
+
+
+## True when "Healthy · AP: +0" is wider than the column, so it would wrap.
+func _enemy_line_overflows(label: RichTextLabel, ap: int, state: String) -> bool:
+	var font := label.get_theme_font("normal_font")
+	var px := label.get_theme_font_size("normal_font_size")
+	var panel := _scene.get_node_or_null("UI/EnemyStatusPanel") as Control
+	var room: float = label.size.x if label.size.x >= 40.0 else (panel.size.x - 20.0 if panel != null else 0.0)
+	if font == null or room <= 0.0:
+		return false
+	return font.get_string_size("%s · AP: %+d" % [state, ap], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room
 
 
 ## Bestiary intel for a monster you've DEFEATED before: " · Weak: Fire ·
