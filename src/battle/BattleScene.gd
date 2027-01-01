@@ -9732,7 +9732,7 @@ func _settle_enemy_names(covers: Array = []) -> void:
 		for bars in _enemy_hp_bars.values():  # by the bar's own sprite: the combatant lookup can name another foe
 			for key in ["bar_bg", "bar_trail", "bar_fill"]:
 				var b = bars.get(key) if bars is Dictionary else null
-				if b is Control and is_instance_valid(b) and (b as Control).get_parent() == sprite:
+				if is_instance_valid(b) and b is Control and (b as Control).get_parent() == sprite:
 					movers.append(b)
 		var was := Vector2(float(probe.get_meta(&"stack_shift", 0.0)), -float(probe.get_meta(&"stack_lift", 0.0)))
 		var foot: Rect2 = probe.get_global_transform() * Rect2(Vector2.ZERO, probe.size)
