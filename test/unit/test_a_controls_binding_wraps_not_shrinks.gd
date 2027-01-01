@@ -56,7 +56,7 @@ func _bindings(m: Control) -> Array:
 
 
 func _one_line_w(l: Label) -> float:
-	return l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(BINDING_PX)).x
+	return l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(maxi(BINDING_PX, UiFont.body_px()))).x
 
 
 ## CONTROL: at 200% some binding's one-line text is wider than its column, so the arms below can see a shrink or a trim.
@@ -87,8 +87,8 @@ func test_a_binding_keeps_its_size_and_wraps_inside_its_row() -> void:
 		for b in _bindings(m):
 			var l: Label = b["label"]
 			var row_h: float = float(m._row_hgt.get(b["row"], -1.0))
-			if l.get_theme_font_size("font_size") != TextScale.scaled(BINDING_PX):
-				bad.append("%.2fx '%s' drawn at %d px, the setting asks %d" % [scale, l.text, l.get_theme_font_size("font_size"), TextScale.scaled(BINDING_PX)])
+			if l.get_theme_font_size("font_size") != TextScale.scaled(maxi(BINDING_PX, UiFont.body_px())):
+				bad.append("%.2fx '%s' drawn at %d px, the setting asks %d" % [scale, l.text, l.get_theme_font_size("font_size"), TextScale.scaled(maxi(BINDING_PX, UiFont.body_px()))])
 			if l.clip_text or l.text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING:
 				bad.append("%.2fx '%s' is clipped or trimmed" % [scale, l.text])
 			if l.size.x > float(b["col_w"]) + 0.5:

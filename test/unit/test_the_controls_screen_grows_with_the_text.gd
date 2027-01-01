@@ -86,7 +86,7 @@ func _snapshot(m: Control) -> Dictionary:
 	return {
 		"row_font": int(m._row_font()),
 		"row_line": (m.get_theme_font("font", "Label") as Font).get_height(int(m._row_font())),
-		"want_font": TextScale.scaled(14),
+		"want_font": TextScale.scaled(maxi(14, UiFont.body_px())),
 		"row_h": int(m._row_h()),
 		"col_w": (m._col_w() as Array).duplicate(),
 		"binding_fonts": fonts,

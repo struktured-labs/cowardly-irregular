@@ -62,8 +62,8 @@ func _judge(scale: float, m: Control) -> Array:
 		if l == null:
 			bad.append("%.2fx line %s is missing" % [scale, names[i]])
 			continue
-		if l.get_theme_font_size("font_size") != TextScale.scaled(int(PX[names[i]])):
-			bad.append("%.2fx %s drawn at %d px, the setting asks %d" % [scale, names[i], l.get_theme_font_size("font_size"), TextScale.scaled(int(PX[names[i]]))])
+		if l.get_theme_font_size("font_size") != TextScale.scaled(maxi(int(PX[names[i]]), UiFont.body_px())):
+			bad.append("%.2fx %s drawn at %d px, the setting asks %d" % [scale, names[i], l.get_theme_font_size("font_size"), TextScale.scaled(maxi(int(PX[names[i]]), UiFont.body_px()))])
 		if l.text == "":
 			continue
 		var h: float = l.get_minimum_size().y
