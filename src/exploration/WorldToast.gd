@@ -24,6 +24,7 @@ class_name WorldToast
 ## 12 and `SavePoint`'s "Game Saved!" at 14, so the base is a PARAMETER with 11 as its default —
 ## appended nowhere, because it is the first argument every measuring function already needed.
 const BASE_FONT: int = 11
+const _FONT_FALLBACKS := preload("res://src/ui/FontFallbacks.gd")
 
 
 ## The authored size is the BASE; Text Size multiplies it. Reach the font only through here.
@@ -54,8 +55,14 @@ static func height_for(text: String, width: float, min_h: float, base: int = BAS
 	var font: Font = probe.get_theme_font("font")
 	var h: float = min_h
 	if font != null:
-		h = maxf(font.get_multiline_string_size(
-			text, HORIZONTAL_ALIGNMENT_CENTER, width, font_size(base), -1, BREAK_FLAGS).y, min_h)
+		var px: int = font_size(base)
+		var para := TextParagraph.new()
+		para.width = width
+		para.break_flags = BREAK_FLAGS
+		para.add_string(text, font, px)
+		var lines: int = maxi(1, para.get_line_count())
+		# The Label's own rule: whole line heights, plus FontFallbacks' line_spacing between lines (-2 at nominal 10, so the font query ran 2 px a gap short).
+		h = maxf(lines * font.get_height(px) + (lines - 1) * _FONT_FALLBACKS.cached_correction(font, px), min_h)
 	probe.free()
 	return h
 
@@ -194,11 +201,10 @@ static func show(host: Node2D, text: String, width: float, baseline_top: float, 
 	at = on_screen_origin(at, (xf * Vector2(0.0, at.y - rise)).y, xf.get_scale().y)
 	at.x += side_shift(xf.origin.x, words_width(text, width, font_size(base_font)), xf.get_scale().x, host.get_viewport_rect().size.x)
 	lbl.position = at
-	var tw := host.create_tween()
+	# Bound to the label, so a label freed early ends its fade rather than calling back into a freed capture.
+	var tw := lbl.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(lbl, "position:y", at.y - rise, dur)
 	tw.tween_property(lbl, "modulate:a", 0.0, (dur if fade_dur < 0.0 else fade_dur)).set_delay(delay)
-	tw.chain().tween_callback(func():
-		if is_instance_valid(lbl):
-			lbl.queue_free())
+	tw.chain().tween_callback(lbl.queue_free)
 	return lbl
