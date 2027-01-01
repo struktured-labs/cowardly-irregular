@@ -19,6 +19,11 @@ func after_each() -> void:
 	GameState.text_size_scale = _saved
 
 
+## A pinned 14 is the small print, which never draws under the read step (nominal 10 draws a bare 14 at 1x).
+func _read(px: int) -> int:
+	return maxi(px, UiFont.body_px()) if px <= 14 else px
+
+
 func _presets() -> Array:
 	var p: Array = (load("res://src/ui/SettingsMenu.gd") as GDScript).get_script_constant_map().get("TEXT_SIZE_PRESETS", [])
 	assert_gt(p.size(), 1, "FLOOR: SettingsMenu.TEXT_SIZE_PRESETS must resolve, or every preset loop passes empty: " + str(p))
@@ -60,8 +65,8 @@ func _judge(scale: float, box: Control, px: Dictionary, screen: Vector2) -> Arra
 			continue
 		var l := c as Label
 		seen += 1
-		if px.has(str(l.name)) and l.get_theme_font_size("font_size") != TextScale.scaled(int(px[str(l.name)])):
-			bad.append("%.2fx %s drawn at %d px, the setting asks %d" % [scale, l.name, l.get_theme_font_size("font_size"), TextScale.scaled(int(px[str(l.name)]))])
+		if px.has(str(l.name)) and l.get_theme_font_size("font_size") != TextScale.scaled(_read(int(px[str(l.name)]))):
+			bad.append("%.2fx %s drawn at %d px, the setting asks %d" % [scale, l.name, l.get_theme_font_size("font_size"), TextScale.scaled(_read(int(px[str(l.name)])))])
 		var h: float = l.get_minimum_size().y
 		if l.position.y < prev_bottom - 0.5:
 			bad.append("%.2fx %s starts at %.0f, inside %s (ends %.0f)" % [scale, l.name, l.position.y, prev_name, prev_bottom])
