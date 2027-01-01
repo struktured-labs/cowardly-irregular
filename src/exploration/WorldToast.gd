@@ -24,7 +24,6 @@ class_name WorldToast
 ## 12 and `SavePoint`'s "Game Saved!" at 14, so the base is a PARAMETER with 11 as its default —
 ## appended nowhere, because it is the first argument every measuring function already needed.
 const BASE_FONT: int = 11
-const _FONT_FALLBACKS := preload("res://src/ui/FontFallbacks.gd")
 
 
 ## The authored size is the BASE; Text Size multiplies it. Reach the font only through here.
@@ -55,16 +54,10 @@ static func height_for(text: String, width: float, min_h: float, base: int = BAS
 	var font: Font = probe.get_theme_font("font")
 	var h: float = min_h
 	if font != null:
-		var px: int = font_size(base)
-		var para := TextParagraph.new()
-		para.width = width
-		para.break_flags = BREAK_FLAGS
-		para.add_string(text, font, px)
-		var lines: int = maxi(1, para.get_line_count())
-		# The Label's own rule: whole line heights, plus FontFallbacks' line_spacing between lines (-2 at nominal 10, so the font query ran 2 px a gap short).
-		h = maxf(lines * font.get_height(px) + (lines - 1) * _FONT_FALLBACKS.cached_correction(font, px), min_h)
+		h = maxf(UiFont.wrapped_height(text, font, font_size(base), width), min_h)
 	probe.free()
 	return h
+
 
 
 ## ⛔ THE ONE PLACE THE ORIGIN IS SPELLED. It takes an ALREADY-MEASURED height because `show` has

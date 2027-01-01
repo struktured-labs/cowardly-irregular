@@ -30,6 +30,7 @@ const FACE_NAME := "Cowir Pixel 5x7"
 const NOMINAL_SIZE := 9
 const NOMINAL_CHOICES := [8, 9, 10]
 static var _nominal: int = 0
+const _FONT_FALLBACKS := preload("res://src/ui/FontFallbacks.gd")
 const ROWS := 7
 const DESCENT_ROWS := 2
 const ASCENT := 9
@@ -130,6 +131,16 @@ static func scale_for(font_size: int) -> int:
 static func body_px() -> int:
 	return int(ceili(float(nominal()) * 1.5))
 
+
+
+## What a WORD_SMART Label of `width` draws `text` at: whole line heights plus FontFallbacks' line_spacing between lines, which get_multiline_string_size does not count (2 px short at nominal 10).
+static func wrapped_height(text: String, font: Font, px: int, width: float) -> float:
+	var para := TextParagraph.new()
+	para.width = width
+	para.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	para.add_string(text, font, px)
+	var lines: int = maxi(1, para.get_line_count())
+	return lines * font.get_height(px) + (lines - 1) * _FONT_FALLBACKS.cached_correction(font, px)
 
 static func is_installed() -> bool:
 	return _installed
