@@ -161,6 +161,8 @@ func test_at_100_percent_the_bars_are_the_ruled_bars() -> void:
 	assert_almost_eq(float(four["HP"]["bar"]), 22.0, 0.01, "4-party HP bar")
 	assert_almost_eq(float(four["MP"]["bar"]), 18.0, 0.01, "4-party MP bar")
 	assert_almost_eq(float(five["HP"]["bar"]), 16.0, 0.01, "5-party HP bar")
-	assert_almost_eq(float(five["MP"]["bar"]), 16.0, 0.01, "5-party MP bar: the ruled 12 could not hold 14 px of drawn digits (.862)")
+	## Derived: at nominal 9 the 14 px number draws 14 px of digits and needs 16; at 10 it draws 7 and the ruled 12 holds it.
+	var mp_ink: int = UiFont.ROWS * UiFont.scale_for(int(five["MP"]["px"]))
+	assert_almost_eq(float(five["MP"]["bar"]), maxf(12.0, float(mp_ink + 2)), 0.01, "5-party MP bar: the ruled 12, raised to hold %d px of drawn digits (.862)" % mp_ink)
 	var small: Dictionary = await _measure(0.8, 5)
 	assert_almost_eq(float(small["HP"]["bar"]), 16.0, 0.01, "80% never shrinks a bar under its ruled height")
