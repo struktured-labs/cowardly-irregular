@@ -667,6 +667,9 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 	_sign_room = {}
 	_crystal_cells = []
 	_chest_cells = []
+	for sw in DungeonPuzzleLayer.scan_switches(floor_layouts):
+		if int(sw["floor"]) == floor_num and str(sw["kind"]) != "plate":
+			_chest_cells.append(sw["cell"])
 	_lore_texts = {}
 
 	# Treasure chests at each T marker on the floor (plus boss-floor drop)
@@ -1299,7 +1302,13 @@ func _claim_sign_spot(mark: Vector2i, floor_num: int, yields: bool, text: String
 	if yields:
 		kept.merge(_sign_room)
 		kept.merge(_caption_keep_out(text))
-	var spot := Signpost.floor_spot(rows, mark, TILE_SIZE, kept)
+	var firm := kept.duplicate()
+	if yields:
+		kept.merge(_prop_keep_out(text))
+	var spot := _clean_spot(rows, mark, kept)
+	# A crowded floor with no cell clear of every chest and lever: cover the fewest, and never the crystal (Castle F1 at 200%).
+	if spot == Vector2.INF:
+		spot = _least_covering_spot(rows, mark, firm, text)
 	var cell := _cell_of(spot)
 	_sign_taken[cell] = true
 	for dy in range(-SIGN_ROOM.y, SIGN_ROOM.y + 1):
@@ -1310,7 +1319,7 @@ func _claim_sign_spot(mark: Vector2i, floor_num: int, yields: bool, text: String
 
 ## This floor's save crystal cells, claimed before any sign.
 var _crystal_cells: Array[Vector2i] = []
-## This floor's chest cells, placed first of all: a caption laid across one hid the chest and the words (Castle F1 foyer, .949).
+## This floor's chest and lever cells, known before any sign: a caption laid across one hid it and the words (Castle F1 foyer, .949/.950).
 var _chest_cells: Array[Vector2i] = []
 
 
@@ -1329,24 +1338,35 @@ func _caption_cells(text: String) -> Vector2i:
 	var lines := maxi(1, ceili(one_line / line_w))
 	# Two cells of margin: by a side wall the caption slides in toward the room.
 	var half := ceili(WorldToast.words_width(text, line_w, px) * 0.5 / TILE_SIZE) + 2
-	var rise := ceili((absf(Signpost.FLAT_BOTTOM) + float(lines) * px * 1.4) / TILE_SIZE) + 1
+	# The post's art lifts the words too (Contrarian F1 "Sealed wing" at 200%: 32 px over the chest the estimate cleared).
+	var rise := ceili((absf(Signpost.FLAT_BOTTOM) + Signpost.art_rise_in() + float(lines) * px * 1.4) / TILE_SIZE) + 1
 	return Vector2i(half, rise)
 
 
-## Sign cells whose caption would reach a save crystal or its prompt, or lie across a chest.
+## Sign cells whose caption would reach a save crystal or its prompt.
 func _caption_keep_out(text: String) -> Dictionary:
 	var out := {}
-	if text == "" or (_crystal_cells.is_empty() and _chest_cells.is_empty()):
+	if text == "" or _crystal_cells.is_empty():
 		return out
 	var span := _caption_cells(text)
 	for c in _crystal_cells:
 		for dy in range(-_crystal_prompt_rows(), span.y + 1):
 			for dx in range(-span.x, span.x + 1):
 				out[c + Vector2i(dx, dy)] = true
-	for c in _chest_cells:
+	return out
+
+
+## Sign cells whose caption would lie across a chest or a lever: kept clear where the floor has room, unlike a crystal.
+func _prop_keep_out(text: String, only: Array = []) -> Dictionary:
+	var out := {}
+	var props: Array = only if not only.is_empty() else _chest_cells
+	if text == "" or props.is_empty():
+		return out
+	var span := _caption_cells(text)
+	for c in props:
 		for dy in range(-span.y, span.y + 1):
 			for dx in range(-span.x, span.x + 1):
-				var at := c + Vector2i(dx, dy)
+				var at: Vector2i = c + Vector2i(dx, dy)
 				# Above the chest only where the words have no room upward and drop below the post (Signpost.FLAT_BELOW).
 				if dy > 0 or (dy < 0 and at.y < span.y):
 					out[at] = true
@@ -1393,17 +1413,69 @@ func _sealed_pockets(floor_num: int) -> Dictionary:
 	return out
 
 
-## Re-claim any lore spot whose caption reaches a crystal that had no clean cell left (Castle F1, RootProcess F1 at 200%), or lies across a chest.
+## A free cell near the mark outside `kept`, or Vector2.INF when the whole floor is kept out.
+func _clean_spot(rows: Array, mark: Vector2i, kept: Dictionary) -> Vector2:
+	var before := kept.duplicate()
+	var spot := Signpost.floor_spot(rows, mark, TILE_SIZE, kept)
+	return Vector2.INF if before.has(_cell_of(spot)) else spot
+
+
+## Re-claim any lore spot whose caption reaches a crystal that had no clean cell left (Castle F1, RootProcess F1 at 200%), or a chest or lever where a clean cell exists.
 func _clear_lore_off_the_crystal(floor_num: int) -> void:
 	for mark in _lore_spots.keys():
 		var cell := _cell_of(_lore_spots[mark])
 		var text := str(_lore_texts.get(cell, ""))
-		if text == "" or not _caption_keep_out(text).has(cell):
+		if text == "":
 			continue
+		if not _caption_keep_out(text).has(cell):
+			if not _prop_keep_out(text).has(cell) or not _has_clean_cell(floor_num, mark, text, cell):
+				continue
 		_sign_taken.erase(cell)
 		_lore_texts.erase(cell)
 		_lore_spots[mark] = _claim_sign_spot(mark, floor_num, true, text)
 		_lore_texts[_cell_of(_lore_spots[mark])] = text
+
+
+## The crystal-safe cell whose caption lies across the fewest chests and levers, nearest the mark on a tie.
+func _least_covering_spot(rows: Array, mark: Vector2i, firm: Dictionary, text: String) -> Vector2:
+	var each: Array = []
+	for p in _chest_cells:
+		each.append(_prop_keep_out(text, [p]))
+	var best := Vector2i(-1, -1)
+	var best_score := 1 << 30
+	for r in 48:
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if maxi(absi(dx), absi(dy)) != r:
+					continue
+				var c := mark + Vector2i(dx, dy)
+				if c.y < 0 or c.y >= rows.size() or c.x < 0 or c.x >= str(rows[c.y]).length():
+					continue
+				if not (str(rows[c.y])[c.x] in Signpost.SIGN_GROUND) or firm.has(c):
+					continue
+				var score := 0
+				for k in each:
+					score += int((k as Dictionary).has(c))
+				if score < best_score:
+					best_score = score
+					best = c
+	if best.x < 0:
+		return Signpost.floor_spot(rows, mark, TILE_SIZE, firm)
+	return (Vector2(best) + Vector2(0.5, 0.5)) * TILE_SIZE
+
+
+## Whether some cell clears traps, halos, pockets, the crystal and every chest and lever for this text: only then is a lore spot worth moving off a prop.
+func _has_clean_cell(floor_num: int, mark: Vector2i, text: String, own: Vector2i) -> bool:
+	var rows: Array = floor_layouts.get(floor_num, floor_layouts.get(1, []))
+	var kept := _sign_taken.duplicate()
+	kept.erase(own)
+	kept.merge(_under_traps(floor_num))
+	kept.merge(_sealed_pockets(floor_num))
+	kept.merge(Signpost.trigger_halo(spawn_points, TILE_SIZE, Signpost.TOUCH_SPAWNS))
+	kept.merge(_sign_room)
+	kept.merge(_caption_keep_out(text))
+	kept.merge(_prop_keep_out(text))
+	return _clean_spot(rows, mark, kept) != Vector2.INF
 
 
 ## Crystal cells a reserved lore caption would reach.

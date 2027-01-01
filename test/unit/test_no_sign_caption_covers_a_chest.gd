@@ -1,6 +1,6 @@
 extends GutTest
 
-## Castle F1 (.949 pictures): the foyer lore caption was drawn across a chest, the one on its right at 100% and the one on its left at 200%.
+## Castle F1 (.949 pictures): the foyer lore caption was drawn across a chest, the one on its right at 100% and the one on its left at 200%; moved off them (.950), at 200% it lay over the lever.
 
 const DIR := "res://src/maps/dungeons/"
 
@@ -40,23 +40,27 @@ func _chest_rect(chest: TreasureChest) -> Rect2:
 	return Rect2(chest.position + s.position + r.position * s.scale, r.size * s.scale)
 
 
+# A lever draws one cell, the size of its 28 px press box.
+func _lever_rect(lever: Node2D) -> Rect2:
+	return Rect2(lever.global_position - Vector2(14, 14), Vector2(28, 28))
+
+
+func _levers(cave: Node) -> Array:
+	return cave.find_children("Lever_*", "Area2D", true, false).filter(func(n): return not n.is_queued_for_deletion())
+
+
 func _words_rect(sign: Signpost) -> Rect2:
 	var l: Label = sign._label
 	var wide := WorldToast.words_width(l.text, l.size.x, l.get_theme_font_size("font_size"))
 	return Rect2(sign.position + l.position + Vector2((l.size.x - wide) * 0.5, 0), Vector2(wide, l.size.y))
 
 
-# The cave had no plain cell its keep-out left clear for this text: there the sign keeps its authored spot and the covering is the trade, not a miss.
-func _no_room(cave: Node, floor_num: int, text: String) -> bool:
+# The cave itself found no cell clear of traps, halos, the crystal and every chest and lever for this text: there covering is the trade, not a miss.
+func _no_room(cave: Node, floor_num: int, sign: Signpost) -> bool:
 	if not cave is DragonCave:
 		return false
-	var keep: Dictionary = cave._caption_keep_out(text)
-	var rows: Array = cave.floor_layouts[floor_num]
-	for y in rows.size():
-		for x in str(rows[y]).length():
-			if str(rows[y])[x] == "." and not keep.has(Vector2i(x, y)):
-				return false
-	return true
+	var cell := Vector2i(sign.position / 32.0)
+	return not cave._has_clean_cell(floor_num, cell, sign.sign_text, cell)
 
 
 func test_no_sign_caption_covers_a_chest() -> void:
@@ -64,6 +68,7 @@ func test_no_sign_caption_covers_a_chest() -> void:
 	var held := 0
 	var crossed: Array = []
 	var no_room: Array = []
+	var levers := 0
 	for size in [1.0, SettingsMenu.TEXT_SIZE_PRESETS.max()]:
 		GameState.text_size_scale = size
 		for f in _caves():
@@ -79,10 +84,12 @@ func test_no_sign_caption_covers_a_chest() -> void:
 				cave.set_meta("restoring_floor", true)
 				vp.add_child(cave)
 				var boxes: Array = cave.transitions.get_children().filter(func(n): return n is TreasureChest and not n.is_queued_for_deletion() and n.sprite and n.sprite.texture)
-				if boxes.is_empty():
+				var pulls: Array = _levers(cave)
+				if boxes.is_empty() and pulls.is_empty():
 					vp.queue_free()
 					continue
 				chests += boxes.size()
+				levers += pulls.size()
 				for sign in cave.transitions.get_children():
 					if not sign is Signpost or sign.is_queued_for_deletion():
 						continue
@@ -95,12 +102,17 @@ func test_no_sign_caption_covers_a_chest() -> void:
 					for chest in boxes:
 						held += 1
 						if words.intersects(_chest_rect(chest)):
-							(no_room if _no_room(cave, floor_num, sign.sign_text) else crossed).append("%s floor %d, text %d%%: '%s' at %s covers the chest at %s" % [f, floor_num, int(size * 100), sign.sign_text.left(40), Vector2i(sign.position / 32.0), Vector2i(chest.position / 32.0)])
+							(no_room if _no_room(cave, floor_num, sign) else crossed).append("%s floor %d, text %d%%: '%s' at %s covers the chest at %s" % [f, floor_num, int(size * 100), sign.sign_text.left(40), Vector2i(sign.position / 32.0), Vector2i(chest.position / 32.0)])
+					for lever in pulls:
+						held += 1
+						if words.intersects(_lever_rect(lever)):
+							(no_room if _no_room(cave, floor_num, sign) else crossed).append("%s floor %d, text %d%%: '%s' at %s covers the lever at %s" % [f, floor_num, int(size * 100), sign.sign_text.left(40), Vector2i(sign.position / 32.0), Vector2i(lever.global_position / 32.0)])
 				vp.queue_free()
+	assert_gt(levers, 10, "CONTROL: the caves built levers to judge (%d)" % levers)
 	assert_gt(chests, 40, "CONTROL: the caves built chests to judge")
 	assert_gt(held, chests, "CONTROL: signs were held against the chests")
-	assert_eq(crossed, [], "a sign's caption never covers a chest:\n" + "\n".join(crossed))
-	# Known trade: at 200% Castle F2's council room beat spans 11 cells, and no cell of that floor clears all five chests.
+	assert_eq(crossed, [], "a sign's caption never covers a chest or a lever:\n" + "\n".join(crossed))
+	# Known trade: at 200% a long caption on a crowded floor (Castle F2's council room beat spans 11 cells) has no cell clear of every chest and lever; it keeps clear of the crystal instead.
 	for line in no_room:
 		assert_true((line as String).contains("text 200%"), "only the largest Text Size may run out of room: " + str(line))
 	gut.p("no clean cell, so the authored spot stands:\n" + "\n".join(no_room))
@@ -122,7 +134,7 @@ func test_a_chest_keeps_captions_off_it() -> void:
 	var cave := DragonCave.new()
 	autofree(cave)
 	cave._chest_cells = [Vector2i(8, 2), Vector2i(8, 12)]
-	var keep: Dictionary = cave._caption_keep_out("A short line.")
+	var keep: Dictionary = cave._prop_keep_out("A short line.")
 	assert_true(keep.has(Vector2i(8, 13)), "a sign just below a chest reads its words across it")
 	assert_true(keep.has(Vector2i(8, 1)), "a sign above a chest by the map top drops its words onto it")
 	assert_false(keep.has(Vector2i(8, 11)), "a sign above a chest mid-map keeps its words above, clear of it")
