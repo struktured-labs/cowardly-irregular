@@ -36,7 +36,7 @@ func _lines(scale: float, count: int = 2) -> Array:
 	var foes: Array[Combatant] = []
 	for i in count:
 		var c := Combatant.new()
-		c.initialize({"name": "Goblin %s" % ["A", "B", "C"][i], "max_hp": 76, "max_mp": 0, "attack": 5, "defense": 5, "magic": 5, "speed": 5})
+		c.initialize({"name": "Goblin %s" % ["A", "B", "C", "D", "E"][i], "max_hp": 76, "max_mp": 0, "attack": 5, "defense": 5, "magic": 5, "speed": 5})
 		add_child_autofree(c)
 		foes.append(c)
 	scene.test_enemies = foes
@@ -63,14 +63,25 @@ func test_with_room_the_line_is_as_it_was() -> void:
 		assert_eq(l.get_parsed_text(), "Healthy · AP: +0")
 
 
+## The preset is DERIVED: which step first needs the short form depends on the face (150% at nominal 9, not at 10).
 func test_the_short_form_is_only_for_a_line_that_needs_it() -> void:
-	var lines: Array = await _lines(1.5)
-	assert_eq(lines[0].get_parsed_text(), "Healthy +0")
+	var judged := 0
+	for scale in SettingsMenu.TEXT_SIZE_PRESETS:
+		var lines: Array = await _lines(scale)
+		var ui = _scene._ui_manager
+		var l: RichTextLabel = lines[0]
+		var tight: bool = ui._enemy_line_is_tight(l, 0, "Healthy")
+		if tight:
+			assert_eq(l.get_parsed_text(), "Healthy +0", "at %s the full line does not fit and the short one does" % scale)
+			judged += 1
+		elif not ui._enemy_line_overflows(l, 0, "Healthy"):
+			assert_eq(l.get_parsed_text(), "Healthy · AP: +0", "at %s the full line fits and is kept" % scale)
+	assert_gt(judged, 0, "CONTROL: at some Text Size the short form is needed")
 
 
 ## Three foes at 200% run past the panel: whatever shows, shows whole.
 func test_the_list_never_ends_inside_a_line() -> void:
-	var lines: Array = await _lines(2.0, 3)
+	var lines: Array = await _lines(2.0, 5)  # five: three ran over at nominal 9 and not at 10
 	var ui = _scene._ui_manager
 	await wait_process_frames(4)
 	ui._fit_enemy_scroll()
@@ -110,7 +121,9 @@ func test_a_name_never_breaks_inside_a_word() -> void:
 	var px := label.get_theme_font_size("normal_font_size")
 	var room: float = label.size.x
 	var long := "Voltharion, the Storm's Edge"
-	assert_gt(font.get_string_size("Voltharion,", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x, room, "CONTROL: at 200% his first word is wider than the column")
+	if font.get_string_size("Voltharion,", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= room:
+		long = "Voltharionvoltharion, the Storm's Edge"  # at a face where his first word fits, a longer word still must not break
+	assert_gt(font.get_string_size(long.get_slice(" ", 0), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x, room, "CONTROL: at 200% the first word is wider than the column")
 	var shown: String = ui._name_in_whole_words(label, long)
 	var given := long.split(" ")
 	var got := shown.split(" ")
@@ -124,3 +137,18 @@ func test_a_name_never_breaks_inside_a_word() -> void:
 	ui.update_enemy_status()
 	await wait_process_frames(2)
 	assert_eq(label.get_parsed_text(), shown, "the panel draws the name it fitted")
+
+
+## At 200% "Healthy · AP: +0" wrapped as "Healthy" / "· AP: +0": a line that cannot fit breaks where the dot was (battle's 200% frame, 2027-01-01).
+func test_a_line_that_cannot_fit_breaks_without_a_stray_dot() -> void:
+	var lines: Array = await _lines(2.0, 1)
+	var l: RichTextLabel = lines[0]
+	var text: String = l.get_parsed_text()
+	if not ("AP: " in text):
+		pending("at this face the 200%% line takes the short form '%s', so nothing wraps" % text)
+		return
+	assert_gt(l.get_line_count(), 1, "CONTROL: at 200%% the foe's line takes more than one line: '%s'" % text.c_escape())
+	assert_string_contains(text, "Healthy")
+	assert_string_contains(text, "AP: +0")
+	assert_false(" · " in text, "a broken line carries no separator to start its second line with: '%s'" % text.c_escape())
+	assert_eq(text, "Healthy\nAP: +0")
