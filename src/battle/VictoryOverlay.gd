@@ -220,10 +220,20 @@ func _measure_card_min_h(char_results: Array) -> float:
 
 
 ## The top line a card settles on; the build's roll-up ends here and the snap jumps here.
+## The LV chip shows the level beside the bar unless the compact card hid it.
+func _chip_shown() -> bool:
+	return _bar_on_name_row or not _compact
+
+
+## With the chip showing, the star alone marks the level-up; the chip carries the number ("★ Lv.11 LV 11" said it twice).
+func _star(level: int) -> String:
+	return "  ★" if _chip_shown() else "  ★ Lv.%d" % level
+
+
 func _final_top_text(cr: Dictionary) -> String:
 	var leveled: bool = bool(cr.get("leveled_up", false))
 	var ko_mark := "" if bool(cr.get("is_alive", true)) else "  KO"
-	return "%s  +%d EXP%s%s" % [cr.get("name", "?"), int(cr.get("exp_gained", 0)), "  ★ Lv.%d" % int(cr.get("job_level", 1)) if leveled else "", ko_mark]
+	return "%s  +%d EXP%s%s" % [cr.get("name", "?"), int(cr.get("exp_gained", 0)), _star(int(cr.get("job_level", 1))) if leveled else "", ko_mark]
 
 
 ## True when `count` cards of _ch() at MIN_CARD_GAP cannot fit between the stack top and the bottom margin.
@@ -1090,7 +1100,7 @@ func _make_card(cr: Dictionary) -> PanelContainer:
 		lv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		lv.custom_minimum_size.x = float(TextScale.scaled(40))
 		lv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		lv.visible = _bar_on_name_row or not _compact
+		lv.visible = _chip_shown()
 		bar_row.add_child(lv)
 		var meter := PixelExpMeter.new()
 		meter.name = "BarFill"
@@ -1399,7 +1409,7 @@ func _animate_card_content(card: PanelContainer, cr: Dictionary, idx: int, delay
 			var reached: int = int(plan["levels"][k])
 			var first := k == 0
 			tw.tween_callback(func() -> void:
-				st["star"] = "  ★ Lv.%d" % reached
+				st["star"] = _star(reached)
 				show_exp.call(st["shown"])
 				if is_instance_valid(meter):
 					var fl := _track(create_tween().set_ignore_time_scale(true))

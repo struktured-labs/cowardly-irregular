@@ -123,6 +123,12 @@ func test_a_five_stat_level_up_shows_every_line_at_every_size() -> void:
 				var on_name_row: bool = chip != null and card.find_child("TopRow", true, false).find_child("LvChip", true, false) != null
 				if on_name_row:
 					assert_true(chip.is_visible_in_tree(), "%.0f%%, %d cards: the LV chip beside the name is shown" % [float(scale) * 100.0, count])
+				## The level is said once: a shown chip carries the number and the name line keeps only the star.
+				var top_text: String = (card.find_child("TopLine", true, false) as Label).text
+				assert_true("★" in top_text, "CONTROL: %.0f%%, %d cards: the name line marks the level-up, got '%s'" % [float(scale) * 100.0, count, top_text])
+				var says_chip: bool = chip != null and chip.is_visible_in_tree()
+				assert_ne("Lv." in top_text, says_chip,
+					"%.0f%%, %d cards: the level must show exactly once: name line '%s', chip %s" % [float(scale) * 100.0, count, top_text, ("'%s'" % chip.text) if says_chip else "hidden"])
 				if chip != null:
 					if is_equal_approx(float(scale), 1.0):
 						assert_null(card.find_child("TopRow", true, false).find_child("LvChip", true, false),
