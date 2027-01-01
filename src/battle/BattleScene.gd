@@ -9743,6 +9743,8 @@ func _settle_enemy_names(covers: Array = []) -> void:
 		rows.append([sprite, probe, movers, foot, was])
 	rows.sort_custom(func(a, b) -> bool: return (a[3] as Rect2).end.y > (b[3] as Rect2).end.y)
 	var screen := get_viewport_rect() if is_inside_tree() else Rect2(0, 0, 1280, 720)
+	if _log_strip != null and is_instance_valid(_log_strip) and _log_strip.visible:
+		screen.size.y = minf(screen.size.y, _log_strip.highest_top() - screen.position.y)  # a name is never moved behind the strip
 	var placed: Array = []
 	for row in rows:
 		var foot: Rect2 = row[3]

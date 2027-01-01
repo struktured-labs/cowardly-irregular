@@ -131,7 +131,7 @@ func test_with_no_clear_spot_a_tag_stays() -> void:
 	scene.enemy_sprite_nodes.assign([bat, slime])
 	scene.test_enemies.assign(foes)
 	var start := _foot(scene, bat, foes[0])
-	var ring := [Rect2(0, 0, 1280, start.position.y - 1.0), Rect2(0, start.end.y + 60.0, 1280, 400), Rect2(0, 0, start.position.x - 1.0, 720),
+	var ring := [Rect2(0, 0, 1280, start.position.y - 1.0), Rect2(0, start.end.y + 1.0, 1280, 400), Rect2(0, 0, start.position.x - 1.0, 720),
 		Rect2(start.end.x + 1.0, 0, 800, 720)]
 	scene._settle_enemy_names(ring)
 	assert_eq(_foot(scene, bat, foes[0]), start, "boxed in by covers, the tag stays rather than hide under one")
