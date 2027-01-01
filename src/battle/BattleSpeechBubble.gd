@@ -82,6 +82,12 @@ var _waiting_behind_menu: bool = false
 var _ceiling_now: Callable = Callable()
 ## Returns screen Rect2s the player is reading (the open command menu) — read at layout time, when the menu exists.
 var _keep_out: Callable = Callable()
+## The quote's label, kept so a bubble with no room beside the menu can re-wrap narrower.
+var _text_label: Label = null
+## Set once the bubble has re-wrapped into a gap; it narrows at most once, then the column is the last resort.
+var _narrowed: bool = false
+## Most rows a re-wrapped quote may take: taller than this covers the enemies beside it, so the column wins instead.
+const NARROW_MAX_ROWS: int = 4
 
 ## The narrowest width at which `text` fits WIDEN_TARGET_ROWS, stepping up to MAX_TEXT_WIDTH_WIDE.
 ## Monotone by construction: it can only ever return a width that needs the same rows or fewer than
@@ -309,6 +315,7 @@ func _present(anchor_global_pos: Vector2, speaker_name: String, line: String, bo
 		text_label.get_theme_font("font"), TextScale.scaled(14)), 0)
 	text_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(text_label)
+	_text_label = text_label
 	add_child(bubble)
 
 	# Tail geometry is rebuilt once the bubble has a real size; fill-coloured so it reads as part of the bubble, not a separate arrow.
@@ -371,10 +378,12 @@ func _finalize_layout(bubble: PanelContainer, pointer: Polygon2D, anchor_x: floa
 	var cover := _covering_rect(position.x, bubble.size)
 	if cover.size != Vector2.ZERO:
 		_lift_clear_of(cover, bubble.size)
-	_onto_the_column_last(bubble.size, anchor_x)
-	_build_tail(pointer, bubble.size, Vector2(anchor_x - position.x, _anchor_global.y - position.y))
 	_panel = bubble
 	_pointer = pointer
+	if _narrow_into_the_gap(bubble.size, anchor_x):
+		return
+	_onto_the_column_last(bubble.size, anchor_x)
+	_build_tail(pointer, bubble.size, Vector2(anchor_x - position.x, _anchor_global.y - position.y))
 	_seen_keep_out = _keep_out_now()
 	reclear()
 	_retire_overlapped_elders()
@@ -444,6 +453,8 @@ func reclear() -> void:
 		var cover := _covering_rect(position.x, size)
 		if cover.size != Vector2.ZERO:
 			_lift_clear_of(cover, size)
+		if _narrow_into_the_gap(size, anchor_x):
+			return
 		_onto_the_column_last(size, anchor_x)
 		_build_tail(_pointer, size, Vector2(anchor_x - position.x, _anchor_global.y - position.y))
 	var was_waiting := _waiting_behind_menu
@@ -502,6 +513,52 @@ func _clear_keep_out(x: float, size: Vector2, anchor_x: float, left: float = LEF
 			return x
 		candidate = clamped
 	return x
+
+
+## Before the column: no side and no rise clears the menu, so the quote re-wraps to the room between the menu and the column (200% Fighter covered the ENEMIES panel, 2027-01-01).
+## Returns true when it re-wrapped; the bubble is hidden for the one frame the new size takes, then re-seated.
+func _narrow_into_the_gap(size: Vector2, anchor_x: float) -> bool:
+	if _narrowed or _text_label == null or not is_instance_valid(_text_label):
+		return false
+	var cover := _covering_rect(position.x, size)
+	if cover.size == Vector2.ZERO:
+		return false
+	var off: Vector2 = global_position - position
+	var vp_w: float = get_viewport().get_visible_rect().size.x if get_viewport() else 1280.0
+	var go_left: bool = position.x + size.x * 0.5 < anchor_x
+	var lo: float = LEFT_COLUMN_CLEAR if go_left else cover.end.x - off.x + SIDE_GAP_PX
+	var hi: float = cover.position.x - off.x - SIDE_GAP_PX if go_left else vp_w - RESERVED_RIGHT_PX
+	var chrome: float = size.x - _text_label.size.x
+	var text_w: float = floorf(hi - lo - chrome)
+	var font: Font = _text_label.get_theme_font("font")
+	var fs: int = _text_label.get_theme_font_size("font_size")
+	if text_w >= _text_label.size.x or text_w < float(fs) * 4.0:
+		return false
+	if _rows_at(_text_label.text, text_w, font, fs) > NARROW_MAX_ROWS:
+		return false
+	_narrowed = true
+	_text_label.custom_minimum_size.x = text_w
+	_panel.reset_size()
+	position.x = lo
+	_panel.visible = false
+	_pointer.visible = false
+	if is_inside_tree():
+		get_tree().process_frame.connect(_seat_after_narrowing.bind(anchor_x), CONNECT_ONE_SHOT)
+	return true
+
+
+## The frame after a re-wrap: the panel has its new size, so the bubble is seated and drawn against the menu again.
+func _seat_after_narrowing(anchor_x: float) -> void:
+	if not is_inside_tree() or _panel == null or not is_instance_valid(_panel) or _pointer == null or not is_instance_valid(_pointer):
+		return
+	var size: Vector2 = _panel.size
+	position.x = _clamped_x(position.x, size.x)
+	_build_tail(_pointer, size, Vector2(anchor_x - position.x, _anchor_global.y - position.y))
+	_seen_keep_out = _keep_out_now()
+	_panel.visible = true
+	_pointer.visible = true
+	reclear()
+	_retire_overlapped_elders()
 
 
 ## Last resort: still under the menu after the slide and the rise, it may slide onto the column; the menu hides a line, the column only covers status text.
