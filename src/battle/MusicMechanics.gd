@@ -167,7 +167,7 @@ static func mood_label(i: float) -> String:
 
 
 ## What the music does to this fight, in the words the log uses, or "" when it does nothing. The foes' half is read from what moves
-## THEM: Glacius's song is mellow by its words and still drives him on, and the line used to say that foes hang back.
+## THEM: Glacius's song is mellow by its words and still drives her on, and the line used to say that foes hang back.
 static func sway_line(autobattle: bool = false) -> String:
 	var i := intensity(autobattle)
 	var a := aggression(autobattle)

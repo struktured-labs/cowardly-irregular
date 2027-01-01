@@ -55,7 +55,9 @@ func test_a_downed_earner_shows_the_exp_and_the_level_they_received() -> void:
 	assert_false("★" in cleric, "40 EXP did not cross a level — no star, got '%s'" % cleric)
 	assert_true("+120 EXP" in bard, "Bard was granted 120 EXP while KO — the card said '%s'" % bard)
 	assert_true("KO" in bard, "a level-up while down is still a KO, got '%s'" % bard)
-	assert_true("★" in bard and "Lv.5" in bard, "the level they reached must be on the card, got '%s'" % bard)
+	var chips := _named(o, "LvChip")
+	var bard_level := bard + " " + (chips[1] as Label).text if chips.size() == 2 and (chips[1] as Label).visible else bard
+	assert_true("★" in bard and ("Lv.5" in bard_level or "LV 5" in bard_level), "the level they reached must be on the card, got '%s'" % bard_level)
 	var gains := _named(o, "GainsLine")
 	assert_eq(gains.size(), 2, "each card has a gains line")
 	assert_false(gains[0].visible, "no level means no stat line")

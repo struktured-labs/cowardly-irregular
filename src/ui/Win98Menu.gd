@@ -702,13 +702,13 @@ func _place_zoom_chip() -> void:
 		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		chip.add_theme_color_override("font_color", style.get("text", Color.WHITE).darkened(0.15))
 		_tooltip_label.add_child(chip)
-	chip.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	chip.add_theme_font_size_override("font_size", TextScale.scaled(description_px()))
 	chip.text = "%s: Zoom" % AbilityZoom.hint()
 	chip.anchor_left = 1.0
 	chip.anchor_right = 1.0
 	chip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	chip.offset_right = 0.0
-	chip.offset_top = -float(TextScale.scaled(14)) - 8.0
+	chip.offset_top = -float(TextScale.scaled(description_px())) - 8.0
 
 
 func _toggle_zoom() -> void:
@@ -949,8 +949,9 @@ func _row_label_font_size() -> int:
 	return TextScale.scaled(ROW_LABEL_FONT)
 
 
+## Never below the read size: the nominal-10 face drew COST_LABEL_FONT's 14 at the 1x step.
 func _cost_label_font_size() -> int:
-	return TextScale.scaled(COST_LABEL_FONT)
+	return TextScale.scaled(maxi(COST_LABEL_FONT, description_px()))
 
 
 func _menu_font() -> Font:
@@ -1227,7 +1228,7 @@ func _build_menu() -> void:
 		_ap_label.position = Vector2(MENU_PADDING + TILE_SIZE, MENU_PADDING)
 		_ap_label.size = Vector2(menu_width - MENU_PADDING * 2 - TILE_SIZE * 2, 18)
 		_ap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		_ap_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+		_ap_label.add_theme_font_size_override("font_size", TextScale.scaled(description_px()))
 		_update_ap_label()
 		menu_panel.add_child(_ap_label)
 
