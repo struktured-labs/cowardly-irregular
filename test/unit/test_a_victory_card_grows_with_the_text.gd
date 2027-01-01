@@ -40,6 +40,12 @@ const PRESETS: Array = [0.8, 1.0, 1.25, 1.5, 2.0]
 const LABELS: Array = ["80%", "100%", "125%", "150%", "200%"]
 ## What VictoryOverlay builds once the EXP counter lands, with the corpus worst case in it.
 const WORST_TOP := "Scriptweaver  +99999 EXP  ★ Lv.11"
+const WORST_HEAD := "Scriptweaver  +99999 EXP"
+
+
+## The worst line as this overlay finishes it: the star names the level only when no LV chip shows.
+func _worst_top(o: Control) -> String:
+	return WORST_HEAD + o._star(11) if o.has_method("_star") else WORST_TOP
 
 var _orig_scale: float = 1.0
 
@@ -147,7 +153,7 @@ func test_the_post_tween_top_line_is_never_drawn_outside_its_card() -> void:
 			if f == null or fs <= 0:
 				continue
 			var drawn: float = top.size.x if top.clip_text \
-				else f.get_string_size(WORST_TOP, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+				else f.get_string_size(_worst_top(o), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			assert_lte(drawn, top.size.x,
 				"Text Size %s: the finished line draws %.0f px in a %.0f px box" % [
 					LABELS[i], drawn, top.size.x])
@@ -173,7 +179,7 @@ func test_growth_alone_holds_the_whole_line_at_every_size() -> void:
 			var fs: int = top.get_theme_font_size("font_size")
 			if f == null or fs <= 0:
 				continue
-			var need: float = f.get_string_size(WORST_TOP, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var need: float = f.get_string_size(_worst_top(o), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			assert_lte(need, top.size.x,
 				"Text Size %s: the finished line needs %.0f px untrimmed and its box is %.0f" % [
 					LABELS[i], need, top.size.x])
