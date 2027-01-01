@@ -1180,9 +1180,7 @@ func _build_menu() -> void:
 	for i in menu_items.size():
 		var lines_i: int = _row_line_counts[i] if i < _row_line_counts.size() else 1
 		_row_tops.append(_row_tops[i] + one_line + (lines_i - 1) * extra_line)
-	## The readout starts just inside the border and its drawn line is kept clear of the rows: a fixed 14 px let it spill under a highlighted row at 200%.
-	var ap_line: int = _drawn_line_height(TextScale.scaled(description_px())) if (is_root_menu and battle_mode) else 0
-	var ap_label_height: int = maxi(0, ap_line - MENU_PADDING) if ap_line > 0 else 0
+	var ap_label_height = 14 if (is_root_menu and battle_mode) else 0  # Only show AP in battle
 	var chrome_height = MENU_PADDING * 2 + TILE_SIZE * 2 + ap_label_height
 	var viewport_height = 720
 	if is_inside_tree():
@@ -1227,8 +1225,8 @@ func _build_menu() -> void:
 	if is_root_menu and battle_mode:
 		_ap_label = Label.new()
 		_ap_label.name = "APLabel"
-		_ap_label.position = Vector2(MENU_PADDING + TILE_SIZE, TILE_SIZE)
-		_ap_label.size = Vector2(menu_width - MENU_PADDING * 2 - TILE_SIZE * 2, ap_line)
+		_ap_label.position = Vector2(MENU_PADDING + TILE_SIZE, MENU_PADDING)
+		_ap_label.size = Vector2(menu_width - MENU_PADDING * 2 - TILE_SIZE * 2, 18)
 		_ap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		_ap_label.add_theme_font_size_override("font_size", TextScale.scaled(description_px()))
 		_update_ap_label()
@@ -1245,6 +1243,9 @@ func _build_menu() -> void:
 	item_clip.clip_contents = true
 	item_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu_panel.add_child(item_clip)
+	## The readout draws OVER the rows: scrolled at 200%, the first shown row's highlight was drawn over "+1 AP" (one more line would cost a row).
+	if _ap_label and is_instance_valid(_ap_label) and _ap_label.get_parent() == menu_panel:
+		menu_panel.move_child(_ap_label, -1)
 
 	var items_container = VBoxContainer.new()
 	items_container.name = "Items"

@@ -1,6 +1,6 @@
 extends GutTest
 ## The battle command menu's AP readout sits in the panel's top padding; at no Text Size may its drawn text cross a row's label or cost.
-## Nor the rows' band: scrolled at 200%, the full-width highlight of the first shown row covered "+1 AP" (a fixed 14 px line).
+## Nor hide under a row: scrolled at 200%, the first shown row's full-width highlight was drawn over "+1 AP".
 
 const Win98MenuClass := preload("res://src/ui/Win98Menu.gd")
 var _saved_scale: float = 1.0
@@ -67,7 +67,7 @@ func test_the_ap_readout_crosses_no_row_text() -> void:
 	assert_gt(judged, 0, "CONTROL: some row text was judged")
 
 
-func test_the_ap_readout_keeps_above_the_rows_band_even_scrolled() -> void:
+func test_the_ap_readout_is_never_under_a_row_even_scrolled() -> void:
 	var scrolled := 0
 	for scale in _presets():
 		GameState.text_size_scale = float(scale)
@@ -94,9 +94,12 @@ func test_the_ap_readout_keeps_above_the_rows_band_even_scrolled() -> void:
 			continue
 		if root._max_visible_rows > 0:
 			scrolled += 1
+		assert_true(band.is_greater_than(ap) == false and ap.is_greater_than(band),
+			"%.0f%%: the AP readout is drawn over the rows band, so a highlighted row cannot cover it" % (float(scale) * 100.0))
 		var ap_rect := _text_rect(ap)
-		assert_lte(ap_rect.end.y, band.get_global_rect().position.y + 0.5,
-			"%.0f%%: the AP readout's text (bottom y %.1f) reaches into the rows band (top y %.1f)%s" % [float(scale) * 100.0, ap_rect.end.y,
-			band.get_global_rect().position.y, " while scrolled" if root._max_visible_rows > 0 else ""])
+		for n in band.find_children("*", "Label", true, false):
+			var l := n as Label
+			if l.is_visible_in_tree() and l.text != "" and l.name in ["Label", "Cost"] and band.get_global_rect().intersects(_text_rect(l)):
+				assert_false(ap_rect.intersects(_text_rect(l)), "%.0f%%: the AP readout '%s' crosses shown row text '%s'" % [float(scale) * 100.0, ap.text, l.text])
 		root.force_close()
 	assert_gt(scrolled, 0, "CONTROL: at some Text Size this menu scrolls, the case the fixed 14 px line broke")
