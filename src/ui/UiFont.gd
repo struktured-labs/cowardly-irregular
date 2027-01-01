@@ -132,8 +132,7 @@ static func body_px() -> int:
 	return int(ceili(float(nominal()) * 1.5))
 
 
-
-## What a WORD_SMART Label of `width` draws `text` at: whole line heights plus FontFallbacks' line_spacing between lines, which get_multiline_string_size does not count (2 px short at nominal 10).
+## What a WORD_SMART Label of `width` draws `text` at (one with no line_spacing override of its own): whole line heights plus FontFallbacks' line_spacing between lines, which get_multiline_string_size does not count (2 px short at nominal 10).
 static func wrapped_height(text: String, font: Font, px: int, width: float) -> float:
 	var para := TextParagraph.new()
 	para.width = width
@@ -141,6 +140,7 @@ static func wrapped_height(text: String, font: Font, px: int, width: float) -> f
 	para.add_string(text, font, px)
 	var lines: int = maxi(1, para.get_line_count())
 	return lines * font.get_height(px) + (lines - 1) * _FONT_FALLBACKS.cached_correction(font, px)
+
 
 static func is_installed() -> bool:
 	return _installed
