@@ -4,7 +4,7 @@ extends GutTest
 ## a long cast) was wider than its box, the font stepped back toward 11 px, so the text changed size mid-grind and lost the
 ## Text Size. The ruling is that text grows, wraps or scrolls and never shrinks: it now keeps the Text Size and wraps inside
 ## its authored box. Arms: CONTROL (the widest round is wider than the box at the largest preset) · every preset keeps the
-## px and every wrapped line fits the box · the px never moves as the rounds change · 100% keeps the authored box and px.
+## px and every wrapped line fits the box · the px never moves as the rounds change · 100% keeps the authored box and draws the body step (11 drew 1x).
 ##
 ## ⛔ Fit is judged from the label's own wrapped layout (line count x line height, visible lines), not from a font query.
 
@@ -98,7 +98,7 @@ func test_the_widest_round_is_wider_than_its_box() -> void:
 	await _widest_round(d)
 	var l: Label = d._battle_readout
 	assert_string_contains(l.text, "Party 39996/39996 HP · 4 up", "CONTROL: the readout shows the real four-member party line")
-	assert_gt(_longest_line_w(l, TextScale.scaled(d.READOUT_BASE_PX)), d._readout_box.x, "CONTROL @%sx: on one line the widest round is wider than its %s box, so a fit has to happen" % [top, d._readout_box])
+	assert_gt(_longest_line_w(l, d.readout_px()), d._readout_box.x, "CONTROL @%sx: on one line the widest round is wider than its %s box, so a fit has to happen" % [top, d._readout_box])
 
 
 func test_every_preset_keeps_the_text_size_and_wraps_inside_the_box() -> void:
@@ -106,7 +106,7 @@ func test_every_preset_keeps_the_text_size_and_wraps_inside_the_box() -> void:
 		var d: Control = await _dashboard_at(float(s))
 		await _widest_round(d)
 		var l: Label = d._battle_readout
-		assert_eq(_px(d), TextScale.scaled(d.READOUT_BASE_PX), "@%sx: the readout keeps the Text Size (was stepped back toward 11)" % s)
+		assert_eq(_px(d), d.readout_px(), "@%sx: the readout keeps the Text Size (was stepped back toward 11)" % s)
 		assert_eq(l.size.x, d._readout_box.x, "@%sx: the readout keeps its box's width" % s)
 		assert_eq(l.get_visible_line_count(), l.get_line_count(), "@%sx: every wrapped line is shown (%d of %d)" % [s, l.get_visible_line_count(), l.get_line_count()])
 		var h := l.get_line_count() * l.get_line_height()
@@ -128,13 +128,23 @@ func test_the_px_never_moves_as_the_rounds_change() -> void:
 	seen[_px(d)] = d._battle_readout.text
 	d._on_readout_battle_ended(true)
 	seen[_px(d)] = d._battle_readout.text
-	assert_eq(seen.keys(), [TextScale.scaled(d.READOUT_BASE_PX)], "@%sx: one px across a round, its cast, its hit and the idle line, got %s" % [top, seen.keys()])
+	assert_eq(seen.keys(), [d.readout_px()], "@%sx: one px across a round, its cast, its hit and the idle line, got %s" % [top, seen.keys()])
 
 
 func test_100_percent_keeps_the_authored_readout() -> void:
 	var d: Control = await _dashboard_at(1.0)
 	await _widest_round(d)
 	var l: Label = d._battle_readout
-	assert_eq(_px(d), 11, "the readout stays 11 px at 100%")
+	assert_eq(_px(d), UiFont.body_px(), "at 100% the readout draws the body size (11 drew the 1x step)")
 	assert_eq(l.position, Vector2(14, 24), "the readout sits where it did")
 	assert_eq(d._readout_box, Vector2(296.0 - 28.0, (720.0 - 52.0 - 64.0) * 0.55 - 34.0), "its box is the authored one")
+
+
+## Derived from the face, not a literal: one under the body size draws a step smaller, and the readout is never on that step.
+func test_the_readout_draws_the_body_step_at_every_size() -> void:
+	var body: int = UiFont.body_px()
+	assert_eq(UiFont.scale_for(body - 1), 1, "CONTROL: %d (one under the body size) draws the 1x step" % (body - 1))
+	assert_eq(UiFont.scale_for(11), 1, "CONTROL: the authored 11 draws the 1x step at nominal %d" % UiFont.nominal())
+	for s in _presets():
+		var d: Control = await _dashboard_at(float(s))
+		assert_gte(UiFont.scale_for(_px(d)), UiFont.scale_for(body), "@%sx: the readout (%d px) draws at least the body step" % [s, _px(d)])

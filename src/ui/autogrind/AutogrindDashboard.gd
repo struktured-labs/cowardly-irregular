@@ -253,6 +253,12 @@ const TITLE_BAND_H := 16.0
 ## The widest value a stats/projection row shows; the cap is measured on it, not on the "0"/"--" it is built with.
 const VALUE_SAMPLE := "9999999 (+100%)"
 const READOUT_BASE_PX := 11
+
+
+## The readout's px: the Text Size's 11, but never under the face's body step (11 drew the 1x step at 100%, a 7 px line).
+## The box already holds the widest round at 2x (the 200% arm), so lifting 100% to 2x needs no new room.
+static func readout_px() -> int:
+	return maxi(TextScale.scaled(READOUT_BASE_PX), UiFont.body_px())
 ## The readout's authored box, kept apart from its size: an unwrapped Label grows its own size to its longest line.
 var _readout_box: Vector2 = Vector2.ZERO
 
@@ -275,7 +281,7 @@ func _fit_px(sample: String, base: int, box: Vector2) -> int:
 func _fit_readout() -> void:
 	if not is_instance_valid(_battle_readout):
 		return
-	_battle_readout.add_theme_font_size_override("font_size", TextScale.scaled(READOUT_BASE_PX))
+	_battle_readout.add_theme_font_size_override("font_size", readout_px())
 	_battle_readout.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_battle_readout.size = _readout_box
 	_battle_readout.update_minimum_size()
