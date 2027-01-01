@@ -28,7 +28,10 @@ for stem in "${STEMS[@]}"; do
 	python3 tools/check_muse_solo.py "tmp/muse_solo_sweep/$stem.wav" "$stem" >"tmp/muse_solo_sweep/$stem.check.txt" 2>&1
 	cec=$?
 	verdict=$(command grep -a "^VERDICT" "tmp/muse_solo_sweep/$stem.check.txt" | head -1)
-	if [ $lec -eq 0 ] && [ $cec -eq 0 ]; then st="ok"; else st="FAIL"; bad=1; fi
-	printf '%-5s %-24s listen=%s check=%s  %s  %s\n' "$st" "$stem" "$lec" "$cec" "${lands:-no LANDS line}" "${verdict:-no VERDICT}"
+	# The game's own view, blind to pitch: when check= fails and lift= passes, the tape is off (a sped-up song), not the solo.
+	python3 tools/check_muse_lift_log.py "tmp/muse_solo_sweep/$stem.listen.log" "$stem" >"tmp/muse_solo_sweep/$stem.lift.txt" 2>&1
+	fec=$?
+	if [ $lec -eq 0 ] && [ $cec -eq 0 ] && [ $fec -eq 0 ]; then st="ok"; else st="FAIL"; bad=1; fi
+	printf '%-5s %-24s listen=%s check=%s lift=%s  %s  %s\n' "$st" "$stem" "$lec" "$cec" "$fec" "${lands:-no LANDS line}" "${verdict:-no VERDICT}"
 done
 exit $bad
