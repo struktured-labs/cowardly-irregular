@@ -38,8 +38,10 @@ func _banner(muse_id: String, scale: float) -> Dictionary:
 	if panel == null:
 		return {}
 	var label: Label = panel.get_child(0) as Label
-	var out := {"px": label.get_theme_font_size("font_size"), "rect": Rect2(panel.position, panel.size),
-		"text_w": label.get_combined_minimum_size().x, "text": label.text}
+	var px: int = label.get_theme_font_size("font_size")
+	var out := {"px": px, "rect": Rect2(panel.position, panel.size),
+		"text_w": label.get_combined_minimum_size().x, "text": label.text, "lines": label.get_line_count(),
+		"one_line_w": label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x}
 	_scene.remove_child(panel)
 	panel.free()
 	return out
@@ -107,7 +109,14 @@ func test_the_caption_keeps_off_both_side_panels() -> void:
 	foes.size = Vector2(200, 300)
 	var moved := 0
 	var wrapped := 0
-	for party_x in [1080.0, 993.0, 700.0]:
+	## A room narrower than the widest caption at the largest step, from the face: at nominal 10 no caption outgrew 700.
+	party.position = Vector2(SCREEN.x, 30)
+	var widest := 0.0
+	for id in MuseSystem.roster():
+		widest = maxf(widest, float(_banner(str(id), float(_presets().max())).get("one_line_w", 0.0)))
+	assert_gt(widest, 0.0, "CONTROL: the widest caption was measured")
+	var tight: float = foes.get_rect().end.x + 2.0 * EDGE + ceilf(widest * 0.6)
+	for party_x in [1080.0, 993.0, 700.0, tight]:
 		party.position = Vector2(party_x, 30)
 		party.size = Vector2(SCREEN.x - party_x, 600)
 		for s in _presets():
@@ -121,7 +130,7 @@ func test_the_caption_keeps_off_both_side_panels() -> void:
 				assert_lte(r.end.x, party_x, "at %.2f %s's caption ends left of the party panel at %d" % [s, id, int(party_x)])
 				if absf(r.get_center().x - SCREEN.x * 0.5) > 1.0:
 					moved += 1
-				if r.size.y > float(b["px"]) * 2.5 + 20.0:
+				if int(b["lines"]) > 1:
 					wrapped += 1
 	assert_gt(moved, 0, "CONTROL: some caption had to move")
 	assert_gt(wrapped, 0, "CONTROL: some caption had to wrap")
