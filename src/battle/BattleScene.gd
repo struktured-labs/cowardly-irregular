@@ -6897,6 +6897,9 @@ func _animate_melee_attack(attacker_sprite: Node2D, target_sprite: Node2D, attac
 	## scene-owned tween then ran its contact callback with freed captures ("Lambda capture ... was freed").
 	var tween = attacker_sprite.create_tween()
 	attacker_sprite.set_meta("attack_tween", tween)
+	## EnemySprites draws before PartySprites, so a foe's lunge slid UNDER its target ("Bard over the mimic", playtest 40647): lift it for the lunge.
+	if attacker_sprite.get_parent() == enemy_sprites:
+		attacker_sprite.z_index = ENEMY_LUNGE_Z
 	## The swing as it will be played: paced into swing_budget() by the animator, so every frame is drawn.
 	## At spotlight speeds the attacker HOLDS at the target for the swing's length, and a sheet with an authored
 	## impact frame lands its hit (fx, number, sound, death) on that frame. Turbo, console and 4x+ keep .790's
@@ -6995,6 +6998,13 @@ func _animate_melee_attack(attacker_sprite: Node2D, target_sprite: Node2D, attac
 	tween.set_trans(Tween.TRANS_QUAD)
 	tween.set_ease(Tween.EASE_OUT)
 	tween.tween_property(attacker_sprite, "position", home_pos, 0.18)
+	tween.tween_callback(func() -> void:
+		if is_instance_valid(attacker_sprite) and attacker_sprite.z_index == ENEMY_LUNGE_Z:
+			attacker_sprite.z_index = 0)
+
+
+## One rung over the party layer: an attacking foe reads on top of the hero it strikes, then settles back under.
+const ENEMY_LUNGE_Z := 1
 
 
 ## ---- THE HIT'S WEIGHT: one number per hit, and the ranges everything scales from. Tune by feel HERE. ----
