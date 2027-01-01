@@ -28836,15 +28836,15 @@
       "file": "assets/audio/sfx/boss_line_meta_knight_04.ogg",
       "speaker": "Meta Knight",
       "line": "Game over. Not mine. I don't get one. I just go back in the table.",
-      "spoken": "Meta Knight: Game over. Not mine. I don't get one. I just go back in the table.",
+      "spoken": "Game over. Not mine. I don't get one. I just go back in the table.",
       "source_sha": "643882dee6be6b10",
       "voice": "Chatterbox clone of LibriTTS-R 8230, reference -1 st formants shifted, voice_refs/meta_knight.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
       "seed": 42,
-      "whisper_heard": "Meta Knight game over not mine. I don't get one. I just go back in the table",
+      "whisper_heard": "Game over. Not mine. I don't get one. I just go back in the table.",
       "whisper_score": 1.0,
-      "gain_db": 0.4
+      "gain_db": 3.5
     },
     "boss_line_the_operator_00": {
       "description": "The Operator voiced line (monsters the_operator.intro)",
