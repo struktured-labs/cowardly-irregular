@@ -24,8 +24,8 @@ func test_results_display_renders_and_sizes_learned_line() -> void:
 		"the card gains line must read learned_abilities")
 	assert_true(src.contains("✦ ") and src.contains("names"),
 		"learned abilities must render inline on the compact level-up line (2026-07-11 too-vertical fix)")
-	assert_true(src.contains("gains.clip_text = true"),
-		"the gains line stays ONE clipped line — the height-budget rule's successor")
+	assert_true(src.contains("_gains_lines(") and not src.contains("gains.clip_text = true"),
+		"the gains line breaks between stats to the card's width, never clipped (cowir-main 41230)")
 
 
 func test_ability_learned_signal_collection_pattern() -> void:
