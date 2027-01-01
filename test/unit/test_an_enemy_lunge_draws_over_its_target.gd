@@ -51,11 +51,13 @@ func test_a_foe_draws_over_the_hero_it_strikes_then_settles_back() -> void:
 	scene._animate_melee_attack(foe, hero, null, null)
 	await wait_seconds(scene._last_contact_in + 0.03)
 	assert_true(_draws_over(foe, hero), "at contact the lunging foe must be drawn OVER the hero it strikes (drawn z %d vs %d)" % [_drawn_z(foe), _drawn_z(hero)])
+	## A hitstop PAUSES the lunge (not running, still valid), so wait for the tween to END, not to stop.
 	var lunge: Tween = foe.get_meta("attack_tween")
 	var t0 := Time.get_ticks_msec()
-	while lunge.is_valid() and lunge.is_running() and Time.get_ticks_msec() - t0 < 5000:
+	while lunge.is_valid() and Time.get_ticks_msec() - t0 < 5000:
 		await get_tree().process_frame
-	assert_false(lunge.is_valid() and lunge.is_running(), "CONTROL: the lunge finished")
+	assert_false(lunge.is_valid(), "CONTROL: the lunge ended (valid %s, running %s)" % [lunge.is_valid(), lunge.is_running()])
+	assert_almost_eq(foe.position.x, 300.0, 0.5, "CONTROL: the foe is home")
 	assert_eq(foe.z_index, 0, "home again, the foe settles back to its resting z")
 
 
