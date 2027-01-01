@@ -121,9 +121,12 @@ func test_the_lines_are_not_copied_into_the_script() -> void:
 ## nearest-wins probe then gave every approach cell to one of them.
 func test_placement_shares_the_signposts_allocator() -> void:
 	var src := _source()
-	assert_true(src.contains("npc.position = _sign_position("),
-		"NPCs must be placed through _sign_position, which consumes _sign_taken — a raw cell can " +
+	assert_true(src.contains("npc.position = _person_position("),
+		"NPCs must be placed through _person_position, which consumes _sign_taken — a raw cell can " +
 		"collide with a signpost or another NPC, and interaction is nearest-wins")
+	var cave_src := FileAccess.get_file_as_string("res://src/maps/dungeons/DragonCave.gd")
+	var body := cave_src.substr(cave_src.find("func _person_position("), 900)
+	assert_true(body.contains("_sign_taken[_cell_of(spot)] = true"), "_person_position claims its cell in the signs' own allocator")
 	assert_false(src.contains("npc.position = Vector2("),
 		"a raw pixel position bypasses the allocator and the walkability check with it")
 

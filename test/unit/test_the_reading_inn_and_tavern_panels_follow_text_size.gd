@@ -174,7 +174,7 @@ func test_the_built_panels_use_the_sizes_the_fit_arm_judged() -> void:
 
 ## The BUILT Label's own line count times its line height (no spacing term: autogrind 22941 measured none drawn); judges the sizing's WRAP_FLAGS against what the Label draws.
 func _drawn_h(label: Label) -> float:
-	return label.get_line_count() * label.get_line_height()
+	return label.get_line_count() * label.get_line_height() + (label.get_line_count() - 1) * label.get_theme_constant("line_spacing")
 
 
 func _on_screen(layer: CanvasLayer) -> Label:
