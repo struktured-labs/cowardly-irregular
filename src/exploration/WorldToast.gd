@@ -194,11 +194,10 @@ static func show(host: Node2D, text: String, width: float, baseline_top: float, 
 	at = on_screen_origin(at, (xf * Vector2(0.0, at.y - rise)).y, xf.get_scale().y)
 	at.x += side_shift(xf.origin.x, words_width(text, width, font_size(base_font)), xf.get_scale().x, host.get_viewport_rect().size.x)
 	lbl.position = at
-	var tw := host.create_tween()
+	# Bound to the label, so a label freed early ends its fade rather than calling back into a freed capture.
+	var tw := lbl.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(lbl, "position:y", at.y - rise, dur)
 	tw.tween_property(lbl, "modulate:a", 0.0, (dur if fade_dur < 0.0 else fade_dur)).set_delay(delay)
-	tw.chain().tween_callback(func():
-		if is_instance_valid(lbl):
-			lbl.queue_free())
+	tw.chain().tween_callback(lbl.queue_free)
 	return lbl

@@ -74,3 +74,28 @@ func test_every_dungeon_sign_stands_centred_on_free_floor() -> void:
 				assert_false(used.has(cell), "%s does not share a cell with another sign" % label)
 				used[cell] = true
 	assert_gt(checked, 60, "CONTROL: the walk reached real signs (%d)" % checked)
+
+
+## The .946 Infernal Grotto picture: "▲ Pyrroth ⚠" stood two rows under another sign in one column, its words over that sign's post.
+func test_no_two_signs_stand_inside_each_others_room() -> void:
+	var room: Vector2i = (load("res://src/maps/dungeons/DragonCave.gd") as GDScript).get_script_constant_map().get("SIGN_ROOM", Vector2i.ZERO)
+	assert_gt(room.y, 1, "CONTROL: a sign keeps more than one row clear (%s): a post two rows up still meets its words" % room)
+	var pairs := 0
+	for path in _dungeons():
+		var vp := SubViewport.new()
+		vp.size = Vector2i(64, 64)
+		add_child_autofree(vp)
+		var cave = load(path).new()
+		vp.add_child(cave)
+		await get_tree().process_frame
+		var tile: int = cave.TILE_SIZE
+		for f in range(1, int(cave.total_floors) + 1):
+			cave._generate_map_for_floor(f)
+			cave._setup_transitions_for_floor(f)
+			var signs := _signs(cave)
+			for i in signs.size():
+				for j in range(i + 1, signs.size()):
+					pairs += 1
+					var d: Vector2i = Vector2i(signs[i].position / tile) - Vector2i(signs[j].position / tile)
+					assert_false(absi(d.x) <= room.x and absi(d.y) <= room.y, "%s floor %d: '%s' and '%s' stand %s apart, inside a sign's room" % [path.get_file(), f, str(signs[i].sign_text).left(20), str(signs[j].sign_text).left(20), d])
+	assert_gt(pairs, 30, "CONTROL: the walk reached floors with more than one sign (%d pairs)" % pairs)
