@@ -87,7 +87,8 @@ func _faults(line: String, anchor: Vector2, host: Node) -> Array:
 		var lr: Rect2 = l.get_global_rect()
 		if l.get_visible_line_count() < l.get_line_count():
 			out.append("%d of %d rows show" % [l.get_visible_line_count(), l.get_line_count()])
-		var need: float = float(l.get_line_count()) * float(l.get_line_height())
+		## Rows plus the theme's line_spacing between them (negative at nominal 10, where the 1x face packs rows 2 px tighter).
+		var need: float = float(l.get_line_count()) * float(l.get_line_height()) + float(l.get_line_count() - 1) * float(l.get_theme_constant("line_spacing"))
 		if lr.size.y < need - SLACK:
 			out.append("label %.0f px tall for %d rows needing %.0f" % [lr.size.y, l.get_line_count(), need])
 		if not pr.grow(SLACK).encloses(lr):
