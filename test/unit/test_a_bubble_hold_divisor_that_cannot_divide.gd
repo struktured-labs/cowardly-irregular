@@ -64,7 +64,8 @@ func test_the_suppression_threshold_is_the_only_thing_separating_them() -> void:
 func test_the_ladder_and_the_threshold_are_read_from_their_owners() -> void:
 	## FLOOR: a rename of either source must red here by NAME rather than silently emptying the
 	## derived list, which would make every arm above vacuously true.
-	assert_true("BATTLE_SPEEDS" in SCENE, "BattleScene.BATTLE_SPEEDS")
+	## The constant map, not `in`: BATTLE_SPEEDS is an alias of BattleSpeed's, and `in` missed it when this file ran alone.
+	assert_true(SCENE.get_script_constant_map().has("BATTLE_SPEEDS"), "BattleScene.BATTLE_SPEEDS")
 	assert_true("SUPPRESS_TIME_SCALE" in BUBBLE, "BattleSpeechBubble.SUPPRESS_TIME_SCALE")
 	assert_true("SUPPRESS_AT_LABEL" in BUBBLE, "BattleSpeechBubble.SUPPRESS_AT_LABEL")
 	assert_true("LABEL_PER_ENGINE" in BUBBLE, "BattleSpeechBubble.LABEL_PER_ENGINE")
