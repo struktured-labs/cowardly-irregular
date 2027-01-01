@@ -86,6 +86,11 @@ var _keep_out: Callable = Callable()
 ## The narrowest width at which `text` fits WIDEN_TARGET_ROWS, stepping up to MAX_TEXT_WIDTH_WIDE.
 ## Monotone by construction: it can only ever return a width that needs the same rows or fewer than
 ## the one before it, and a line that already fits takes the first return untouched.
+## The bubble's font: the body face's first 2x step, so it never drops to the 1x face (14 at the shipped nominal).
+static func body_px() -> int:
+	return maxi(14, UiFont.body_px())
+
+
 static func wrap_width_for(text: String, font: Font, font_size: int) -> float:
 	if text.is_empty() or font == null or font_size <= 0:
 		return MAX_TEXT_WIDTH
@@ -289,7 +294,7 @@ func _present(anchor_global_pos: Vector2, speaker_name: String, line: String, bo
 
 	var name_label := Label.new()
 	name_label.text = speaker_name
-	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(body_px()))
 	name_label.add_theme_color_override("font_color", border_color)
 	name_label.add_theme_constant_override("outline_size", 3)
 	name_label.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.0, 0.9))
@@ -298,7 +303,7 @@ func _present(anchor_global_pos: Vector2, speaker_name: String, line: String, bo
 
 	var text_label := Label.new()
 	text_label.text = '"%s"' % line
-	text_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	text_label.add_theme_font_size_override("font_size", TextScale.scaled(body_px()))
 	text_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.7))
 	# Outline carries legibility now that the fill is see-through.
 	text_label.add_theme_constant_override("outline_size", 4)
@@ -306,7 +311,7 @@ func _present(anchor_global_pos: Vector2, speaker_name: String, line: String, bo
 	text_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	# SMALLEST width that fits the target rows — a short quip keeps the narrow bubble it has today.
 	text_label.custom_minimum_size = Vector2(wrap_width_for(text_label.text,
-		text_label.get_theme_font("font"), TextScale.scaled(14)), 0)
+		text_label.get_theme_font("font"), TextScale.scaled(body_px())), 0)
 	text_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(text_label)
 	add_child(bubble)

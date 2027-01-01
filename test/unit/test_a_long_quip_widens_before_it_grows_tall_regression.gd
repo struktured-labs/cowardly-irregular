@@ -27,7 +27,8 @@ func before_each() -> void:
 	var lbl := Label.new()
 	add_child_autofree(lbl)
 	_font = lbl.get_theme_font("font")
-	_fsz = TextScale.scaled(14)
+	var bubble_script = load("res://src/battle/BattleSpeechBubble.gd")
+	_fsz = TextScale.scaled(int(bubble_script.call("body_px")))
 
 
 func after_each() -> void:
