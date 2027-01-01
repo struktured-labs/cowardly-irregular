@@ -197,10 +197,11 @@ func test_every_real_turn_line_fits_the_strip_at_every_preset() -> void:
 			var px: int = label.get_theme_font_size(&"font_size")
 			avail = panel.size.x - inset
 			var wrap: bool = label.autowrap_mode != TextServer.AUTOWRAP_OFF
-			var w: float = f.get_string_size(line, HORIZONTAL_ALIGNMENT_CENTER, -1, px).x
+			var shown: String = label.text  # what is drawn: a SELECT line that would wrap drops its AP part
+			var w: float = f.get_string_size(shown, HORIZONTAL_ALIGNMENT_CENTER, -1, px).x
 			if wrap:
 				w = 0.0
-				for word in line.split(" ", false):
+				for word in shown.split(" ", false):
 					w = maxf(w, f.get_string_size(word, HORIZONTAL_ALIGNMENT_CENTER, -1, px).x)
 				var lines_h: float = float(label.get_line_count()) * f.get_height(px)
 				if label.get_line_count() < 2 or lines_h > panel.get_combined_minimum_size().y + 0.5:
@@ -346,3 +347,38 @@ func test_a_room_under_400_narrows_the_strip_instead_of_covering_the_panels() ->
 	_scene._ui_manager._fit_turn_info()
 	assert_lte(panel.size.x, room + 0.5, "the strip narrows to the %.0f px room (got %.0f)" % [room, panel.size.x])
 	assert_ne(label.autowrap_mode, TextServer.AUTOWRAP_OFF, "and wraps the line it can no longer hold")
+
+
+
+## cowir-adhoc 41651: at 200% "Round 1 - SELECT: Fighter (AP: +1)" wrapped, and its second line sat on the Fighter's head.
+## A SELECT line that would wrap drops its AP part (the menu and the party panel show AP); one that fits keeps it.
+func test_a_select_line_that_would_wrap_drops_its_ap() -> void:
+	var line := "Round 1 - SELECT: Fighter (AP: +1)"
+	for s in [1.0, 2.0]:
+		_scene = await _build(float(s))
+		var label: Label = _scene.get_node_or_null(TURN_INFO)
+		var ui = _scene._ui_manager
+		assert_false(label == null or ui == null, "fixture: the strip and its manager exist at %sx" % str(s))
+		if label == null or ui == null:
+			return
+		var f := label.get_theme_font(&"font")
+		var px: int = TextScale.scaled(int(label.get_meta(&"base_font_px", 0)))
+		var sb := (label.get_parent() as Control).get_theme_stylebox(&"panel")
+		var inset: float = (sb.get_margin(SIDE_LEFT) + sb.get_margin(SIDE_RIGHT)) if sb != null else 0.0
+		var fits: bool = f.get_string_size(line, HORIZONTAL_ALIGNMENT_CENTER, -1, px).x + inset <= ui.turn_strip_room() + 0.5
+		label.text = line
+		ui._fit_turn_info()
+		if s == 2.0:
+			assert_false(fits, "CONTROL: at 200%% the full line is wider than the strip may grow (%.0f px room)" % ui.turn_strip_room())
+			assert_eq(label.text, "Round 1 - SELECT: Fighter", "at 200% the line that would wrap drops its AP part")
+			assert_eq(label.autowrap_mode, TextServer.AUTOWRAP_OFF, "and draws on one line")
+		else:
+			assert_true(fits, "CONTROL: at 100% the full line fits")
+			assert_eq(label.text, line, "at 100% the line keeps its AP part")
+		label.text = line
+		ui._fit_turn_info()
+		ui._fit_turn_info()
+		assert_eq(label.get_meta(&"turn_full"), line, "a second fit still knows the full line")
+		_scene.queue_free()
+		_scene = null
+		await get_tree().process_frame
