@@ -67,6 +67,10 @@ const MIN_CARD_GAP := 2.0
 var _compact := false
 ## The LV chip and gauge ride the name row: set only when the column cannot hold the party otherwise (cowir-main 41324).
 var _bar_on_name_row := false
+## Still over after widening (200%, five two-row level-ups): the cards page, _per_page at a time, and Confirm shows the next page.
+var _per_page := 0
+var _page := 0
+var _card_nodes: Array[Control] = []
 const CARD_PAD := 5
 const COMPACT_PAD := 1
 ## Artist party frames display ~315px centred on the slot; a left flourish reaches ~157px past origin (F12 2026-09-20).
@@ -258,6 +262,29 @@ func _final_top_text(cr: Dictionary) -> String:
 ## True when `count` cards of _ch() at MIN_CARD_GAP cannot fit between the stack top and the bottom margin.
 func _overflows(count: int, vp_y: float) -> bool:
 	return float(count) * _ch() + float(maxi(0, count - 1)) * MIN_CARD_GAP > vp_y - _stack_top() - _bottom_margin(vp_y)
+
+
+## How many cards one page holds: all of them, unless even the widened stack overflows; then as many as fit (never fewer than one).
+func _cards_per_page(count: int, vp_y: float) -> int:
+	if count <= 1 or not _overflows(count, vp_y):
+		return maxi(1, count)
+	var room: float = vp_y - _stack_top() - _bottom_margin(vp_y)
+	return clampi(int(floor((room + MIN_CARD_GAP) / (_ch() + MIN_CARD_GAP))), 1, count)
+
+
+func has_next_page() -> bool:
+	return _per_page > 0 and (_page + 1) * _per_page < _card_nodes.size()
+
+
+## The next press after the cards settle: this page's cards give way to the next page's, in the same slots.
+func next_page() -> void:
+	if not has_next_page():
+		return
+	for i in _card_nodes.size():
+		if is_instance_valid(_card_nodes[i]):
+			_card_nodes[i].visible = floori(float(i) / float(_per_page)) == _page + 1
+	_page += 1
+	_refresh_prompt_for_pad()
 
 
 ## The gap that lets `count` cards of _ch() fit between the stack top and the bottom margin, never above CARD_GAP.
@@ -877,9 +904,11 @@ func _build_cards(char_results: Array, flourish: bool) -> void:
 	if _overflows(char_results.size(), _vp_for_scale.y):
 		_wscale = clampf(_one_row_gains_scale(char_results), _wscale, _width_cap(_vp_for_scale.x))
 		_card_min_h = _measure_card_min_h(char_results)
-	_gap = _fit_gap(char_results.size(), _vp_for_scale.y)
+	_per_page = _cards_per_page(char_results.size(), _vp_for_scale.y)
+	_page = 0
+	_gap = _fit_gap(_per_page, _vp_for_scale.y)
 	var vp := get_viewport_rect().size
-	var column := _column_positions(char_results.size(), vp)
+	var column := _column_positions(_per_page, vp)
 	## The column enters as ONE cascade, top to bottom. Per-card waits let a card clear of the title slam
 	## arrive alone, mid-column, before the ones above it; if any card must wait, they all start together.
 	var start := 0.5
@@ -890,10 +919,13 @@ func _build_cards(char_results: Array, flourish: bool) -> void:
 		var cr: Dictionary = char_results[i]
 		var card := _make_card(cr)
 		add_child(card)
-		card.position = column[i]
-		var delay := start + i * 0.12
+		_card_nodes.append(card)
+		card.position = column[i % _per_page]
+		card.visible = i < _per_page
+		var delay := start + (i % _per_page) * 0.12
 		var final_pos := card.position
-		_occupied.append(Rect2(final_pos, Vector2(_cw(), _ch())))
+		if i < _per_page:
+			_occupied.append(Rect2(final_pos, Vector2(_cw(), _ch())))
 		_snaps.append(func() -> void:
 			if is_instance_valid(card):
 				card.position = final_pos
@@ -1791,7 +1823,12 @@ func _confirm_token() -> String:
 func _refresh_prompt_for_pad() -> void:
 	if _prompt == null or not is_instance_valid(_prompt):
 		return
-	_prompt.text = ("%s: continue" % _confirm_token()) if _prompt_continues else tally_prompt(_confirm_token())
+	_prompt.text = _settled_prompt() if _prompt_continues else tally_prompt(_confirm_token())
+
+
+## "more" while a page of cards is still to come, then "continue".
+func _settled_prompt() -> String:
+	return "%s: %s" % [_confirm_token(), "more" if has_next_page() else "continue"]
 
 
 static func tally_prompt(tok: String) -> String:
@@ -1819,7 +1856,7 @@ func _build_prompt() -> void:
 	_snaps.append(func() -> void:
 		if is_instance_valid(prompt):
 			_prompt_continues = true
-			prompt.text = "%s: continue" % _confirm_token()
+			prompt.text = _settled_prompt()
 			prompt.modulate.a = 1.0)
 	var blink := create_tween()  # untracked: an endless loop must not hold the cascade open
 	blink.set_loops()

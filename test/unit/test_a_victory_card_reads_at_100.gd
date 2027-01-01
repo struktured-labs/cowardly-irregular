@@ -161,11 +161,11 @@ func test_a_five_stat_level_up_shows_every_line_at_every_size() -> void:
 	assert_gt(checked, 0, "CONTROL: at least one card was judged")
 
 
-## cowir-main 41573: a card may meet the party panel's border but never cross its content; a longer level-up line wraps instead.
-## KNOWN EXTREME (cowir-main 41576, fit it in .951): at 200% five cards that each learn two spells overflow onto the prompt, with or without this cap; it is noted with its numbers, not asserted.
-func test_no_card_crosses_the_party_panels_content() -> void:
+## cowir-main 41573/41579: a card may meet the party panel's border but never cross its content, and no page of cards lands on the prompt;
+## five two-row level-ups at 200% are too tall for one screen, so they page and Confirm shows the rest.
+func test_no_card_crosses_the_party_panel_or_the_prompt_on_any_page() -> void:
 	var checked := 0
-	for learned in [["thundaga"], ["thundaga", "cura"]]:
+	for learned in [[], ["thundaga"], ["thundaga", "cura"]]:
 		for scale in _presets():
 			for count in [1, 5]:
 				var o: Control = await _settled_overlay(float(scale), count, true, learned)
@@ -177,16 +177,46 @@ func test_no_card_crosses_the_party_panels_content() -> void:
 					if (c as Control).find_child("GainsLine", true, false) != null:
 						cards.append(c)
 				assert_eq(cards.size(), count, "CONTROL: %s" % tag)
-				for i in cards.size():
-					var r: Rect2 = (cards[i] as Control).get_global_rect()
-					assert_lte(r.end.x, PANEL_CONTENT_X + 0.5,
-						"%s: card %d ends at x %.0f, across the party panel's HP from %.0f" % [tag, i, r.end.x, PANEL_CONTENT_X])
-					var gains := (cards[i] as Control).find_child("GainsLine", true, false) as Label
-					assert_true(r.grow(0.5).encloses(gains.get_global_rect()), "%s: the level-up line spills out of card %d" % [tag, i])
-					if prompt != null and prompt.visible and r.intersects(prompt.get_global_rect()):
-						if learned.size() == 1:
-							fail_test("%s: card %d is on the prompt" % [tag, i])
-						else:
-							gut.p("NOTE known extreme (.951): %s: card %d bottom y %.0f, prompt top y %.0f" % [tag, i, r.end.y, prompt.get_global_rect().position.y])
-					checked += 1
+				var seen := {}
+				var page := 0
+				while true:
+					var shown: Array = cards.filter(func(c): return (c as Control).is_visible_in_tree())
+					assert_gt(shown.size(), 0, "%s: page %d shows no card" % [tag, page])
+					for i in shown.size():
+						var card := shown[i] as Control
+						seen[card] = int(seen.get(card, 0)) + 1
+						var r: Rect2 = card.get_global_rect()
+						assert_lte(r.end.x, PANEL_CONTENT_X + 0.5, "%s, page %d: a card ends at x %.0f, across the party panel's HP from %.0f" % [tag, page, r.end.x, PANEL_CONTENT_X])
+						var gains := card.find_child("GainsLine", true, false) as Label
+						assert_true(r.grow(0.5).encloses(gains.get_global_rect()), "%s, page %d: a level-up line spills out of its card" % [tag, page])
+						if prompt != null and prompt.visible:
+							assert_false(r.intersects(prompt.get_global_rect()),
+								"%s, page %d: a card (bottom y %.0f) is on the prompt (top y %.0f)" % [tag, page, r.end.y, prompt.get_global_rect().position.y])
+						for j in range(i + 1, shown.size()):
+							assert_false(r.intersects((shown[j] as Control).get_global_rect()), "%s, page %d: two cards overlap" % [tag, page])
+						checked += 1
+					var more: bool = o.has_next_page()
+					if prompt != null:
+						assert_eq((prompt as Label).text.ends_with("more"), more, "%s, page %d: the prompt reads '%s'" % [tag, page, (prompt as Label).text])
+					if not more:
+						break
+					o.next_page()
+					page += 1
+					assert_lt(page, count, "CONTROL: %s pages end" % tag)
+				if is_equal_approx(float(scale), 2.0) and count == 5 and learned.size() > 0:
+					assert_gt(page, 0, "CONTROL: %s is the stack too tall for one screen, so it pages" % tag)
+				assert_eq(seen.size(), count, "%s: every card shows on some page (%d of %d)" % [tag, seen.size(), count])
+				for c in seen:
+					assert_eq(int(seen[c]), 1, "%s: a card shows on more than one page" % tag)
 	assert_gt(checked, 0, "CONTROL: at least one card was judged")
+
+
+## The press that would dismiss the victory shows the next page first while one is left.
+func test_the_victory_confirm_pages_before_it_continues() -> void:
+	var src: String = FileAccess.get_file_as_string("res://src/GameLoop.gd")
+	var at: int = src.find("func _wait_for_confirm_victory")
+	assert_gt(at, -1, "CONTROL: GameLoop waits on the victory Confirm")
+	var end: int = src.find("\nfunc ", at + 10)
+	var body: String = src.substr(at, (end if end > at else src.length()) - at)
+	assert_true("has_next_page()" in body and "next_page()" in body.replace("has_next_page()", ""),
+		"the victory Confirm must page a too-tall stack (has_next_page / next_page) before it continues")
