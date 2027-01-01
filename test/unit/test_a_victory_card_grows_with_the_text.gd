@@ -40,6 +40,12 @@ const PRESETS: Array = [0.8, 1.0, 1.25, 1.5, 2.0]
 const LABELS: Array = ["80%", "100%", "125%", "150%", "200%"]
 ## What VictoryOverlay builds once the EXP counter lands, with the corpus worst case in it.
 const WORST_TOP := "Scriptweaver  +99999 EXP  ★ Lv.11"
+const WORST_HEAD := "Scriptweaver  +99999 EXP"
+
+
+## The worst line as this overlay finishes it: the star names the level only when no LV chip shows.
+func _worst_top(o: Control) -> String:
+	return WORST_HEAD + o._star(11) if o.has_method("_star") else WORST_TOP
 
 var _orig_scale: float = 1.0
 
@@ -115,15 +121,15 @@ func test_control_five_cards_are_built_at_every_size() -> void:
 		assert_eq(cards.size(), 5, "Text Size %s must build one card per party member" % [LABELS[i]])
 
 
-func test_one_hundred_percent_is_unchanged() -> void:
-	## cowin-main's first condition. At and below 100% the scale is exactly 1.0, so every geometry
-	## call returns the original literal and the screen is pixel-identical to before this change.
+func test_at_and_below_one_hundred_percent_the_card_grows_only_for_its_read_step() -> void:
+	## Was "pixel-identical at 100%"; the read step (cowir-main 41230, option A) grows the card, never past CARD_W_READ_MAX and never below the literal.
 	for scale in [0.8, 1.0]:
 		var o: Control = await _overlay_at(scale)
 		assert_almost_eq(o._cscale, 1.0, 0.0001,
-			"at Text Size %.0f%% the cards must not scale at all" % [scale * 100.0])
-		assert_almost_eq(o._cw(), OverlayScript.CARD_W, 0.0001, "card width must be the literal")
-		assert_almost_eq(o._ch(), OverlayScript.CARD_H, 0.0001, "card height must be the literal")
+			"at Text Size %.0f%% the height scale must not grow; content height comes from the measured card" % [scale * 100.0])
+		assert_gte(o._cw(), OverlayScript.CARD_W, "a card never narrows below the literal")
+		assert_lte(o._cw(), OverlayScript.CARD_W_READ_MAX + 0.5, "the read step alone stops at CARD_W_READ_MAX; past it the gains line wraps")
+		assert_gte(o._ch(), OverlayScript.CARD_H, "a card never shortens below the literal")
 
 
 func test_the_post_tween_top_line_is_never_drawn_outside_its_card() -> void:
@@ -147,7 +153,7 @@ func test_the_post_tween_top_line_is_never_drawn_outside_its_card() -> void:
 			if f == null or fs <= 0:
 				continue
 			var drawn: float = top.size.x if top.clip_text \
-				else f.get_string_size(WORST_TOP, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+				else f.get_string_size(_worst_top(o), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			assert_lte(drawn, top.size.x,
 				"Text Size %s: the finished line draws %.0f px in a %.0f px box" % [
 					LABELS[i], drawn, top.size.x])
@@ -173,7 +179,7 @@ func test_growth_alone_holds_the_whole_line_at_every_size() -> void:
 			var fs: int = top.get_theme_font_size("font_size")
 			if f == null or fs <= 0:
 				continue
-			var need: float = f.get_string_size(WORST_TOP, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var need: float = f.get_string_size(_worst_top(o), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			assert_lte(need, top.size.x,
 				"Text Size %s: the finished line needs %.0f px untrimmed and its box is %.0f" % [
 					LABELS[i], need, top.size.x])
@@ -233,8 +239,19 @@ func test_the_card_column_lands_where_it_always_did_at_one_hundred_percent() -> 
 	## RE-MEASURED 2026-11-29 for the 16-bit card pass (struktured: "larger"): CARD_H 74 -> 82, so the
 	## pitch is 90 instead of 82. The column's CENTRE is unchanged (the middle card's centre is still
 	## y=356: 319+37 before, 315+41 now), which is the property the old pin was really holding.
-	assert_eq(ys, [135, 225, 315, 405, 495],
-		"the 100%% column must land exactly where it does on main, got %s" % [str(ys)])
+	## The read step makes cards taller (cowir-main 41230), so the property kept is the one this pin always held: the column's CENTRE.
+	var mid: Control = null
+	for c in cards:
+		if int(round((c as Control).global_position.y)) == ys[2]:
+			mid = c
+	assert_not_null(mid, "CONTROL: the middle card was found")
+	## Centred on y=356 unless the taller column would reach up into the title; then it sits right under it.
+	if mid != null:
+		var held_under_title: bool = absf(float(ys[0]) - o._stack_top()) <= 1.0
+		var centre: float = mid.global_position.y + o._ch() / 2.0
+		assert_true(absf(centre - 356.0) <= 1.0 or (held_under_title and centre > 356.0),
+			"the 100%% column is centred on y=356 or held just under the title (top %.0f), got cards at %s, height %.0f" % [o._stack_top(), str(ys), o._ch()])
+	assert_gt(o._cw(), OverlayScript.CARD_W, "at 100%% the read step draws 2x, so the card is wider than its 1x CARD_W")
 
 
 func test_the_cap_actually_binds_at_the_largest_size() -> void:
@@ -285,8 +302,8 @@ func test_width_follows_the_text_and_height_follows_the_fit_cap() -> void:
 	## The split itself. Tying width to the HEIGHT cap is what forced the trim, and a single scale
 	## would satisfy every other arm here except the untrimmed one — so this names the mechanism.
 	var o: Control = await _overlay_at(2.0)
-	assert_almost_eq(o._wscale, o._raw_text_scale(), 0.001,
-		"width must follow the full text scale (%.3f), got %.3f" % [o._raw_text_scale(), o._wscale])
+	assert_gte(o._wscale, o._raw_text_scale() - 0.001,
+		"width must follow at least the full text scale (%.3f), got %.3f" % [o._raw_text_scale(), o._wscale])
 	assert_lt(o._cscale, o._raw_text_scale(),
 		"height must still be held by the fit cap, got %.3f" % [o._cscale])
 	assert_gt(o._wscale, o._cscale,

@@ -1429,7 +1429,7 @@ func _seat_enemies_above_the_log() -> void:
 		## Its own ground: the rest before our lift, unless something else has moved it since.
 		var lifted: Vector2 = sprite.get_meta("log_lifted_to", Vector2.INF)
 		var from: Vector2 = sprite.get_meta("log_lifted_from") if rest == lifted else rest
-		var below: float = (plate.position.y + plate.size.y * plate.scale.y) * sprite.scale.y + float(plate.get_meta(&"strip_lift", 0.0)) + ENEMY_BAR_BELOW_NAME
+		var below: float = (plate.position.y + plate.size.y * plate.scale.y) * sprite.scale.y + float(plate.get_meta(&"strip_lift", 0.0)) + float(plate.get_meta(&"stack_lift", 0.0)) + ENEMY_BAR_BELOW_NAME
 		var parent_y: float = (sprite.get_parent() as Node2D).global_position.y if sprite.get_parent() is Node2D else 0.0
 		var to: Vector2 = from - Vector2(0.0, clampf(parent_y + from.y + below - ground, 0.0, ENEMY_MAX_LIFT))
 		if to == rest:
@@ -2893,7 +2893,8 @@ func _build_log_strip(ui_root: Node, hint_panel: Control) -> void:
 func _lift_name_above_strip(sprite: Node2D, label: Control, plate: Control, probe: Control) -> void:
 	var was: float = float(probe.get_meta(&"strip_lift", 0.0))
 	var at: Rect2 = probe.get_global_transform() * Rect2(Vector2.ZERO, probe.size)
-	at.position.y += was
+	at.position.y += was + float(probe.get_meta(&"stack_lift", 0.0))
+	at.position.x -= float(probe.get_meta(&"stack_shift", 0.0))
 	var want := 0.0
 	if _log_strip != null and is_instance_valid(_log_strip) and _log_strip.visible:
 		var strip: Rect2 = _log_strip.get_global_rect()
@@ -9684,6 +9685,7 @@ func _hide_name_plates_under_menus() -> void:
 		_log_strip.yield_to(menus + covers)
 	_fade_round_banner_under(menus)
 	menus.append_array(covers)
+	_settle_enemy_names(menus)
 	for group in [enemy_sprite_nodes, party_sprite_nodes]:
 		for sprite in group:
 			if not is_instance_valid(sprite):
@@ -9694,7 +9696,8 @@ func _hide_name_plates_under_menus() -> void:
 			if label == null and plate == null:
 				continue
 			var probe: Control = plate if plate != null else label
-			_lift_name_above_strip(sprite, label, plate, probe)
+			if group != enemy_sprite_nodes:
+				_lift_name_above_strip(sprite, label, plate, probe)
 			var rect: Rect2 = probe.get_global_transform() * Rect2(Vector2.ZERO, probe.size)
 			var pop_in = sprite.get_meta("pop_in_tween") if sprite.has_meta("pop_in_tween") else null
 			## A summon's name grows with it and lay across a neighbour's on the way: "CAVE RAT B" over "CAVE RAT A".
@@ -9709,6 +9712,87 @@ func _hide_name_plates_under_menus() -> void:
 			if plate != null:
 				plate.self_modulate.a = a
 
+
+
+## Enemy names lifted off the log strip could land on the name above (200% slime/bat/goblin: SLIME over BAT and its HP bar).
+## Settled lowest first: a tag that overlaps one already placed moves the least way that is clear (up, left, right or down), with its
+## HP bar, and never under an open menu: players read names while choosing (cowir-main 41646). No clear spot: it stays.
+func _settle_enemy_names(covers: Array = []) -> void:
+	var rows: Array = []
+	for sprite in enemy_sprite_nodes:
+		if not is_instance_valid(sprite):
+			continue
+		var label := sprite.get_node_or_null("NameLabel") as Control
+		var plate := sprite.get_node_or_null("NamePlate") as Control
+		if label == null and plate == null:
+			continue
+		var probe: Control = plate if plate != null else label
+		_lift_name_above_strip(sprite, label, plate, probe)
+		var movers: Array = [label, plate]
+		for bars in _enemy_hp_bars.values():  # by the bar's own sprite: the combatant lookup can name another foe
+			for key in ["bar_bg", "bar_trail", "bar_fill"]:
+				var b = bars.get(key) if bars is Dictionary else null
+				if is_instance_valid(b) and b is Control and (b as Control).get_parent() == sprite:
+					movers.append(b)
+		var was := Vector2(float(probe.get_meta(&"stack_shift", 0.0)), -float(probe.get_meta(&"stack_lift", 0.0)))
+		var foot: Rect2 = probe.get_global_transform() * Rect2(Vector2.ZERO, probe.size)
+		for m in movers:
+			if m != null and m != probe and m != label:
+				foot = foot.merge((m as Control).get_global_transform() * Rect2(Vector2.ZERO, (m as Control).size))
+		foot.position -= was
+		rows.append([sprite, probe, movers, foot, was])
+	rows.sort_custom(func(a, b) -> bool: return (a[3] as Rect2).end.y > (b[3] as Rect2).end.y)
+	var screen := get_viewport_rect() if is_inside_tree() else Rect2(0, 0, 1280, 720)
+	if _log_strip != null and is_instance_valid(_log_strip) and _log_strip.visible:
+		screen.size.y = minf(screen.size.y, _log_strip.highest_top() - screen.position.y)  # a name is never moved behind the strip
+	var placed: Array = []
+	for row in rows:
+		var foot: Rect2 = row[3]
+		var want := _clear_offset_for_name(foot, placed, covers, screen)
+		var sprite: Node2D = row[0]
+		var sc: Vector2 = sprite.global_scale.abs()
+		var was: Vector2 = row[4]
+		if sc.x > 0.0 and sc.y > 0.0 and not want.is_equal_approx(was):
+			for m in row[2]:
+				if m != null:
+					(m as Control).position += (want - was) / sc
+			(row[1] as Control).set_meta(&"stack_shift", want.x)
+			(row[1] as Control).set_meta(&"stack_lift", -want.y)
+		foot.position += want
+		placed.append(foot)
+
+
+## The smallest move that takes `foot` off every placed tag without landing under a cover or off screen; ZERO if it is clear or none is.
+func _clear_offset_for_name(foot: Rect2, placed: Array, covers: Array, screen: Rect2) -> Vector2:
+	var hit: Rect2 = Rect2()
+	var hits := false
+	for p in placed:
+		if (p as Rect2).intersects(foot):
+			hit = p
+			hits = true
+			break
+	if not hits:
+		return Vector2.ZERO
+	var g := ENEMY_NAME_STACK_GAP
+	var tries: Array = [Vector2(0, hit.position.y - foot.end.y - g), Vector2(hit.position.x - foot.end.x - g, 0),
+		Vector2(hit.end.x - foot.position.x + g, 0), Vector2(0, hit.end.y - foot.position.y + g)]
+	tries.sort_custom(func(a, b) -> bool: return (a as Vector2).length() < (b as Vector2).length())
+	for d in tries:
+		var at := foot
+		at.position += d
+		if not screen.encloses(at):
+			continue
+		var ok := true
+		for r in placed + covers:
+			if r is Rect2 and (r as Rect2).intersects(at):
+				ok = false
+				break
+		if ok:
+			return d
+	return Vector2.ZERO
+
+
+const ENEMY_NAME_STACK_GAP := 2.0
 
 
 ## The panels of the tutorial hints open on this screen now.
