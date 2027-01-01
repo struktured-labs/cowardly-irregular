@@ -15,10 +15,9 @@ const GL_PATH := "res://src/GameLoop.gd"
 
 func test_level_up_block_is_one_compact_line() -> void:
 	# 2026-08-18 victory revamp: the panel became per-character cards. The rule
-	# this pin defends survives as gains-on-ONE-clipped-line inside a card.
+	# this pin defends survives as gains broken between stats inside a card, never clipped (cowir-main 41230).
 	var src := FileAccess.get_file_as_string("res://src/battle/VictoryOverlay.gd")
-	var gains := src.find("gains.clip_text = true")
-	assert_gt(gains, -1, "level-up gains stay ONE clipped line — the 700px 5-level-up clip bug")
+	assert_true(src.contains("_gains_lines(") and not src.contains("gains.clip_text = true"), "level-up gains break to the card's width, never clipped — the 700px 5-level-up clip bug")
 	assert_true("LEVEL UP!" in src, "the level-up callout still exists in the gains line")
 
 

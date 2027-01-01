@@ -110,7 +110,13 @@ func _init() -> void:
 	await _save("%s/%s_cascade.png" % [OUT, label])
 	await create_timer(4.0).timeout
 	await _save("%s/%s_settled.png" % [OUT, label])
-	print("[SHOT] done %s" % label)
+	var page := 2
+	while overlay.has_method("has_next_page") and overlay.has_next_page():
+		overlay.next_page()
+		await create_timer(0.3).timeout
+		await _save("%s/%s_page%d.png" % [OUT, label, page])
+		page += 1
+	print("[SHOT] done %s pages %d" % [label, page - 1])
 	quit(0)
 
 
