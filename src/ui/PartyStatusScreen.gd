@@ -36,6 +36,16 @@ var leader_index: int = -1
 ## The leader star at the body size (the overworld card's 14): 10 drew the 1x step, a 7 px speck at 100%.
 static func leader_star_px() -> int:
 	return maxi(14, UiFont.body_px())
+
+
+## The 100% layout stretched by the drawn line height: at 200% the 14 px rows draw a step taller and overlapped.
+static func line_stretch() -> float:
+	var f: Font = UiFont.body()
+	if f == null or f.get_height(14) <= 0.0:
+		return 1.0
+	return maxf(1.0, f.get_height(TextScale.scaled(14)) / f.get_height(14))
+
+
 ## Release-edge gate for L/R, EquipmentMenu's shape: an L2/R2 ramp is a burst of pressed events.
 var _shoulder_held: bool = false
 
@@ -120,7 +130,7 @@ func _build_ui() -> void:
 	var card_count: int = max(1, party.size())
 	var total_gutter: float = float(card_count - 1) * 8.0
 	var card_w := (vp.x - 48.0 - total_gutter) / float(card_count)
-	var card_h := 184.0  # Bumped from 160 to fit the EXP bar between MP and stats.
+	var card_h := 184.0 * line_stretch()  # 184 at 100% fits the EXP bar between MP and stats.
 	var card_y := header_bottom + 12.0
 
 	for i in party.size():
@@ -143,6 +153,7 @@ func _build_ui() -> void:
 
 
 func _build_card(member, w: float, h: float, index: int) -> Control:
+	var k := line_stretch()
 	var card := Control.new()
 	card.size = Vector2(w, h)
 	card.mouse_filter = MOUSE_FILTER_STOP
@@ -160,8 +171,8 @@ func _build_card(member, w: float, h: float, index: int) -> Control:
 	var name_label := Label.new()
 	name_label.text = str(member.combatant_name if "combatant_name" in member else "???")
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_label.position = Vector2(0, 6)
-	name_label.size = Vector2(w, 18)
+	name_label.position = Vector2(0, 6 * k)
+	name_label.size = Vector2(w, 18 * k)
 	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	name_label.add_theme_color_override("font_color", TEXT)
 	card.add_child(name_label)
@@ -172,8 +183,8 @@ func _build_card(member, w: float, h: float, index: int) -> Control:
 	var sub := Label.new()
 	sub.text = "%s  Lv %d" % [job_name, lvl]
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.position = Vector2(0, 26)
-	sub.size = Vector2(w, 16)
+	sub.position = Vector2(0, 26 * k)
+	sub.size = Vector2(w, 16 * k)
 	sub.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	sub.add_theme_color_override("font_color", LABEL)
 	card.add_child(sub)
@@ -184,8 +195,8 @@ func _build_card(member, w: float, h: float, index: int) -> Control:
 	var mp_cur: int = int(member.current_mp) if "current_mp" in member else 0
 	var mp_max: int = int(member.max_mp) if "max_mp" in member else 0
 	var hp_caption := "— KO —" if ("is_alive" in member and not bool(member.is_alive)) else ""
-	_add_bar(card, 12, 54, w - 24, 10, hp_cur, hp_max, HP_COLOR, "HP", hp_caption)
-	_add_bar(card, 12, 78, w - 24, 10, mp_cur, mp_max, MP_COLOR, "MP")
+	_add_bar(card, 12, 54 * k, w - 24, 10, hp_cur, hp_max, HP_COLOR, "HP", hp_caption)
+	_add_bar(card, 12, 78 * k, w - 24, 10, mp_cur, mp_max, MP_COLOR, "MP")
 
 	# EXP bar — Combatant.gain_job_exp formula tops out at `job_level * 100`
 	# per level, so that's our denominator. Cap level at 99 (same ceiling
@@ -194,7 +205,7 @@ func _build_card(member, w: float, h: float, index: int) -> Control:
 	var exp_cur: int = int(member.job_exp) if "job_exp" in member else 0
 	var exp_lvl: int = lvl if lvl > 0 else 1
 	var exp_max: int = exp_lvl * 100
-	_add_bar(card, 12, 102, w - 24, 10, exp_cur, exp_max, EXP_COLOR, "EXP")
+	_add_bar(card, 12, 102 * k, w - 24, 10, exp_cur, exp_max, EXP_COLOR, "EXP")
 
 	# Stats (compact). MDF shares the second line so a 5-member card stays inside 184px.
 	var stats := Label.new()
@@ -205,8 +216,8 @@ func _build_card(member, w: float, h: float, index: int) -> Control:
 		int(member.magic_defense) if "magic_defense" in member else 0,
 		int(member.speed) if "speed" in member else 0,
 	]
-	stats.position = Vector2(12, 124)
-	stats.size = Vector2(w - 24, 40)
+	stats.position = Vector2(12, 124 * k)
+	stats.size = Vector2(w - 24, 40 * k)
 	stats.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	stats.add_theme_color_override("font_color", TEXT)
 	card.add_child(stats)
@@ -272,8 +283,13 @@ func _add_bar(parent: Control, x: float, y: float, w: float, h: float, cur: int,
 	var txt := Label.new()
 	txt.text = caption if caption != "" else "%s %d/%d" % [label, cur, max_v]
 	txt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	txt.position = Vector2(x, y - 2)
-	txt.size = Vector2(w, h + 4)
+	## Centred on its bar, as tall as the drawn line once the layout stretches; at 100% the old y-2 / h+4 box.
+	var line_h: float = h + 4.0
+	if line_stretch() > 1.0 and UiFont.body() != null:
+		line_h = maxf(line_h, UiFont.body().get_height(TextScale.scaled(14)))
+	txt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	txt.position = Vector2(x, y + h * 0.5 - line_h * 0.5)
+	txt.size = Vector2(w, line_h)
 	txt.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	txt.add_theme_color_override("font_color", Color(0.85, 0.35, 0.35) if caption != "" else TEXT)
 	parent.add_child(txt)
@@ -303,8 +319,9 @@ func _rebuild_detail() -> void:
 	var effects: Array = member.status_effects if "status_effects" in member else []
 	ailment.text = StatusNames.list_line(effects)
 	ailment.visible = ailment.text != ""
-	ailment.position = Vector2(16, maxf(8.0, _detail_panel.size.y - 22.0))
-	ailment.size = Vector2(maxf(32.0, _detail_panel.size.x - 32.0), 16)
+	var k := line_stretch()
+	ailment.position = Vector2(16, maxf(8.0, _detail_panel.size.y - 22.0 * k))
+	ailment.size = Vector2(maxf(32.0, _detail_panel.size.x - 32.0), 16 * k)
 	ailment.clip_text = true
 	ailment.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	ailment.add_theme_color_override("font_color", Color(0.85, 0.45, 0.9))
@@ -330,7 +347,7 @@ func _build_equipment_column(member, x: float, y: float, w: float, h: float) -> 
 	## two lines reaches y+56 and lands ON TOP of the next slot's label at y+44. Rendered with
 	## The Returned Sword equipped, "Armor" and the description's second line are overprinted
 	## into unreadable mush. 44 was only ever enough for a one-line description.
-	var cy := y + 28.0
+	var cy := y + 28.0 * line_stretch()
 	cy += _add_equipment_row("Weapon", member.equipped_weapon if "equipped_weapon" in member else "", WEAPON_COLOR, x, cy, w)
 	cy += _add_equipment_row("Armor", member.equipped_armor if "equipped_armor" in member else "", ARMOR_COLOR, x, cy, w)
 	_add_equipment_row("Accessory", member.equipped_accessory if "equipped_accessory" in member else "", ACCESSORY_COLOR, x, cy, w)
@@ -338,6 +355,7 @@ func _build_equipment_column(member, x: float, y: float, w: float, h: float) -> 
 
 ## Returns the vertical space this row consumed, so the caller can place the next one below it.
 func _add_equipment_row(slot_label: String, item_id: String, color: Color, x: float, y: float, w: float) -> float:
+	var k := line_stretch()
 	var slot := Label.new()
 	slot.text = slot_label
 	slot.position = Vector2(x, y)
@@ -355,18 +373,18 @@ func _add_equipment_row(slot_label: String, item_id: String, color: Color, x: fl
 
 	var name_label := Label.new()
 	name_label.text = item_name
-	name_label.position = Vector2(x, y + 14)
+	name_label.position = Vector2(x, y + 14 * k)
 	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	name_label.add_theme_color_override("font_color", color)
 	_detail_panel.add_child(name_label)
 
 	if item_desc == "":
-		return 44.0
+		return 44.0 * k
 
 	var desc := Label.new()
 	desc.text = item_desc
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.position = Vector2(x, y + 32)
+	desc.position = Vector2(x, y + 32 * k)
 	desc.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	desc.add_theme_color_override("font_color", MUTED)
 	_detail_panel.add_child(desc)
@@ -380,7 +398,7 @@ func _add_equipment_row(slot_label: String, item_id: String, color: Color, x: fl
 		wrapped = fnt.get_multiline_string_size(item_desc, HORIZONTAL_ALIGNMENT_LEFT, w, fsz)
 	var desc_h: float = maxf(wrapped.y, 14.0)
 	desc.size = Vector2(w, desc_h)
-	return maxf(44.0, 32.0 + desc_h + 6.0)
+	return maxf(44.0 * k, 32.0 * k + desc_h + 6.0)
 
 
 func _build_abilities_column(member, x: float, y: float, w: float, h: float) -> void:
@@ -400,7 +418,8 @@ func _build_abilities_column(member, x: float, y: float, w: float, h: float) -> 
 	header.add_theme_color_override("font_color", LABEL)
 	_detail_panel.add_child(header)
 
-	var cy: float = y + 24.0
+	var k := line_stretch()
+	var cy: float = y + 24.0 * k
 	if abilities.is_empty():
 		var none := Label.new()
 		none.text = "— None learned —"
@@ -408,7 +427,7 @@ func _build_abilities_column(member, x: float, y: float, w: float, h: float) -> 
 		none.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		none.add_theme_color_override("font_color", MUTED)
 		_detail_panel.add_child(none)
-		cy += 20
+		cy += 20 * k
 	else:
 		for ability_id in abilities:
 			var row := Label.new()
@@ -418,11 +437,11 @@ func _build_abilities_column(member, x: float, y: float, w: float, h: float) -> 
 			_detail_panel.add_child(icon)
 			row.text = "• " + _resolve_ability_name(str(ability_id))
 			row.position = Vector2(x + 20, cy)
-			row.size = Vector2(w - 20, 16)
+			row.size = Vector2(w - 20, 16 * k)
 			row.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			row.add_theme_color_override("font_color", TEXT)
 			_detail_panel.add_child(row)
-			cy += 18
+			cy += 18 * k
 			if cy > y + h * 0.5:
 				break
 
@@ -434,7 +453,7 @@ func _build_abilities_column(member, x: float, y: float, w: float, h: float) -> 
 	passives_header.add_theme_color_override("font_color", LABEL)
 	_detail_panel.add_child(passives_header)
 
-	cy = y + h * 0.5 + 24.0
+	cy = y + h * 0.5 + 24.0 * k
 	if passives.is_empty():
 		var none_p := Label.new()
 		none_p.text = "— None equipped —"
@@ -447,11 +466,11 @@ func _build_abilities_column(member, x: float, y: float, w: float, h: float) -> 
 			var row := Label.new()
 			row.text = "◦ " + _resolve_passive_name(str(passive_id))
 			row.position = Vector2(x, cy)
-			row.size = Vector2(w, 16)
+			row.size = Vector2(w, 16 * k)
 			row.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			row.add_theme_color_override("font_color", TEXT)
 			_detail_panel.add_child(row)
-			cy += 18
+			cy += 18 * k
 			if cy > y + h:
 				break
 
