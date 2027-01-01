@@ -664,6 +664,13 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 		child.queue_free()
 	# One claimed-cell set per floor, shared by chest, signs and crystal so no two props stand on one cell.
 	_sign_taken = Signpost.taken_by_spawns(spawn_points, TILE_SIZE)
+	_sign_room = {}
+	_crystal_cells = []
+	_chest_cells = []
+	for sw in DungeonPuzzleLayer.scan_switches(floor_layouts):
+		if int(sw["floor"]) == floor_num and str(sw["kind"]) != "plate":
+			_chest_cells.append(sw["cell"])
+	_lore_texts = {}
 
 	# Treasure chests at each T marker on the floor (plus boss-floor drop)
 	_place_floor_treasure(floor_num)
@@ -671,23 +678,38 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 	# Hidden passages at each H marker (disguised cave-wall sections)
 	_place_hidden_passages(floor_num)
 
-	# In-dungeon orientation signposts (floor indicator, stair directions)
-	_place_dungeon_signposts(floor_num)
+	# The floor's own lore first: an authored spot never moves, so the crystal steps around its words.
+	_reserve_lore_signs(floor_num)
 
-	# Save crystal on entry floor (floor 1) and penultimate floor (rest before boss)
+	# Save crystal on entry floor (floor 1) and penultimate floor (rest before boss); placed before the floor and stair signs so none takes its only clean cell
 	if floor_num == 1 or floor_num == total_floors - 1 or floor_num in extra_save_floors:
 		var save_pt = SavePoint.new()
 		## A boss floor has no stair up: there the crystal stands by the stair you arrived on.
 		var anchor = "stairs_up" if spawn_points.has("stairs_up") else "stairs_down"
+		# The entry floor's crystal stands where you arrive: by the far stair, the walk to it crossed the exit in eight caves.
+		if floor_num == 1 and spawn_points.has("default"):
+			anchor = "default"
 		var pos = spawn_points.get(anchor, Vector2(6 * TILE_SIZE, 6 * TILE_SIZE))
 		# A fixed two-tiles-left landed in a wall or the map border in 7 maze floors, some the rest stop before a boss.
-		save_pt.position = _save_crystal_position(_cell_of(pos) + Vector2i(-2, 0), floor_num)
+		save_pt.position = _save_crystal_position(_cell_of(pos) + Vector2i(-2, 0), floor_num, true)
+		# The floor and stair signs, placed next, keep a room clear of the crystal so no caption crosses it.
+		var crystal_cell := _cell_of(save_pt.position)
+		_crystal_cells.append(crystal_cell)
+		for dy in range(-SIGN_ROOM.y, SIGN_ROOM.y + 1):
+			for dx in range(-SIGN_ROOM.x, SIGN_ROOM.x + 1):
+				_sign_room[crystal_cell + Vector2i(dx, dy)] = true
 		save_pt.save_requested.connect(func():
 			if SaveSystem and SaveSystem.has_method("quick_save"):
 				SaveSystem.quick_save()
 				print("[SAVE] Quick save in %s floor %d" % [cave_name, floor_num])
 		)
 		transitions.add_child(save_pt)
+
+	# A lore sign whose words the crystal could not step around moves aside instead.
+	_clear_lore_off_the_crystal(floor_num)
+
+	# In-dungeon orientation signposts (floor indicator, stair directions), after the lore and the crystal
+	_place_dungeon_signposts(floor_num)
 
 	# Stairs up (to next floor) — plain Area2D sensor (ultracode audit defect #9/step 10): the old AreaTransition-based sensor self-consumed its one-shot latch on first graze, leaving dead stairs ("can't seem to hit the right button" — struktured, lightning cave); 48x48 replaces the tight 32x32.
 	if spawn_points.has("stairs_up"):
@@ -1146,6 +1168,9 @@ func _place_floor_treasure(floor_num: int) -> void:
 		## the stair one of its approach cells, and a stair fires on touch.
 		treasure_positions.append(_save_crystal_position(_cell_of(near) + Vector2i(2, 1), floor_num))
 
+	for at in treasure_positions:
+		_chest_cells.append(_cell_of(at))
+
 	# Loot variety: alternate gold / item by position index and floor depth
 	var item_pool = ["potion", "ether", "hi_potion", "antidote"]
 	if floor_num >= total_floors - 1:
@@ -1214,7 +1239,7 @@ func _place_dungeon_signposts(floor_num: int) -> void:
 	var floor_label = Signpost.new()
 	floor_label.sign_text = "%s · Floor %d / %d" % [cave_name, floor_num, total_floors]
 	var default_pos = spawn_points.get("default", Vector2(10 * TILE_SIZE, 12 * TILE_SIZE))
-	floor_label.position = _sign_position(_cell_of(default_pos) + Vector2i(0, -1), floor_num)
+	floor_label.position = _signpost_position(_cell_of(default_pos) + Vector2i(0, -1), floor_num, floor_label.sign_text)
 	transitions.add_child(floor_label)
 
 	if spawn_points.has("stairs_up"):
@@ -1225,7 +1250,7 @@ func _place_dungeon_signposts(floor_num: int) -> void:
 			up_sign.sign_text = "▲ %s ⚠" % boss_sign_name if boss_sign_name != "" else "▲ Boss floor ahead ⚠"
 		else:
 			up_sign.sign_text = "▲ Floor %d" % (floor_num + 1)
-		up_sign.position = _sign_position(_cell_of(spawn_points["stairs_up"]) + Vector2i(-2, 0), floor_num)
+		up_sign.position = _signpost_position(_cell_of(spawn_points["stairs_up"]) + Vector2i(-2, 0), floor_num, up_sign.sign_text)
 		transitions.add_child(up_sign)
 
 	if spawn_points.has("stairs_down"):
@@ -1235,7 +1260,7 @@ func _place_dungeon_signposts(floor_num: int) -> void:
 			down_sign.sign_text = "▼ Exit to %s" % destination
 		else:
 			down_sign.sign_text = "▼ Floor %d" % (floor_num - 1)
-		down_sign.position = _sign_position(_cell_of(spawn_points["stairs_down"]) + Vector2i(-2, 0), floor_num)
+		down_sign.position = _signpost_position(_cell_of(spawn_points["stairs_down"]) + Vector2i(-2, 0), floor_num, down_sign.sign_text)
 		transitions.add_child(down_sign)
 
 
@@ -1252,11 +1277,257 @@ func _sign_position(mark: Vector2i, floor_num: int) -> Vector2:
 	return spot
 
 
-## Cells just below a trap: a sign's words rise above it, and there they were read across the spikes.
+## How far another sign keeps from a signpost: its words rise above its post, so a sign two rows below drew them over this one's post (Infernal Grotto, .946).
+const SIGN_ROOM := Vector2i(2, 2)
+const CAVE_ZOOM: float = 2.0
+var _sign_room: Dictionary = {}
+
+
+## A signpost's cell: `_sign_position`, kept out of every earlier signpost's SIGN_ROOM; NPCs and props do not claim a room.
+func _signpost_position(mark: Vector2i, floor_num: int, text: String = "") -> Vector2:
+	if _lore_spots.has(mark):
+		var kept_spot: Vector2 = _lore_spots[mark]
+		_lore_spots.erase(mark)
+		return kept_spot
+	return _claim_sign_spot(mark, floor_num, true, text)
+
+
+func _claim_sign_spot(mark: Vector2i, floor_num: int, yields: bool, text: String = "") -> Vector2:
+	var rows: Array = floor_layouts.get(floor_num, floor_layouts.get(1, []))
+	var kept := _sign_taken.duplicate()
+	kept.merge(_under_traps(floor_num))
+	kept.merge(_sealed_pockets(floor_num))
+	# Reading a sign in a stair's halo carried the party off the floor mid-read (Castle F2, .948).
+	kept.merge(Signpost.trigger_halo(spawn_points, TILE_SIZE, Signpost.TOUCH_SPAWNS))
+	if yields:
+		kept.merge(_sign_room)
+		kept.merge(_caption_keep_out(text))
+		kept.merge(_dropped_onto_traps(floor_num, text))
+	var firm := kept.duplicate()
+	if yields:
+		kept.merge(_prop_keep_out(text))
+	var spot := _clean_spot(rows, mark, kept)
+	# A crowded floor with no cell clear of every chest and lever: cover the fewest, and never the crystal (Castle F1 at 200%).
+	if spot == Vector2.INF:
+		spot = _least_covering_spot(rows, mark, firm, text)
+	var cell := _cell_of(spot)
+	_sign_taken[cell] = true
+	for dy in range(-SIGN_ROOM.y, SIGN_ROOM.y + 1):
+		for dx in range(-SIGN_ROOM.x, SIGN_ROOM.x + 1):
+			_sign_room[cell + Vector2i(dx, dy)] = true
+	return spot
+
+
+## This floor's save crystal cells, claimed before any sign.
+var _crystal_cells: Array[Vector2i] = []
+## This floor's chest and lever cells, known before any sign: a caption laid across one hid it and the words (Castle F1 foyer, .949/.950).
+var _chest_cells: Array[Vector2i] = []
+
+
+## Rows a save crystal's prompt rises above it; it grows with Text Size (4 at 100%, 6 at 200%), and a caption reaching them reads across it.
+func _crystal_prompt_rows() -> int:
+	return 2 + ceili(2.0 * GameState.text_size_scale)
+## Each reserved lore sign's text, by its cell, for the crystal to step around.
+var _lore_texts: Dictionary = {}
+
+
+## A sign caption in cells: half its width and the rows it rises above the post, at the cave's 2x zoom and the current Text Size.
+func _caption_cells(text: String) -> Vector2i:
+	var px := maxi(Signpost.FLAT_FONT, ceili(float(Signpost.reading_px()) / CAVE_ZOOM))
+	var line_w := Signpost.FLAT_WIDTH * float(px) / float(Signpost.FLAT_FONT)
+	var one_line := UiFont.body().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var lines := maxi(1, ceili(one_line / line_w))
+	# Two cells of margin: by a side wall the caption slides in toward the room.
+	var half := ceili(WorldToast.words_width(text, line_w, px) * 0.5 / TILE_SIZE) + 2
+	# The post's art lifts the words too (Contrarian F1 "Sealed wing" at 200%: 32 px over the chest the estimate cleared).
+	var rise := ceili((absf(Signpost.FLAT_BOTTOM) + Signpost.art_rise_in() + float(lines) * px * 1.4) / TILE_SIZE) + 1
+	return Vector2i(half, rise)
+
+
+## Sign cells whose caption would reach a save crystal or its prompt.
+func _caption_keep_out(text: String) -> Dictionary:
+	var out := {}
+	if text == "" or _crystal_cells.is_empty():
+		return out
+	var span := _caption_cells(text)
+	for c in _crystal_cells:
+		for dy in range(-_crystal_prompt_rows(), span.y + 1):
+			for dx in range(-span.x, span.x + 1):
+				out[c + Vector2i(dx, dy)] = true
+	return out
+
+
+## Sign cells whose caption would lie across a chest or a lever: kept clear where the floor has room, unlike a crystal.
+func _prop_keep_out(text: String, only: Array = []) -> Dictionary:
+	var out := {}
+	var props: Array = only if not only.is_empty() else _chest_cells
+	if text == "" or props.is_empty():
+		return out
+	var span := _caption_cells(text)
+	for c in props:
+		for dy in range(-span.y, span.y + 1):
+			for dx in range(-span.x, span.x + 1):
+				var at: Vector2i = c + Vector2i(dx, dy)
+				# Above the chest only where the words have no room upward and drop below the post (Signpost.FLAT_BELOW).
+				if dy > 0 or (dy < 0 and at.y < span.y):
+					out[at] = true
+	return out
+
+
+
+
+## Plain-floor pockets walled in on every side with no spawn or marker inside: pushed far enough, a sign landed in one (Castle F3, (9, 7)).
+func _sealed_pockets(floor_num: int) -> Dictionary:
+	var rows: Array = floor_layouts.get(floor_num, [])
+	var open_to := {}
+	for v in spawn_points.values():
+		if v is Vector2:
+			open_to[_cell_of(v)] = true
+	var seen := {}
+	var out := {}
+	for y in rows.size():
+		var row := str(rows[y])
+		for x in row.length():
+			var start := Vector2i(x, y)
+			if row[x] == "M" or seen.has(start):
+				continue
+			var pocket: Array[Vector2i] = []
+			var reached := false
+			var todo: Array[Vector2i] = [start]
+			seen[start] = true
+			while not todo.is_empty():
+				var c: Vector2i = todo.pop_back()
+				pocket.append(c)
+				if str(rows[c.y])[c.x] != "." or open_to.has(c):
+					reached = true
+				for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var n: Vector2i = c + d
+					if n.y < 0 or n.y >= rows.size() or n.x < 0 or n.x >= str(rows[n.y]).length():
+						continue
+					if str(rows[n.y])[n.x] == "M" or seen.has(n):
+						continue
+					seen[n] = true
+					todo.append(n)
+			if not reached:
+				for c in pocket:
+					out[c] = true
+	return out
+
+
+## A free cell near the mark outside `kept`, or Vector2.INF when the whole floor is kept out.
+func _clean_spot(rows: Array, mark: Vector2i, kept: Dictionary) -> Vector2:
+	var before := kept.duplicate()
+	var spot := Signpost.floor_spot(rows, mark, TILE_SIZE, kept)
+	return Vector2.INF if before.has(_cell_of(spot)) else spot
+
+
+## Re-claim any lore spot whose caption reaches a crystal that had no clean cell left (Castle F1, RootProcess F1 at 200%), or a chest or lever where a clean cell exists.
+func _clear_lore_off_the_crystal(floor_num: int) -> void:
+	for mark in _lore_spots.keys():
+		var cell := _cell_of(_lore_spots[mark])
+		var text := str(_lore_texts.get(cell, ""))
+		if text == "":
+			continue
+		if not _caption_keep_out(text).has(cell):
+			if not _prop_keep_out(text).has(cell) or not _has_clean_cell(floor_num, mark, text, cell):
+				continue
+		_sign_taken.erase(cell)
+		_lore_texts.erase(cell)
+		_lore_spots[mark] = _claim_sign_spot(mark, floor_num, true, text)
+		_lore_texts[_cell_of(_lore_spots[mark])] = text
+
+
+## The crystal-safe cell whose caption lies across the fewest chests and levers, nearest the mark on a tie.
+func _least_covering_spot(rows: Array, mark: Vector2i, firm: Dictionary, text: String) -> Vector2:
+	var each: Array = []
+	for p in _chest_cells:
+		each.append(_prop_keep_out(text, [p]))
+	var best := Vector2i(-1, -1)
+	var best_score := 1 << 30
+	for r in 48:
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if maxi(absi(dx), absi(dy)) != r:
+					continue
+				var c := mark + Vector2i(dx, dy)
+				if c.y < 0 or c.y >= rows.size() or c.x < 0 or c.x >= str(rows[c.y]).length():
+					continue
+				if not (str(rows[c.y])[c.x] in Signpost.SIGN_GROUND) or firm.has(c):
+					continue
+				var score := 0
+				for k in each:
+					score += int((k as Dictionary).has(c))
+				if score < best_score:
+					best_score = score
+					best = c
+	if best.x < 0:
+		return Signpost.floor_spot(rows, mark, TILE_SIZE, firm)
+	return (Vector2(best) + Vector2(0.5, 0.5)) * TILE_SIZE
+
+
+## Whether some cell clears traps, halos, pockets, the crystal and every chest and lever for this text: only then is a lore spot worth moving off a prop.
+func _has_clean_cell(floor_num: int, mark: Vector2i, text: String, own: Vector2i) -> bool:
+	var rows: Array = floor_layouts.get(floor_num, floor_layouts.get(1, []))
+	var kept := _sign_taken.duplicate()
+	kept.erase(own)
+	kept.merge(_under_traps(floor_num))
+	kept.merge(_sealed_pockets(floor_num))
+	kept.merge(Signpost.trigger_halo(spawn_points, TILE_SIZE, Signpost.TOUCH_SPAWNS))
+	kept.merge(_sign_room)
+	kept.merge(_caption_keep_out(text))
+	kept.merge(_prop_keep_out(text))
+	return _clean_spot(rows, mark, kept) != Vector2.INF
+
+
+## Crystal cells a reserved lore caption would reach.
+func _lore_keep_out() -> Dictionary:
+	var out := {}
+	for cell in _lore_texts:
+		var span := _caption_cells(str(_lore_texts[cell]))
+		for dy in range(-span.y, _crystal_prompt_rows() + 1):
+			for dx in range(-span.x, span.x + 1):
+				out[(cell as Vector2i) + Vector2i(dx, dy)] = true
+	return out
+
+## Authored lore spots, resolved before the floor and stair signs so those yield to them: a lore mark was placed clear of its floor's traps by hand.
+var _lore_spots: Dictionary = {}
+
+
+func _reserve_lore_signs(floor_num: int) -> void:
+	_lore_spots = {}
+	var lore: Variant = get_script().get_script_constant_map().get("_LORE", {})
+	if not lore is Dictionary:
+		return
+	for entry in ((lore as Dictionary).get(floor_num, []) as Array):
+		var mark := Vector2i(entry["pos"] as Vector2)
+		if not _lore_spots.has(mark):
+			_lore_spots[mark] = _claim_sign_spot(mark, floor_num, false)
+			_lore_texts[_cell_of(_lore_spots[mark])] = str(entry["text"])
+
+
+## Cells above a trap by the map top, where a caption with no room upward drops below its post and onto the spikes (Fire F4 at 200%).
+func _dropped_onto_traps(floor_num: int, text: String) -> Dictionary:
+	var out := {}
+	if text == "":
+		return out
+	var span := _caption_cells(text)
+	for spec in floor_traps.get(floor_num, []):
+		for cell in spec["cells"]:
+			var c := Vector2i(int(cell[0]), int(cell[1]))
+			for dy in range(-span.y, 0):
+				for dx in range(-span.x, span.x + 1):
+					var at := c + Vector2i(dx, dy)
+					if at.y < span.y:
+						out[at] = true
+	return out
+
+
+## A trap's own cells and those just below it: a sign's words rise above it, and there they were read across the spikes.
 func _under_traps(floor_num: int) -> Dictionary:
 	var out := {}
 	for spec in floor_traps.get(floor_num, []):
 		for cell in spec["cells"]:
+			out[Vector2i(int(cell[0]), int(cell[1]))] = true
 			for down in range(1, 4):
 				for aside in range(-3, 4):
 					out[Vector2i(int(cell[0]) + aside, int(cell[1]) + down)] = true
@@ -1278,9 +1549,22 @@ func _under_traps(floor_num: int) -> Dictionary:
 ## extent is 24 px and cells are 32, so a crystal two cells out puts its nearest approach cell 32 px
 ## from the stair centre, outside the box. One cell out puts an approach cell ON it. The guard checks
 ## the actual overlap rather than this distance, so a changed STAIRS_BOX reds there rather than here.
-func _save_crystal_position(mark: Vector2i, floor_num: int) -> Vector2:
+func _save_crystal_position(mark: Vector2i, floor_num: int, clear_of_chests: bool = false) -> Vector2:
 	var blocked: Dictionary = _sign_taken.duplicate()
 	blocked.merge(Signpost.trigger_halo(spawn_points, TILE_SIZE, Signpost.TOUCH_SPAWNS))
+	# A crystal beside a chest makes two prompts fight for one press; five entry floors put it there.
+	blocked.merge(Signpost.trigger_halo(spawn_points, TILE_SIZE, spawn_points.keys().filter(func(k): return str(k).begins_with("treasure_"))))
+	# A crystal inside a sign's room had the sign's caption drawn across its base and prompt (Castle F1).
+	blocked.merge(_sign_room)
+	blocked.merge(_lore_keep_out())
+	blocked.merge(_sealed_pockets(floor_num))
+	# Every chest placed on this floor, not only treasure_ spawns: moved off lore, a crystal landed beside the fallback chest (Steampunk F3).
+	if clear_of_chests:
+		for n in transitions.get_children():
+			if n is TreasureChest or n.get_script() == MimicChestScript:
+				for dy in range(-1, 2):
+					for dx in range(-1, 2):
+						blocked[_cell_of((n as Node2D).position) + Vector2i(dx, dy)] = true
 	var rows: Array = floor_layouts.get(floor_num, floor_layouts.get(1, []))
 	## ⚠️ AND IT MUST NOT BE SHOVED SOMEWHERE USELESS. Avoiding the stairs alone left Shadow's
 	## pre-boss crystal with ONE standable approach cell — the other half of the chest lesson, where
@@ -1292,7 +1576,8 @@ func _save_crystal_position(mark: Vector2i, floor_num: int) -> Vector2:
 	## through to FLOOR, so a private re-implementation here would be a second model of the thing
 	## being checked — which is how three of my guards this week ended up agreeing with themselves.
 	var spot: Vector2 = Vector2.ZERO
-	for attempt in 8:
+	# Every taken cell is one more refusal; eight tries ran out on RootProcess F1 once the lore claimed its marks first.
+	for attempt in 48:
 		spot = Signpost.floor_spot(rows, mark, TILE_SIZE, blocked)
 		var c: Vector2i = _cell_of(spot)
 		var access := 0
@@ -1302,11 +1587,72 @@ func _save_crystal_position(mark: Vector2i, floor_num: int) -> Vector2:
 				continue
 			if str(rows[q.y])[q.x] in Signpost.SIGN_GROUND:
 				access += 1
-		if access >= 2:
+		if access >= 2 and not _crystal_walk_crosses(c, floor_num, rows):
 			break
 		blocked[c] = true
 	_sign_taken[_cell_of(spot)] = true
 	return spot
+
+
+## True when a shortest walk from any spot the party lands on this floor to `cell` steps on a stair or exit it did not land in.
+func _crystal_walk_crosses(cell: Vector2i, floor_num: int, rows: Array) -> bool:
+	var sz := floor_size(floor_num)
+	for k in (["default"] if floor_num == 1 else ["stairs_down", "stairs_up"]):
+		if not spawn_points.has(k):
+			continue
+		var from: Vector2i = _cell_of(spawn_points[k])
+		var touch: Dictionary = {}
+		for t in ["stairs_up", "stairs_down", "boss"]:
+			if spawn_points.has(t):
+				var cells := touch_cells(spawn_points[t], TILE_SIZE)
+				if not cells.has(from):
+					touch.merge(cells)
+		if walk_crosses(rows, from, cell, touch, sz.x, sz.y):
+			return true
+	return false
+
+
+## Cells where the player's feet touch a stair or exit box centred on `spawn_px`.
+static func touch_cells(spawn_px: Vector2, tile: int) -> Dictionary:
+	var out: Dictionary = {}
+	var half: Vector2 = InteractGeometry.STAIRS_BOX * 0.5
+	var c := Vector2i(spawn_px / float(tile))
+	for dy in range(-2, 3):
+		for dx in range(-2, 3):
+			var cell := c + Vector2i(dx, dy)
+			var feet: Vector2 = (Vector2(cell) + Vector2(0.5, 0.5)) * tile + InteractGeometry.PLAYER_COLLISION_OFFSET
+			var near := Vector2(clampf(feet.x, spawn_px.x - half.x, spawn_px.x + half.x), clampf(feet.y, spawn_px.y - half.y, spawn_px.y + half.y))
+			if feet.distance_to(near) < InteractGeometry.PLAYER_COLLISION_RADIUS:
+				out[cell] = true
+	return out
+
+
+## True when some shortest walk from `from` to `to` steps on a cell in `touch`.
+static func walk_crosses(rows: Array, from: Vector2i, to: Vector2i, touch: Dictionary, map_w: int, map_h: int) -> bool:
+	var ds := _walk_steps(rows, from, map_w, map_h)
+	if not ds.has(to):
+		return false
+	var dg := _walk_steps(rows, to, map_w, map_h)
+	for c in touch:
+		if ds.has(c) and dg.has(c) and int(ds[c]) + int(dg[c]) == int(ds[to]):
+			return true
+	return false
+
+
+static func _walk_steps(rows: Array, start: Vector2i, map_w: int, map_h: int) -> Dictionary:
+	var d: Dictionary = {start: 0}
+	var q: Array[Vector2i] = [start]
+	var i := 0
+	while i < q.size():
+		var c: Vector2i = q[i]
+		i += 1
+		for n in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var m: Vector2i = c + n
+			if d.has(m) or _layout_blocked(rows, m.x, m.y, map_w, map_h):
+				continue
+			d[m] = int(d[c]) + 1
+			q.append(m)
+	return d
 
 
 func _cell_of(px: Vector2) -> Vector2i:
@@ -1367,7 +1713,7 @@ func _setup_camera() -> void:
 	camera.name = "Camera"
 	player.add_child(camera)
 	camera.make_current()
-	camera.zoom = Vector2(2.0, 2.0)
+	camera.zoom = Vector2(CAVE_ZOOM, CAVE_ZOOM)
 
 	_apply_camera_limits()
 	camera.position_smoothing_enabled = true

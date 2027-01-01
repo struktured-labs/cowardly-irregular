@@ -9,6 +9,18 @@ const CAVE := DIR + "FireDragonCave.gd"
 const WALK_PX_PER_S := 120.0
 
 
+# Restored in after_each, so an aborted sign sweep cannot leave every later file at the largest Text Size.
+var _was_scale: float = 1.0
+
+
+func before_each() -> void:
+	_was_scale = GameState.text_size_scale
+
+
+func after_each() -> void:
+	GameState.text_size_scale = _was_scale
+
+
 func _specs() -> Array:
 	var out: Array = []
 	for f in DirAccess.get_files_at(DIR):
@@ -245,7 +257,6 @@ func test_a_warning_shines_through_the_dark() -> void:
 
 ## cowir-ai, on the film of Fire floor 4: the lever's sign was read right across the spikes.
 func test_no_sign_is_read_across_a_trap() -> void:
-	var was: float = GameState.text_size_scale
 	var judged := 0
 	var hidden: Array = []
 	for size in [1.0, SettingsMenu.TEXT_SIZE_PRESETS.max()]:
@@ -282,6 +293,5 @@ func test_no_sign_is_read_across_a_trap() -> void:
 						if words.intersects(Rect2(Vector2(c) * 32.0, Vector2(32, 32))):
 							hidden.append("%s, text %d%%: '%s' at %s covers the %s at %s" % [key, int(size * 100), sign.sign_text, Vector2i(sign.position / 32.0), spec["kind"], c])
 			vp.queue_free()
-	GameState.text_size_scale = was
 	assert_gt(judged, 30, "CONTROL: signs were held against traps")
 	assert_eq(hidden.size(), 0, "a player reading a sign still sees the trap:\n" + "\n".join(hidden))
