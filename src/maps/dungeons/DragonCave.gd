@@ -1302,6 +1302,7 @@ func _claim_sign_spot(mark: Vector2i, floor_num: int, yields: bool, text: String
 	if yields:
 		kept.merge(_sign_room)
 		kept.merge(_caption_keep_out(text))
+		kept.merge(_dropped_onto_traps(floor_num, text))
 	var firm := kept.duplicate()
 	if yields:
 		kept.merge(_prop_keep_out(text))
@@ -1502,6 +1503,23 @@ func _reserve_lore_signs(floor_num: int) -> void:
 		if not _lore_spots.has(mark):
 			_lore_spots[mark] = _claim_sign_spot(mark, floor_num, false)
 			_lore_texts[_cell_of(_lore_spots[mark])] = str(entry["text"])
+
+
+## Cells above a trap by the map top, where a caption with no room upward drops below its post and onto the spikes (Fire F4 at 200%).
+func _dropped_onto_traps(floor_num: int, text: String) -> Dictionary:
+	var out := {}
+	if text == "":
+		return out
+	var span := _caption_cells(text)
+	for spec in floor_traps.get(floor_num, []):
+		for cell in spec["cells"]:
+			var c := Vector2i(int(cell[0]), int(cell[1]))
+			for dy in range(-span.y, 0):
+				for dx in range(-span.x, span.x + 1):
+					var at := c + Vector2i(dx, dy)
+					if at.y < span.y:
+						out[at] = true
+	return out
 
 
 ## A trap's own cells and those just below it: a sign's words rise above it, and there they were read across the spikes.
