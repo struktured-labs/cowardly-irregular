@@ -142,21 +142,24 @@ func test_each_glory_spell_is_shown_once_at_1x() -> void:
 
 ## Intensity tiers: a tier-3 caster's glory spawns more than a tier-1's (min_tier phases join in).
 func test_a_stronger_caster_gets_a_grander_glory() -> void:
-	var host := Node2D.new()
-	add_child_autofree(host)
 	for id in GLORY:
-		var counts := {}
+		# Give independent hosts and seeded counters the same 2.2 seconds of playback.
+		var casts: Dictionary = {}
 		for t in [1, 3]:
+			var host := Node2D.new()
+			add_child(host)
 			var fx := FractalFX.new(host, 7)
 			fx.tier = t
 			fx.play(FractalFX.load_sequence("glory_" + id), Vector2(200, 300), Vector2(900, 300))
-			await get_tree().create_timer(2.2).timeout
-			counts[t] = fx.spawned
-			for c in host.get_children():
-				c.queue_free()
-			await get_tree().process_frame
-		assert_gt(counts[1], 0, "CONTROL: glory_%s spawned at tier 1" % id)
-		assert_gt(counts[3], counts[1], "glory_%s grows at tier 3 (%d vs %d)" % [id, counts[3], counts[1]])
+			casts[t] = fx
+		await get_tree().create_timer(2.2).timeout
+		var low: int = casts[1].spawned
+		var high: int = casts[3].spawned
+		for fx in casts.values():
+			fx.host.queue_free()
+		await get_tree().process_frame
+		assert_gt(low, 0, "CONTROL: glory_%s spawned at tier 1" % id)
+		assert_gt(high, low, "glory_%s grows at tier 3 (%d vs %d)" % [id, high, low])
 
 
 ## cowir-controller 21655: a speed the player CHOOSES during the 1x beat stands, even when it is 1x itself; the beat
