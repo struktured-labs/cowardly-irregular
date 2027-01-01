@@ -1309,14 +1309,14 @@ var _crystal_cells: Array[Vector2i] = []
 
 
 ## Rows a save crystal's prompt rises above it; it grows with Text Size (4 at 100%, 6 at 200%), and a caption reaching them reads across it.
-func _crystal_prompt_rows() -> int:
+static func _crystal_prompt_rows() -> int:
 	return 2 + ceili(2.0 * GameState.text_size_scale)
 ## Each reserved lore sign's text, by its cell, for the crystal to step around.
 var _lore_texts: Dictionary = {}
 
 
 ## A sign caption in cells: half its width and the rows it rises above the post, at the cave's 2x zoom and the current Text Size.
-func _caption_cells(text: String) -> Vector2i:
+static func _caption_cells(text: String) -> Vector2i:
 	var px := maxi(Signpost.FLAT_FONT, ceili(float(Signpost.reading_px()) / CAVE_ZOOM))
 	var line_w := Signpost.FLAT_WIDTH * float(px) / float(Signpost.FLAT_FONT)
 	var one_line := UiFont.body().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
@@ -1329,11 +1329,16 @@ func _caption_cells(text: String) -> Vector2i:
 
 ## Sign cells whose caption would reach a save crystal or its prompt.
 func _caption_keep_out(text: String) -> Dictionary:
+	return caption_reach(text, _crystal_cells)
+
+
+## The same keep-out for any cave's crystals: Whispering Cave is not a DragonCave and places its own signs.
+static func caption_reach(text: String, crystals: Array) -> Dictionary:
 	var out := {}
-	if text == "" or _crystal_cells.is_empty():
+	if text == "" or crystals.is_empty():
 		return out
 	var span := _caption_cells(text)
-	for c in _crystal_cells:
+	for c in crystals:
 		for dy in range(-_crystal_prompt_rows(), span.y + 1):
 			for dx in range(-span.x, span.x + 1):
 				out[c + Vector2i(dx, dy)] = true

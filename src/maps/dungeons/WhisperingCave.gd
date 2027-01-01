@@ -444,6 +444,8 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 		sign.sign_text = str(entry["text"])
 		var kept := _sign_taken.duplicate()
 		kept.merge(_sign_room)
+		# At 200% floor 3's lever caption reached the crystal five cells along the one-wide corridor.
+		kept.merge(DragonCave.caption_reach(sign.sign_text, [save_crystal_cell(floor_num)] if save_crystal_cell(floor_num).x >= 0 else []))
 		sign.position = Signpost.floor_spot(floor_layouts.get(floor_num, floor_layouts[1]), Vector2i(entry["pos"] as Vector2), TILE_SIZE, kept)
 		_sign_taken[Vector2i(sign.position / TILE_SIZE)] = true
 		_sign_room.merge(room_around(Vector2i(sign.position / TILE_SIZE)))
