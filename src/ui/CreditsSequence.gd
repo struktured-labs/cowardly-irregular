@@ -212,13 +212,13 @@ func _credits_content(world: int) -> Array:
 		"size": Vector2(READ_SIZE, 26), "color": DIM_COLOR, "pad": 6})
 	rows.append({"text": "Both CC BY 4.0 · creativecommons.org/licenses/by/4.0",
 		"size": Vector2(READ_SIZE, 26), "color": DIM_COLOR, "pad": 14})
-	rows.append({"text": "Some instrument sounds: FluidR3 GM soundfont · © Frank Wen, Toby Smithe · MIT",
+	rows.append({"text": "Some instrument sounds: FluidR3 GM soundfont · (c) Frank Wen, Toby Smithe · MIT",
 		"size": Vector2(READ_SIZE, 26), "color": DIM_COLOR, "pad": 60})
 
 	rows.append({"text": "Built with", "size": Vector2(14, 26), "color": DIM_COLOR})
 	rows.append({"text": "Godot 4 · GDScript · Git worktrees · session-intercom",
 		"size": Vector2(READ_SIZE, 26), "color": TEXT_COLOR, "pad": 6})
-	rows.append({"text": "Godot Engine · © Juan Linietsky, Ariel Manzur and contributors · MIT · godotengine.org/license",
+	rows.append({"text": "Godot Engine · (c) Juan Linietsky, Ariel Manzur and contributors · MIT · godotengine.org/license",
 		"size": Vector2(READ_SIZE, 26), "color": DIM_COLOR, "pad": 60})
 
 	rows.append({"text": "Thank you for playing.", "size": Vector2(20, 36), "color": HEADER_COLOR, "pad": 30})
