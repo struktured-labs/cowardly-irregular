@@ -68,6 +68,9 @@ func _init() -> void:
 	bm._book_muse("cameo")
 	print("[LISTEN] SONG %s at %.2f, stream %s" % [sm.playing_track_stem(), sm.playing_track_position(), sm._music_player.stream.get_class()])
 	var last := -1
+	## The song's own length from here, not from boot: a slow boot on a busy box ate the imp's 108 s solo.
+	_began = Time.get_ticks_msec()
+	_cap_ms = int(maxf(until - sm.playing_track_position(), 0.0) * 1000.0) + 60000
 	while Time.get_ticks_msec() - _began < _cap_ms:
 		await process_frame
 		_hold_party(bm)
