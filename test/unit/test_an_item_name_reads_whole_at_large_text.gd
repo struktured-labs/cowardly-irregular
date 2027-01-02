@@ -1,7 +1,7 @@
 extends GutTest
 
 ## At 200% the battle Item list read "Potion...", "Potio ...", "Ether ...", "Resurg" (cowir-battle's picture, 2027-01-02): Potio Communis and
-## Potio Maior could not be told apart. With larger text the list's names wrap or widen like a target list's, never cut; at 100% it is as shipped.
+## Potio Maior could not be told apart. With larger text the list's names widen or wrap like the Ability list's, never cut; at 100% it is as shipped.
 
 const ALLY := [{"id": "a0", "label": "Fighter (90/90)", "data": {"item_id": "potion", "target_idx": 0}}]
 
@@ -82,7 +82,9 @@ func test_every_item_name_reads_whole_at_larger_text_and_keeps_off_the_panels() 
 		var got: Array = await _open(scale)
 		var r: Rect2 = got[0].get_global_rect()
 		assert_eq(got[1], [], "at %d%% every item name is whole" % roundi(scale * 100))
-		assert_false(r.intersects(foes.get_global_rect()), "at %d%% %s keeps off the foes" % [roundi(scale * 100), r])
+		## From 200% an Ability list may cover the enemy panel (ruling 8); the Item list reads like it there.
+		if TextScale.scaled(100) < 200:
+			assert_false(r.intersects(foes.get_global_rect()), "at %d%% %s keeps off the foes" % [roundi(scale * 100), r])
 		assert_false(r.intersects(party.get_global_rect()), "at %d%% %s keeps off the party" % [roundi(scale * 100), r])
 		got[2].force_close()
 		await wait_process_frames(2)

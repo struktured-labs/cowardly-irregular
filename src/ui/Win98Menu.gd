@@ -1904,7 +1904,7 @@ func _open_submenu(parent_index: int, item: Dictionary) -> void:
 	submenu.expand_up = expand_up
 	submenu.z_index = z_index + 1
 	## Larger text cut "Slime (34 HP) ~15…" on a phone, and every "~6 dmg" at 150% on a TV (2026-12-26). At 100% a target list keeps its gap.
-	## At 200% the Item list read "Potio ..." for two different potions (2027-01-02): it reads whole like a target list.
+	## At 200% the Item list read "Potio ..." for two different potions (2027-01-02): above 100% it reads whole like the Ability list.
 	submenu._names_whole = str(item.get("id", "")) == "ability_menu" or RealPads.touch_only() or (TextScale.scaled(100) > 100 and (_picks_targets(submenu_items) or str(item.get("id", "")) == "item_menu"))
 	_opening_items = submenu_items if submenu_items is Array else []
 	submenu._width_cap = _submenu_width_cap(submenu._names_whole)
