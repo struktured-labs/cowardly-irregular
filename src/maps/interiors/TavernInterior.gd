@@ -2529,7 +2529,7 @@ static func dialogue_size(text: String) -> Vector2:
 	var w := DIALOGUE_MIN.x * k
 	var font: Font = UiFont.display()
 	# Floored: a Label wraps a line wider than its box, while this measure lets a line a fraction wider stay (345 px in 344.6 at 1.25x).
-	var h: float = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, floorf(w - DIALOGUE_PAD * 2.0 * k), TextScale.scaled(DIALOGUE_FONT), -1, WRAP_FLAGS).y if font else 0.0
+	var h: float = UiFont.wrapped_height(text, font, TextScale.scaled(DIALOGUE_FONT), floorf(w - DIALOGUE_PAD * 2.0 * k)) if font else 0.0
 	return Vector2(w, maxf(DIALOGUE_MIN.y * k, h + DIALOGUE_PAD * 2.0 * k))
 
 

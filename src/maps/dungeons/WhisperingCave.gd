@@ -72,6 +72,8 @@ var lighting: DungeonLighting
 var ambience: DungeonAmbience  # drips and crystal glints, as every DragonCave has had since .605
 ## Cells a sign or prop already claimed on this floor (Signpost.floor_spot).
 var _sign_taken: Dictionary = {}
+## Cells inside a placed signpost's DragonCave.SIGN_ROOM, which no later signpost may take.
+var _sign_room: Dictionary = {}
 var spawn_points: Dictionary = {}
 
 ## Floor layouts (U = stairs up, D = stairs down, B = boss)
@@ -433,10 +435,18 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 		child.queue_free()
 
 	_sign_taken = Signpost.taken_by_spawns(spawn_points, TILE_SIZE)
+	# Reading a sign in a stair or exit halo carries the party off mid-read; the chests already keep out (.948 rule).
+	_sign_taken.merge(Signpost.trigger_halo(spawn_points, TILE_SIZE, Signpost.TOUCH_SPAWNS))
+	_sign_taken.merge(prop_room(floor_num))
+	_sign_room = {}
 	for entry in (_LORE.get(floor_num, []) as Array):
 		var sign := Signpost.new()
 		sign.sign_text = str(entry["text"])
-		sign.position = Signpost.floor_spot(floor_layouts.get(floor_num, floor_layouts[1]), Vector2i(entry["pos"] as Vector2), TILE_SIZE, _sign_taken)
+		var kept := _sign_taken.duplicate()
+		kept.merge(_sign_room)
+		sign.position = Signpost.floor_spot(floor_layouts.get(floor_num, floor_layouts[1]), Vector2i(entry["pos"] as Vector2), TILE_SIZE, kept)
+		_sign_taken[Vector2i(sign.position / TILE_SIZE)] = true
+		_sign_room.merge(room_around(Vector2i(sign.position / TILE_SIZE)))
 		transitions.add_child(sign)
 	_place_stair_signs(floor_num)
 
@@ -450,13 +460,13 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 		var TallyWallScript = load("res://src/exploration/TallyWall.gd")
 		if TallyWallScript:
 			var wall = TallyWallScript.new()
-			wall.position = Vector2(11 * TILE_SIZE + TILE_SIZE / 2, 9 * TILE_SIZE)
+			wall.position = Vector2(TALLY_WALL_CELL.x * TILE_SIZE + TILE_SIZE / 2, TALLY_WALL_CELL.y * TILE_SIZE)
 			transitions.add_child(wall)
 
 	# Save crystal on floor 3 (midway rest point)
 	if floor_num == 3:
 		var save_pt = SavePoint.new()
-		save_pt.position = spawn_points.get("stairs_down", Vector2(5 * TILE_SIZE, 8 * TILE_SIZE)) + Vector2(SAVE_CRYSTAL_OFFSET.x * TILE_SIZE, SAVE_CRYSTAL_OFFSET.y * TILE_SIZE)
+		save_pt.position = (Vector2(save_crystal_cell(floor_num)) + Vector2(0.5, 0.5)) * TILE_SIZE
 		save_pt.save_requested.connect(func():
 			if SaveSystem and SaveSystem.has_method("quick_save"):
 				SaveSystem.quick_save()
@@ -543,12 +553,47 @@ func stair_sign_texts(floor_num: int) -> Dictionary:
 
 ## A stair sign stands this many cells clear of every stair, so a scene that starts on arrival has room to set the party down.
 const ARRIVAL_ROOM := 3
+## Floor 5's tally wall (the Warden's quest giver): its marks fill its row and the next, its "Examine" prompt the row above.
+const TALLY_WALL_CELL := Vector2i(11, 9)
+
+
+## Cells a pressable prop and its prompt stand in, so no sign is placed over them (the Rat King's sign hid the wall's prompt).
+static func prop_room(floor_num: int) -> Dictionary:
+	var out := {}
+	if floor_num == 5:
+		for dy in [-1, 0, 1]:
+			for dx in [-1, 0, 1]:
+				out[TALLY_WALL_CELL + Vector2i(dx, dy)] = true
+	return out
+
+
+## A stair's sign stands on the free floor cell nearest the stair BY WALKING, so it is that stair's sign and not one in the next corridor; (-1, -1) when none.
+static func nearest_sign_cell(rows: Array, stair: Vector2i, taken: Dictionary) -> Vector2i:
+	var seen := {stair: true}
+	var todo: Array[Vector2i] = [stair]
+	while not todo.is_empty():
+		var c: Vector2i = todo.pop_front()
+		if c != stair and str(rows[c.y])[c.x] in Signpost.SIGN_GROUND and not taken.has(c):
+			return c
+		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var n: Vector2i = c + d
+			if seen.has(n) or n.y < 0 or n.y >= rows.size() or n.x < 0 or n.x >= str(rows[n.y]).length():
+				continue
+			seen[n] = true
+			if not (str(rows[n.y])[n.x] in "MGl"):
+				todo.append(n)
+	return Vector2i(-1, -1)
 
 
 func _place_stair_signs(floor_num: int) -> void:
 	var rows: Array = floor_layouts.get(floor_num, floor_layouts[1])
 	var said := stair_sign_texts(floor_num)
 	var clear := _sign_taken.duplicate()
+	clear.merge(_sign_room)
+	# A stair sign keeps out of the crystal's room: in floor 3's one-wide corridor its caption crossed the crystal.
+	var crystal := save_crystal_cell(floor_num)
+	if crystal.x >= 0:
+		clear.merge(room_around(crystal))
 	for key in ["stairs_up", "stairs_down", "stairs_side"]:
 		if spawn_points.has(key):
 			var at := Vector2i(Vector2(spawn_points[key]) / TILE_SIZE)
@@ -558,10 +603,35 @@ func _place_stair_signs(floor_num: int) -> void:
 	for key in said:
 		var sign := Signpost.new()
 		sign.sign_text = said[key]
-		var near := Vector2i(Vector2(spawn_points[key]) / TILE_SIZE) + (Vector2i(0, -1) if key == "default" else Vector2i(-2, 0))
-		sign.position = Signpost.floor_spot(rows, near, TILE_SIZE, clear)
-		_sign_taken[Vector2i(sign.position / TILE_SIZE)] = true
+		var at := Vector2i(Vector2(spawn_points[key]) / TILE_SIZE)
+		var walk := Vector2i(-1, -1) if key == "default" else nearest_sign_cell(rows, at, clear)
+		if walk.x >= 0:
+			clear[walk] = true
+			sign.position = (Vector2(walk) + Vector2(0.5, 0.5)) * TILE_SIZE
+		else:
+			sign.position = Signpost.floor_spot(rows, at + Vector2i(0, -1), TILE_SIZE, clear)
+		var cell := Vector2i(sign.position / TILE_SIZE)
+		_sign_taken[cell] = true
+		_sign_room.merge(room_around(cell))
+		clear.merge(room_around(cell))
 		transitions.add_child(sign)
+
+
+## The floor's save crystal cell, or (-1, -1) on a floor without one; the crystal and the stair signs both read it.
+func save_crystal_cell(floor_num: int) -> Vector2i:
+	if floor_num != 3:
+		return Vector2i(-1, -1)
+	var stair: Vector2 = spawn_points.get("stairs_down", Vector2(5 * TILE_SIZE, 8 * TILE_SIZE))
+	return Vector2i(stair / TILE_SIZE) + SAVE_CRYSTAL_OFFSET
+
+
+## The cells a signpost at `cell` keeps clear of other signposts: its words rise over the posts above it.
+static func room_around(cell: Vector2i) -> Dictionary:
+	var out := {}
+	for dy in range(-DragonCave.SIGN_ROOM.y, DragonCave.SIGN_ROOM.y + 1):
+		for dx in range(-DragonCave.SIGN_ROOM.x, DragonCave.SIGN_ROOM.x + 1):
+			out[cell + Vector2i(dx, dy)] = true
+	return out
 
 
 func _add_stair_visuals() -> void:
