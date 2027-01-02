@@ -10,10 +10,10 @@ signal closed()
 const WORLD_DATA := [
 	{"id": 1, "name": "The Old Kingdom",  "theme": "Medieval",   "color": Color(0.6, 0.85, 0.5)},
 	{"id": 2, "name": "The Mundane Sprawl","theme": "Suburban",  "color": Color(0.9, 0.8, 0.5)},
-	{"id": 3, "name": "The Clockwork",     "theme": "Steampunk", "color": Color(0.7, 0.55, 0.35)},
-	{"id": 4, "name": "The Assembly",       "theme": "Industrial","color": Color(0.55, 0.55, 0.65)},
-	{"id": 5, "name": "The Network",        "theme": "Digital",  "color": Color(0.4, 0.75, 1.0)},
-	{"id": 6, "name": "The Vertex",         "theme": "Abstract", "color": Color(0.85, 0.6, 0.95)},
+	{"id": 3, "name": "The Clockwork Dominion", "theme": "Steampunk", "color": Color(0.7, 0.55, 0.35)},
+	{"id": 4, "name": "The Assembly Line",  "theme": "Industrial","color": Color(0.55, 0.55, 0.65)},
+	{"id": 5, "name": "The Source Layer",   "theme": "Digital",  "color": Color(0.4, 0.75, 1.0)},
+	{"id": 6, "name": "The Remainder",      "theme": "Abstract", "color": Color(0.85, 0.6, 0.95)},
 ]
 
 ## Flags that represent key progression within a world.
