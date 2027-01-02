@@ -3143,7 +3143,9 @@ func _process_ai_selection(combatant: Combatant) -> void:
 
 	# Check for per-character autobattle script (players only)
 	var char_id = _get_character_id(combatant)
-	if is_player_controlled and (AutobattleSystem.is_autobattle_enabled(char_id) or is_guest(combatant) or waits_for_spotlight(combatant)):
+	## Trust plays the hero's own rules too, as its tip says; a trusted Cleric with autobattle off fell into the monster AI (#1251, #1260).
+	var trusted: bool = "player_trust" in combatant and combatant.player_trust
+	if is_player_controlled and (AutobattleSystem.is_autobattle_enabled(char_id) or is_guest(combatant) or waits_for_spotlight(combatant) or trusted):
 		_process_grid_autobattle(combatant)
 		return
 
