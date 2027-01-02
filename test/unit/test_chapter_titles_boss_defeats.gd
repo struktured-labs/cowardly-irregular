@@ -21,7 +21,7 @@ extends GutTest
 ##
 ## Missing entries (now added):
 ##   W2: cutscene_flag_warden_suburban_defeated → "Warden of Routine Falls"
-##   W4: cutscene_flag_warden_industrial_defeated → "Warden of Industrial Falls"
+##   W4: cutscene_flag_warden_industrial_defeated → "Warden of the Assembly Line Falls"
 ##   W5: cutscene_flag_arbiter_futuristic_defeated → "Arbiter Falls"
 ##
 ## Each entry is placed AFTER its triggering chapter (chapter3
@@ -77,8 +77,8 @@ func test_w4_warden_defeat_entry_present() -> void:
 	var src := _read(CHAPTER_TITLES)
 	assert_true(src.contains("\"cutscene_flag_warden_industrial_defeated\""),
 		"W4 Industrial Warden defeat flag must be in CHAPTERS (re-placed in correct world)")
-	assert_true(src.contains("\"Warden of Industrial Falls\""),
-		"W4 boss-defeat title must be 'Warden of Industrial Falls'")
+	assert_true(src.contains("\"Warden of the Assembly Line Falls\""),
+		"W4 boss-defeat title must be 'Warden of the Assembly Line Falls'")
 
 
 func test_w5_arbiter_defeat_entry_present() -> void:
@@ -124,8 +124,8 @@ func test_derive_w4_warden_defeat() -> void:
 		"cutscene_flag_warden_industrial_defeated": true,
 	}
 	var result: Dictionary = cls.derive(game_constants)
-	assert_eq(result["title"], "Warden of Industrial Falls",
-		"derive must return 'Warden of Industrial Falls' for W4 boss KO")
+	assert_eq(result["title"], "Warden of the Assembly Line Falls",
+		"derive must return 'Warden of the Assembly Line Falls' for W4 boss KO")
 	assert_eq(result["world"], 4)
 
 
