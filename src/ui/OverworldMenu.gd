@@ -368,7 +368,7 @@ const CARD_DESIGN_NAME_LINE := 20.0
 ## Party-card geometry factor, from the name's MEASURED line height (a larger Text Size and a taller face both make room), in 5% steps: the card was laid out in literals for a 10-14 px font, so at 200% its lines overprinted. Upward only, like TeleportMenu._tf.
 func _card_k() -> float:
 	var f: Font = _menu_font()
-	var line: float = float(TextScale.scaled(14)) * 1.36 if f == null else f.get_height(TextScale.scaled(14))
+	var line: float = float(TextScale.scaled(read_px())) * 1.36 if f == null else f.get_height(TextScale.scaled(read_px()))
 	return maxf(1.0, snappedf(line / CARD_DESIGN_NAME_LINE, 0.05))
 
 
