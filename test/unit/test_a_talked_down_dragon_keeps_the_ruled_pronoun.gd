@@ -43,3 +43,40 @@ func test_each_kept_it_still_names_its_thing() -> void:
 		var all := " ".join(_narrations(boss))
 		for thing in THINGS[boss]:
 			assert_true(all.contains(thing), "%s: the kept phrase '%s' is gone, so re-read what its 'it' names" % [boss, thing])
+
+
+## Each dragon's own abilities (Bossbinder shows their descriptions): tail_sweep, frost_armor, overcharge and storm_gathering said "its"/"itself".
+const MONSTER := {"glacius": "ice_dragon", "pyrroth": "fire_dragon", "voltharion": "lightning_dragon", "umbraxis": "shadow_dragon"}
+const ABILITY_THINGS := ["while it glows and it chokes off", "Purgatio scrubs it off", "Breathes the void itself, erasing all that it touches"]
+
+
+func test_a_dragon_only_ability_uses_the_ruled_pronoun() -> void:
+	var monsters: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/monsters.json"))
+	monsters = monsters.get("monsters", monsters)
+	var abilities: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/abilities.json"))
+	abilities = abilities.get("abilities", abilities)
+	var it := RegEx.create_from_string("(?i)\\b(it|its|itself)\\b")
+	var owners := {}
+	for mid in monsters:
+		if monsters[mid] is Dictionary:
+			for aid in (monsters[mid] as Dictionary).get("abilities", []):
+				owners[aid] = int(owners.get(aid, 0)) + 1
+	var judged := 0
+	for boss in MONSTER:
+		var other := RegEx.create_from_string(OTHER[RULED[boss]])
+		for aid in (monsters[MONSTER[boss]] as Dictionary).get("abilities", []):
+			if int(owners.get(aid, 0)) != 1:
+				continue
+			var desc := str((abilities.get(aid, {}) as Dictionary).get("description", ""))
+			var rest := desc
+			for thing in ABILITY_THINGS:
+				rest = rest.replace(thing, "")
+			assert_null(it.search(rest), "%s's %s is not 'it': %s" % [boss, aid, desc])
+			assert_null(other.search(desc), "%s's %s is %s: %s" % [boss, aid, RULED[boss], desc])
+			judged += 1
+	assert_gt(judged, 15, "CONTROL: the dragons' own abilities were read (got %d)" % judged)
+	var all := ""
+	for aid in abilities:
+		all += str((abilities[aid] as Dictionary).get("description", "")) + " " if abilities[aid] is Dictionary else ""
+	for thing in ABILITY_THINGS:
+		assert_true(all.contains(thing), "the kept phrase '%s' is gone, so re-read what its 'it' names" % thing)
