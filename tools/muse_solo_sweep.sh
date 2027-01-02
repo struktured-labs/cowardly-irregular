@@ -3,21 +3,17 @@
 # usage: tools/muse_solo_sweep.sh [stem...]   (default: every solos row in assets/audio/music_rhythm.json). Needs /tmp >= 1 GiB (Xvfb, via muse_solo_listen.sh).
 set -uo pipefail
 cd "$(dirname "$0")/.."
-# The foes whose fight plays each song, by the code path that picks it (BattleScene: declared music_track, Masterite key, boss_type, battle_<id>).
-declare -A FOES=(
-	[battle_slime]="slime slime slime" [battle_ghost]="ghost ghost" [battle_imp]="imp imp" [battle_elemental]="elemental elemental"
-	[battle_snake]="viper viper" [boss_dragon_shadow]="shadow_dragon" [boss_meta_knight]="meta_knight" [boss_mordaine]="chancellor_mordaine"
-	[boss_mushroom]="elder_mushroom" [boss_rat_king]="cave_rat_king" [boss_arbiter_medieval]="masterite_arbiter_medieval"
-	[boss_warden_medieval]="masterite_warden_medieval"
-)
 mapfile -t ROWS < <(python3 -c "import json;d=json.load(open('assets/audio/music_rhythm.json'));t=d.get('tracks',d);print('\n'.join(sorted(k for k,v in t.items() if isinstance(v,dict) and v.get('solos'))))")
 STEMS=("$@"); [ ${#STEMS[@]} -eq 0 ] && STEMS=("${ROWS[@]}")
 [ ${#STEMS[@]} -gt 0 ] || { echo "SWEEP: no solos rows read"; exit 2; }
+# The foes of a fight that plays each song, found by BattleScene's own rules (tools/muse_solo_fights.py); the listen refuses a fight playing another song.
+declare -A FOES=()
+while read -r stem foes; do FOES[$stem]="${foes:-}"; done < <(python3 tools/muse_solo_fights.py "${STEMS[@]}")
 mkdir -p tmp/muse_solo_sweep
 bad=0
 for stem in "${STEMS[@]}"; do
 	foes="${FOES[$stem]:-}"
-	if [ -z "$foes" ]; then echo "NO FOES  $stem: add the fight that plays it to FOES"; bad=1; continue; fi
+	if [ -z "$foes" ]; then echo "NO FOES  $stem: tools/muse_solo_fights.py finds no fight that plays it"; bad=1; continue; fi
 	rm -f tmp/muse_solo/fight.wav  # a failed listen must not leave the last song's tape to be judged
 	# shellcheck disable=SC2086
 	tools/muse_solo_listen.sh "$stem" $foes >"tmp/muse_solo_sweep/$stem.wrapper.log" 2>&1
