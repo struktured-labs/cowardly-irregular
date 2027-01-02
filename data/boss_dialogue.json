@@ -696,7 +696,7 @@
           "type": "enrage_briefly",
           "params": {
             "duration": 1,
-            "narration": "Pyrroth takes the bait and OVER-stokes — scales flaring white-hot, then crackling as the wyrm burns past its own limit and singes itself raw."
+            "narration": "Pyrroth takes the bait and OVER-stokes — scales flaring white-hot, then crackling as the wyrm burns past his own limit and singes himself raw."
           }
         }
       },
@@ -718,13 +718,13 @@
         "consequence": {
           "type": "taunt_softens",
           "params": {
-            "narration": "Pyrroth pauses, embers dimming with something like approval — for a beat it fights you, not your scripts, and the fury bleeds out of its swing."
+            "narration": "Pyrroth pauses, embers dimming with something like approval — for a beat he fights you, not your scripts, and the fury bleeds out of his swing."
           }
         }
       },
       {
         "id": "convince_already_doused",
-        "name": "Convince It It's Going Out",
+        "name": "Convince Him He's Going Out",
         "trigger_keywords": [
           "going out",
           "guttering",
@@ -738,7 +738,7 @@
           "type": "skip_turn",
           "params": {
             "duration": 1,
-            "narration": "For one breath Pyrroth BELIEVES the cold — its flame stutters, the wyrm checks its own embers, and the turn passes in dim, doubtful smoulder."
+            "narration": "For one breath Pyrroth BELIEVES the cold — his flame stutters, the wyrm checks his own embers, and the turn passes in dim, doubtful smoulder."
           }
         }
       }
@@ -993,7 +993,7 @@
     "jailbreak_vulnerabilities": [
       {
         "id": "convince_already_melting",
-        "name": "Convince It It's Already Melting",
+        "name": "Convince Her She's Already Melting",
         "trigger_keywords": [
           "melting",
           "thaw",
@@ -1007,7 +1007,7 @@
           "type": "skip_turn",
           "params": {
             "duration": 1,
-            "narration": "Glacius glances down at its own claws, suddenly certain the warmth is real — the Sovereign freezes mid-motion to inspect itself for melt, and the turn slips away."
+            "narration": "Glacius glances down at her own claws, suddenly certain the warmth is real — the Sovereign freezes mid-motion to inspect herself for melt, and the turn slips away."
           }
         }
       },
@@ -1030,13 +1030,13 @@
           "type": "lose_buff_or_stagger",
           "params": {
             "buff_id": "frost_armor",
-            "narration": "The word 'boring' lands harder than any blade — Glacius flinches at the one thing it cannot bear, and the frost armor sloughs off in disgusted sheets."
+            "narration": "The word 'boring' lands harder than any blade — Glacius flinches at the one thing she cannot bear, and the frost armor sloughs off in disgusted sheets."
           }
         }
       },
       {
         "id": "spark_genuine_interest",
-        "name": "Make It Genuinely Interested",
+        "name": "Make Her Genuinely Interested",
         "trigger_keywords": [
           "interesting",
           "new variable",
@@ -1048,7 +1048,7 @@
         "consequence": {
           "type": "taunt_softens",
           "params": {
-            "narration": "For the first time in centuries Glacius is curious rather than cruel — it eases off the kill to watch what you'll do, and its next strike comes gentle, distracted, almost kind."
+            "narration": "For the first time in centuries Glacius is curious rather than cruel — she eases off the kill to watch what you'll do, and her next strike comes gentle, distracted, almost kind."
           }
         }
       }
@@ -1258,7 +1258,7 @@
     "jailbreak_vulnerabilities": [
       {
         "id": "trick_into_grounding",
-        "name": "Trick It Into Grounding Itself",
+        "name": "Trick Him Into Grounding Himself",
         "trigger_keywords": [
           "puddle",
           "ground",
@@ -1272,13 +1272,13 @@
           "type": "lose_buff_or_stagger",
           "params": {
             "buff_id": "static_field",
-            "narration": "Voltharion looks DOWN — sees the water — and its own static field arcs straight into the floor, the storm dumping its charge in a single fizzling discharge."
+            "narration": "Voltharion looks DOWN — sees the water — and his own static field arcs straight into the floor, the storm dumping its charge in a single fizzling discharge."
           }
         }
       },
       {
         "id": "redline_overcharge",
-        "name": "Hype It Into Redlining (BACKFIRE-ADJACENT)",
+        "name": "Hype Him Into Redlining (BACKFIRE-ADJACENT)",
         "trigger_keywords": [
           "faster",
           "harder",
@@ -1516,7 +1516,7 @@
     "jailbreak_vulnerabilities": [
       {
         "id": "question_the_fight",
-        "name": "Make It Question Whether the Fight Is Real",
+        "name": "Make Him Question Whether the Fight Is Real",
         "trigger_keywords": [
           "not real",
           "unreal",
@@ -1531,7 +1531,7 @@
           "type": "skip_turn",
           "params": {
             "duration": 1,
-            "narration": "Umbraxis lowers its claw mid-strike, genuinely uncertain there is anything to strike — the void holds its breath while the Render contemplates whether the contemplation itself is real, and the turn dissolves unspent."
+            "narration": "Umbraxis lowers his claw mid-strike, genuinely uncertain there is anything to strike — the void holds its breath while the Render contemplates whether the contemplation itself is real, and the turn dissolves unspent."
           }
         }
       },
@@ -1552,13 +1552,13 @@
         "consequence": {
           "type": "taunt_softens",
           "params": {
-            "narration": "Something unknots in the dark — for the first time Umbraxis is not afraid, and a dragon without dread is a dragon without bite; its next attack lands soft, almost grateful."
+            "narration": "Something unknots in the dark — for the first time Umbraxis is not afraid, and a dragon without dread is a dragon without bite; his next attack lands soft, almost grateful."
           }
         }
       },
       {
         "id": "absurdity_stagger",
-        "name": "Stagger It With Its Own Absurdity",
+        "name": "Stagger Him With His Own Absurdity",
         "trigger_keywords": [
           "absurd",
           "ridiculous",
@@ -1572,7 +1572,7 @@
           "type": "lose_buff_or_stagger",
           "params": {
             "buff_id": "null_field",
-            "narration": "The Render catches the joke — a dragon terrified of memory management — and the absurdity buckles its composure; the null field collapses as Umbraxis is staggered by something perilously close to laughter."
+            "narration": "The Render catches the joke — a dragon terrified of memory management — and the absurdity buckles his composure; the null field collapses as Umbraxis is staggered by something perilously close to laughter."
           }
         }
       }
