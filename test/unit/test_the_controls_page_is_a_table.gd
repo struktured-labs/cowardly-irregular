@@ -67,3 +67,19 @@ func test_the_table_and_the_padded_text_say_the_same_words() -> void:
 	var table := _words(Overlay.build_table_text())
 	assert_gt(padded.size(), 200, "CONTROL: the body has its full word count")
 	assert_eq(table, padded, "the page and build_text() render the same cells")
+
+
+## Gamepad / Keyboard / Mouse sat over a fourth column with no name (cowir-main's read of the .960 pictures).
+func test_every_column_has_a_header() -> void:
+	var rx := RegEx.create_from_string("\\[table=(\\d+)\\](.*?)\\[/table\\]")
+	var cell := RegEx.create_from_string("\\[cell[^\\]]*\\](.*?)\\[/cell\\]")
+	var found := rx.search_all(Overlay.build_table_text())
+	assert_eq(found.size(), 2, "CONTROL: the body holds the controls table and the autogrind table")
+	for m in found:
+		var n := int(m.get_string(1))
+		var cells := cell.search_all(m.get_string(2))
+		var blank: Array = []
+		for i in mini(n, cells.size()):
+			if _words(cells[i].get_string(1)).is_empty():
+				blank.append(i + 1)
+		assert_eq(blank, [], "a %d-column table's header names every column; blank: %s" % [n, blank])

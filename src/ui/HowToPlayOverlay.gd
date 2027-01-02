@@ -121,7 +121,7 @@ static func _tabbed_text() -> String:
 	])) + """
 
 [b][color=yellow]WHILE AUTOGRINDING[/color][/b]
-[color=gray]Gamepad\tKeyboard\tDescription[/color]
+[color=gray]Gamepad\tKeyboard\tAction[/color]
 """ + AutogrindInputHelper.grind_reference_rows("", COL) + """
 [b][color=yellow]BATTLE SYSTEM (CTB)[/color][/b]
 Each turn you choose: [color=lime]Attack[/color], use [color=cyan]Magic[/color], or strategize with AP.
