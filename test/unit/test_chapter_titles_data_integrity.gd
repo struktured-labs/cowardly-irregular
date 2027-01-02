@@ -196,6 +196,6 @@ func test_tick_240_241_entries_preserved() -> void:
 	var src := _read(CHAPTER_TITLES)
 	for title in ["Rat King Falls", "Calibrant Falls", "The End",
 			"Warden of Routine Falls", "Tempo Falls",
-			"Warden of Industrial Falls", "Arbiter Falls"]:
+			"Warden of the Assembly Line Falls", "Arbiter Falls"]:
 		assert_true(src.contains("\"" + title + "\""),
 			"prior-tick title preserved: %s" % title)
