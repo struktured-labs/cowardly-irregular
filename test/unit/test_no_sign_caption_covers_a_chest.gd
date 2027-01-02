@@ -73,6 +73,14 @@ func _no_room(cave: Node, floor_num: int, sign: Signpost) -> bool:
 	return not cave._has_clean_cell(floor_num, cell, sign.sign_text, cell)
 
 
+# A traded covering is harmless only if the player cannot stand where the caption shows and still reach the prop: the sign's show zone and the prop's reach never meet.
+func _in_reach_while_shown(sign: Signpost, prop_at: Vector2, reach: float) -> bool:
+	return sign.global_position.distance_to(prop_at) <= InteractGeometry.SIGNPOST_RADIUS_FLAT + reach
+
+
+const _LEVER_REACH := 14.0 + InteractGeometry.INTERACT_EDGE_REACH + InteractGeometry.PLAYER_COLLISION_RADIUS
+
+
 func test_no_sign_caption_covers_a_chest() -> void:
 	var chests := 0
 	var held := 0
@@ -116,11 +124,11 @@ func test_no_sign_caption_covers_a_chest() -> void:
 					for chest in boxes:
 						held += 1
 						if words.intersects(_chest_rect(chest)):
-							(no_room if _no_room(cave, floor_num, sign) else crossed).append("%s floor %d, text %d%%: '%s' at %s covers the chest at %s" % [f, floor_num, int(size * 100), sign.sign_text.left(40), Vector2i(sign.position / 32.0), Vector2i(chest.position / 32.0)])
+							(no_room if _no_room(cave, floor_num, sign) and not _in_reach_while_shown(sign, chest.global_position, InteractGeometry.CHEST_GRAB_RADIUS_FLAT) else crossed).append("%s floor %d, text %d%%: '%s' at %s covers the chest at %s" % [f, floor_num, int(size * 100), sign.sign_text.left(40), Vector2i(sign.position / 32.0), Vector2i(chest.position / 32.0)])
 					for lever in pulls:
 						held += 1
 						if words.intersects(_lever_rect(lever)):
-							(no_room if _no_room(cave, floor_num, sign) else crossed).append("%s floor %d, text %d%%: '%s' at %s covers the lever at %s" % [f, floor_num, int(size * 100), sign.sign_text.left(40), Vector2i(sign.position / 32.0), Vector2i(lever.global_position / 32.0)])
+							(no_room if _no_room(cave, floor_num, sign) and not _in_reach_while_shown(sign, lever.global_position, _LEVER_REACH) else crossed).append("%s floor %d, text %d%%: '%s' at %s covers the lever at %s" % [f, floor_num, int(size * 100), sign.sign_text.left(40), Vector2i(sign.position / 32.0), Vector2i(lever.global_position / 32.0)])
 					for npc in folk:
 						if words.intersects(_face_rect(npc)):
 							faced.append("%s floor %d, text %d%%: '%s' at %s covers %s at %s" % [f, floor_num, int(size * 100), sign.sign_text.left(40), Vector2i(sign.position / 32.0), npc.npc_name, Vector2i(npc.global_position / 32.0)])
@@ -130,11 +138,11 @@ func test_no_sign_caption_covers_a_chest() -> void:
 	assert_gt(levers, 10, "CONTROL: the caves built levers to judge (%d)" % levers)
 	assert_gt(chests, 40, "CONTROL: the caves built chests to judge")
 	assert_gt(held, chests, "CONTROL: signs were held against the chests")
-	assert_eq(crossed, [], "a sign's caption never covers a chest or a lever:\n" + "\n".join(crossed))
+	assert_eq(crossed, [], "a sign's caption never covers a chest or a lever the player can reach while it shows:\n" + "\n".join(crossed))
 	# Known trade: at 200% a long caption on a crowded floor (Castle F2's council room beat spans 11 cells) has no cell clear of every chest and lever; it keeps clear of the crystal instead.
 	for line in no_room:
 		assert_true((line as String).contains("text 200%"), "only the largest Text Size may run out of room: " + str(line))
-	gut.p("no clean cell, so the authored spot stands:\n" + "\n".join(no_room))
+	gut.p("no clean cell, so the authored spot stands (each prop out of reach while its caption shows):\n" + "\n".join(no_room))
 
 
 ## The overlap test reports a real covering: a caption laid over a chest is caught, one laid beside it is not.
