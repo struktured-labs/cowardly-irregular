@@ -490,6 +490,11 @@ func _update_party_more() -> void:
 	_party_more.text = "" if parts.is_empty() else " ".join(parts) + " more"
 
 
+## The party card's 100% text size: the pixel face's body step, so a developer face never draws it 1x (41708); 14 at the shipped nominal.
+static func read_px() -> int:
+	return maxi(14, UiFont.body_px())
+
+
 func _create_character_card(member: Combatant, index: int, card_h: float = -1.0) -> Control:
 	"""Create a character status card"""
 	var card = Control.new()
@@ -508,7 +513,7 @@ func _create_character_card(member: Combatant, index: int, card_h: float = -1.0)
 	leader_label.name = "LeaderStar"
 	leader_label.text = "★" if is_leader else ""
 	var k: float = _card_k()
-	var star_px: int = TextScale.scaled(14)
+	var star_px: int = TextScale.scaled(read_px())
 	var mf: Font = _menu_font()
 	## Seated above the card's bottom border by its DRAWN line: the face steps the star to 2x at 150% while k still follows the name.
 	var star_h: float = mf.get_height(star_px) if mf != null else 18.0 * k
@@ -530,7 +535,7 @@ func _create_character_card(member: Combatant, index: int, card_h: float = -1.0)
 	name_label.name = "NameLabel"
 	name_label.text = member.combatant_name
 	name_label.position = Vector2(58, 4.0 * k)
-	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(read_px()))
 	name_label.add_theme_color_override("font_color", TEXT_COLOR)
 	card.add_child(name_label)
 
@@ -538,7 +543,7 @@ func _create_character_card(member: Combatant, index: int, card_h: float = -1.0)
 	job_label.name = "JobLabel"
 	job_label.text = card_job_text(member)
 	job_label.position = Vector2(58, 22.0 * k)  # 2 below the name's 20-line: a name's g/y touched the job's capitals at 20 (ink-measured)
-	job_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	job_label.add_theme_font_size_override("font_size", TextScale.scaled(read_px()))
 	job_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
 	card.add_child(job_label)
 
@@ -574,7 +579,7 @@ func _create_character_card(member: Combatant, index: int, card_h: float = -1.0)
 	dead_label.name = "DeadLabel"
 	dead_label.text = "KO"
 	dead_label.position = Vector2(4, 56.0 * k)
-	dead_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	dead_label.add_theme_font_size_override("font_size", TextScale.scaled(read_px()))
 	dead_label.add_theme_color_override("font_color", Color.RED)
 	dead_label.visible = not member.is_alive
 	card.add_child(dead_label)
@@ -600,7 +605,7 @@ func _create_character_card(member: Combatant, index: int, card_h: float = -1.0)
 	ailment_label.position = Vector2(ailment_x, ailment_y)
 	ailment_label.size = Vector2(ailment_w, 14.0 * k)
 	ailment_label.clip_text = true
-	ailment_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	ailment_label.add_theme_font_size_override("font_size", TextScale.scaled(read_px()))
 	ailment_label.add_theme_color_override("font_color", Color(0.85, 0.45, 0.9))
 	card.add_child(ailment_label)
 
@@ -610,7 +615,7 @@ func _create_character_card(member: Combatant, index: int, card_h: float = -1.0)
 ## The 10 px stat line as the face DRAWS it; the stat rows step by it, not by k, which follows the 14 px name.
 func _card_line10() -> float:
 	var f: Font = _menu_font()
-	return f.get_height(TextScale.scaled(14)) if f else 14.0 * _card_k()
+	return f.get_height(TextScale.scaled(read_px())) if f else 14.0 * _card_k()
 
 
 func _card_hp_y() -> float:
@@ -669,7 +674,7 @@ func _pack_party_cards(count: int, panel_h: float) -> Dictionary:
 	if need <= avail:
 		return {"title": title, "height": height, "gap": gap}
 	var f: Font = _menu_font()
-	var line: float = f.get_height(TextScale.scaled(14)) if f != null else 20.0 * _card_k()
+	var line: float = f.get_height(TextScale.scaled(read_px())) if f != null else 20.0 * _card_k()
 	var title_min: float = 4.0 + line
 	title = title_min
 	need = title + float(count) * height + maxf(0.0, float(count - 1)) * gap
@@ -696,7 +701,7 @@ func _create_stat_bar(label: String, current: int, maximum: int, color_full: Col
 	var lbl = Label.new()
 	lbl.text = label
 	lbl.position = Vector2(0, 0)
-	lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	lbl.add_theme_font_size_override("font_size", TextScale.scaled(read_px()))
 	lbl.add_theme_color_override("font_color", TEXT_COLOR)
 	container.add_child(lbl)
 
@@ -721,7 +726,7 @@ func _create_stat_bar(label: String, current: int, maximum: int, color_full: Col
 	value.name = "Value"
 	value.text = "%d/%d" % [current, maximum]
 	value.position = Vector2(88.0 * k, 0)
-	value.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	value.add_theme_font_size_override("font_size", TextScale.scaled(read_px()))
 	value.add_theme_color_override("font_color", TEXT_COLOR)
 	container.add_child(value)
 
@@ -750,7 +755,7 @@ func _create_exp_indicator(member: Combatant) -> Control:
 	var lbl = Label.new()
 	lbl.text = "Lv%d" % job_level
 	lbl.position = Vector2(0, 0)
-	lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	lbl.add_theme_font_size_override("font_size", TextScale.scaled(read_px()))
 	lbl.add_theme_color_override("font_color", Color(0.8, 0.8, 1.0))
 	container.add_child(lbl)
 
@@ -763,9 +768,9 @@ func _create_exp_indicator(member: Combatant) -> Control:
 
 	var pips = Label.new()
 	pips.text = pip_str
-	var level_width := UiFont.display().get_string_size(lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(14)).x
+	var level_width := UiFont.display().get_string_size(lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(read_px())).x
 	pips.position = Vector2(level_width + 6.0 * _card_k(), 0)
-	pips.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	pips.add_theme_font_size_override("font_size", TextScale.scaled(read_px()))
 	pips.add_theme_color_override("font_color", Color(0.6, 0.9, 0.6))
 	container.add_child(pips)
 

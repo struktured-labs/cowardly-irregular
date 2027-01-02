@@ -70,7 +70,7 @@ func _assert_five_visible(m: Control, label: String) -> void:
 	if sc != null and is_instance_valid(sc) and sc is ScrollContainer:
 		assert_almost_eq(float((sc as ScrollContainer).scroll_vertical), 0.0, SLACK, "%s: no scrolling needed" % label)
 	var name_l: Label = (m._party_panels[0] as Control).get_node("NameLabel")
-	assert_eq(name_l.get_theme_font_size("font_size"), TextScale.scaled(14), "%s: the card font was not shrunk" % label)
+	assert_eq(name_l.get_theme_font_size("font_size"), TextScale.scaled(load("res://src/ui/OverworldMenu.gd").read_px()), "%s: the card font was not shrunk" % label)
 
 
 func test_the_floor_names_what_this_file_drives() -> void:
