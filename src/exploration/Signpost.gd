@@ -10,6 +10,7 @@ const FLAT_OFFSET := Vector2(-40, -32)
 const FLAT_FONT: int = 10
 
 @export var sign_text: String = "→ Village"
+const SEPARATOR := " · "
 @export var sign_color: Color = Color(0.55, 0.35, 0.15)  # Wood brown
 ## manifest prop_art world for the drawn sign; "" = the current world's. Procedural post when it has none.
 @export var art_world: String = ""
@@ -47,6 +48,19 @@ func art_entry() -> Dictionary:
 
 ## How far the drawn sign stands above its tile: art taller than a tile grows upward from the tile's bottom edge.
 var _art_rise: float = 0.0
+
+
+## The lift a sign's art gives its caption, worked out the way _setup_sprite does, without building a sign: a placement estimate left it out and ran 32 px short.
+static func art_rise_in(world: String = "") -> float:
+	var w := world
+	if w == "":
+		var i := int(GameState.current_world) - 1 if GameState else 0
+		w = ART_WORLDS[clampi(i, 0, ART_WORLDS.size() - 1)]
+	var e := VillageProp.prop_art_entry("signpost", w)
+	if e.is_empty():
+		return 0.0
+	var tex := load(str(e["path"])) as Texture2D
+	return 0.0 if tex == null else maxf(0.0, float(tex.get_height() - TILE_SIZE))
 
 
 func _setup_sprite() -> void:
@@ -169,10 +183,21 @@ func _layout_flat() -> void:
 	_label.add_theme_font_size_override("font_size", flat_font_px())
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var w := flat_width()
+	_label.text = flat_text(sign_text, w, flat_font_px())
 	_label.size = Vector2(w, 0.0)
 	_label.update_minimum_size()
 	_label.position = Vector2(-w * 0.5, FLAT_BOTTOM - _art_rise - _label.get_minimum_size().y)
-	_words_w = WorldToast.words_width(sign_text, w, flat_font_px())
+	_words_w = WorldToast.words_width(_label.text, w, flat_font_px())
+
+
+## A line too long for the box breaks where its " · " was, not after it ("Rivet Row Maintenance Tunnels ·" / "Floor 2 / 2" at 200%).
+static func flat_text(text: String, width: float, px: int) -> String:
+	if not text.contains(SEPARATOR) or text.contains("\n"):
+		return text
+	var font: Font = UiFont.display()
+	if font == null or font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= width:
+		return text
+	return text.replace(SEPARATOR, "\n")
 
 
 ## Directions are info, not an action, so they take the upper row and never collide with an entrance prompt.
@@ -183,6 +208,7 @@ func _process(_delta: float) -> void:
 		_label.visible = not _a_nearer_sign_has(_near_player)
 	if InteractGeometry.is_mode7():
 		if _prompt_layer == null:
+			_label.text = sign_text
 			_prompt_layer = Mode7Prompt.lift(self, _label)
 		var px := maxi(Mode7Prompt.FONT_SIZE, reading_px())
 		if _label.get_theme_font_size("font_size") != px:

@@ -153,7 +153,7 @@ func _build_ui() -> void:
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if _menu_font():
 		sub.add_theme_font_override("font", _menu_font())
-	sub.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	sub.add_theme_font_size_override("font_size", TextScale.scaled(read_size()))
 	sub.add_theme_color_override("font_color", DISABLED_COLOR)
 	sub.text = "Pick a destination — ↑/↓ or Mouse-wheel/Click,  %s/%s to page,  Enter/%s/Click to warp,  Esc/%s/RClick back" % [
 		InputProfileManager.hint_for_action("battle_defer"),
@@ -164,7 +164,7 @@ func _build_ui() -> void:
 	sub.text = KeyLabel.on_tv(sub.text, true)
 	sub.position = Vector2(16, _sub_y())
 	var sub_font: Font = _menu_font()
-	_sub_h = sub_font.get_multiline_string_size(sub.text, HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 32.0, TextScale.scaled(14)).y if sub_font else 0.0
+	_sub_h = sub_font.get_multiline_string_size(sub.text, HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 32.0, TextScale.scaled(read_size())).y if sub_font else 0.0
 	sub.size = Vector2(panel.size.x - 32.0, 0)
 	panel.add_child(sub)
 
@@ -267,7 +267,7 @@ func _id_col_w() -> float:
 	var fnt: Font = _menu_font()
 	var w: float = 0.0
 	if fnt:
-		var px: int = TextScale.scaled(14)
+		var px: int = TextScale.scaled(read_size())
 		for dest in DESTINATIONS:
 			w = maxf(w, fnt.get_string_size(str((dest as Dictionary).get("id", "")),
 				HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
@@ -325,7 +325,7 @@ func _add_row(idx: int, y: float) -> void:
 	id_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	if _menu_font():
 		id_label.add_theme_font_override("font", _menu_font())
-	id_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	id_label.add_theme_font_size_override("font_size", TextScale.scaled(read_size()))
 	id_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
 	item.add_child(id_label)
 

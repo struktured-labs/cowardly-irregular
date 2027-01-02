@@ -98,6 +98,7 @@ func _process(delta: float) -> void:
 			_return_prompt_to_the_world()
 		else:
 			_keep_indicator_clear_of_the_player()
+			_slide_indicator_in()
 			_indicator_label.self_modulate.a = 0.0 if TextScale.scaled(FLAT_FONT) != FLAT_FONT and _flat_words_yield() else 1.0
 
 	if show_gate_visual:
@@ -338,6 +339,18 @@ func _keep_indicator_clear_of_the_player() -> void:
 			y = head.position.y - _indicator_label.size.y - PLAYER_CLEARANCE_PX
 	if _indicator_label.position.y != y:
 		_indicator_label.position.y = y
+
+
+## Beside a side wall the camera stops and the door is not in the middle: "Enter Village" ran off the screen's edge at 200% (Rivet Row Tunnels F1).
+func _slide_indicator_in() -> void:
+	if not _indicator_label.visible or _indicator_label.size.x <= 0.0 or not is_inside_tree():
+		return
+	var at := get_global_transform_with_canvas()
+	var w: float = _indicator_label.size.x
+	if at.origin.x <= 0.0 or at.origin.x >= get_viewport_rect().size.x:
+		_indicator_label.position.x = -w * 0.5
+		return
+	_indicator_label.position.x = -w * 0.5 + WorldToast.side_shift(at.origin.x, w, at.get_scale().x, get_viewport_rect().size.x)
 
 
 ## The player's drawn sprite as a rect in this transition's space; empty when there is no player on the map.
