@@ -80,3 +80,70 @@ func test_at_100_percent_the_bar_is_centred() -> void:
 	var r: Rect2 = b[0]
 	assert_almost_eq(r.get_center().x, float(b[1]) * 0.5, 1.0, "the 100% bar is centred")
 	assert_eq((b[2] as Label).autowrap_mode, TextServer.AUTOWRAP_OFF, "the 100% bar is one line")
+
+
+## At 200% the wrapped bar split "[F5]" from "Rules" across two lines: a bar that wraps breaks between entries, each entry on one line.
+func test_a_wrapped_bar_never_splits_an_entry() -> void:
+	var sep := RegEx.create_from_string("\\s+·\\s+")
+	var bad: Array = []
+	var wrapped := 0
+	for s in _presets():
+		var b: Array = await _build(float(s))
+		if b.is_empty():
+			continue
+		var label: Label = b[2]
+		if label.autowrap_mode == TextServer.AUTOWRAP_OFF:
+			continue
+		wrapped += 1
+		var full: String = str(label.get_meta(&"hint_full", label.text))
+		var lines: PackedStringArray = label.text.split("\n")
+		if label.get_line_count() != lines.size():
+			bad.append("@%s: %d lines drawn for %d written: %s" % [s, label.get_line_count(), lines.size(), label.text.c_escape()])
+		for entry in sep.sub(full, "\n", true).split("\n"):
+			if not _on_one_line(lines, entry):
+				bad.append("@%s: '%s' is not whole on one line of %s" % [s, entry, label.text.c_escape()])
+		for l in lines:
+			if l.strip_edges().begins_with("·") or l.strip_edges().ends_with("·"):
+				bad.append("@%s: a line starts or ends on the separator: '%s'" % [s, l])
+	assert_gt(wrapped, 0, "CONTROL: at some Text Size the bar wraps")
+	assert_eq(bad, [], "a wrapped hint bar breaks between entries:\n%s" % "\n".join(PackedStringArray(bad)))
+
+
+## Every pad family's rendering breaks between entries too, fed straight to the breaker (run_tests hides pads).
+func test_every_pad_familys_bar_breaks_between_entries() -> void:
+	var bars: Array = [
+		"[LB] Defer · [RB] Advance · [Y] Speed · [X] Repeat · [Back] Auto · [Start] Rules · [RS] Log",
+		"[L1] Defer · [R1] Advance · [△] Speed · [□] Repeat · [Share] Auto · [Options] Rules · [R3] Log",
+		"[L] Defer · [R] Advance · [X] Speed · [Y] Repeat · [-] Auto · [+] Rules · [RS] Log",
+		"[Q] Defer · [W] Advance · [`] Speed · [Y] Repeat · [Tab] Auto · [F5] Rules · [L] Log",
+	]
+	var bad: Array = []
+	for text in bars:
+		var label := Label.new()
+		add_child_autofree(label)
+		label.text = text
+		var font: Font = label.get_theme_font("font")
+		var px: int = label.get_theme_font_size("font_size")
+		var one: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		for frac in [0.35, 0.5, 0.7]:
+			label.text = text
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			label.custom_minimum_size.x = one * frac
+			Win98Menu.break_hint_between_entries(label)
+			var lines: PackedStringArray = label.text.split("\n")
+			if lines.size() < 2:
+				bad.append("%s @%.2f: not broken at all" % [text, frac])
+			for entry in text.split(" · "):
+				if not _on_one_line(lines, entry):
+					bad.append("%s @%.2f: '%s' split across %s" % [text.left(12), frac, entry, label.text.c_escape()])
+			for l in lines:
+				if font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > one * frac + 0.5:
+					bad.append("%s @%.2f: line '%s' is wider than the bar" % [text.left(12), frac, l])
+	assert_eq(bad, [], "every pad family breaks between entries:\n%s" % "\n".join(PackedStringArray(bad)))
+
+
+func _on_one_line(lines: PackedStringArray, entry: String) -> bool:
+	for l in lines:
+		if l.contains(entry):
+			return true
+	return false

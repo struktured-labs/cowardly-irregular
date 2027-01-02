@@ -3045,6 +3045,49 @@ func _update_hint_bar() -> void:
 		label.text = "Pick an action: %s queues it  ·  %s Stop" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
 	else:
 		label.text = hint_text()
+	break_hint_between_entries(label)
+
+
+## A hint bar too narrow for its line breaks between entries: at 200% it split "[F5]" from "Rules" across two lines.
+## The line is cut where a " · " was, each line as full as fits; an entry wider than the bar is left to the label's own wrap.
+static func break_hint_between_entries(label: Label) -> void:
+	if label == null or label.autowrap_mode == TextServer.AUTOWRAP_OFF or label.custom_minimum_size.x <= 0.0:
+		return
+	unbreak_hint(label)
+	var full: String = label.text
+	var font: Font = label.get_theme_font("font")
+	var px: int = label.get_theme_font_size("font_size")
+	var room: float = label.custom_minimum_size.x
+	var sep := RegEx.create_from_string("\\s+·\\s+")
+	var found: Array = sep.search_all(full)
+	if found.is_empty():
+		return
+	var lines: Array = []
+	var line := ""
+	var start := 0
+	for i in found.size() + 1:
+		var entry: String = full.substr(start, (found[i].get_start() if i < found.size() else full.length()) - start)
+		var glue: String = "" if line == "" else found[i - 1].get_string()
+		if line != "" and font.get_string_size(line + glue + entry, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room:
+			lines.append(line)
+			line = entry
+		else:
+			line += glue + entry
+		if i < found.size():
+			start = found[i].get_end()
+	lines.append(line)
+	for l in lines:
+		if font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room:
+			return
+	label.text = "\n".join(PackedStringArray(lines))
+	label.set_meta(&"hint_full", full)
+	label.set_meta(&"hint_shown", label.text)
+
+
+## Puts back the one-line text a break replaced, so a re-fit measures the whole line; a new text is left alone.
+static func unbreak_hint(label: Label) -> void:
+	if label != null and label.has_meta(&"hint_shown") and label.text == str(label.get_meta(&"hint_shown")):
+		label.text = str(label.get_meta(&"hint_full", label.text))
 
 
 func _update_ap_label() -> void:

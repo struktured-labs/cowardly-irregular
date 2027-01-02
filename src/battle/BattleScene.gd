@@ -2932,6 +2932,7 @@ func _fit_input_hint_bar() -> void:
 	var right: float = vp_w - HINT_BAR_EDGE_GAP
 	var chrome: float = bar.get_theme_stylebox("panel").get_minimum_size().x
 	var px: int = label.get_theme_font_size("font_size")
+	Win98Menu.unbreak_hint(label)
 	var text_w: float = label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var w: float = maxf(HINT_BAR_MIN_WIDTH, ceilf(text_w + chrome) + 2.0)
 	label.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -2940,6 +2941,7 @@ func _fit_input_hint_bar() -> void:
 		w = right - left
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.custom_minimum_size.x = w - chrome
+		Win98Menu.break_hint_between_entries(label)
 	var centre: float = clampf(vp_w * 0.5, left + w * 0.5, right - w * 0.5)
 	bar.offset_left = centre - vp_w * 0.5 - w * 0.5
 	bar.offset_right = centre - vp_w * 0.5 + w * 0.5
