@@ -153,7 +153,7 @@ func _gold_col_w() -> float:
 	if fnt == null:
 		return 120.0
 	var w: float = fnt.get_string_size("%d G" % GameState.get_gold(),
-		HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(14)).x
+		HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(read_size())).x
 	return maxf(120.0, w + 8.0)
 
 
@@ -217,7 +217,7 @@ func _build_ui() -> void:
 	gold_label.position = Vector2(panel.size.x - _gold_col_w() - 16.0, 10)
 	gold_label.size = Vector2(_gold_col_w(), _line_h(14) + 6.0)
 	gold_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	gold_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	gold_label.add_theme_font_size_override("font_size", TextScale.scaled(read_size()))
 	gold_label.add_theme_color_override("font_color", GOLD_COLOR)
 	panel.add_child(gold_label)
 
@@ -228,7 +228,7 @@ func _build_ui() -> void:
 	]
 	sub.text = KeyLabel.on_tv(sub.text, true).replace("()", "").strip_edges()
 	sub.position = Vector2(16, _sub_y())
-	sub.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	sub.add_theme_font_size_override("font_size", TextScale.scaled(read_size()))
 	sub.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(sub)
 
@@ -237,7 +237,7 @@ func _build_ui() -> void:
 		empty.text = "No other attuned crystals yet.\nSave at crystals across the worlds to attune them."
 		empty.position = Vector2(16, 72)
 		empty.size = Vector2(panel.size.x - 32, 60)
-		empty.add_theme_font_size_override("font_size", TextScale.scaled(14))
+		empty.add_theme_font_size_override("font_size", TextScale.scaled(read_size()))
 		empty.add_theme_color_override("font_color", DISABLED_COLOR)
 		panel.add_child(empty)
 		return
