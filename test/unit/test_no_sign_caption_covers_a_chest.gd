@@ -49,6 +49,13 @@ func _levers(cave: Node) -> Array:
 	return cave.find_children("Lever_*", "Area2D", true, false).filter(func(n): return not n.is_queued_for_deletion())
 
 
+func _plates(cave: Node) -> Array:
+	return cave.find_children("Plate_*", "Area2D", true, false).filter(func(n): return not n.is_queued_for_deletion())
+
+
+const _PLATE_REACH := 14.0 + InteractGeometry.PLAYER_COLLISION_RADIUS
+
+
 func _face_rect(npc: OverworldNPC) -> Rect2:
 	var s: Sprite2D = npc.sprite
 	var r: Rect2 = s.get_rect()
@@ -86,6 +93,8 @@ func test_no_sign_caption_covers_a_chest() -> void:
 	var held := 0
 	var crossed: Array = []
 	var no_room: Array = []
+	var plates := 0
+	var hidden: Array = []
 	var levers := 0
 	var people := 0
 	var faced: Array = []
@@ -105,6 +114,8 @@ func test_no_sign_caption_covers_a_chest() -> void:
 				vp.add_child(cave)
 				var boxes: Array = cave.transitions.get_children().filter(func(n): return n is TreasureChest and not n.is_queued_for_deletion() and n.sprite and n.sprite.texture)
 				var pulls: Array = _levers(cave)
+				var steps: Array = _plates(cave)
+				plates += steps.size()
 				var folk: Array = _faces(cave)
 				people += folk.size()
 				if boxes.is_empty() and pulls.is_empty() and folk.is_empty():
@@ -129,10 +140,15 @@ func test_no_sign_caption_covers_a_chest() -> void:
 						held += 1
 						if words.intersects(_lever_rect(lever)):
 							(no_room if _no_room(cave, floor_num, sign) and not _in_reach_while_shown(sign, lever.global_position, _LEVER_REACH) else crossed).append("%s floor %d, text %d%%: '%s' at %s covers the lever at %s" % [f, floor_num, int(size * 100), sign.sign_text.left(40), Vector2i(sign.position / 32.0), Vector2i(lever.global_position / 32.0)])
+					for plate in steps:
+						if words.intersects(_lever_rect(plate)) and _in_reach_while_shown(sign, plate.global_position, _PLATE_REACH):
+							hidden.append("%s floor %d, text %d%%: '%s' at %s hides the plate at %s" % [f, floor_num, int(size * 100), sign.sign_text.left(40), Vector2i(sign.position / 32.0), Vector2i(plate.global_position / 32.0)])
 					for npc in folk:
 						if words.intersects(_face_rect(npc)):
 							faced.append("%s floor %d, text %d%%: '%s' at %s covers %s at %s" % [f, floor_num, int(size * 100), sign.sign_text.left(40), Vector2i(sign.position / 32.0), npc.npc_name, Vector2i(npc.global_position / 32.0)])
 				vp.queue_free()
+	assert_gt(plates, 2, "CONTROL: the caves built pressure plates to judge (%d)" % plates)
+	assert_eq(hidden, [], "a caption never hides a plate the player can step on while it shows:\n" + "\n".join(hidden))
 	assert_gt(people, 4, "CONTROL: the caves placed people to judge (%d)" % people)
 	assert_eq(faced, [], "a person is never placed under a sign's words (Castle F1 foyer at 200%, .950 pictures):\n" + "\n".join(faced))
 	assert_gt(levers, 10, "CONTROL: the caves built levers to judge (%d)" % levers)
