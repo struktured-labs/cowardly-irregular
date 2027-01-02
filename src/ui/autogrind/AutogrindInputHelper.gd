@@ -141,11 +141,11 @@ const REFERENCE_COL := 18
 
 ## `device_name` is the test hook the rest of this lane uses: both helpers below take the pad path
 ## when given one, so a guard can pin the Xbox/PlayStation/Switch rendering with no pad attached.
-static func grind_reference_rows(device_name: String = "") -> String:
+static func grind_reference_rows(device_name: String = "", sep: String = "") -> String:
 	if device_name == "" and KeyLabel.remote_only():
 		var remote_rows := ""
 		for row in [["tier_cycle", "Toggle the analytics dashboard"], ["turbo", "Turbo — run it faster"], ["exit", "Stop grinding and return"]]:
-			remote_rows += "%-*s%s\n" % [REFERENCE_COL, REMOTE_NAMES[row[0]], row[1]]
+			remote_rows += ("%s%s%s\n" % [REMOTE_NAMES[row[0]], sep, row[1]]) if sep != "" else "%-*s%s\n" % [REFERENCE_COL, REMOTE_NAMES[row[0]], row[1]]
 		return remote_rows
 	var ipm := _profile_manager()
 	# No pad, no pad cell: naming one family's button to a player holding another IS the defect.
@@ -177,7 +177,7 @@ static func grind_reference_rows(device_name: String = "") -> String:
 	]
 	var out := ""
 	for row in rows:
-		out += "%-*s%-*s%s\n" % [REFERENCE_COL, row[0], REFERENCE_COL, row[1], row[2]]
+		out += (sep.join(PackedStringArray(row)) + "\n") if sep != "" else "%-*s%-*s%s\n" % [REFERENCE_COL, row[0], REFERENCE_COL, row[1], row[2]]
 	return out
 
 

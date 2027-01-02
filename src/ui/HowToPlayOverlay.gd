@@ -31,6 +31,13 @@ class_name HowToPlayOverlay
 
 signal closed()
 
+## Separates a table row's cells in _tabbed_text(); a tab cannot occur in any caption.
+const COL := "\t"
+## Where build_text() starts each padded column: the layout every text guard was written against.
+const PAD_STOPS: Array[int] = [18, 36, 53]
+## Ends every cell but the last: part of the cell's own width, so the table counts it when it fits the page (a cell padding overran the edge at 200%).
+const CELL_GAP := "\u00a0\u00a0\u00a0"
+
 const HELP_SCROLL_STEP_PX: float = 48.0
 
 ## The authored sizes, named so the Text Size guard can assert they are SCALED rather than raw.
@@ -60,46 +67,62 @@ static func _keys(action: String, fallback: String) -> String:
 ## Defer and Party Chat get a row each: they share the pad's L shoulder but no longer share a KEY
 ## (Q vs L), so one row naming one key taught the wrong one for whichever half you were reading.
 static func _bound_rows() -> String:
-	return "%-17s %-17s R-Click          [color=lime]Open the menu — party, items, quests, save[/color]\n" % [
-		_face_cell(FieldMenuKey.FIELD_MENU_ACTION, "North"),
-		"%s / Escape" % _keys(FieldMenuKey.FIELD_MENU_ACTION, OS.get_keycode_string(FieldMenuKey.TOGGLE_KEY))] \
-		+ "%-17s %-17s —                [color=lime]Run — hold to move 1.7x faster[/color]\n" % [
-			_face_cell("dash", "West"), _keys("dash", "Shift")] \
-		+ "%-17s %-17s —                Zoom in on an ability (in an ability menu)\n" % [
-			_face_cell(String(AbilityZoom.ACTION), "West"), _keys(String(AbilityZoom.ACTION), "A")] \
-		+ "L Shoulder        %-17s —                Defer (in battle)\n" % _keys("battle_defer", "Q") \
-		+ "L Shoulder        %-17s —                Party Chat (in the field)\n" % _keys("party_chat", "L") \
-		+ "R Shoulder        %-17s —                Advance (queue action)\n" % _keys("battle_advance", "W") \
-		+ "R Shoulder        %-17s —                Ask your companion (in the field, once one joins)\n" % _keys(CompanionAskMenu.ACTION, "C") \
-		+ "%-17s %-17s —                Auto-Heal the party (in the field)" % [FieldShoulders.caption() + " together", _keys("field_auto_heal", "H")]
+	return "\n".join(PackedStringArray([
+		_row([_face_cell(FieldMenuKey.FIELD_MENU_ACTION, "North"),
+			"%s / Escape" % _keys(FieldMenuKey.FIELD_MENU_ACTION, OS.get_keycode_string(FieldMenuKey.TOGGLE_KEY)),
+			"R-Click", "[color=lime]Open the menu — party, items, quests, save[/color]"]),
+		_row([_face_cell("dash", "West"), _keys("dash", "Shift"), "—", "[color=lime]Run — hold to move 1.7x faster[/color]"]),
+		_row([_face_cell(String(AbilityZoom.ACTION), "West"), _keys(String(AbilityZoom.ACTION), "A"), "—", "Zoom in on an ability (in an ability menu)"]),
+		_row(["L Shoulder", _keys("battle_defer", "Q"), "—", "Defer (in battle)"]),
+		_row(["L Shoulder", _keys("party_chat", "L"), "—", "Party Chat (in the field)"]),
+		_row(["R Shoulder", _keys("battle_advance", "W"), "—", "Advance (queue action)"]),
+		_row(["R Shoulder", _keys(CompanionAskMenu.ACTION, "C"), "—", "Ask your companion (in the field, once one joins)"]),
+		_row([FieldShoulders.caption() + " together", _keys("field_auto_heal", "H"), "—", "Auto-Heal the party (in the field)"]),
+	]))
+
+
+## A table row: cells joined by COL. build_text() pads them to the old columns; the page draws them as a table.
+static func _row(cells: Array) -> String:
+	return COL.join(PackedStringArray(cells))
 
 
 ## The reference body. Static so a test can pin the VALUE without building a scene tree,
 ## and so callers can render it into their own container if they'd rather not use ours.
 static func build_text() -> String:
+	return _padded(_tabbed_text())
+
+
+## The same body as the page draws it: each run of COL rows becomes a table, so a column holds whatever the font's widths are.
+static func build_table_text() -> String:
+	return _tabled(_tabbed_text())
+
+
+## The body with table cells separated by COL; both renderings above come from this one string.
+static func _tabbed_text() -> String:
 	if KeyLabel.remote_only():
 		return _remote_text()
 	# Guarded because test bootstrap and very early init can reach here before the
 	# autoload exists; the fallback letters are only ever seen in that window.
 	return TitleScreen.build_confirm_cancel_rows(
-		_face_cell("ui_accept", "East"), _face_cell("ui_cancel", "South")) + "\n" + _bound_rows() + """
-Start / Plus / Options F5           —                Open Autobattle Editor
-Back / Select / Minus / Share F6    —                Toggle Autobattle
-%-17s %-17s —                Battle speed: tap faster · hold slower (a backtick on US keyboards)
-%-17s Y                 —                [color=lime]Repeat last turn's actions — in battle[/color]
-                  F                 —                Cycle party formation (also in the command menu)
-L3 Stick Click    L                 —                Battle log: open the full log in battle (also the log panel's button)
-R3 Stick Click    F1                —                [color=lime]This screen — from anywhere[/color]
-                  F2                —                Quick Save
-                  F3                —                Quick Load
-                  F12               —                Screenshot
-                  F11               —                Live pad readout — button + axis numbers
-                  F8                —                [color=lime]Bug report — screenshot + log + save in one file[/color]
-                  ─                 Wheel            Scroll lists / change selection
+		_face_cell("ui_accept", "East"), _face_cell("ui_cancel", "South"), COL) + "\n" + _bound_rows() + "\n" + "\n".join(PackedStringArray([
+		_row(["Start / Plus / Options", "F5", "—", "Open Autobattle Editor"]),
+		_row(["Back / Select / Minus / Share", "F6", "—", "Toggle Autobattle"]),
+		_row([_face_cell_for_index(JOY_BUTTON_Y, "North"), Win98Menu.speed_key_label() + " (left of 1)", "—", "Battle speed: tap faster · hold slower (a backtick on US keyboards)"]),
+		_row([_face_cell_for_index(JOY_BUTTON_X, "West"), "Y", "—", "[color=lime]Repeat last turn's actions — in battle[/color]"]),
+		_row(["", "F", "—", "Cycle party formation (also in the command menu)"]),
+		_row(["L3 Stick Click", "L", "—", "Battle log: open the full log in battle (also the log panel's button)"]),
+		_row(["R3 Stick Click", "F1", "—", "[color=lime]This screen — from anywhere[/color]"]),
+		_row(["", "F2", "—", "Quick Save"]),
+		_row(["", "F3", "—", "Quick Load"]),
+		_row(["", "F12", "—", "Screenshot"]),
+		_row(["", "F11", "—", "Live pad readout — button + axis numbers"]),
+		_row(["", "F8", "—", "[color=lime]Bug report — screenshot + log + save in one file[/color]"]),
+		_row(["", "─", "Wheel", "Scroll lists / change selection"]),
+	])) + """
 
 [b][color=yellow]WHILE AUTOGRINDING[/color][/b]
-[color=gray]Gamepad          Keyboard          Description[/color]
-""" % [_face_cell_for_index(JOY_BUTTON_Y, "North"), Win98Menu.speed_key_label() + " (left of 1)", _face_cell_for_index(JOY_BUTTON_X, "West")] + AutogrindInputHelper.grind_reference_rows() + """
+[color=gray]Gamepad\tKeyboard\tDescription[/color]
+""" + AutogrindInputHelper.grind_reference_rows("", COL) + """
 [b][color=yellow]BATTLE SYSTEM (CTB)[/color][/b]
 Each turn you choose: [color=lime]Attack[/color], use [color=cyan]Magic[/color], or strategize with AP.
 
@@ -127,6 +150,67 @@ optional story conversations. These are flavor, not required.
 - Visit inns to heal and save your progress
 - Check the Bestiary and World Map from the pause menu
 """
+
+
+## COL rows padded to PAD_STOPS, at least one space apart; a cell's [color] tags take no width.
+static func _padded(text: String) -> String:
+	var tags := RegEx.create_from_string("\\[/?(b|color)(=[^\\]]*)?\\]")
+	var out := PackedStringArray()
+	for line in text.split("\n"):
+		var cells: PackedStringArray = line.split(COL)
+		var s := ""
+		var seen := 0
+		for i in cells.size():
+			s += cells[i]
+			seen += tags.sub(cells[i], "", true).length()
+			if i < cells.size() - 1:
+				var stop: int = PAD_STOPS[mini(i, PAD_STOPS.size() - 1)]
+				var pad: int = maxi(1, stop - seen)
+				s += " ".repeat(pad)
+				seen += pad
+		out.append(s)
+	return "\n".join(out)
+
+
+## Each run of COL rows becomes one [table]; a row wrapped whole in [color] colours each of its cells, and short rows are filled.
+static func _tabled(text: String) -> String:
+	var out := PackedStringArray()
+	var block: Array = []
+	for line in text.split("\n"):
+		if line.contains(COL):
+			block.append(line)
+			continue
+		if not block.is_empty():
+			out.append(_table(block))
+			block = []
+		out.append(line)
+	if not block.is_empty():
+		out.append(_table(block))
+	return "\n".join(out)
+
+
+static func _table(lines: Array) -> String:
+	var wrap := RegEx.create_from_string("^\\[color=([^\\]]+)\\](.*)\\[/color\\]$")
+	var rows: Array = []
+	var n := 0
+	for line in lines:
+		var colour := ""
+		var body: String = line
+		var m := wrap.search(line)
+		if m and not m.get_string(2).contains("[color"):
+			colour = m.get_string(1)
+			body = m.get_string(2)
+		var cells: Array = []
+		for c in body.split(COL):
+			cells.append(("[color=%s]%s[/color]" % [colour, c]) if colour != "" and c != "" else c)
+		rows.append(cells)
+		n = maxi(n, cells.size())
+	var s := "[table=%d]" % n
+	for cells in rows:
+		for i in n:
+			var c: String = cells[i] if i < cells.size() else ""
+			s += ("[cell expand=1]%s[/cell]" % c) if i == n - 1 else "[cell]%s%s[/cell]" % [c, CELL_GAP]
+	return s + "[/table]"
 
 
 ## A TV remote has OK, Back and four arrows; the rest of what it can do is a row in some menu, so this says which.
@@ -214,7 +298,7 @@ func _ready() -> void:
 ## The whole body, in ONE place, so the build and the rebuild cannot print different things.
 func _content_text() -> String:
 	var close := KeyLabel.escape_name() if KeyLabel.remote_only() else "%s / Escape" % _close_glyph()
-	return build_text() + "\n[color=gray]%s to close[/color]" % close
+	return build_table_text() + "\n[color=gray]%s to close[/color]" % close
 
 
 ## ⚠️ KEEPS THE READING POSITION, AND THE REASON IS NARROWER THAN I FIRST WROTE. I claimed
