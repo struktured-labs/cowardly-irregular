@@ -194,7 +194,16 @@ func test_a_list_with_no_room_wraps_as_the_last_resort() -> void:
 	var rows: Array = [{"label": "Power Strike", "id": "a", "cost": 8}, {"label": "Slash", "id": "b", "cost": 0}]
 	var m: Win98Menu = await _list(rows, 330)
 	var first: Label = _name_labels(m)[0]
-	assert_gt(_one_line_px(first), first.size.x, "CONTROL: 'Power Strike' is wider than the column a 330 px list leaves (%d vs %d)" % [int(_one_line_px(first)), int(first.size.x)])
+	## The face decides the fit: at nominal 10 'Power Strike' fits 330 px, so the list is held narrower, in steps, until it does not.
+	var cap := 330
+	for i in 20:
+		if _one_line_px(first) > first.size.x + 0.5:
+			break
+		cap -= 8
+		m.queue_free()
+		m = await _list(rows, cap)
+		first = _name_labels(m)[0]
+	assert_gt(_one_line_px(first), first.size.x, "CONTROL: 'Power Strike' is wider than the column the held list leaves (%d vs %d, list held to %d px)" % [int(_one_line_px(first)), int(first.size.x), cap])
 	assert_eq(m._row_lines, 2, "the rows take a second line")
 	assert_gt(m._row_height(), m._line_row_height(), "and are taller for it")
 	assert_eq(_cut(m, first), "", "and the name reads whole")
@@ -367,9 +376,33 @@ func _row_nodes(m: Win98Menu) -> Array:
 
 
 ## cowir-main 27037, the Mage's 200% frame: four long labels wrapped EVERY row (96 px, 4 of 11 shown). Only a row whose own name needs it takes a second line.
-func test_only_a_long_name_takes_a_second_line() -> void:
+## The Mage's 200% list held where some (not most) names wrap and it scrolls: at nominal 9 that is half the screen over a 670 floor; a
+## face whose names all fit is held narrower, between the widest name and the rest, and given a floor that makes it scroll.
+func _mage_list_that_wraps_and_scrolls() -> Win98Menu:
 	GameState.text_size_scale = 2.0
-	var m: Win98Menu = await _list(_real_rows("mage"), _half_screen(), 670.0)
+	var cap := _half_screen()
+	var floor_y := 670.0
+	var m: Win98Menu = await _list(_real_rows("mage"), cap, floor_y)
+	var widths: Array = []
+	var column := 0.0
+	for l in _name_labels(m):
+		widths.append(_one_line_px(l as Label))
+		column = (l as Label).size.x
+	widths.sort()
+	if widths.size() > 3 and widths.back() <= column + 0.5:
+		var keep: float = (float(widths.back()) + float(widths[int(widths.size() * 0.75)])) * 0.5
+		cap -= int(ceilf(column - keep))
+		m.queue_free()
+		m = await _list(_real_rows("mage"), cap, floor_y)
+	if m._max_visible_rows <= 0:
+		floor_y = m.position.y + m.size.y * 0.6 + float(m._description_room)
+		m.queue_free()
+		m = await _list(_real_rows("mage"), cap, floor_y)
+	return m
+
+
+func test_only_a_long_name_takes_a_second_line() -> void:
+	var m: Win98Menu = await _mage_list_that_wraps_and_scrolls()
 	var one := m._line_row_height()
 	var rows: Array = _row_nodes(m)
 	assert_eq(rows.size(), m.menu_items.size(), "FLOOR: every row was built (%d)" % rows.size())
@@ -393,8 +426,7 @@ func test_only_a_long_name_takes_a_second_line() -> void:
 
 ## Scrolling a mixed list keeps whole rows: the row under the cursor is inside the window, top and bottom.
 func test_a_mixed_list_scrolls_by_whole_rows() -> void:
-	GameState.text_size_scale = 2.0
-	var m: Win98Menu = await _list(_real_rows("mage"), _half_screen(), 670.0)
+	var m: Win98Menu = await _mage_list_that_wraps_and_scrolls()
 	assert_gt(m._max_visible_rows, 0, "CONTROL: the Mage's list scrolls at 200%")
 	var container: VBoxContainer = m._get_items_container()
 	var bad: Array = []
