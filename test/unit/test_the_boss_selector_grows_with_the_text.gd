@@ -77,7 +77,7 @@ func _snapshot(m: Control) -> Dictionary:
 		"sub_y": float(m._sub_y()),
 		"world_col": float(m._world_col_w()),
 		"footer_gap": float(m._footer_gap()),
-		"row_font": TextScale.scaled(14),
+		"row_font": TextScale.scaled(load(BS).row_px()),
 	}
 
 
@@ -93,6 +93,25 @@ func test_the_row_font_follows_the_setting() -> void:
 	var big: Dictionary = _snapshot(await _menu_at(2.0))
 	assert_gt(int(big["row_font"]), int(small["row_font"]),
 		"row text must GROW: 80%% gave %d, 200%% gave %d" % [small["row_font"], big["row_font"]])
+
+
+## The rows read at the body size from 100% up, under any face: a literal 14 drew the nominal-10 list at 1x (battle 41676, adhoc 41727).
+func test_the_rows_draw_at_the_body_size_from_100() -> void:
+	var judged := 0
+	var bad: Array = []
+	for scale in _presets():
+		if float(scale) < 1.0:
+			continue
+		var m: Control = await _menu_at(float(scale))
+		for lbl in m._row_labels:
+			if lbl == null or (lbl as Label).text == "":
+				continue
+			judged += 1
+			var px: int = (lbl as Label).get_theme_font_size("font_size")
+			if UiFont.scale_for(px) < UiFont.scale_for(UiFont.body_px()):
+				bad.append("%.2fx: '%s' draws at %d px (%dx), the body size %d draws %dx" % [scale, (lbl as Label).text, px, UiFont.scale_for(px), UiFont.body_px(), UiFont.scale_for(UiFont.body_px())])
+	assert_gt(judged, 5, "CONTROL: rows were judged")
+	assert_eq(bad, [], "a boss row reads at the body size:\n%s" % "\n".join(PackedStringArray(bad)))
 
 
 ## ARM 2 — the WINDOW must fit between the list top and the footer at every preset. This is the arm
@@ -161,10 +180,10 @@ func test_every_boss_name_keeps_margin_from_the_world_column() -> void:
 		assert_gt(roster.size(), 20,
 			"PRECONDITION: the roster must be loaded, got %d" % roster.size())
 		var probe := Label.new()
-		probe.add_theme_font_size_override("font_size", TextScale.scaled(14))
+		probe.add_theme_font_size_override("font_size", TextScale.scaled(load(BS).row_px()))
 		m.add_child(probe)
 		var wprobe := Label.new()
-		wprobe.add_theme_font_size_override("font_size", TextScale.scaled(14))
+		wprobe.add_theme_font_size_override("font_size", TextScale.scaled(load(BS).row_px()))
 		m.add_child(wprobe)
 		await get_tree().process_frame
 		var fnt: Font = probe.get_theme_font("font")
@@ -178,12 +197,12 @@ func test_every_boss_name_keeps_margin_from_the_world_column() -> void:
 			var nm: String = str((b as Dictionary).get("name", ""))
 			var wd: String = str((b as Dictionary).get("world", ""))
 			var ends: float = 10.0 + fnt.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1,
-				TextScale.scaled(14)).x
+				TextScale.scaled(load(BS).row_px())).x
 			if ends > world_x - 4.0:
 				bad.append("%.2fx: '%s' ends %.0f, world column starts %.0f"
 					% [scale, nm, ends, world_x])
 			var ww: float = wfnt.get_string_size(wd, HORIZONTAL_ALIGNMENT_LEFT, -1,
-				TextScale.scaled(14)).x
+				TextScale.scaled(load(BS).row_px())).x
 			if ww > asked + 1.0:
 				bad.append("%.2fx: world '%s' needs %.0f in a %.0f column" % [scale, wd, ww, asked])
 		probe.queue_free()
@@ -213,8 +232,8 @@ func test_the_small_and_default_sizes_render_the_shipped_layout() -> void:
 				% [scale * 100.0, consts["VISIBLE_ROWS"]])
 		assert_eq(int(snap["list_y"]), 52, "at %.0f%% the list must start at 52" % [scale * 100.0])
 		assert_eq(int(snap["sub_y"]), 30, "at %.0f%% the subtitle must sit at 30" % [scale * 100.0])
-		# 80% still snaps to 1x (same column as the old 10px face). 100% is 2x, so the column grows.
-		var want_col: int = 110 if float(scale) < 1.0 else 160
+		# 1x (80% at nominal 9) keeps the 110 column; 2x (100%, and 80% wherever the row size snaps there) grows it to 160.
+		var want_col: int = 110 if UiFont.scale_for(TextScale.scaled(load(BS).row_px())) < 2 else 160
 		assert_eq(int(snap["world_col"]), want_col,
 			"at %.0f%% the world column must be the authored %d" % [scale * 100.0, want_col])
 

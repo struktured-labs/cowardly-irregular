@@ -127,6 +127,11 @@ func _build_display_list() -> void:
 ## indicators and no ScrollContainer -- so growth is bounded by space like ControlsMenu's. The
 ## difference is that this screen can already SCROLL, so the honest answer is to show FEWER rows at
 ## a larger size rather than cap the font: every boss stays reachable, just not all at once.
+## The size every row, the subtitle and the footer draw at: 14 is 1x under a nominal-10 face, so it reads at the body size there (no-op at 9 and 8).
+static func row_px() -> int:
+	return maxi(14, UiFont.body_px())
+
+
 func _tf() -> float:
 	return maxf(1.0, float(TextScale.scaled(100)) / 100.0)
 
@@ -182,7 +187,7 @@ func _world_col_w() -> float:
 	var fnt: Font = get_theme_font("font", "Label")
 	if fnt == null:
 		return 110.0
-	var px: int = TextScale.scaled(14)
+	var px: int = TextScale.scaled(row_px())
 	var w: float = 0.0
 	for boss in BOSSES:
 		w = maxf(w, fnt.get_string_size(str((boss as Dictionary).get("world", "")),
@@ -228,7 +233,7 @@ func _build_ui() -> void:
 		InputProfileManager.hint_for_action("battle_advance"),
 	]
 	subtitle.position = Vector2(16, _sub_y())
-	subtitle.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	subtitle.add_theme_font_size_override("font_size", TextScale.scaled(row_px()))
 	subtitle.add_theme_color_override("font_color", DISABLED_COLOR)
 	_panel.add_child(subtitle)
 
@@ -244,7 +249,7 @@ func _build_ui() -> void:
 
 		var world_lbl = Label.new()
 		world_lbl.position = Vector2(10, 6.0 * _tf())
-		world_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
+		world_lbl.add_theme_font_size_override("font_size", TextScale.scaled(row_px()))
 		world_lbl.add_theme_color_override("font_color", WORLD_HEADER_COLOR)
 		world_lbl.name = "WorldLabel_%d" % i
 		highlight.add_child(world_lbl)
@@ -252,7 +257,7 @@ func _build_ui() -> void:
 
 		var lbl = Label.new()
 		lbl.position = Vector2(10, 10.0 * _tf())
-		lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
+		lbl.add_theme_font_size_override("font_size", TextScale.scaled(row_px()))
 		lbl.add_theme_color_override("font_color", BOSS_NAME_COLOR)
 		highlight.add_child(lbl)
 		_row_labels.append(lbl)
@@ -265,7 +270,7 @@ func _build_ui() -> void:
 	scroll_up_lbl.name = "ScrollUp"
 	scroll_up_lbl.text = ""
 	scroll_up_lbl.position = Vector2(_panel.size.x - 24, _list_y())
-	scroll_up_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	scroll_up_lbl.add_theme_font_size_override("font_size", TextScale.scaled(row_px()))
 	scroll_up_lbl.add_theme_color_override("font_color", DISABLED_COLOR)
 	_panel.add_child(scroll_up_lbl)
 
@@ -274,14 +279,14 @@ func _build_ui() -> void:
 	scroll_dn_lbl.text = ""
 	scroll_dn_lbl.position = Vector2(_panel.size.x - 24,
 		_list_y() + float((_visible_rows() - 1) * _row_h()))
-	scroll_dn_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	scroll_dn_lbl.add_theme_font_size_override("font_size", TextScale.scaled(row_px()))
 	scroll_dn_lbl.add_theme_color_override("font_color", DISABLED_COLOR)
 	_panel.add_child(scroll_dn_lbl)
 
 	var footer = Label.new()
 	footer.text = "↑↓/D-pad: Navigate   %s: Fight   %s: Back" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
 	footer.position = Vector2(16, _panel.size.y - _footer_gap())
-	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	footer.add_theme_font_size_override("font_size", TextScale.scaled(row_px()))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
 	_panel.add_child(footer)
 
