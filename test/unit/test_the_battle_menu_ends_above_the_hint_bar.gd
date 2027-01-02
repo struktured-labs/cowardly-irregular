@@ -144,17 +144,25 @@ func test_a_menu_with_no_room_round_the_actor_keeps_off_the_left_column() -> voi
 		await get_tree().process_frame
 		scene._command_menu.close_win98_menu()
 		scene._show_win98_command_menu(member)
-		for f in 6:
-			await get_tree().process_frame
 		menu = scene.active_win98_menu as Control
 		if menu == null:
 			break
+		## The menu slides in at battle speed; judge it at rest (bounded), not 6 frames into the slide.
+		var last := Vector2.INF
+		var still := 0
+		for f in 240:
+			await get_tree().process_frame
+			still = still + 1 if menu.position == last else 0
+			last = menu.position
+			if still >= 4:
+				break
 		floor_y = scene.menu_floor_y()
 		actor = scene._command_menu.actor_rect_for_menu(scene.party_sprite_nodes[0], 0)
 		var shown: int = int(menu.get("_max_visible_rows"))
 		full_h = menu.size.y + float(maxi(0, (menu.get("menu_items") as Array).size() - shown) if shown > 0 else 0) * float(menu.call("_row_height"))
 		fallback = BCM.menu_clear_of(actor, Rect2(Vector2(menu.position.x, actor.position.y), Vector2(menu.size.x, full_h)), vp, 8.0, 30.0, vp.y - floor_y)
-		if fallback.x < float(BattleUIManager.LEFT_COLUMN_RIGHT):
+		## Past the boundary by a row's worth, so the band cannot hold the menu by a pixel and it must scroll.
+		if fallback.x < float(BattleUIManager.LEFT_COLUMN_RIGHT) and full_h > floor_y - (actor.end.y + 8.0) + 20.0:
 			break
 	assert_not_null(menu, "CONTROL: the menu reopened over the tall bar")
 	if menu == null:
