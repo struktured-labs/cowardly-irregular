@@ -100,7 +100,7 @@ func test_a_wrapped_bar_never_splits_an_entry() -> void:
 		if label.get_line_count() != lines.size():
 			bad.append("@%s: %d lines drawn for %d written: %s" % [s, label.get_line_count(), lines.size(), label.text.c_escape()])
 		for entry in sep.sub(full, "\n", true).split("\n"):
-			if lines.filter(func(l): return l.contains(entry)).is_empty():
+			if not _on_one_line(lines, entry):
 				bad.append("@%s: '%s' is not whole on one line of %s" % [s, entry, label.text.c_escape()])
 		for l in lines:
 			if l.strip_edges().begins_with("·") or l.strip_edges().ends_with("·"):
@@ -134,9 +134,16 @@ func test_every_pad_familys_bar_breaks_between_entries() -> void:
 			if lines.size() < 2:
 				bad.append("%s @%.2f: not broken at all" % [text, frac])
 			for entry in text.split(" · "):
-				if lines.filter(func(l): return l.contains(entry)).is_empty():
+				if not _on_one_line(lines, entry):
 					bad.append("%s @%.2f: '%s' split across %s" % [text.left(12), frac, entry, label.text.c_escape()])
 			for l in lines:
 				if font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > one * frac + 0.5:
 					bad.append("%s @%.2f: line '%s' is wider than the bar" % [text.left(12), frac, l])
 	assert_eq(bad, [], "every pad family breaks between entries:\n%s" % "\n".join(PackedStringArray(bad)))
+
+
+func _on_one_line(lines: PackedStringArray, entry: String) -> bool:
+	for l in lines:
+		if l.contains(entry):
+			return true
+	return false
