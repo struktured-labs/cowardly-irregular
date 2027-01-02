@@ -1013,7 +1013,7 @@ She gives the party back a specific memory from each world — a dialogue fragme
 
 ---
 
-## World 6 — Abstract: "The Void Beyond"
+## World 6 — Abstract: "The Remainder"
 
 Meta awareness: 100%. The abstract Masterites are not beings — they are concepts. They fight the way ideas fight: they do not have tactics, they have implications. Each one is a philosophical question in combat form, and each one is defeated not by the usual means but by understanding what they represent.
 
