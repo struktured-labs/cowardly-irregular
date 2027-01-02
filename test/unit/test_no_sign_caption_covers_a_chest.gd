@@ -123,7 +123,7 @@ func test_no_sign_caption_covers_a_chest() -> void:
 							(no_room if _no_room(cave, floor_num, sign) else crossed).append("%s floor %d, text %d%%: '%s' at %s covers the lever at %s" % [f, floor_num, int(size * 100), sign.sign_text.left(40), Vector2i(sign.position / 32.0), Vector2i(lever.global_position / 32.0)])
 					for npc in folk:
 						if words.intersects(_face_rect(npc)):
-							(no_room if _no_room(cave, floor_num, sign) else faced).append("%s floor %d, text %d%%: '%s' at %s covers %s at %s" % [f, floor_num, int(size * 100), sign.sign_text.left(40), Vector2i(sign.position / 32.0), npc.npc_name, Vector2i(npc.global_position / 32.0)])
+							faced.append("%s floor %d, text %d%%: '%s' at %s covers %s at %s" % [f, floor_num, int(size * 100), sign.sign_text.left(40), Vector2i(sign.position / 32.0), npc.npc_name, Vector2i(npc.global_position / 32.0)])
 				vp.queue_free()
 	assert_gt(people, 4, "CONTROL: the caves placed people to judge (%d)" % people)
 	assert_eq(faced, [], "a person is never placed under a sign's words (Castle F1 foyer at 200%, .950 pictures):\n" + "\n".join(faced))

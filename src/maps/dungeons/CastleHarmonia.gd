@@ -259,8 +259,9 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 		sign.sign_text = str(entry["text"])
 		sign.position = _signpost_position(Vector2i(entry["pos"] as Vector2), floor_num, sign.sign_text)
 		transitions.add_child(sign)
-	_place_castle_npcs(floor_num)
+	# The room speaks before its guards stand: a long room beat needs a clean spot more than a person does, and people then keep out of its words.
 	_place_castle_examines(floor_num)
+	_place_castle_npcs(floor_num)
 
 
 ## Place this floor's authored examines. A `room_beat` is the ROOM speaking, so it reads from
