@@ -57,7 +57,7 @@ func _new_mimic() -> MimicChest:
 	var fake_cave := ContrarianDepthsScript.new()
 	autofree(fake_cave)
 	chest.cave_ref = fake_cave
-	add_child(chest)
+	add_child_autofree(chest)
 	return chest
 
 
@@ -145,12 +145,11 @@ func test_an_open_menu_is_a_reason_to_drop_the_ambush() -> void:
 	gl._autobattle_editor = null
 	var grind := Control.new()
 	grind.visible = true
-	add_child(grind)
+	add_child_autofree(grind)
 	gl._autogrind_ui = grind
 	assert_true(bool(gl.call("battle_trigger_would_be_dropped")),
 		"an open autogrind console drops the encounter")
 	gl._autogrind_ui = null
-	grind.queue_free()
 	InputLockManager.push_lock("world_transition")
 	assert_true(bool(gl.call("battle_trigger_would_be_dropped")),
 		"a world dissolve suppresses battle entry after the caller has already committed")
