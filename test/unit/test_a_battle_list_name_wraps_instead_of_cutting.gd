@@ -194,13 +194,16 @@ func test_a_list_with_no_room_wraps_as_the_last_resort() -> void:
 	var rows: Array = [{"label": "Power Strike", "id": "a", "cost": 8}, {"label": "Slash", "id": "b", "cost": 0}]
 	var m: Win98Menu = await _list(rows, 330)
 	var first: Label = _name_labels(m)[0]
-	var over: float = _one_line_px(first) - first.size.x
-	if over <= 0.0:
-		## The face decides the fit: at nominal 10 'Power Strike' fits 330 px, so the list is held as much narrower as it takes.
+	## The face decides the fit: at nominal 10 'Power Strike' fits 330 px, so the list is held narrower, in steps, until it does not.
+	var cap := 330
+	for i in 20:
+		if _one_line_px(first) > first.size.x + 0.5:
+			break
+		cap -= 8
 		m.queue_free()
-		m = await _list(rows, 330 + int(floorf(over)) - 12)
+		m = await _list(rows, cap)
 		first = _name_labels(m)[0]
-	assert_gt(_one_line_px(first), first.size.x, "CONTROL: 'Power Strike' is wider than the column a 330 px list leaves (%d vs %d)" % [int(_one_line_px(first)), int(first.size.x)])
+	assert_gt(_one_line_px(first), first.size.x, "CONTROL: 'Power Strike' is wider than the column the held list leaves (%d vs %d, list held to %d px)" % [int(_one_line_px(first)), int(first.size.x), cap])
 	assert_eq(m._row_lines, 2, "the rows take a second line")
 	assert_gt(m._row_height(), m._line_row_height(), "and are taller for it")
 	assert_eq(_cut(m, first), "", "and the name reads whole")
