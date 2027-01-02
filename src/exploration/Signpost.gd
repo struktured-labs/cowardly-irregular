@@ -10,6 +10,7 @@ const FLAT_OFFSET := Vector2(-40, -32)
 const FLAT_FONT: int = 10
 
 @export var sign_text: String = "→ Village"
+const SEPARATOR := " · "
 @export var sign_color: Color = Color(0.55, 0.35, 0.15)  # Wood brown
 ## manifest prop_art world for the drawn sign; "" = the current world's. Procedural post when it has none.
 @export var art_world: String = ""
@@ -182,10 +183,21 @@ func _layout_flat() -> void:
 	_label.add_theme_font_size_override("font_size", flat_font_px())
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var w := flat_width()
+	_label.text = flat_text(sign_text, w, flat_font_px())
 	_label.size = Vector2(w, 0.0)
 	_label.update_minimum_size()
 	_label.position = Vector2(-w * 0.5, FLAT_BOTTOM - _art_rise - _label.get_minimum_size().y)
-	_words_w = WorldToast.words_width(sign_text, w, flat_font_px())
+	_words_w = WorldToast.words_width(_label.text, w, flat_font_px())
+
+
+## A line too long for the box breaks where its " · " was, not after it ("Rivet Row Maintenance Tunnels ·" / "Floor 2 / 2" at 200%).
+static func flat_text(text: String, width: float, px: int) -> String:
+	if not text.contains(SEPARATOR) or text.contains("\n"):
+		return text
+	var font: Font = UiFont.display()
+	if font == null or font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= width:
+		return text
+	return text.replace(SEPARATOR, "\n")
 
 
 ## Directions are info, not an action, so they take the upper row and never collide with an entrance prompt.
@@ -196,6 +208,7 @@ func _process(_delta: float) -> void:
 		_label.visible = not _a_nearer_sign_has(_near_player)
 	if InteractGeometry.is_mode7():
 		if _prompt_layer == null:
+			_label.text = sign_text
 			_prompt_layer = Mode7Prompt.lift(self, _label)
 		var px := maxi(Mode7Prompt.FONT_SIZE, reading_px())
 		if _label.get_theme_font_size("font_size") != px:
