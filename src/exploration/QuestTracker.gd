@@ -235,8 +235,7 @@ static func plate_metrics(main_text: String, side_text: String, side_shown: bool
 		return out
 	## The side line WRAPS, so its width is bounded and its height is what grows. Measured with the
 	## flags the node actually draws with, not the default.
-	var side_h: float = font.get_multiline_string_size(
-		side_text, HORIZONTAL_ALIGNMENT_LEFT, WRAP_W, side_px, -1, WRAP_FLAGS).y
+	var side_h: float = UiFont.wrapped_height(side_text, font, side_px, WRAP_W)
 	out["side_h"] = maxf(20.0, side_h)
 	## The plate covers the WIDER of the two lines: the main line's measured text, or the side
 	## line's bounded wrap width. Never narrower than the authored collapsed plate.

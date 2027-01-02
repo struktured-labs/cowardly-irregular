@@ -49,6 +49,19 @@ func art_entry() -> Dictionary:
 var _art_rise: float = 0.0
 
 
+## The lift a sign's art gives its caption, worked out the way _setup_sprite does, without building a sign: a placement estimate left it out and ran 32 px short.
+static func art_rise_in(world: String = "") -> float:
+	var w := world
+	if w == "":
+		var i := int(GameState.current_world) - 1 if GameState else 0
+		w = ART_WORLDS[clampi(i, 0, ART_WORLDS.size() - 1)]
+	var e := VillageProp.prop_art_entry("signpost", w)
+	if e.is_empty():
+		return 0.0
+	var tex := load(str(e["path"])) as Texture2D
+	return 0.0 if tex == null else maxf(0.0, float(tex.get_height() - TILE_SIZE))
+
+
 func _setup_sprite() -> void:
 	_sprite = Sprite2D.new()
 	_sprite.name = "Sprite"
