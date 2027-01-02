@@ -651,7 +651,13 @@ static func keys_cell(action: String, fallback: String) -> String:
 	return fallback if label == "" or label == "—" else label
 
 
-static func build_confirm_cancel_rows(cell_accept: String, cell_cancel: String) -> String:
+static func build_confirm_cancel_rows(cell_accept: String, cell_cancel: String, sep: String = "") -> String:
+	if sep != "":  # cells for HowToPlayOverlay's table
+		return "\n".join(PackedStringArray(["[b][color=yellow]CONTROLS[/color][/b]",
+			"[color=gray]%s[/color]" % sep.join(PackedStringArray(["Gamepad", "Keyboard", "Mouse", "Action"])),
+			sep.join(PackedStringArray(["D-Pad", "Arrow Keys", "—", "Navigate"])),
+			sep.join(PackedStringArray([cell_accept, keys_cell("ui_accept", "X / Enter"), "L-Click", "Confirm / Select"])),
+			sep.join(PackedStringArray([cell_cancel, keys_cell("ui_cancel", "Z / Escape"), "R-Click", "Cancel / Back"]))]))
 	return """[b][color=yellow]CONTROLS[/color][/b]
 [color=gray]Gamepad          Keyboard          Mouse[/color]
 D-Pad             Arrow Keys        —                Navigate
