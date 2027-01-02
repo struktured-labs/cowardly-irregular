@@ -80,3 +80,30 @@ func test_at_100_percent_the_bar_is_centred() -> void:
 	var r: Rect2 = b[0]
 	assert_almost_eq(r.get_center().x, float(b[1]) * 0.5, 1.0, "the 100% bar is centred")
 	assert_eq((b[2] as Label).autowrap_mode, TextServer.AUTOWRAP_OFF, "the 100% bar is one line")
+
+
+## At 200% the wrapped bar split "[F5]" from "Rules" across two lines: a bar that wraps breaks between entries, each entry on one line.
+func test_a_wrapped_bar_never_splits_an_entry() -> void:
+	var sep := RegEx.create_from_string("\\s+·\\s+")
+	var bad: Array = []
+	var wrapped := 0
+	for s in _presets():
+		var b: Array = await _build(float(s))
+		if b.is_empty():
+			continue
+		var label: Label = b[2]
+		if label.autowrap_mode == TextServer.AUTOWRAP_OFF:
+			continue
+		wrapped += 1
+		var full: String = str(label.get_meta(&"hint_full", label.text))
+		var lines: PackedStringArray = label.text.split("\n")
+		if label.get_line_count() != lines.size():
+			bad.append("@%s: %d lines drawn for %d written: %s" % [s, label.get_line_count(), lines.size(), label.text.c_escape()])
+		for entry in sep.sub(full, "\n", true).split("\n"):
+			if not lines.has(entry) and lines.filter(func(l): return (" " + l + " ").contains(" " + entry + " ") or l.begins_with(entry + " ") or l.ends_with(" " + entry)).is_empty():
+				bad.append("@%s: '%s' is not whole on one line of %s" % [s, entry, label.text.c_escape()])
+		for l in lines:
+			if l.strip_edges().begins_with("·") or l.strip_edges().ends_with("·"):
+				bad.append("@%s: a line starts or ends on the separator: '%s'" % [s, l])
+	assert_gt(wrapped, 0, "CONTROL: at some Text Size the bar wraps")
+	assert_eq(bad, [], "a wrapped hint bar breaks between entries:\n%s" % "\n".join(PackedStringArray(bad)))
