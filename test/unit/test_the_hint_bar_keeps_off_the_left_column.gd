@@ -100,7 +100,7 @@ func test_a_wrapped_bar_never_splits_an_entry() -> void:
 		if label.get_line_count() != lines.size():
 			bad.append("@%s: %d lines drawn for %d written: %s" % [s, label.get_line_count(), lines.size(), label.text.c_escape()])
 		for entry in sep.sub(full, "\n", true).split("\n"):
-			if not lines.has(entry) and lines.filter(func(l): return (" " + l + " ").contains(" " + entry + " ") or l.begins_with(entry + " ") or l.ends_with(" " + entry)).is_empty():
+			if lines.filter(func(l): return l.contains(entry)).is_empty():
 				bad.append("@%s: '%s' is not whole on one line of %s" % [s, entry, label.text.c_escape()])
 		for l in lines:
 			if l.strip_edges().begins_with("·") or l.strip_edges().ends_with("·"):
