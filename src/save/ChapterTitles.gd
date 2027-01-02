@@ -18,7 +18,7 @@ const CHAPTERS := [
 	# Tick 240: bridge the W1 ch3 boss → ch4 gap. Pre-fix the title stayed "The Whispering Cave" after defeating Rat King until the chapter4 cutscene fired, leaving a stale "in cave" feeling on save slots.
 	{"flag": "cutscene_flag_world1_rat_king_defeat_complete", "world": 1, "chapter": 3, "title": "Rat King Falls"},
 	{"flag": "cutscene_flag_chapter4_complete",         "world": 1, "chapter": 4, "title": "Out of the Cave"},
-	{"flag": "cutscene_flag_chapter5_complete",         "world": 1, "chapter": 5, "title": "Into the Forest"},
+	{"flag": "cutscene_flag_chapter5_complete",         "world": 1, "chapter": 5, "title": "The Forest That Remembered"},
 	{"flag": "cutscene_flag_chapter5_forest_entered",   "world": 1, "chapter": 5, "title": "Tempo's Chase"},
 	{"flag": "cutscene_flag_chapter7_complete",         "world": 1, "chapter": 7, "title": "The Capital"},
 	{"flag": "cutscene_flag_chapter8_complete",         "world": 1, "chapter": 8, "title": "Scholar's Reckoning"},

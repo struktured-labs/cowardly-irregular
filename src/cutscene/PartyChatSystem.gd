@@ -40,7 +40,7 @@ const REGISTRY := {
 		"unlock": ["cutscene_flag_chapter1_complete"],
 	},
 	"world1_chapter5": {
-		"title": "Into the Forest",
+		"title": "The Forest That Remembered",
 		"world": 1,
 		"unlock": ["cutscene_flag_chapter4_complete"],
 		# Stages the Tempo hunting you and Mordaine ruling; both can already be beaten.

@@ -35,7 +35,7 @@ func test_no_two_scenes_in_one_world_share_a_title() -> void:
 func test_the_renamed_scenes_are_told_apart() -> void:
 	var by_world := _titles_by_world()
 	var pairs := [
-		[1, "into the forest", "tempo's chase"],
+		[1, "the forest that remembered", "tempo's chase"],
 		[2, "maple heights", "maple heights village"],
 		[2, "nobody at the crosswalk", "the garage sale"],
 		[6, "the question", "the final question"],
