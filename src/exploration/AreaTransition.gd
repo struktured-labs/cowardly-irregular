@@ -98,7 +98,8 @@ func _process(delta: float) -> void:
 			_return_prompt_to_the_world()
 		else:
 			_keep_indicator_clear_of_the_player()
-			_indicator_label.self_modulate.a = 0.0 if TextScale.scaled(FLAT_FONT) != FLAT_FONT and _flat_words_yield() else 1.0
+			_slide_indicator_in()
+			_indicator_label.self_modulate.a = 0.0 if (TextScale.scaled(FLAT_FONT) != FLAT_FONT and _flat_words_yield()) or _crosses_a_read_sign() else 1.0
 
 	if show_gate_visual:
 		_arrow_blink += delta * 2.0
@@ -338,6 +339,34 @@ func _keep_indicator_clear_of_the_player() -> void:
 			y = head.position.y - _indicator_label.size.y - PLAYER_CLEARANCE_PX
 	if _indicator_label.position.y != y:
 		_indicator_label.position.y = y
+
+
+## Beside a side wall the camera stops and the door is not in the middle: "Enter Village" ran off the screen's edge at 200% (Rivet Row Tunnels F1).
+func _slide_indicator_in() -> void:
+	if not _indicator_label.visible or _indicator_label.size.x <= 0.0 or not is_inside_tree():
+		return
+	var at := get_global_transform_with_canvas()
+	var w: float = _indicator_label.size.x
+	if at.origin.x <= 0.0 or at.origin.x >= get_viewport_rect().size.x:
+		_indicator_label.position.x = -w * 0.5
+		return
+	_indicator_label.position.x = -w * 0.5 + WorldToast.side_shift(at.origin.x, w, at.get_scale().x, get_viewport_rect().size.x)
+
+
+## A sign the player stands at speaks for the spot: "Enter Village" drew straight across "▼ Exit to Rivet Row" at 200% and neither read (Rivet Row Tunnels F1).
+func _crosses_a_read_sign() -> bool:
+	if not _indicator_label.visible or not is_inside_tree():
+		return false
+	var mine := _indicator_label.get_global_rect()
+	for sign in get_tree().get_nodes_in_group(Signpost.SIGN_GROUP):
+		var l = sign.get("_label")
+		if not (l is Label) or not (l as Label).is_visible_in_tree():
+			continue
+		var box := (l as Label).get_global_rect()
+		var words: float = minf(float(sign.get("_words_w")), box.size.x) if float(sign.get("_words_w")) > 0.0 else box.size.x
+		if mine.intersects(Rect2(box.position + Vector2((box.size.x - words) * 0.5, 0), Vector2(words, box.size.y))):
+			return true
+	return false
 
 
 ## The player's drawn sprite as a rect in this transition's space; empty when there is no player on the map.
