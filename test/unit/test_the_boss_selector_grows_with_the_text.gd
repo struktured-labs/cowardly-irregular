@@ -95,6 +95,25 @@ func test_the_row_font_follows_the_setting() -> void:
 		"row text must GROW: 80%% gave %d, 200%% gave %d" % [small["row_font"], big["row_font"]])
 
 
+## The rows read at the body size from 100% up, under any face: a literal 14 drew the nominal-10 list at 1x (battle 41676, adhoc 41727).
+func test_the_rows_draw_at_the_body_size_from_100() -> void:
+	var judged := 0
+	var bad: Array = []
+	for scale in _presets():
+		if float(scale) < 1.0:
+			continue
+		var m: Control = await _menu_at(float(scale))
+		for lbl in m._row_labels:
+			if lbl == null or (lbl as Label).text == "":
+				continue
+			judged += 1
+			var px: int = (lbl as Label).get_theme_font_size("font_size")
+			if UiFont.scale_for(px) < UiFont.scale_for(UiFont.body_px()):
+				bad.append("%.2fx: '%s' draws at %d px (%dx), the body size %d draws %dx" % [scale, (lbl as Label).text, px, UiFont.scale_for(px), UiFont.body_px(), UiFont.scale_for(UiFont.body_px())])
+	assert_gt(judged, 5, "CONTROL: rows were judged")
+	assert_eq(bad, [], "a boss row reads at the body size:\n%s" % "\n".join(PackedStringArray(bad)))
+
+
 ## ARM 2 — the WINDOW must fit between the list top and the footer at every preset. This is the arm
 ## the whole design turns on: a row below the footer is a boss the player cannot see.
 func test_the_window_fits_above_the_footer_at_every_preset() -> void:
