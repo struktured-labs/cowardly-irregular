@@ -26,6 +26,9 @@ var _landing: Array = []
 var _until: float = -1.0
 var _stem: String = ""
 var _pos: float = 0.0
+var _looked_ms: int = -1
+## Real milliseconds; a test sets its own to stand for a slow frame.
+var ticks_ms: Callable = Time.get_ticks_msec
 
 
 func book() -> void:
@@ -64,11 +67,15 @@ func look(now: Dictionary) -> void:
 		return
 	var stem := str(now["stem"])
 	var pos := float(now["position_s"])
-	if on_a_solo() and (stem != _stem or pos < _pos - 0.25 or pos > _pos + JUMP_SEC):
+	var pitch := float(now["pitch_scale"])
+	## A slow frame moves the song by the real time it took; only a leap past that is a seek or a loop.
+	var ms: int = ticks_ms.call()
+	var waited := 0.0 if _looked_ms < 0 else maxf(float(ms - _looked_ms) / 1000.0, 0.0)
+	_looked_ms = ms
+	if on_a_solo() and (stem != _stem or pos < _pos - 0.25 or pos > _pos + JUMP_SEC + waited * pitch):
 		_drop()
 	_stem = stem
 	_pos = pos
-	var pitch := float(now["pitch_scale"])
 	if _booked and not on_a_solo():
 		_pick(pos, pitch)
 	while not _choosing.is_empty() and float(_choosing[0][0]) - pos <= CHOOSE_SEC * pitch:

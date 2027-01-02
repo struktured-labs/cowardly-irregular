@@ -68,8 +68,12 @@ func _init() -> void:
 	bm._book_muse("cameo")
 	print("[LISTEN] SONG %s at %.2f, stream %s" % [sm.playing_track_stem(), sm.playing_track_position(), sm._music_player.stream.get_class()])
 	var last := -1
+	## The song's own length from here, not from boot: a slow boot on a busy box ate the imp's 108 s solo.
+	_began = Time.get_ticks_msec()
+	_cap_ms = int(maxf(until - sm.playing_track_position(), 0.0) * 1000.0) + 60000
 	while Time.get_ticks_msec() - _began < _cap_ms:
 		await process_frame
+		_hold_party(bm)
 		var pos: float = sm.playing_track_position()
 		if int(pos) != last:
 			last = int(pos)
@@ -121,3 +125,11 @@ func _find(node: Node) -> Node:
 		if hit:
 			return hit
 	return null
+
+
+## A stat recalc (Umbraxis's existential_dread) resets max_hp and clamps the boost away, then a plain hit fells them and the song speeds up.
+func _hold_party(bm: Node) -> void:
+	for c in bm.player_party:
+		if c.is_alive:
+			c.max_hp = maxi(c.max_hp, 99999)
+			c.current_hp = c.max_hp
