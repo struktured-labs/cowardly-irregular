@@ -41,3 +41,18 @@ func test_each_quest_log_chapter_carries_its_worlds_name() -> void:
 				found = true
 		assert_true(found, "no Quest Log chapter is titled '… — %s' (titles: %s)" % [n, titles])
 	assert_eq(names.size(), 5, "CONTROL: five named later worlds were read")
+
+
+## The World Map's cards, its "Current:" line and the atlas title said "The Clockwork", "The Assembly", "The Network" (an area) and "The Vertex" (a village).
+const WORLD_ID := {"suburban": 2, "steampunk": 3, "industrial": 4, "digital": 5, "abstract": 6}
+
+
+func test_the_world_map_names_each_world_as_lore_does() -> void:
+	var judged := 0
+	for phase in _phases():
+		var id := str((phase as Dictionary).get("id", ""))
+		if not WORLD_ID.has(id):
+			continue
+		assert_eq(WorldMapMenu.world_name(WORLD_ID[id]), str(phase["name"]), "the World Map's world %d vs lore's %s" % [WORLD_ID[id], id])
+		judged += 1
+	assert_eq(judged, WORLD_ID.size(), "CONTROL: every later world was found in lore.json")
