@@ -107,3 +107,36 @@ func test_a_wrapped_bar_never_splits_an_entry() -> void:
 				bad.append("@%s: a line starts or ends on the separator: '%s'" % [s, l])
 	assert_gt(wrapped, 0, "CONTROL: at some Text Size the bar wraps")
 	assert_eq(bad, [], "a wrapped hint bar breaks between entries:\n%s" % "\n".join(PackedStringArray(bad)))
+
+
+## Every pad family's rendering breaks between entries too, fed straight to the breaker (run_tests hides pads).
+func test_every_pad_familys_bar_breaks_between_entries() -> void:
+	var bars: Array = [
+		"[LB] Defer · [RB] Advance · [Y] Speed · [X] Repeat · [Back] Auto · [Start] Rules · [RS] Log",
+		"[L1] Defer · [R1] Advance · [△] Speed · [□] Repeat · [Share] Auto · [Options] Rules · [R3] Log",
+		"[L] Defer · [R] Advance · [X] Speed · [Y] Repeat · [-] Auto · [+] Rules · [RS] Log",
+		"[Q] Defer · [W] Advance · [`] Speed · [Y] Repeat · [Tab] Auto · [F5] Rules · [L] Log",
+	]
+	var bad: Array = []
+	for text in bars:
+		var label := Label.new()
+		add_child_autofree(label)
+		label.text = text
+		var font: Font = label.get_theme_font("font")
+		var px: int = label.get_theme_font_size("font_size")
+		var one: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		for frac in [0.35, 0.5, 0.7]:
+			label.text = text
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			label.custom_minimum_size.x = one * frac
+			Win98Menu.break_hint_between_entries(label)
+			var lines: PackedStringArray = label.text.split("\n")
+			if lines.size() < 2:
+				bad.append("%s @%.2f: not broken at all" % [text, frac])
+			for entry in text.split(" · "):
+				if lines.filter(func(l): return l.contains(entry)).is_empty():
+					bad.append("%s @%.2f: '%s' split across %s" % [text.left(12), frac, entry, label.text.c_escape()])
+			for l in lines:
+				if font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > one * frac + 0.5:
+					bad.append("%s @%.2f: line '%s' is wider than the bar" % [text.left(12), frac, l])
+	assert_eq(bad, [], "every pad family breaks between entries:\n%s" % "\n".join(PackedStringArray(bad)))
